@@ -176,6 +176,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
   // And one open since before "Lanes by component" (BTN-1273).
   if (body.sessionLabels !== undefined && typeof body.sessionLabels !== 'boolean') throw fail('request.required', { field: 'sessionLabels' })
   if (body.sessionComponents !== undefined && typeof body.sessionComponents !== 'boolean') throw fail('request.required', { field: 'sessionComponents' })
+  if (body.componentRequired !== undefined && typeof body.componentRequired !== 'boolean') throw fail('request.required', { field: 'componentRequired' })
   if (body.componentLanes !== undefined && typeof body.componentLanes !== 'boolean') throw fail('request.required', { field: 'componentLanes' })
   // And one open since before "Continue a broken-off turn" (BTN-1970).
   if (body.continueCutOff !== undefined && typeof body.continueCutOff !== 'boolean') throw fail('request.required', { field: 'continueCutOff' })
@@ -207,6 +208,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     slot: slot as number,
     width: width as number,
     componentLanes: body.componentLanes === true,
+    componentRequired: body.componentRequired === true,
     // On by default: a page from before the switch sends none.
     sessionLabels: body.sessionLabels !== false,
     sessionComponents: body.sessionComponents !== false,

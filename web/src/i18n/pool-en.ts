@@ -23,7 +23,7 @@ export const poolEn: Messages['pool'] = {
   widthHint: "How many of the project's tasks run at once, each on a machine of its own with a free place: a machine runs one task of a project at a time, and one turned off takes none. 1 — one task at a time, as without machines. The fix of a red main is not counted: it goes to a free machine of the pool, so it does not stop a running task.",
   widthMax: (max: number) => `Up to ${max}: the project's machines, turned on or off.`,
   componentLanes: 'Lanes by component',
-  componentLanesHint: "A task waits while another task of the project from the same tracker component runs, so tasks at once seldom edit the same files. A task without a component goes as usual.",
+  componentLanesHint: "A task waits while another task of the project from the same tracker component runs, so tasks at once seldom edit the same files. A task without a component runs beside any: “Sessions must choose a component” in the tracker’s settings makes sessions name one.",
   connect: 'Connect a machine',
   connectHint: "Add a machine of the hub to the project's pool: Even Keel checks the folder there and turns the machine on.",
   dialog: {

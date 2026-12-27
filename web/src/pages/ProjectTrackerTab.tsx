@@ -6,10 +6,10 @@ import type { Task } from '../../../src/tracker/model.js'
 import type { TrackerVocabulary } from '../../../src/tracker/source.js'
 import { t } from '../i18n/index.js'
 import { isOpenToAll } from '../openToAll.js'
-import { Band } from '../ui/blocks.js'
+import { Band, SectionLabel } from '../ui/blocks.js'
 import { BuiltinExportButton } from './BuiltinExport.js'
 import { BuiltinImportButton } from './BuiltinImport.js'
-import { ComponentList, useEarlyRows } from './ComponentList.js'
+import { ComponentList, ComponentRequiredSwitch, useEarlyRows } from './ComponentList.js'
 import { FeedList } from './FeedList.js'
 import { LabelList } from './LabelList.js'
 import { MilestoneOrder } from './MilestoneOrder.js'
@@ -71,7 +71,7 @@ export function ProjectTrackerTab({
   leftover: Notice | null
   save: () => Promise<boolean>
 }) {
-  const { draft, setDraft, saved, text, editAll, revert, marks, errorOf, notes, input, inheritedSwitch } = fields
+  const { draft, setDraft, saved, text, on, editAll, revert, marks, errorOf, notes, input, inheritedSwitch } = fields
   const shared = config.shared
   const locked = config.trackerLocked.includes(project)
   const inheritedOf = (tracker: string) => effectiveRules(shared.chain, [], profileOf(state, project, tracker)?.rules ?? {})
@@ -86,7 +86,10 @@ export function ProjectTrackerTab({
   const ruleKeys: RuleKey[] = onBuiltin ? ['requiredLabels', 'excludedLabels'] : ['active', 'terminal', 'requiredLabels', 'excludedLabels']
   // The switches of the "Labels" and "Components" tabs, which only the built-in tracker's window has (BTN-2279, BTN-2514).
   const labelKeys = onBuiltin ? ['sessionLabels'] : []
-  const componentKeys = onBuiltin ? ['sessionComponents'] : []
+  const componentKeys = onBuiltin ? ['sessionComponents', 'componentRequired'] : []
+  // Another tracker has no "Components" tab: "Sessions must choose a component" is on "Project tasks" (BTN-2615).
+  const projectTaskKeys = ['requiredMilestones', 'excludedMilestones', ...(onBuiltin ? [] : ['componentRequired'])]
+  const choosable = !onBuiltin && (vocabularies.some((each) => (each.components?.length ?? 0) > 0) || on('componentRequired'))
   useEarlyRows(project, onBuiltin && (configuring || sourceTab !== ''))
   return (
     <>
@@ -141,7 +144,7 @@ export function ProjectTrackerTab({
               title={trackerTitle}
               sourceKey={state.projectKeys[project] ?? ''}
               own={form.ownRules.length > 0 || form.moves !== undefined}
-              dirty={changed(draft, [...RULE_KEYS, ...labelKeys, ...componentKeys], same).length > 0 || moves.dirty}
+              dirty={changed(draft, [...RULE_KEYS, ...labelKeys, ...componentKeys, ...projectTaskKeys], same).length > 0 || moves.dirty}
               onConfigure={() => setConfiguring(true)}
             >
               {statusesReset && (
@@ -192,8 +195,8 @@ export function ProjectTrackerTab({
               id: 'milestones',
               fields: ['requiredMilestones', 'excludedMilestones'],
               title: t.settings.milestones,
-              dirty: changed(draft, ['requiredMilestones', 'excludedMilestones'], same).length > 0,
-              undo: [{ scope: projectScope(project), keys: ['requiredMilestones', 'excludedMilestones'] }],
+              dirty: changed(draft, projectTaskKeys, same).length > 0,
+              undo: [{ scope: projectScope(project), keys: projectTaskKeys }],
               render: () => (
                 <>
                 <Section title={t.settings.milestones} hint={t.settings.milestonesHint}>
@@ -209,6 +212,12 @@ export function ProjectTrackerTab({
                     errorOf={errorOf}
                     marks={marks}
                   />
+                  {choosable && (
+                    <>
+                      <SectionLabel>{t.components.title}</SectionLabel>
+                      <ComponentRequiredSwitch fields={fields} />
+                    </>
+                  )}
                 </Section>
                 {onBuiltin ? (
                   <MilestoneTable project={project} saved={form.milestoneOrder ?? []} />
@@ -243,7 +252,7 @@ export function ProjectTrackerTab({
           onSave={async () => (await save()) && moves.save()}
           onRevert={() => {
             const rules = statusesReset || text('tracker') !== saved.tracker ? RULE_KEYS.filter((key) => !STATUS_KEYS.includes(key)) : RULE_KEYS
-            revert([...rules, ...labelKeys, ...componentKeys])
+            revert([...rules, ...labelKeys, ...componentKeys, ...(onBuiltin ? [] : ['componentRequired'])])
             moves.revert()
           }}
           onClose={() => {

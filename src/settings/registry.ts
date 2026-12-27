@@ -546,6 +546,8 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   { key: 'sessionLabels', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: true, check: boolean('sessionLabels') },
   // The same of components, with a description (BTN-2514).
   { key: 'sessionComponents', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: true, check: boolean('sessionComponents') },
+  // The tasks server requires `component` of `tasks_create`, on any tracker that names components (BTN-2615).
+  { key: 'componentRequired', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: false, check: boolean('componentRequired') },
   // "Continue a broken-off turn" (BTN-1970), invariant 1's exception 15: off — only the chat's "Continue".
   { key: 'continueCutOff', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: false, check: boolean('continueCutOff') },
   // The project's own milestone order by label (BTN-792), over the automatic one; `[]` — automatic.

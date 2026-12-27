@@ -193,6 +193,13 @@ For a tracker it serves, an enabled package that brings `tasks` counts as the tr
 
 What a session reads of them and how it makes one (`newComponent`, BTN-2514): [`builtin.md`](builtin.md#components-btn-1288).
 
+**"Sessions must choose a component"** (`componentRequired`, BTN-2615; off by default). On, and a tracker of the project names at least one component, the schema of `tasks_create` requires `component` of every task and takes `null`, "none fits": the model sees a required field before the call, where the reminder after it went unheeded.
+
+- A tracker without components, with an empty list or whose vocabulary did not read asks for nothing. The vocabulary is read apart from the other fields, so a failure never takes `component` out of the tools.
+- One schema serves all the project's trackers: `component: null` for one that keeps no components is taken silently. On an address without a project, any project with the setting on requires the field.
+- A call without the field is not refused (the whole batch would be sent again, BTN-2514): the answer ends with `no component: …`. An explicit `null` leaves that task out of the line.
+- A session gets the schema with its tools, so a change reaches the next session.
+
 The chain's read gives the component back as `TrackerTask.component` (BTN-1273, for "Lanes by component", `docs/machines.md`): Huly's by its label (the issue's `component` and its `tracker:class:Component`), Jira's first of `components`, the built-in tracker's by its name; absent — none.
 
 **`attach`** of `tasks_create`, `task_update` and `task_comment` is a list of paths of files of the session's working folder, read by the service and sent through the editor's optional `files` (`TaskFiles`: `attach`, `comment`):

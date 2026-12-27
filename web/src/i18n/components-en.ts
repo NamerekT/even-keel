@@ -15,6 +15,8 @@ export const componentsEn: Messages['components'] = {
   noDescriptionTip: 'Sessions know only its name and often leave tasks without it.',
   sessions: 'Sessions may create components',
   sessionsHint: 'A session that finds no fitting component creates one with a description: it is marked “new” here until you save it. Off — a session takes only the components of this list.',
+  required: 'Sessions must choose a component',
+  requiredHint: 'A session that creates a task names its component or says that none fits. Tasks you create yourself are not affected.',
   none: '—',
   empty: 'No components yet. Create the first one: sessions pick from this list.',
   emptySessions: 'No components yet. Sessions create them as tasks need them, or create the first one yourself.',

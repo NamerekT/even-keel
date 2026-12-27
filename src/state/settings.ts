@@ -78,6 +78,8 @@ export interface ProjectSettings {
   sessionLabels?: boolean
   /** "Sessions may create components" (BTN-2514), the same way. */
   sessionComponents?: boolean
+  /** "Sessions must choose a component" (BTN-2615): `tasks_create` asks for one of every task; absent — off. */
+  componentRequired?: boolean
   /**
    * "Continue a broken-off turn" (BTN-1970): the chain sends the broken-off turn's session `CUT_OFF_REPLY`
    * three minutes after it saw it, unless someone wrote to it first; absent — off, only the chat's "Continue".

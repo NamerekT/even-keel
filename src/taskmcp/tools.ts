@@ -47,6 +47,8 @@ export interface ToolFields {
   newLabels: boolean
   /** A session may make a component (BTN-2514): the project's "Sessions may create components" is on. */
   newComponents: boolean
+  /** `tasks_create` asks for every task's component (BTN-2615): "Sessions must choose a component" and a tracker that names one. */
+  componentRequired?: boolean
 }
 
 const newLabels = {
@@ -83,6 +85,9 @@ export function toolSpecs(withProject: boolean, fields: ToolFields = { component
     ...(fields.attachments ? { attach } : {}),
   })
   const component = { ...text, description: 'a component of the tracker, where its chain: line names components' }
+  // A field the model sees before the call: a reminder after it went unheeded (BTN-2615).
+  const must = fields.components && fields.componentRequired === true
+  const newTaskComponent = must ? { type: ['string', 'null'], description: `${component.description}; null — none fits` } : component
   return [
     {
       name: 'tasks_list',
@@ -136,9 +141,9 @@ export function toolSpecs(withProject: boolean, fields: ToolFields = { component
                 blocks: ref,
                 blockedBy: ref,
                 relates: ref,
-                ...extra(component),
+                ...extra(newTaskComponent),
               },
-              required: ['title'],
+              required: must ? ['title', 'component'] : ['title'],
               additionalProperties: false,
             },
           },

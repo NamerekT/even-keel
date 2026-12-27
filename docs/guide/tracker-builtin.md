@@ -34,11 +34,13 @@ Sessions see each component with the first line of its description and pick a ta
 
 **Sessions may create components** at the top is on by default: a session that finds no fitting component, for a part of the project more tasks will come to, makes one with a description; it is marked **new** until you save it. Turned off, sessions take only the components of the list.
 
+**Sessions must choose a component** under it is off by default. Turned on, a session that creates a task names its component or says that none fits, so fewer tasks are left without one. Tasks you create yourself are not affected. A Huly or Jira project with components has the same switch in **Tracker** → **Configure** → **Project tasks**.
+
 **Machines.** A component can say where its tasks run: open it and pick **Windows**, **Linux** or **macOS**, or tick [machines](hub-machine.md#projects-and-tasks-on-machines) by name. All three systems are there even before the project has a machine of each; picking all three is **any**. Its open tasks then run there without setting each one; before you save, the window says how many of them follow and how many keep a choice of their own. A task already started stays where it is.
 
 A session that files a task for a system none of the project's machines has, by the task's own choice or its component's, puts it in **Backlog** and says so. Move it on yourself once such a machine is there; it does not leave Backlog by itself.
 
-The chain does not look at components otherwise, except for **Lanes by component** on a project that runs several tasks at once: a task then waits while another task of the same component runs, so tasks at once seldom edit the same files.
+The chain does not look at components otherwise, except for **Lanes by component** on a project that runs several tasks at once: a task then waits while another task of the same component runs, so tasks at once seldom edit the same files. A task without a component runs beside any.
 
 ### Labels
 

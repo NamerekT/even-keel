@@ -36,9 +36,29 @@ export function useEarlyRows(project: string, on: boolean): void {
 }
 
 /**
+ * "Sessions must choose a component" (BTN-2615): the caller shows it where the tracker names a component or the switch
+ * is on, since without one there is nothing to choose.
+ */
+export function ComponentRequiredSwitch({ fields }: { fields: PanelFields }) {
+  const { marks, notes, on, edit } = fields
+  return (
+    <SwitchField
+      className={marks.box('componentRequired')}
+      label={t.components.required}
+      hint={t.components.requiredHint}
+      checked={on('componentRequired')}
+      mark={marks.note('componentRequired')}
+      onChange={(checked) => edit('componentRequired', checked)}
+    >
+      {notes('componentRequired')}
+    </SwitchField>
+  )
+}
+
+/**
  * "Components" of the built-in tracker's window (BTN-1288): the project's components by name with their task counts. A
- * row opens its editor. The chain reads only their machines (BTN-2512), a column of a project with several. The switch
- * above the list is a setting saved with the window (BTN-2514).
+ * row opens its editor. The chain reads only their machines (BTN-2512), a column of a project with several. The switches
+ * above the list are settings saved with the window (BTN-2514, BTN-2615).
  */
 export function ComponentList({ project, fields }: { project: string; fields: PanelFields }) {
   const { marks, notes, on, edit } = fields
@@ -74,6 +94,7 @@ export function ComponentList({ project, fields }: { project: string; fields: Pa
       >
         {notes('sessionComponents')}
       </SwitchField>
+      {((rows?.length ?? 0) > 0 || on('componentRequired')) && <ComponentRequiredSwitch fields={fields} />}
       {rows === null && failure === null && <p className="placeholder">{t.components.loading}</p>}
       {rows !== null && rows.length === 0 && <p className="placeholder">{on('sessionComponents') ? t.components.emptySessions : t.components.empty}</p>}
       {rows !== null && rows.length > 0 && (

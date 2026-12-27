@@ -36,6 +36,7 @@ const project: ProjectSettings = {
   milestoneOrder: [],
   width: 1,
   componentLanes: false,
+  componentRequired: false,
   sessionComponents: true,
   sessionLabels: true,
   notify: true,
