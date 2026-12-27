@@ -137,7 +137,8 @@ const NAMES = `
     const input = element.localName === 'input'
     const pictures = [...element.querySelectorAll('img[alt], svg title')].map((each) => each.getAttribute('alt') || each.textContent)
     const all = [input ? element.value || (element.type === 'submit' ? 'Submit' : '') : element.innerText, element.getAttribute('aria-label'), labelled, element.getAttribute('title'), element.getAttribute('alt'), ...pictures]
-    return [...new Set(all.map(tidy).filter((each) => each !== ''))]
+    // Not a Set: this runs among the page's globals, and a page may have taken the name.
+    return all.map(tidy).filter((each, index, names) => each !== '' && names.indexOf(each) === index)
   }
   const sender = (form) => [...form.elements].find((each) => each.type === 'submit' || each.type === 'image') || form.querySelector('input[type=image]')
   const page = () => (self.origin && self.origin !== 'null' ? self.origin : location.href)`

@@ -3,7 +3,7 @@
  * Times are the document timeline's, which is also what a frame callback and an animation's `startTime` count in.
  */
 
-const KEY = `Symbol.for('even-keel.motion')`
+const KEY = `'even-keel.motion'`
 
 /** Fewer frames of change by a script than this are a state switched, not a movement. */
 const SCRIPT_FRAMES = 3
@@ -74,6 +74,9 @@ const NAME_OF = `
  *
  * The name at the end keeps the recorder's own callbacks out of `long-animation-frame`: Chromium leaves out a script
  * whose address is not a page's, while one with no address at all (`eval`) is reported.
+ *
+ * It runs among the page's globals, so it takes none a page may have made its own: `Symbol`, `Set`, `Animation`,
+ * `KeyframeEffect`. `Map` it may: without that one the library runs no code in the page at all.
  */
 export const record = (everything: boolean) => `(() => {
   if (window !== window.top) return
@@ -82,14 +85,15 @@ export const record = (everything: boolean) => `(() => {
   const LAYOUT = /^(top|left|right|bottom|inset|width|height|margin|padding|block|inline|min|max|font|line|gap|row|column|flex|grid|border.*width)/i
   const SMOOTH = /^(transform|opacity|filter|backdropFilter|translate|rotate|scale)$/
   const armed = performance.now()
-  const before = new Set(${everything} ? [] : document.getAnimations())
+  const before = ${everything} ? [] : document.getAnimations()
+  const unique = (list) => list.filter((each, index) => list.indexOf(each) === index)
   const frames = [], long = [], shifts = []
   const animations = new Map(), scripts = new Map()
   let input, first, watched, area = null, stopped = false
 
   const moved = (at) => { if (first === undefined || at < first) first = at }
   const zero = () => (input === undefined ? first : first === undefined ? input : Math.min(input, first))
-  const keysOf = (animation) => [...new Set(animation.effect.getKeyframes().flatMap((each) => Object.keys(each)))].filter((each) => !/^(offset|computedOffset|easing|composite)$/.test(each))
+  const keysOf = (animation) => unique(animation.effect.getKeyframes().flatMap((each) => Object.keys(each))).filter((each) => !/^(offset|computedOffset|easing|composite)$/.test(each))
   const measure = () => {
     if (!watched || !watched.isConnected) return
     const box = watched.getBoundingClientRect()
@@ -101,7 +105,7 @@ export const record = (everything: boolean) => `(() => {
     if (stopped) return
     frames.push(at)
     for (const animation of document.getAnimations()) {
-      if (before.has(animation) || animation.timeline !== document.timeline || !animation.effect || !animation.effect.target) continue
+      if (before.includes(animation) || animation.timeline !== document.timeline || !animation.effect || !animation.effect.target) continue
       let known = animations.get(animation)
       if (!known) {
         const start = animation.startTime ?? at - (animation.currentTime || 0) / (animation.playbackRate || 1)
@@ -157,7 +161,7 @@ export const record = (everything: boolean) => `(() => {
   const result = () => {
     const now = performance.now()
     stop()
-    const own = new Set()
+    const own = []
     const seen = [...animations].map(([animation, known]) => {
       const { target, keys, last } = known
       const start = animation.startTime ?? known.start
@@ -168,7 +172,7 @@ export const record = (everything: boolean) => `(() => {
       const idle = animation.playState === 'idle'
       const followed = [...animations].some(([other, { target: its, start: from }]) => other !== animation && its === target && from > start && from >= last - 40)
       const cut = idle && !endless && drawn(target) && !followed && last - start < whole / rate - 40
-      if (keys.some((each) => LAYOUT.test(each))) own.add(target)
+      if (keys.some((each) => LAYOUT.test(each))) own.push(target)
       const inner = animation.effect ? animation.effect.getKeyframes().map((each) => each.computedOffset).filter((each) => each > 0 && each < 1) : []
       return {
         name: animation.animationName || animation.transitionProperty || animation.id || keys.join(', '),
@@ -176,15 +180,15 @@ export const record = (everything: boolean) => `(() => {
         start, end: idle ? last : start + whole / rate, endless,
         state: cut ? 'cut' : idle ? 'finished' : animation.playState,
         progress: timing.progress,
-        peaks: [...new Set(inner)].map((each) => start + (timing.delay + each * timing.duration) / rate),
+        peaks: unique(inner).map((each) => start + (timing.delay + each * timing.duration) / rate),
         smooth: keys.every((each) => SMOOTH.test(each)),
-        replays: !idle && animation.effect instanceof KeyframeEffect && drawn(target),
+        replays: !idle && !!animation.effect && drawn(target),
       }
     })
     const moving = [...scripts].filter(([, { count }]) => count >= ${SCRIPT_FRAMES})
-    for (const [element] of moving) own.add(element)
+    for (const [element] of moving) own.push(element)
     // What moves itself through the layout is the movement, not something it pushed.
-    const itself = (element) => [...own].some((each) => each !== document.body && each !== document.documentElement && each.contains(element))
+    const itself = (element) => own.some((each) => each !== document.body && each !== document.documentElement && each.contains(element))
     const pushed = new Map()
     for (const { element, at, from, to } of shifts) {
       if (itself(element)) continue
@@ -218,8 +222,8 @@ export const record = (everything: boolean) => `(() => {
     held.forEach((each) => each.pause())
     copies = [...animations].map(([animation, { target, start }]) => {
       const { effect } = animation
-      // Not \`new KeyframeEffect(effect)\`: Chromium's copy keeps the tie to the page's animation events.
-      const copy = new Animation(new KeyframeEffect(target, effect.getKeyframes(), { ...effect.getTiming(), composite: effect.composite, pseudoElement: effect.pseudoElement }), document.timeline)
+      // Made anew from the keyframes: Chromium's copy of the effect keeps the tie to the page's animation events.
+      const copy = target.animate(effect.getKeyframes(), { ...effect.getTiming(), composite: effect.composite, pseudoElement: effect.pseudoElement })
       copy.pause()
       return { copy, target, start: animation.startTime ?? start, rate: animation.playbackRate || 1 }
     })

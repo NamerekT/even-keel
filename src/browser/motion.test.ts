@@ -37,6 +37,9 @@ const PAGES = {
   '/own-globals': `<title>Globals</title><style>${BOX}</style><input id="p" type="password" value="hunter2-old"><button onclick="p.type = 'text'; box.animate([{ opacity: 0 }, {}], 200)">Go</button><div id="box"></div>
     <script>window.CSSStyleSheet = undefined
     new MutationObserver(() => { if (document.querySelector('[data-even-keel-covered]')) window.covered = document.adoptedStyleSheets.length }).observe(document, { subtree: true, attributes: true })</script>`,
+  '/taken': `<title>Taken</title><style>${BOX} @keyframes out { to { opacity: .1 } } #box.on { animation: out .3s forwards }</style>
+    <button onclick="box.classList.add('on')">Go</button><div id="box"></div>
+    <script>window.Symbol = window.Set = window.Animation = window.KeyframeEffect = undefined</script>`,
 }
 
 describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 }, () => {
@@ -187,6 +190,15 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
     await tab.open(`${local.origin}/own-globals`)
     await go()
     expect(await tab.page.evaluate("[window.covered, document.adoptedStyleSheets.length, document.querySelectorAll('[data-even-keel-covered]').length]")).toEqual([1, 0, 0])
+  })
+
+  it('measures a page that took the names of built-ins', async () => {
+    await tab.open(`${local.origin}/taken`)
+    const { picture, text } = await go({ ms: ROOM_MS })
+    keep('taken', picture)
+    expect(text).toContain('out on div#box')
+    expect(text).toContain('one clock')
+    expect(picture).toBeDefined()
   })
 
   it('says in words what could not be done', async () => {
