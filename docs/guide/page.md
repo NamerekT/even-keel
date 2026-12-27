@@ -168,7 +168,7 @@ An error on a card says what to do, and where a setting, an access profile or an
 - A warning or an error that comes while the page is open shows in the corner for 12 seconds while the tab is in sight — a hidden tab holds it until you come back — and stays in the log.
 - The count next to **Log** is what this browser has not seen there yet, red when one of them is an error; opening the log marks it all read, filtered or not.
 - Each entry names the task or project it is about in a column of its own, a link to it.
-- Above the log, choose a level, category or project to narrow the entries; combined choices must all match. A level shows itself and everything more serious: **Warnings and errors** or **Errors only**. **Reset** clears the choices, and an empty result offers **Reset filters**. Filters are kept in the page address, so a copied link or a reload keeps them.
+- Above the log, choose a level, category or project to narrow the entries; combined choices must all match. A level shows itself and everything more serious: **Warnings and errors** or **Errors only**. **Reset** clears the choices, and an empty result offers **Reset filters**. Filters are kept in the page address, so a copied link or a reload keeps them. On a phone the choices are behind the funnel button beside the title; what you have chosen stays named under the title while they are folded.
 
 ## Status
 

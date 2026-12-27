@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { EventEntry } from '../../../src/event-log/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -7,11 +7,13 @@ import { localized, t } from '../i18n/index.js'
 import { lastId, markRead, openPlace, placePath, readMark } from '../layout/eventLog.js'
 import { EVENT_CATEGORIES, EVENT_THRESHOLDS, filtered, filterOf, projectOf, searchOf, subjectOf, type EventFilter } from '../layout/eventLogFilter.js'
 import { EventSubject } from '../layout/EventSubject.js'
+import { useNarrow } from '../layout/useNarrow.js'
 import { useNow } from '../layout/useNow.js'
 import { useLive } from '../live/context.js'
 import { projectLabel } from '../state.js'
 import { Card, EmptyState, PageHead } from '../ui/blocks.js'
-import { GoToIcon } from '../ui/icons.js'
+import { FoldBody, FoldSlot } from '../ui/Fold.js'
+import { FilterIcon, GoToIcon } from '../ui/icons.js'
 import { Said } from '../ui/ProjectLinks.js'
 import { Select } from '../ui/Select.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -83,24 +85,48 @@ export function EventLogPage({ state }: { state: EvenKeelState }) {
   const today = now.toDateString()
   const list = useRef<HTMLDivElement>(null)
   useLogGrow(list, days.flatMap((day) => day.entries.map((entry) => entry.id)), search.toString())
+  // On a phone the selects fold behind one button by the title, and the choice is named while they are folded (BTN-2266).
+  const narrow = useNarrow()
+  const [open, setOpen] = useState(false)
+  const foldId = useId()
+  const chosen = [
+    filter.level === null ? null : t.events.filters.thresholds[filter.level],
+    filter.category === null ? null : t.events.categories[filter.category],
+    filter.project === null ? null : projectLabel(state, filter.project),
+  ].filter((label) => label !== null)
+  const filters = (
+    <div className="event-log__filters">
+      <Select className="button" label={t.events.filters.level} value={filter.level ?? ''}
+        options={[{ value: '', label: t.events.filters.allLevels }, ...EVENT_THRESHOLDS.map((value) => ({ value, label: t.events.filters.thresholds[value] }))]}
+        onChange={(value) => change({ ...filter, level: filterOf(new URLSearchParams({ level: value })).level })} />
+      <Select className="button" label={t.events.filters.category} value={filter.category ?? ''}
+        options={[{ value: '', label: t.events.filters.allCategories }, ...EVENT_CATEGORIES.map((value) => ({ value, label: t.events.categories[value] }))]}
+        onChange={(value) => change({ ...filter, category: filterOf(new URLSearchParams({ category: value })).category })} />
+      <Select className="button" label={t.events.filters.project} value={filter.project ?? ''}
+        options={[{ value: '', label: t.events.filters.allProjects }, ...state.projects.filter((id) => projects.has(id) || id === filter.project).map((value) => ({ value, label: projectLabel(state, value) }))]}
+        onChange={(value) => change({ ...filter, project: value || null })} />
+      <button type="button" className="button event-log__reset" disabled={!hasFilter} onClick={reset}>{t.events.filters.reset}</button>
+    </div>
+  )
 
   return (
     <div ref={list} className="page event-log">
-      <PageHead title={t.events.title} help={<HelpTip text={t.events.help} />} />
-      {log.length > 0 && (
-        <div className="event-log__filters">
-          <Select className="button" label={t.events.filters.level} value={filter.level ?? ''}
-            options={[{ value: '', label: t.events.filters.allLevels }, ...EVENT_THRESHOLDS.map((value) => ({ value, label: t.events.filters.thresholds[value] }))]}
-            onChange={(value) => change({ ...filter, level: filterOf(new URLSearchParams({ level: value })).level })} />
-          <Select className="button" label={t.events.filters.category} value={filter.category ?? ''}
-            options={[{ value: '', label: t.events.filters.allCategories }, ...EVENT_CATEGORIES.map((value) => ({ value, label: t.events.categories[value] }))]}
-            onChange={(value) => change({ ...filter, category: filterOf(new URLSearchParams({ category: value })).category })} />
-          <Select className="button" label={t.events.filters.project} value={filter.project ?? ''}
-            options={[{ value: '', label: t.events.filters.allProjects }, ...state.projects.filter((id) => projects.has(id) || id === filter.project).map((value) => ({ value, label: projectLabel(state, value) }))]}
-            onChange={(value) => change({ ...filter, project: value || null })} />
-          <button type="button" className="button event-log__reset" disabled={!hasFilter} onClick={reset}>{t.events.filters.reset}</button>
-        </div>
-      )}
+      <PageHead title={t.events.title} help={<HelpTip text={t.events.help} />}
+        actions={narrow && log.length > 0 ? (
+          <button type="button" className="icon-button event-log__filter-toggle" aria-label={t.events.filters.title} aria-expanded={open} aria-controls={foldId} onClick={() => setOpen(!open)}>
+            <FilterIcon />
+          </button>
+        ) : undefined} />
+      {log.length > 0 && (narrow ? (
+        <>
+          <FoldSlot>
+            {!open && chosen.length > 0 && (
+              <div className="event-log__chosen">{chosen.map((label) => <span key={label} className="tag">{label}</span>)}</div>
+            )}
+          </FoldSlot>
+          <FoldBody id={foldId} open={open} className="ui-fold-slot">{filters}</FoldBody>
+        </>
+      ) : filters)}
       {log.length === 0 ? (
         <Card>
           <EmptyState>{t.events.empty}</EmptyState>

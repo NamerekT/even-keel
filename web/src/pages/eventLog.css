@@ -31,6 +31,37 @@
   }
 }
 
+/* The phone's filter button (BTN-2266): the target grows to 44 px without growing the title's line. */
+.event-log__filter-toggle {
+  position: relative;
+}
+
+.event-log__filter-toggle::after {
+  position: absolute;
+  inset: calc(-1 * var(--space-8));
+  content: '';
+}
+
+.event-log__filter-toggle[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+/* A tap leaves a phone's hover behind: closed again, the button must not look open. */
+@media (hover: none) {
+  .event-log__filter-toggle[aria-expanded='false']:hover {
+    background: transparent;
+    color: var(--fg-muted);
+  }
+}
+
+/* What is chosen, named while the selects are folded. */
+.event-log__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
 .event-log__row {
   display: grid;
   grid-template-columns: 5ch 16px 10ch minmax(0, 1fr) auto;
