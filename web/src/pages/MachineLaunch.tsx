@@ -9,6 +9,7 @@ import { useCommand } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
+import { launchAccounts } from './launchAccounts.js'
 import { launchMarks, launchSettings, launchSources, waitOf, type LaunchChoice, type LaunchMark } from './launchChoice.js'
 import { Inherit, LevelChip } from './settingsParts.js'
 
@@ -37,7 +38,9 @@ export function useMachineLaunch(state: EvenKeelState, machine: string, project:
   const sources = launchSources(shared, own, machineLevel.machine)
   const text = t.launch.level
   const words = { shared: t.launch.asShared, project: t.launch.asProject, machine: t.launch.asMachine }
-  const aboveName = `${above.chosen === null ? t.launch.noProfile : (profileOf(profiles, above.chosen)?.name ?? t.launch.gone)}, ${folderLabel(state.account, above.accounts[above.provider] ?? '')}`
+  // The level may name an account only this machine has (BTN-2617).
+  const { view } = launchAccounts(state, [machine])
+  const aboveName = `${above.chosen === null ? t.launch.noProfile : (profileOf(profiles, above.chosen)?.name ?? t.launch.gone)}, ${folderLabel(view, above.accounts[above.provider] ?? '')}`
   const chipOf = ({ from, part }: LaunchMark) =>
     from === 'own' ? null : <LevelChip key={part ?? ''} text={part === null ? text.mark[from] : text.part[part](text.mark[from])} tip={text.tip[from]} />
 
@@ -48,7 +51,7 @@ export function useMachineLaunch(state: EvenKeelState, machine: string, project:
     ? { tone: 'error' as const, text: say(failure) }
     : block !== undefined
       ? { tone: 'warn' as const, text: say(block) }
-      : waitLine(waitOf(undefined, here, state.account, now, linkedNames(state.modelNames, state.modelLacks)), state.account, now)
+      : waitLine(waitOf(undefined, here, view, now, linkedNames(state.modelNames, state.modelLacks)), view, now)
   return {
     marks: (
       <span className="machine-launch__marks">
@@ -62,6 +65,7 @@ export function useMachineLaunch(state: EvenKeelState, machine: string, project:
           id={id}
           className="settings__text"
           above={above}
+          machines={[machine]}
           inheritLabel={sources.profile === sources.account ? words[sources.profile] : t.launch.asAbove}
           choice={choice}
           onPick={set}

@@ -8,6 +8,7 @@ import { useLive } from '../live/context.js'
 import { taskProject } from '../state.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
 import { waitLine } from './LaunchPick.js'
+import { launchAccounts, projectMachinesOf } from './launchAccounts.js'
 import { launchSettings, variedLevels, waitOf } from './launchChoice.js'
 import { runDraftOf } from './runPick.js'
 
@@ -17,9 +18,10 @@ export function runAbove({ config, runLevels }: EvenKeelState, project: string):
 }
 
 /** What a run's sessions would wait for, as the strip under the launch choice says it; `null` — they would start. */
-export function runWait(state: EvenKeelState, run: TaskRun, above: RunSettings): StripLine | null {
+export function runWait(state: EvenKeelState, project: string, run: TaskRun, above: RunSettings): StripLine | null {
   const now = new Date()
-  return waitLine(waitOf(run, above, state.account, now, linkedNames(state.modelNames, state.modelLacks)), state.account, now)
+  const { view } = launchAccounts(state, projectMachinesOf(state, project))
+  return waitLine(waitOf(run, above, view, now, linkedNames(state.modelNames, state.modelLacks)), view, now)
 }
 
 export interface TaskRunLook {
@@ -45,5 +47,5 @@ export function useTaskRunLook(task: string): TaskRunLook | null {
         ? t.launch.noProfile
         : (profileOf(state.config.profiles, chosen)?.name ?? t.launch.gone)
   const account = run.account ?? { provider: above.provider, key: above.accounts[above.provider] ?? '' }
-  return { name, agent: account.key === '' ? null : account.provider, wait: runWait(state, run, above) }
+  return { name, agent: account.key === '' ? null : account.provider, wait: runWait(state, project, run, above) }
 }

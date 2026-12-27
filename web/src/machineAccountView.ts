@@ -31,7 +31,10 @@ export interface MachineAccounts {
   view: AccountView
   /** By key of `view`: the rows it is not signed in to, with what their "Sign in" sends. */
   away: Map<string, MachineAway>
-  /** By the hub's folder: the key in `view` of the same account there, signed in if any folder there is. */
+  /**
+   * By the hub's folder: the key in `view` of the same account there, signed in if any folder there is. A folder only
+   * the machine has is there by its own name.
+   */
   here: Map<string, string>
   /** By key of `view`: the machine's folder of the account; a hub account not there has none. */
   folders: Map<string, string>
@@ -93,6 +96,8 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     }
     if (match !== undefined) hubFolders.set(key, match.key)
     if (match !== undefined && !here.has(match.key)) here.set(match.key, key)
+    // A folder only the machine has is named by a level as itself: the hub has no folder of that name (BTN-2617).
+    if (match === undefined && !hub.accounts.some((each) => each.key === account.key) && !here.has(account.key)) here.set(account.key, key)
     if (!account.signedIn) away.set(key, { agent: account.agent, account: account.key, why: 'out', way: folderWay(account, hub.accounts), ...(account.longToken === true && { onToken: true as const }), ...(account.signInMethod !== undefined && { method: account.signInMethod }), noCli: signIn?.missing.includes(account.agent) === true })
     return {
       ...machineEntry(account, match),

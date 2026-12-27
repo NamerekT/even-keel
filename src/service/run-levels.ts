@@ -16,10 +16,15 @@ export function hubRunSettings(ctx: LevelContext, project: string): RunSettings 
   return { ...runSettings(ctx.configStore.current, project), ...(runLevels.varies(project, network.listedOf(project)) && { varies: true as const }) }
 }
 
-/** Saves a machine's level as the page sends it: a profile of the settings and an account folder of the hub. */
+/**
+ * Saves a machine's level as the page sends it: a profile of the settings and an account folder of the hub, or one the
+ * machine told of, which it takes by name (BTN-2617).
+ */
 export async function saveRunLevel(ctx: LevelContext & Pick<ServiceContext, 'hasAccount'>, machine: string, project: string | null, raw: Record<string, unknown>): Promise<void> {
   const level = runLevelOf(raw, ctx.configStore.current.profiles)
-  if (level.account !== null && !ctx.hasAccount(level.account.provider, level.account.key)) throw fail('account.unknown', { key: level.account.key })
+  const { account } = level
+  const there = () => ctx.machineLink.network.signIns().find((each) => each.machine === machine)?.accounts ?? []
+  if (account !== null && !ctx.hasAccount(account.provider, account.key) && !there().some((each) => each.agent === account.provider && each.key === account.key)) throw fail('account.unknown', { key: account.key })
   await ctx.machineLink.network.setLevel(machine, project, level)
 }
 

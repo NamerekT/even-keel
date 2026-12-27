@@ -25,6 +25,7 @@ function hub(blocks: Record<string, Notice> = {}, varies = false) {
         connected: (machine: string) => machine !== 'away',
         names: () => ({ srv: 'Home server' }),
         port: (machine: string) => ({ launchBlock: () => blocks[machine] }),
+        signIns: () => [{ machine: 'srv', accounts: [{ key: 'only-srv', agent: 'claude', email: null, signedIn: true }] }],
         setLevel: async (...call: [string, string | null, RunLevel]) => void saved.push(call),
       },
     },
@@ -46,6 +47,15 @@ describe("a machine's launch levels on the hub (BTN-2106)", () => {
     await expect(saveRunLevel(ctx, 'srv', null, { profile: 'gone', account: null })).rejects.toMatchObject({ notice: { code: 'profile.unknown' } })
     await expect(saveRunLevel(ctx, 'srv', null, { profile: null, account: { provider: 'codex', key: 'gone' } })).rejects.toMatchObject({ notice: { code: 'account.unknown' } })
     expect(saved).toEqual([])
+  })
+
+  it('saves an account folder only that machine has, not one of another machine (BTN-2617)', async () => {
+    const { ctx, saved } = hub()
+    const account = { provider: 'claude', key: 'only-srv' }
+    await saveRunLevel(ctx, 'srv', null, { profile: null, account })
+    await expect(saveRunLevel(ctx, 'away', null, { profile: null, account })).rejects.toMatchObject({ notice: { code: 'account.unknown' } })
+    await expect(saveRunLevel(ctx, 'srv', null, { profile: null, account: { provider: 'codex', key: 'only-srv' } })).rejects.toMatchObject({ notice: { code: 'account.unknown' } })
+    expect(saved).toEqual([['srv', null, { profile: null, account }]])
   })
 
   it('says by machine and project why a connected machine elsewhere takes none of its tasks', () => {

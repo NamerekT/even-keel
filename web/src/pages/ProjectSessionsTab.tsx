@@ -29,6 +29,7 @@ import { tagsOf } from './tagRows.js'
 import { SectionLabel } from '../ui/blocks.js'
 import { providerKeys, providerMap, providerName } from './settingsRun.js'
 import { LaunchPick, waitLine } from './LaunchPick.js'
+import { launchAccounts, projectMachinesOf } from './launchAccounts.js'
 import { launchSettings, variedLevels, waitOf } from './launchChoice.js'
 
 /** The two waits of unattended mode (BTN-2462): the field, the flag of the project's own value, the least minutes. */
@@ -61,15 +62,18 @@ export function ProjectSessionsTab({
   // The profile and the account are one field over their keys of the draft; an account of its own comes with its agent.
   const launchKeys = ['profile', 'provider', ...providerKeys('accounts')]
   const profiles = state?.config.profiles ?? []
-  const above = { ...launchSettings(profiles, shared), ...variedLevels(state?.runLevels, null) }
+  const machines = state === null ? [] : projectMachinesOf(state, project)
+  // The project's account may be one only a machine of its list has (BTN-2617).
+  const view = state === null ? undefined : launchAccounts(state, machines).view
+  const above = {...launchSettings(profiles, shared), ...variedLevels(state?.runLevels, null) }
   const ownAgent = text('provider')
   const agent = ownAgent || shared.provider
   const own = { provider: ownAgent || null, profile: text('profile') || null, accounts: providerMap('accounts', draft.edit) }
   const launchError = launchKeys.map(errorOf).find((error) => error !== null) ?? null
   const nameOf = (id: string | null) => (id === null ? t.launch.noProfile : (profileOf(profiles, id)?.name ?? t.launch.gone))
-  const sharedLaunch = `${nameOf(shared.profile)}, ${folderLabel(state?.account, shared.accounts[shared.provider] ?? '')}`
+  const sharedLaunch = `${nameOf(shared.profile)}, ${folderLabel(view, shared.accounts[shared.provider] ?? '')}`
   const launchShown = (value: Value, key: string) =>
-    value === '' ? t.settings.asShared(sharedLaunch) : key === 'provider' ? providerName(String(value)) : key === 'profile' ? nameOf(String(value)) : folderLabel(state?.account, String(value))
+    value === '' ? t.settings.asShared(sharedLaunch) : key === 'provider' ? providerName(String(value)) : key === 'profile' ? nameOf(String(value)) : folderLabel(view, String(value))
   const cleared = launchKeys.map((key): [string, Value] => [key, ''])
   const now = new Date()
   // The threshold in force under each share (EKR-206): Claude's compaction comes by the launch profile's window, or by
@@ -95,12 +99,13 @@ export function ProjectSessionsTab({
               id={fieldId('profile')}
               className="settings__text"
               above={above}
+              machines={machines}
               inheritLabel={t.launch.asShared}
               choice={{ profile: own.profile, account: ownAgent === '' ? null : { provider: ownAgent, key: own.accounts[ownAgent] ?? shared.accounts[ownAgent] ?? '' } }}
               onPick={({ profile, account }) =>
                 editAll([...cleared, ['profile', profile ?? ''], ...(account === null ? [] : ([['provider', account.provider], [`accounts.${account.provider}`, account.key]] as [string, Value][]))])
               }
-              line={launchError === null ? waitLine(waitOf(undefined, launchSettings(profiles, shared, own), state?.account, now, linkedNames(state?.modelNames, state?.modelLacks)), state?.account, now) : { tone: 'error', text: sayAtField(launchError) }}
+              line={launchError === null ? waitLine(waitOf(undefined, launchSettings(profiles, shared, own), view, now, linkedNames(state?.modelNames, state?.modelLacks)), view, now) : { tone: 'error', text: sayAtField(launchError) }}
             />
           }
         />
