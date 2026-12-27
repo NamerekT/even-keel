@@ -18,6 +18,7 @@ describe('BrowserRoad', () => {
   let asked: AppAsk[]
   let answers: Array<AppAnswer | undefined>
   let busy: Promise<void>
+  let logged: string[]
 
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'even-keel-road-'))
@@ -26,6 +27,7 @@ describe('BrowserRoad', () => {
     asked = []
     answers = []
     busy = Promise.resolve()
+    logged = []
     road = new BrowserRoad({
       local: {
         handle: async (message) => {
@@ -54,7 +56,7 @@ describe('BrowserRoad', () => {
       fileAddress: async (_, file) => `http://127.0.0.1:4000/x/${file}`,
       has: async (_, name) => here.has(name),
       unshown: async (_, files) => files.filter((file) => !here.has(file)).map((file) => ({ path: `/work/${file}`, file, address: `http://token.localhost:4000/${file}` })),
-      log: () => {},
+      log: (line) => logged.push(line),
     })
   })
   afterEach(() => rmSync(folder, { recursive: true, force: true }))
@@ -87,6 +89,15 @@ describe('BrowserRoad', () => {
     answers.push(undefined)
     expect(await said(call('tab_open', { url: 'http://a.test', tab: 'two', where: 'app' }))).toMatch(/^The tab is open in the browser of this machine: the user's desktop app is not connected/)
     expect(await said(call('tab_open', { url: 'http://a.test', where: 'moon' }))).toBe('where is app or machine')
+  })
+
+  it('logs each call of a tool: the tab, how long, how it ended, with the first line of a refusal (BTN-2573)', async () => {
+    await said(call('tab_open', { url: 'http://a.test/?t=hunter2', where: 'machine' }))
+    await said(call('tab_open', { url: 'http://a.test', where: 'moon', tab: 'two' }))
+    expect(logged.map((line) => line.replace(/\d+ ms/, 'N ms'))).toEqual([
+      'tab: p1 ABC-1 main: call tab_open where=machine, N ms: ok',
+      'tab: p1 ABC-1 two: call tab_open where=moon, N ms: failed: where is app or machine',
+    ])
   })
 
   it('says why the app the agent wanted has no tab', async () => {

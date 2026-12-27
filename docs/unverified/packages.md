@@ -117,6 +117,14 @@ The picking runs in an isolated world over a CDP session of the page (`own-world
 
 To check: in an app of a build with BTN-2571, open a session's tab on a page with `const CSS = ''`, pick an element and an area. Both make a remark. If wrong, each press says the place could not be picked: open the page on the session's machine (`tab_open` with `where: machine`); the app's log says why.
 
+## The tab lines of the desktop app and of a watching page (BTN-2573)
+
+The `tab:` lines ([browser/live.md](../browser/live.md#the-life-of-a-tab-in-the-log)) were seen on a machine's browser, the watching with a stand-in for the page ([verified/packages.md](../verified/packages.md)). Assumed: the app's lines reach the hub's log, `shown in the app window itself` comes when its view is placed and taken away, and a tab watched from the hub's page tells its turns.
+
+If wrong, a fault of a tab in the app is missing from the log a session reads; the app's own log still has it.
+
+To check, on a bench with the app: open a tab there, put it in view and away, watch it from a browser, close it there, open it again, then tell its life from one `grep` of the hub's log.
+
 ## The reminder about a file only named, in the app and on Copilot (BTN-2574)
 
 A session that only named an HTML file by its path is reminded that it can open it (`docs/browser/files.md`, "The reminder about a file only named"). Seen on Claude and Codex with the tab on the hub's own machine ([verified/packages.md](../verified/packages.md)). Assumed: the desktop app's `tab_list` shows a session's file under the address the machine gives it, so a file open there brings no reminder; Copilot continues a turn its `Stop` hook has blocked and gives the hook the last message; a machine elsewhere answers its own sessions.

@@ -42,7 +42,7 @@ export interface AppRoutes {
   live(app: string, device: string | undefined): { door: TabDoor; machine: string } | undefined
 }
 
-const UP_KINDS = new Set<AppUp['kind']>(['presence', 'answer', 'cards', 'secret', 'tabs', 'downloads', 'part'])
+const UP_KINDS = new Set<AppUp['kind']>(['presence', 'answer', 'cards', 'secret', 'tabs', 'downloads', 'part', 'log'])
 
 function upOf(body: Record<string, unknown>): AppUp {
   const { kind } = body
@@ -53,6 +53,7 @@ function upOf(body: Record<string, unknown>): AppUp {
     && (kind !== 'cards' || Array.isArray(body.cards))
     && (kind !== 'downloads' || (Array.isArray(body.files) && body.files.every((each: Partial<TabDownload> | null) => typeof each?.id === 'string' && typeof each.project === 'string' && typeof each.chat === 'string' && typeof each.name === 'string' && typeof each.site === 'string')))
     && (kind !== 'part' || typeof body.id === 'string')
+    && (kind !== 'log' || typeof body.line === 'string')
     && (kind !== 'tabs' || (Array.isArray(body.tabs) && body.tabs.every((each: Partial<KeptTabs> | null) => typeof each?.machine === 'string' && typeof each.scope?.project === 'string' && Array.isArray(each.names))))
     && (kind !== 'secret' || ['id', 'machine', 'project', 'name', 'origin'].every((field) => typeof body[field] === 'string'))
   if (!whole) throw fail('request.required', { field: 'kind' })

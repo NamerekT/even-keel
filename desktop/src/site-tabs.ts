@@ -136,7 +136,9 @@ export class SiteTabs {
     const lasting = [...this.live].filter(({ named }) => named?.tab.lasts === true)
     for (const old of toForget(lasting.map(({ tab }) => ({ id: tab.id, hidden: tab.hiddenSince })), MAX_TABS)) {
       const live = this.byId(old)
-      if (live !== undefined && live !== newest) this.close(live)
+      if (live === undefined || live === newest) continue
+      live.named?.told(`the app closes it: more than ${MAX_TABS} tabs of the person are kept`)
+      this.close(live)
     }
   }
 
@@ -207,6 +209,7 @@ export class SiteTabs {
           fullScreen: (on) => live.stage?.tabFullScreen(live.tab, on),
           menu: (params) => this.menu(live, params),
           close: () => this.close(live),
+          seen: (on) => live.named?.told(on ? 'shown in the app window itself' : 'no longer on view in the app window'),
           gone: (why) => {
             this.tell(live, { kind: 'gone', why })
             this.close(live)

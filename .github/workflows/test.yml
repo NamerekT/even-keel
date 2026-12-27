@@ -66,12 +66,37 @@ jobs:
         working-directory: desktop
         run: npm ci --ignore-scripts && npm run typecheck
 
-      # The browser's tests run on the real engine (docs/browser.md, "Tests").
+      # Without the tests that run on a real browser: they are the job `test (browser)`.
+      - if: steps.changes.outputs.code == 'true'
+        run: npm test -- --mode no-browser
+
+  # The unit tests on the real Chromium (docs/browser.md, "Tests"), found by what they import (scripts/vitest-scope.ts).
+  test-browser:
+    name: test (browser)
+    needs: already-green
+    if: needs.already-green.outputs.green != 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: changes
+        run: sh scripts/ci-code-changed.sh "${{ github.event_name }}" "${{ github.event.before }}" "${{ github.sha }}"
+
+      - if: steps.changes.outputs.code == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - if: steps.changes.outputs.code == 'true'
+        run: npm ci
+
       - if: steps.changes.outputs.code == 'true'
         run: npx playwright-core install chromium --no-shell
 
       - if: steps.changes.outputs.code == 'true'
-        run: npm test
+        run: npm run test:browser
 
   # The same unit tests with the state database in a Postgres (docs/storage/postgres.md), on the oldest version it takes.
   test-postgres:
@@ -108,10 +133,7 @@ jobs:
         run: npm ci
 
       - if: steps.changes.outputs.code == 'true'
-        run: npx playwright-core install chromium --no-shell
-
-      - if: steps.changes.outputs.code == 'true'
-        run: npm test
+        run: npm test -- --mode no-browser
         env:
           EVEN_KEEL_TEST_POSTGRES: postgres://postgres:test@127.0.0.1:5432/postgres
 

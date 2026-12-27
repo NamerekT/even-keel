@@ -37,6 +37,8 @@ export interface SiteTabDeps {
   /** The agent closes it. */
   close(): void
   gone(why: 'closed' | 'crashed'): void
+  /** It came on view in a window of the app, or left it. */
+  seen(on: boolean): void
 }
 
 /** A tab of the app itself (docs/desktop/tabs.md): a site in a native view, told to the hub's page as a watched tab of a session is. */
@@ -167,6 +169,7 @@ export class SiteTab {
   /** `null` — off view: it lives on. */
   show(window: BaseWindow | null): void {
     if (this.isClosed) return
+    if ((this.window === null) !== (window === null)) this.deps.seen(window !== null)
     this.window = window
     this.hiddenSince = window === null ? Date.now() : null
     this.rest(window === null)

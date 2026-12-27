@@ -14,7 +14,10 @@
 !service/install.*
 !service/uninstall.*
 !statusline/**
+!scripts/build-mark.ts
 !scripts/copy-assets.ts
+# The page's tests import the desktop app's texts, and `tsc` checks them.
+!desktop/src/**
 !even-keel.config.example.json
 !README.md
 !LICENSE

@@ -64,6 +64,8 @@ export interface WatchOptions {
   capture?: Capture
   /** Gives the page the theme of who looks at it (`Cast.dark`), before anything is taken of it. */
   paint?: (dark: boolean) => Promise<void>
+  /** Told when the watching begins, what the viewer is shown from then on, and when it ends. */
+  shown?: (event: string) => void
   /** Where a check of the mirror tells what it found; without it none is made. */
   verify?: Pick<VerifyDeps, 'log' | 'exact'>
 }
@@ -72,9 +74,9 @@ export interface WatchOptions {
  * The picture of a page for as long as it is watched, and a person's input into it (BTN-2208, `docs/browser/live.md`):
  * a CDP session of its own, beside the agent's calls and never waiting for them.
  */
-export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, sizeOf, paint, capture, verify }: WatchOptions = {}): Promise<PageChannel> {
+export async function watchPage(page: Page, name: string, sink: PageSink, onClosed: () => void, before: Before = async () => false, { cast = PICTURE, hidden, sized = false, sizeOf, paint, capture, verify, shown }: WatchOptions = {}): Promise<PageChannel> {
   const cdp = await page.context().newCDPSession(page)
-  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, sizeOf, paint, capture, verify)
+  const watched = new WatchedPage(page, cdp, name, sink, onClosed, before, hidden, sized, sizeOf, paint, capture, verify, shown)
   try {
     await watched.start(cast)
   } catch (error) {
@@ -95,6 +97,8 @@ class WatchedPage implements PageChannel {
   /** Every which frame is cast now; 0 — none, `watchman` — only to see that the page moves. */
   private each: number | 'watchman' = 0
   private video: Video | undefined
+  /** How the page is shown, as the log was told last. */
+  private told: string | undefined
   /** `shown` — it goes, and pictures are not needed beside it; `resting` — the page stands still and the watchman is on its way; `asleep`. */
   private film: 'none' | 'opening' | 'shown' | 'resting' | 'asleep' | 'failed' = 'none'
   private mirror: Mirror | undefined
@@ -131,6 +135,7 @@ class WatchedPage implements PageChannel {
     private readonly paint: WatchOptions['paint'],
     private readonly capture: Capture | undefined,
     verify: WatchOptions['verify'],
+    private readonly shown: WatchOptions['shown'],
   ) {
     this.verify = verify && new Verify({ ...verify, url: () => page.url(), look: async () => this.mirror?.look(), redraw: async () => this.mirror?.redraw() })
     page.on('close', this.onClose)
@@ -229,7 +234,16 @@ class WatchedPage implements PageChannel {
     return this.mirror?.asset(url) ?? Promise.resolve(undefined)
   }
 
-  private recast(next: Cast): Promise<void> {
+  /** How the page is shown, told when it changes; a video that only rests is shown still. */
+  private tellShown(why: string): void {
+    const filmed = this.film === 'shown' || this.film === 'resting' || this.film === 'asleep'
+    const how = this.want.mirror ? 'mirror' : filmed ? 'video' : this.want.picture ? 'pictures' : undefined
+    if (how === undefined || how === this.told) return
+    this.shown?.(this.told === undefined ? `watched as ${how}` : `shown as ${how}, was ${this.told}: ${why}`)
+    this.told = how
+  }
+
+  private recast(next: Cast, why = 'the viewer switched'): Promise<void> {
     const done = this.casting.then(async () => {
       if (this.closed) return
       const { full, dark, ...want } = next
@@ -250,6 +264,7 @@ class WatchedPage implements PageChannel {
         await mirror.stop()
       }
       await this.frames()
+      this.tellShown(why)
     })
     this.casting = done.catch(() => {})
     return done
@@ -276,19 +291,20 @@ class WatchedPage implements PageChannel {
     const size = this.viewed
     const { sink } = this
     if (this.film !== 'none' || this.capture === undefined || sink.video === undefined || size === undefined) return
-    const again = () => void this.recast(this.want).catch(() => {})
-    const failed = () => {
+    const again = (why: string) => void this.recast(this.want, why).catch(() => {})
+    const failed = (error: unknown) => {
       if (this.video !== video || this.closed) return
       this.video = undefined
       this.film = 'failed'
+      this.shown?.(`the video failed: ${error instanceof Error ? error.message : String(error)}`)
       void sink.video?.(null).catch(() => {})
-      again()
+      again('the video failed')
     }
     const video = new Video(this.capture, this.page, (piece) => sink.video!(piece), {
       opened: () => this.laid(),
       shown: () => {
         this.film = 'shown'
-        again()
+        again('the video started')
       },
       still: () => {
         const rest = () => (this.film === 'asleep' ? this.video?.sleep() : this.rest())
@@ -393,6 +409,7 @@ class WatchedPage implements PageChannel {
     this.video?.close()
     this.page.off('close', this.onClose)
     this.page.off('crash', this.onCrash)
+    if (this.told !== undefined) this.shown?.('no longer watched')
     void this.letGo()
     this.onClosed()
   }

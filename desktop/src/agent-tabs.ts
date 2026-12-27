@@ -17,6 +17,7 @@ import type { TabSink } from '../../src/browser/live.js'
 import type { OwnerTabs } from '../../src/browser/owner-tabs.js'
 import type { SecretAnswer } from '../../src/browser/secret-answer.js'
 import { BrowserMcp } from '../../src/browser/server.js'
+import { tabLine } from '../../src/browser/tab-log.js'
 import { parsed } from '../../src/browser/sites.js'
 import type { Tab } from '../../src/browser/tab.js'
 import type { CarryTab } from '../../src/link/tab-line.js'
@@ -40,8 +41,10 @@ export interface AgentTab extends AgentPlace {
   name: string
   tab: Tab
   tabs: OwnerTabs
-  /** Closes it as the person does: the agent hears of it. */
-  close(): void
+  /** Closes it as the person does: the agent hears of it. `why` — the app did it by itself. */
+  close(why?: string): void
+  /** A `tab:` line about it, for the log here and the hub's. */
+  told(event: string): void
 }
 
 export interface AgentTabsDeps {
@@ -139,6 +142,8 @@ export class AgentTabs {
   private readonly machines = new Map<string, Machine>()
   private readonly secrets = new Map<string, (answer: SecretAnswer) => void>()
   private newest = 0
+  /** The hub takes `tab:` lines. */
+  private logs = false
   private readonly records: DownloadRecords
   private telling: NodeJS.Immediate | undefined
 
@@ -156,6 +161,7 @@ export class AgentTabs {
   take(down: AppDown): void {
     switch (down.kind) {
       case 'hello':
+        this.logs = down.logs === true
         if (down.fresh && down.keeps === true) this.forgotten()
         else if (down.fresh) this.reset()
         this.tellDownloads()
@@ -217,7 +223,7 @@ export class AgentTabs {
         for (const tab of [...(own?.values() ?? [])]) {
           if (tab.closed) continue
           if (tab.lasts) names.push(tab.name)
-          else void browsers.closeTab(caller, tab.name).catch(() => {})
+          else void browsers.closeTab(caller, tab.name, 'by the app: the hub started anew').catch(() => {})
         }
         if (names.length > 0) tabs.push({ machine, scope: scopeOf(caller), names })
       }
@@ -327,6 +333,7 @@ export class AgentTabs {
       env: () => ({}),
       live: () => undefined,
       log: this.deps.log,
+      tabLog: (line) => this.tabLog(line),
       onChange: () => this.deps.say({ kind: 'cards', cards: [...this.machines.values()].flatMap((each) => each.browsers.consents.cards()) }),
       addresses: appAddresses(() => [...(this.deps.hub() === null ? [] : [this.deps.hub()!]), ...[...rules.values()].flatMap(({ closed }) => closed)], () => this.machines.get(id)?.here),
       rules: (project) => of(project)?.rules ?? { own: [], allowed: [] },
@@ -357,13 +364,19 @@ export class AgentTabs {
         if (machine === undefined) return
         this.whoseOf(id, machine, caller).tabs = tabs
         tab.page.once('close', () => this.leave(machine, caller))
-        const close = () => void browsers.closeFor({ ...caller, name: tab.name }).catch((error: unknown) => this.deps.log(`agent tabs: ${(error as Error).message}`))
-        this.deps.came({ machine: id, project: caller.project, id: agentTabId(callerKey(caller), tab.name), name: tab.name, tab, tabs, close })
+        const close = (why?: string) => void browsers.closeFor({ ...caller, name: tab.name }, why).catch((error: unknown) => this.deps.log(`agent tabs: ${(error as Error).message}`))
+        const told = (event: string) => this.tabLog(tabLine(caller, tab.name, event))
+        this.deps.came({ machine: id, project: caller.project, id: agentTabId(callerKey(caller), tab.name), name: tab.name, tab, tabs, close, told })
       },
     })
     const machine: Machine = { browsers, mcp: new BrowserMcp(browsers, this.deps.version), rules, here: undefined, callers }
     this.machines.set(id, machine)
     return machine
+  }
+
+  private tabLog(line: string): void {
+    this.deps.log(line)
+    if (this.logs) this.deps.say({ kind: 'log', line })
   }
 
   private whoseOf(id: string, machine: Machine, caller: Caller): Whose {
