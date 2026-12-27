@@ -67,7 +67,7 @@ A chat may have packages of its own over the project's set (BTN-1696), a third l
 - the title (below);
 - the agent, account, model and effort;
 - the state, the context fill;
-- the last message and whose it is (`user`, `agent`, `ask`), the time of the last event, whether the user has read it;
+- the last message and whose it is (`user`, `agent`, `ask`), the time of the last event, whether the user has read it. Of the user's it says their words without what they quote (`plainWords`); a message of quotes alone says the quotes, one of files alone their names, an answer with no words what was chosen (`replyWords`). A click on a permission card is no message and leaves it as it was (BTN-2595: it was kept as an empty one);
 - archived, its successor;
 - its own packages, absent when it has none.
 

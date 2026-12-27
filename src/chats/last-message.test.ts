@@ -4,6 +4,7 @@ import { RolloutFold } from '../codex/rollout.js'
 import { foldEvents } from '../copilot/transcript.js'
 import { foldSession } from '../opencode/transcript.js'
 import { replyPrompt } from '../sessions/ask.js'
+import { chatQuoteHead } from '../sessions/quote-note.js'
 import { TranscriptFold, type FeedLine } from '../sessions/transcript.js'
 import { lastMessageOf } from './model.js'
 import { handoverOf, withHandover } from './prompt.js'
@@ -57,6 +58,16 @@ describe.each(Object.keys(FEEDS))("the last message of a chat from %s's transcri
   it('keeps the hand-over out of a message of files alone, which has no words', () => {
     const said = replyPrompt({ from: 'page', answers: {}, text: '', files: ['a.png'] }, null, 'en')
     expect(feedOf(withHandover(PROMPTS.en.askUser, said, 'en'))).toEqual([{ at: AT, kind: 'prompt', text: '', files: ['a.png'] }])
+  })
+
+  it("is the user's words and not what they quote, however long the quote (BTN-2595)", () => {
+    const quoted = `${chatQuoteHead({ by: 'agent', at: AT })}\n> ${'quoted '.repeat(100)}\n\nTry once more`
+    expect(lastOf(quoted)?.text).toBe('Try once more')
+  })
+
+  it('is the names of the files of a message with no words (BTN-2595)', () => {
+    const said = replyPrompt({ from: 'page', answers: {}, text: '', files: ['C:\\repo\\.temp\\inbox\\shot.png', '/home/john/log.txt'] }, null, 'en')
+    expect(lastOf(said)).toEqual({ from: 'user', text: 'shot.png, log.txt', at: AT })
   })
 
   it('is a plain message as it is', () => {

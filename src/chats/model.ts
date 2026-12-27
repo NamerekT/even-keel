@@ -1,5 +1,7 @@
+import type { AskAnswers } from '../sessions/ask.js'
 import { BOOT_WAIT_MS } from '../sessions/boot.js'
 import { plainNotes } from '../sessions/page-note.js'
+import { nameOfPath } from '../sessions/quote-note.js'
 import type { SessionView } from '../state.js'
 
 /**
@@ -274,6 +276,11 @@ export function stateOf(chat: Pick<ChatRecord, 'sessionId' | 'archivedAt' | 'las
   return at !== null && now.getTime() - Date.parse(at) < COLD_AFTER_MS ? 'answered' : 'cold'
 }
 
+/** What a reply says on a chat's card (BTN-2595): its words, else the names of its files, else what it chose; `''` — nothing. */
+export function replyWords(words: string, files: readonly string[] = [], answers: AskAnswers = {}): string {
+  return words.trim() || files.map(nameOfPath).join(', ') || Object.values(answers).filter((answer) => answer.trim() !== '').join(', ')
+}
+
 /** The session's last message from its recent lines: the user's words, the agent's text, or the question it asks. */
 export function lastMessageOf(view: Pick<SessionView, 'feed' | 'ask' | 'lastActivityAt'> | undefined): ChatMessage | null {
   if (view === undefined) return null
@@ -281,9 +288,10 @@ export function lastMessageOf(view: Pick<SessionView, 'feed' | 'ask' | 'lastActi
   if (question !== undefined) return { from: 'ask', text: cut(question), at: view.lastActivityAt ?? new Date(0).toISOString() }
   for (let index = view.feed.length - 1; index >= 0; index -= 1) {
     const line = view.feed[index]!
-    if (line.text.trim() === '') continue
-    if (line.kind === 'text') return { from: 'agent', text: cut(line.text), at: line.at }
-    if (line.kind === 'prompt' || line.kind === 'answer') return { from: 'user', text: cut(plainNotes(line.text)), at: line.at }
+    if (line.kind === 'text' && line.text.trim() !== '') return { from: 'agent', text: cut(line.text), at: line.at }
+    if (line.kind !== 'prompt' && line.kind !== 'answer') continue
+    const said = replyWords(line.words ?? plainNotes(line.text), line.files, line.answers?.answers)
+    if (said !== '') return { from: 'user', text: cut(said), at: line.at }
   }
   return null
 }

@@ -29,7 +29,7 @@ import {
   type Usage,
 } from './entry.js'
 import { pageCallOf } from './page-call.js'
-import { plainNotes } from './page-note.js'
+import { plainNotes, plainWords } from './page-note.js'
 import { IDLE_HEAD, idleNotice, peerLine, peerMessage, PeerNames, sendAnswer, sentMessage } from './peer.js'
 import { pushOf, type SessionPush } from './push.js'
 import { remoteUrlOf } from './remote.js'
@@ -666,11 +666,12 @@ export function userLine(at: string, prompt: string, answered: Ask | null, whole
   const reply = replyParts(whole ? prompt : (splitUserMessage(prompt)?.message ?? prompt), answered)
   const typed = asTyped(reply.text)
   const text = feedText(whole ? typed : plainNotes(typed), whole)
-  const files = reply.files.length > 0 ? { files: reply.files } : {}
-  if (answered !== null) return { at, kind: 'answer', text, answers: { ask: answered.id, answers: reply.answers }, ...files }
-  if (Object.keys(reply.answers).length > 0) return { at, kind: 'answer', text, answers: { answers: reply.answers }, ...files }
+  const words = whole ? text : flatten(plainWords(typed), TEXT_LIMIT)
+  const extra = { ...(reply.files.length > 0 && { files: reply.files }), ...(words !== text && { words }) }
+  if (answered !== null) return { at, kind: 'answer', text, answers: { ask: answered.id, answers: reply.answers }, ...extra }
+  if (Object.keys(reply.answers).length > 0) return { at, kind: 'answer', text, answers: { answers: reply.answers }, ...extra }
   if (text === '' && reply.files.length === 0) return null
-  return { at, kind: 'prompt', text, ...files }
+  return { at, kind: 'prompt', text, ...extra }
 }
 
 /** The words with an expanded chat command back as typed, also under the head of a handover. */

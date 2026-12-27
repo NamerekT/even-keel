@@ -215,6 +215,14 @@ describe('the last message', () => {
     expect(lastMessageOf(view({ feed: feed.slice(0, 1) }))?.from).toBe('user')
   })
 
+  it('is what was chosen once the transcript holds an answer with no words (BTN-2595)', () => {
+    const feed = [
+      { at: '2026-11-18T11:51:00.000Z', kind: 'text' as const, text: 'One question first.' },
+      { at: '2026-11-18T11:52:00.000Z', kind: 'answer' as const, text: '', answers: { ask: 'call-1', answers: { 'Which branch?': 'dev' } } },
+    ]
+    expect(lastMessageOf(view({ feed }))).toEqual({ from: 'user', text: 'dev', at: '2026-11-18T11:52:00.000Z' })
+  })
+
   it('is the question the session asks', () => {
     const ask = { id: 'call-1', questions: [{ question: 'Which branch?', header: 'Branch', options: [], multiSelect: false }] }
     expect(lastMessageOf(view({ ask }))).toMatchObject({ from: 'ask', text: 'Which branch?' })

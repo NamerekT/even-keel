@@ -6,7 +6,7 @@ import type { ChatStart, MachineServices } from '../machine/services.js'
 import { englishOf, fail, noticeOf } from '../notice/notice.js'
 import { replyPrompt, type AskAnswers } from '../sessions/ask.js'
 import type { InboxFile } from '../sessions/inbox.js'
-import { plainNotes } from '../sessions/page-note.js'
+import { plainNotes, plainWords } from '../sessions/page-note.js'
 import type { RaisedMoments } from '../sessions/raised.js'
 import type { SessionView } from '../state.js'
 import { carryTranscript } from './carry.js'
@@ -21,6 +21,7 @@ import {
   lastAtOf,
   lastWordOf,
   NAME_CHARS,
+  replyWords,
   roomFor,
   sortActive,
   stateOf,
@@ -316,12 +317,13 @@ export class ProjectChats {
       else this.deps.log(`chats: ${id}: the user's message went to the session ${sessionId}${files.length > 0 ? ` with ${files.length} file(s)` : ''}`)
     }
     const at = this.deps.now().toISOString()
-    const text = message.text.trim() === '' ? files.join('\n') : plainNotes(message.text)
+    const { shown, full } = keptWordsOf(message, files)
     const kept = this.deps.store.get(id) ?? chat
-    // The words of a message sent again are in the record already.
+    // A click on a permission card is no word of the chat, and the words of a message sent again are in the record already.
+    const click = view?.ask?.permission !== undefined && message.text.trim() === '' && files.length === 0
     const words = unsent !== null
       ? { last: chat.last && { ...chat.last, at: sentAt } }
-      : { first: chat.first ?? cut(text), said: withSaid(chat.said, text), last: { from: 'user' as const, text: cut(text), at: sentAt } }
+      : click ? {} : { first: chat.first ?? cut(shown), said: withSaid(chat.said, full), last: { from: 'user' as const, text: cut(shown), at: sentAt } }
     const next: ChatRecord = {
       ...kept,
       sessionId,
@@ -504,14 +506,14 @@ export class ProjectChats {
       const said = replyPrompt({ from: 'page', answers: message.answers ?? {}, text: message.text, files }, this.viewOf(old)?.ask ?? null, language)
       const { carried, where } = await this.release(old, target, past, choice)
       const at = this.deps.now().toISOString()
-      const text = message.text.trim() === '' ? files.join('\n') : plainNotes(message.text)
+      const { shown, full } = keptWordsOf(message, files)
       const record = this.newRecord(old.project, target.agent, choice, place.machine, at)
       const next: ChatRecord = {
         ...record,
         name: old.name,
-        first: cut(text),
-        said: withSaid('', text),
-        last: { from: 'user', text: cut(text), at },
+        first: cut(shown),
+        said: withSaid('', full),
+        last: { from: 'user', text: cut(shown), at },
         previous: old.id,
         pending: this.firstPrompt(record, handoverOf(carried, language, where), said, language),
       }
@@ -855,3 +857,9 @@ export class ProjectChats {
 }
 
 const messageOf = (error: unknown): string => englishOf(noticeOf(error))
+
+/** A send as the chat's record keeps it: `shown` — what its card says, `full` — what the archive's search reads. */
+const keptWordsOf = ({ text, answers }: ChatMessageIn, files: readonly string[]) => ({
+  shown: replyWords(plainWords(text), files, answers),
+  full: replyWords(plainNotes(text), files, answers),
+})
