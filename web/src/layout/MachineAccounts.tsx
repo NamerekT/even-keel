@@ -6,12 +6,11 @@ import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { machineAccountsEmpty } from '../machineAdd.js'
 import { launchLevelsOn, machineAccountView, machineLevels, machineUses } from '../machineAccountView.js'
-import { gapCommand, machineLogin, type MachineGap } from '../machineSignIn.js'
+import type { MachineGap } from '../machineSignIn.js'
 import type { Send } from './accountParts.js'
-import { useSignInWay } from './SignInWay.js'
+import { useOpenSignIn } from '../signin/open.js'
 import { Tipped } from '../ui/Tipped.js'
 import { AccountBlock } from './AccountBlock.js'
-import { agentLabel } from '../accountName.js'
 import { FolderSignIn } from './MachineFolderSignIn.js'
 import { useMachineFilter } from './MachineFilter.js'
 import { machineSend, machineSwitchOff, type MachineRows } from './machineRows.js'
@@ -69,7 +68,7 @@ export function useMachineRows(card: MachineCard, project?: string): MachineRows
   const signIns = state.machineSignIns
   const signIn = signIns?.find((each) => each.machine === card.id)
   const online = signIn?.online ?? card.online
-  const busy = sending || machineLogin(signIns) !== undefined
+  const busy = sending || signIn?.login != null
   const accounts = machineAccountView(hub, card, signIn, cards)
   const projects = project === undefined ? card.projects.filter((each) => each.enabled).map((each) => each.project) : [project]
   const levels = Object.fromEntries(projects.map((each) => [each, launchLevelsOn(state, card.id, each)]))
@@ -80,42 +79,41 @@ export function useMachineRows(card: MachineCard, project?: string): MachineRows
     uses: machineUses(levels, accounts),
     busy,
     online,
-    addOff: busy || !online || hub.login != null,
+    addOff: busy || !online,
     failure,
     send: machineSend(send, card.id, accounts.folders),
     route: (own) => machineSend(own, card.id, accounts.folders),
     switchOff: machineSwitchOff(accounts, card, hub.active),
     signIn: (away) => {
       if (away.global === undefined && away.why === 'out' && away.account !== undefined) {
-        return <FolderSignIn machine={{ id: card.id, name: card.name, online }} agent={away.agent} folder={away.account} way={away.way} {...(away.onToken && { onToken: true })} {...(away.method !== undefined && { method: away.method })} busy={busy}
-          noCli={away.noCli ? agentLabel(away.agent) : null} send={send} />
+        return <FolderSignIn machine={{ id: card.id, name: card.name, online }} agent={away.agent} folder={away.account} way={away.way} {...(away.onToken && { onToken: true })} busy={busy} />
       }
-      const gap = { machine: card.id, name: card.name, online, noCli: away.noCli, ...(away.account !== undefined && { account: away.account }), ...(away.method !== undefined && { method: away.method }), ...(away.global !== undefined && { global: away.global }) }
-      return <GapSignIn agent={away.agent} gap={gap} busy={busy} noCli={away.noCli ? agentLabel(away.agent) : null} send={send} />
+      const gap = { machine: card.id, name: card.name, online, noCli: away.noCli, ...(away.account !== undefined && { account: away.account }), ...(away.global !== undefined && { global: away.global }) }
+      // A row the machine has no folder of stands for the hub's account, by its e-mail.
+      const entry = accounts.view.accounts.find((each) => accounts.away.get(each.key) === away)
+      return <GapSignIn agent={away.agent} gap={gap} account={entry?.status?.email ?? entry?.lastEmail ?? entry?.key ?? away.agent} busy={busy} send={send} />
     },
   }
 }
 
-/** A hub account's "Sign in" or "Use it" on a machine it is not on, asking the way first where nothing tells it (BTN-2601). */
-export function GapSignIn({ agent, gap, busy, noCli, send }: { agent: string; gap: MachineGap; busy: boolean; noCli: string | null; send: Send }) {
-  const { signIn, asking } = useSignInWay()
+/**
+ * A hub account's "Sign in" on a machine it is not on, which opens the sign-in window, or "Use it", which adds the
+ * machine's own signed-in CLI folder at once.
+ */
+export function GapSignIn({ agent, gap, account, busy, send }: { agent: string; gap: MachineGap; account: string; busy: boolean; send: Send }) {
+  const open = useOpenSignIn()
   const press = () => {
-    const go = (method?: string) => void send(...gapCommand(agent, { ...gap, ...(method !== undefined && { method }) }))
-    if (gap.global !== undefined) go()
-    else signIn(agent, gap.method, go)
+    if (gap.global !== undefined) return void send('machines/useGlobal', { machine: gap.machine, agent })
+    open({ on: gap.machine, agent, account, ...(gap.account !== undefined && { folder: gap.account }) })
   }
-  return <>
-    <SignIn name={gap.name} online={gap.online} busy={busy} noCli={noCli} global={gap.global !== undefined} onClick={press} />
-    {asking}
-  </>
+  return <SignIn name={gap.name} online={gap.online} busy={busy} global={gap.global !== undefined} onClick={press} />
 }
 
 /**
- * "Sign in" on the machine: greyed with why while it is off the link; without the agent's CLI there, what to install
- * instead. `global` — "Use it": the machine's CLI folder already signed in as the account is added (BTN-1568).
+ * "Sign in" on the machine: greyed with why while it is off the link; without the agent's CLI there the window starts at
+ * its install. `global` — "Use it": the machine's CLI folder already signed in as the account is added (BTN-1568).
  */
-export function SignIn({ name, online, busy, noCli, global = false, onClick }: { name: string; online: boolean; busy: boolean; noCli: string | null; global?: boolean; onClick: () => void }) {
-  if (noCli !== null) return <span className="machine-accounts__end machine-accounts__muted">{t.machines.noCli(noCli)}</span>
+export function SignIn({ name, online, busy, global = false, onClick }: { name: string; online: boolean; busy: boolean; global?: boolean; onClick: () => void }) {
   const label = global ? t.machinePanel.view.useGlobal : t.account.login
   return (
     <span className="machine-accounts__end">

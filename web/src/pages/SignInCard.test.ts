@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { SignInCard as Card } from '../../../src/sessions/signins.js'
+import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
+import { SignInDialog } from '../signin/SignInDialog.js'
+import { signInOf } from '../signin/target.js'
 import { SignInCard, useSignInEntry } from './SignInCard.js'
 import type { FeedEntry } from './toolGroups.js'
 
@@ -13,6 +16,13 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 const command = vi.fn(async () => {})
 let live: unknown = null
 vi.mock('../live/context.js', () => ({ useLive: () => ({ state: live, command }) }))
+
+let address = ''
+function Address() {
+  address = useLocation().search
+  return null
+}
+const opened = () => signInOf(new URLSearchParams(address))
 
 const first = '2026-12-08T10:00:00.000Z'
 const second = '2026-12-08T10:05:00.000Z'
@@ -52,13 +62,27 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
-async function draw(signIns: Card[], props: ChatProps) {
-  live = { signIns }
+/** `window` — the hub's accounts and machines, with which the page draws the sign-in window the card opens. */
+async function draw(signIns: Card[], props: ChatProps, window?: Partial<EvenKeelState>) {
+  live = { signIns, ...window }
+  const page = createElement('div', null, createElement(Chat, props), createElement(Address),
+    window === undefined ? null : createElement(SignInDialog, { state: live as EvenKeelState }))
   const routes = createElement(Routes, null,
     createElement(Route, { path: '/accounts', element: createElement('p', { className: 'accounts-page' }) }),
-    createElement(Route, { path: '*', element: createElement(Chat, props) }))
+    createElement(Route, { path: '*', element: page }))
   await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/p/project-1'] }, routes)))
 }
+
+/** The folder of the card on the hub, on a long token or a key that Even Keel replaces. */
+const hubWith = (way: 'token' | 'key', agent: string): Partial<EvenKeelState> => ({
+  account: {
+    accounts: [{
+      key: 'folder-1', name: null, agent, global: false, apiKey: way === 'key', keyReplaceable: true, status: null,
+      usage: { state: 'ok', reason: null, since: null }, ...(way === 'token' && { longToken: { until: null } }),
+    }],
+    login: null,
+  } as unknown as EvenKeelState['account'],
+})
 
 const buttons = () => [...host.querySelectorAll('button')].map((button) => button.textContent)
 const press = (text: string) => act(async () => [...host.querySelectorAll('button')].find((button) => button.textContent === text)?.click())
@@ -70,6 +94,7 @@ it('stands on the newest refusal of its time and arms the wait by "Sign in"', as
   expect(host.querySelectorAll('.button--primary')).toHaveLength(1)
   await press(t.session.signIn.signIn)
   expect(command).toHaveBeenCalledWith('session/signin', { sessionId: 'session-1' })
+  expect(opened()).toMatchObject({ on: 'hub', agent: 'claude', folder: 'folder-1' })
 })
 
 it('stands at the feed\'s end while it asks for the sign-in, and is gone once it went on', async () => {
@@ -100,7 +125,7 @@ it.each([
   { way: 'key' as const, agent: 'claude', word: 'key' as const },
   { way: 'key' as const, agent: 'copilot', word: 'token' as const },
 ])('arms the wait and asks the new $word of a folder on the hub, with no browser sign-in', async ({ way, agent, word }) => {
-  await draw([card({ way, agent })], { entries: feed })
+  await draw([card({ way, agent })], { entries: feed }, hubWith(way, agent))
   expect(buttons()).toEqual([t.session.signIn.other, t.account.replaceKey[word]])
   await press(t.account.replaceKey[word])
   expect(command).toHaveBeenCalledWith('session/signin', { sessionId: 'session-1' })
@@ -110,7 +135,8 @@ it.each([
 })
 
 it('puts the new token into the folder of the machine the session runs on, while the card waits', async () => {
-  await draw([card({ way: 'token', machine: 'machine-1', phase: 'waiting' })], { entries: feed })
+  const machine = { machine: 'machine-1', name: 'Example laptop', online: true, login: null, missing: [], accounts: [{ key: 'folder-1', agent: 'claude', email: null, signedIn: false, longToken: true as const }] }
+  await draw([card({ way: 'token', machine: 'machine-1', phase: 'waiting' })], { entries: feed }, { ...hubWith('token', 'claude'), machineSignIns: [machine] })
   expect(buttons()).toEqual([t.session.signIn.stop, t.account.replaceKey.longToken])
   await press(t.account.replaceKey.longToken)
   await typeKey('sk-fake-new')

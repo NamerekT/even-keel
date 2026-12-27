@@ -38,7 +38,7 @@ export const NOTIFY_NOTICES = {
   // Entries of the event log the notifications need that no other entry tells.
   'eventLog.chainEnded': (_: { project: string }) => 'the chain ran out of tasks',
   'eventLog.chainAtStop': (_: { project: string }) => 'the chain came to its stop',
-  'eventLog.signInEnds': (p: { key: string; at: string }) => `the sign-in ends on ${day(p.at)}: sign in again before then`,
+  'eventLog.signInEnds': (p: { key: string; at: string; agent?: string; folder?: string }) => `the sign-in ends on ${day(p.at)}: sign in again before then`,
   // `last` — within a day; `at` — the end to the minute.
   'eventLog.resetEnds': (p: { at: string; last: boolean; accounts: ResetAccount[] }) =>
     `${p.accounts.length === 1 ? 'a limit reset ends' : 'limit resets end'} on ${day(p.at)}: ${p.accounts.map((each) => `${each.name} (${RESET_KINDS[each.kind]})`).join(', ')}`,

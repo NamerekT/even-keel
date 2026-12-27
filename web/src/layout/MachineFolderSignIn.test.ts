@@ -1,16 +1,21 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AccountEntry } from '../../../src/account/model.js'
-import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
+import type { EvenKeelState, MachineAccount, MachineSignIn } from '../../../src/state.js'
 import { notice, NoticeError } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import type { FolderWay } from '../machineSignIn.js'
+import { RunningSignIn } from '../signin/RunningSignIn.js'
+import { SignInDialog } from '../signin/SignInDialog.js'
 import { FolderSignIn } from './MachineFolderSignIn.js'
-import { MachineLoginDialog } from './MachineSignIns.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+// happy-dom has no popover API: the key menu only needs it not to throw.
+HTMLElement.prototype.showPopover ??= function () {}
+HTMLElement.prototype.hidePopover ??= function () {}
 
 const live = vi.hoisted(() => ({
   state: null as unknown as EvenKeelState,
@@ -35,91 +40,100 @@ async function render(element: ReturnType<typeof createElement>) {
   return host
 }
 
-async function row(way: FolderWay, folder = 'example-api', onToken = false) {
-  const send = vi.fn(async (_name: string, _body?: Record<string, unknown>) => true)
-  const host = await render(createElement(FolderSignIn, { machine: MACHINE, agent: 'codex', folder, way, busy: false, noCli: null, send, ...(onToken && { onToken }) }))
-  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent?.includes(label))
-  return { host, send, button }
+const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent?.includes(label))
+
+async function type(value: string) {
+  const input = document.querySelector<HTMLInputElement>('dialog input:not([type=radio])')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+/** The folder of `way` as the machine tells it, its row's end and the sign-in window it opens. */
+async function row(way: FolderWay, key = 'example-api', onToken = false) {
+  const folder: MachineAccount = {
+    key, agent: 'codex', email: way === 'subscription' ? 'john.doe@example.com' : null, signedIn: false,
+    ...(way === 'key' && { paysPerToken: true as const }),
+    ...(way === 'token' && { longToken: onToken ? true as const : undefined }),
+  }
+  live.state = {
+    account: { accounts: [], login: null },
+    machineSignIns: [{ machine: MACHINE.id, name: MACHINE.name, online: true, accounts: [folder], login: null, missing: [] }],
+  } as unknown as EvenKeelState
+  const end = createElement(FolderSignIn, { machine: MACHINE, agent: 'codex', folder: key, way, busy: false, ...(onToken && { onToken }) })
+  return render(createElement(MemoryRouter, null, end, createElement(SignInDialog, { state: live.state })))
 }
 
 describe("a machine's signed-out folder's sign-in (BTN-1585)", () => {
   it("gives a key's folder no browser sign-in: it says the folder runs on a key", async () => {
-    const { host, button } = await row('key')
+    const host = await row('key')
     expect(button(t.account.login)).toBeUndefined()
     expect(host.textContent).toContain(t.machinePanel.view.keyFolder)
   })
 
   it('takes a new long token into a folder that is on one there, and none into a folder that is not (BTN-2561)', async () => {
-    const { button } = await row('token', 'ci', true)
+    await row('token', 'ci', true)
     await act(async () => button(t.account.replaceKey.longToken)!.click())
-    const input = document.querySelector<HTMLInputElement>('dialog input')!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-ant-oat01-fake')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    await type('sk-ant-oat01-fake')
     await act(async () => button(t.account.replace)!.click())
     expect(live.command).toHaveBeenCalledWith('machines/account/key', { machine: 'machine-1', account: 'ci', key: 'sk-ant-oat01-fake' })
     await act(async () => root.unmount())
     document.body.innerHTML = ''
-    expect((await row('token', 'ci')).button(t.account.replaceKey.longToken)).toBeUndefined()
+    await row('token', 'ci')
+    expect(button(t.account.replaceKey.longToken)).toBeUndefined()
   })
 
-  it("signs a subscription's folder in on the machine", async () => {
-    const { send, button } = await row('subscription', 'john.doe@example.com')
+  it("signs a subscription's folder in on the machine by the press alone", async () => {
+    await row('subscription', 'john.doe@example.com')
     await act(async () => button(t.account.login)!.click())
-    expect(send).toHaveBeenCalledWith('machines/login', { machine: 'machine-1', agent: 'codex', account: 'john.doe@example.com' })
+    expect(live.command).toHaveBeenCalledWith('machines/login', { machine: 'machine-1', agent: 'codex', account: 'john.doe@example.com' })
   })
 
-  it('asks the way of a folder that tells none before any sign-in; a key there opens the key window, which can remove the folder', async () => {
-    const { send, button } = await row('unknown', 'spare')
+  it('asks the way of a folder that tells none before any sign-in; a key there can remove the folder instead', async () => {
+    await row('unknown', 'spare')
     await act(async () => button(t.account.login)!.click())
-    expect(send).not.toHaveBeenCalled()
-    expect(document.querySelector('dialog')?.textContent).toContain(t.machinePanel.view.wayTitle('spare', 'Example laptop'))
-    await act(async () => button(t.machinePanel.view.wayKey)!.click())
-    expect(document.body.textContent).toContain(t.machinePanel.view.keyFolderTitle('spare', 'Example laptop'))
+    expect(live.command).not.toHaveBeenCalled()
+    expect(document.querySelector('dialog')?.textContent).toContain(t.addAccount.inWindow.title('Codex', 'spare', 'Example laptop'))
+    await act(async () => document.querySelectorAll<HTMLInputElement>('dialog input[type=radio]')[1]!.click())
     await act(async () => button(t.machinePanel.view.keyRemove)!.click())
     expect(document.body.textContent).toContain(t.account.removeKeyNow)
-    expect(send).not.toHaveBeenCalled()
+    expect(live.command).not.toHaveBeenCalled()
   })
 
   it("shows the machine's refusal of the removal in its window, which stays open, and not in its next opening (EKR-168)", async () => {
     const refusal = notice('account.sharedPool', { agent: 'opencode' })
     live.command.mockRejectedValueOnce(new NoticeError(refusal))
-    const { button } = await row('unknown', 'spare')
-    const open = async () => {
-      await act(async () => button(t.account.login)!.click())
-      await act(async () => button(t.machinePanel.view.wayKey)!.click())
-      await act(async () => button(t.machinePanel.view.keyRemove)!.click())
-    }
-    await open()
+    await row('unknown', 'spare')
+    await act(async () => button(t.account.login)!.click())
+    await act(async () => document.querySelectorAll<HTMLInputElement>('dialog input[type=radio]')[1]!.click())
+    const ask = () => act(async () => button(t.machinePanel.view.keyRemove)!.click())
+    await ask()
     const confirm = () => [...document.querySelectorAll<HTMLButtonElement>('dialog button.button--danger')].find((each) => each.textContent === t.common.remove)!
     await act(async () => confirm().click())
     expect(live.command).toHaveBeenCalledWith('machines/account/remove', { machine: 'machine-1', account: 'spare' })
-    expect(document.querySelector('dialog [role="alert"]')?.textContent).toBe(say(refusal))
+    expect(document.body.querySelector('dialog [role="alert"]')?.textContent).toBe(say(refusal))
     await act(async () => button(t.account.keep)!.click())
-    await open()
+    await ask()
     expect(document.body.textContent).toContain(t.account.removeKeyNow)
-    expect(document.querySelector('dialog [role="alert"]')).toBeNull()
+    // A closed window's fading copy is inert and keeps its text; the question stands inside the sign-in window.
+    expect([...document.querySelectorAll('[role="alert"]')].filter((each) => each.closest('dialog')?.hasAttribute('data-window-leaving') !== true)).toEqual([])
   })
 
   it("enters a key into a key's folder from its row (BTN-1684)", async () => {
-    const { button } = await row('key')
+    await row('key')
     await act(async () => button(t.machinePanel.view.keyEnter)!.click())
-    const input = document.querySelector<HTMLInputElement>('dialog input')!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-example')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    await type('sk-example')
     expect(button(t.machinePanel.view.keyRemove)).toBeUndefined()
     await act(async () => button(t.machinePanel.view.keySave)!.click())
     expect(live.command).toHaveBeenCalledWith('machines/key', { machine: 'machine-1', agent: 'codex', key: 'sk-example', name: '', folder: 'example-api' })
   })
 
-  it("the way dialog's subscription tile starts the sign-in", async () => {
-    const { send, button } = await row('unknown', 'spare')
+  it("the window's subscription way starts the sign-in of a folder that told none", async () => {
+    await row('unknown', 'spare')
     await act(async () => button(t.account.login)!.click())
-    await act(async () => button(t.account.access.chatgpt)!.click())
-    expect(send).toHaveBeenCalledWith('machines/login', { machine: 'machine-1', agent: 'codex', account: 'spare' })
+    await act(async () => button(t.addAccount.way.codex.subscription.action)!.click())
+    expect(live.command).toHaveBeenCalledWith('machines/login', { machine: 'machine-1', agent: 'codex', account: 'spare' })
   })
 })
 
@@ -133,10 +147,10 @@ describe("the window of a sign-in on a machine (BTN-1585)", () => {
   })
   const show = async (signIn: MachineSignIn, hub: AccountEntry[] = []) => {
     live.state = {
-      machineSignIns: [signIn], account: { accounts: hub }, chain: { active: [], projects: {} }, config: { shared: { accounts: {} }, projects: {} },
+      machineSignIns: [signIn], account: { accounts: hub, login: null }, chain: { active: [], projects: {} }, config: { shared: { accounts: {} }, projects: {} },
       runs: {}, sessions: [], taskSessions: {},
     } as unknown as EvenKeelState
-    await render(createElement(MachineLoginDialog))
+    await render(createElement(RunningSignIn, { state: live.state }))
     return document.querySelector('dialog')!.textContent!
   }
 

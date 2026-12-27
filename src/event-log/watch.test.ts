@@ -327,14 +327,24 @@ describe('observe', () => {
     ])
   })
 
+  it("names the agent and the folder of an account's notice, for its sign-in to open (BTN-2599)", () => {
+    const account = { key: 'a', agent: 'codex', name: 'Work', needsLogin: false, loginExpiresAt: '2026-11-07T12:00:00Z', usage: { state: 'off', reason: null, since: null } }
+    const state = { ...none, account: { accounts: [account], pool: [{ account: 'a' }] } } as unknown as WatchInput
+    const folder = { agent: 'codex', folder: 'a' }
+    expect([...watchedOf(state, () => null, at(0)).conditions.values()].map((draft) => draft.notice)).toEqual(expect.arrayContaining([
+      notice('eventLog.usageOff', { account: 'a', ...folder }),
+      notice('eventLog.signInEnds', { key: 'Work', at: account.loginExpiresAt, ...folder }),
+    ]))
+  })
+
   it('writes the accounts of a pool whose limits are not read, as the usage banner tones them', () => {
-    const entry = (key: string, state: string, fields: object = {}) => ({ key, needsLogin: false, usage: { state, reason: null, since: '2026-11-05T11:00:00Z' }, ...fields })
+    const entry = (key: string, state: string, fields: object = {}) => ({ key, agent: 'claude', needsLogin: false, usage: { state, reason: null, since: '2026-11-05T11:00:00Z' }, ...fields })
     const accounts = (list: object[], pool = ['a', 'b', 'c', 'd', 'e']) => ({ ...none, account: { accounts: list, pool: pool.map((account) => ({ account })) } }) as unknown as WatchInput
     const reason = notice('text', { text: 'no answer' })
     const list = [entry('a', 'unread', { usage: { state: 'unread', reason, since: '2026-11-05T11:00:00Z' } }), entry('b', 'off'), entry('c', 'ok'), entry('d', 'unread', { needsLogin: true }), entry('x', 'off')]
     expect(step(none, accounts(list))).toEqual([
-      { level: 'warning', notice: notice('eventLog.usageUnread', { account: 'a' }, { cause: reason }), place: { view: 'accounts' } },
-      { level: 'error', notice: notice('eventLog.usageOff', { account: 'b' }), place: { view: 'accounts' } },
+      { level: 'warning', notice: notice('eventLog.usageUnread', { account: 'a', agent: 'claude', folder: 'a' }, { cause: reason }), place: { view: 'accounts' } },
+      { level: 'error', notice: notice('eventLog.usageOff', { account: 'b', agent: 'claude', folder: 'b' }), place: { view: 'accounts' } },
     ])
     const again = [entry('a', 'unread', { usage: { state: 'unread', reason: null, since: '2026-11-05T12:00:00Z' } })]
     expect(step(accounts([entry('a', 'unread')]), accounts(again))).toHaveLength(1)

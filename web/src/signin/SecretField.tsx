@@ -1,0 +1,83 @@
+import { useId, type ReactNode, type Ref } from 'react'
+import { t } from '../i18n/index.js'
+import { HelpTip } from '../pages/settingsParts.js'
+import { CommandBlock } from '../ui/blocks.js'
+import { FieldStrip } from '../ui/FieldStrip.js'
+import type { StripLine } from '../ui/fieldStripFit.js'
+import { secretInput } from '../ui/secret.js'
+
+/** Needs a terminal of its own: without one it prints nothing, so the page does not drive it (BTN-1005). */
+const SETUP_TOKEN = 'claude setup-token'
+
+interface Props {
+  label: string
+  /** The "?" of the label. */
+  help?: string
+  /** Links at the label's end: a key taken from another place. */
+  links?: ReactNode
+  value: string
+  onChange: (value: string) => void
+  /** What the strip under the field says: the refusal of what was pasted, or where a picked key is from. */
+  line: StripLine | null
+  /** A value that is shown, not typed: a picked key's tail. */
+  shown?: boolean
+  inputRef?: Ref<HTMLInputElement>
+  autoFocus?: boolean
+}
+
+/** The one field of a secret: an API key, a GitHub token or a long token. */
+export function SecretField({ label, help, links, value, onChange, line, shown = false, inputRef, autoFocus }: Props) {
+  const id = useId()
+  const invalid = line?.tone === 'error'
+  return (
+    <div className="add-package__field">
+      <span className="add-package__label-row">
+        <label className="add-package__label" htmlFor={id}>{label}</label>
+        {help !== undefined && help !== '' && <HelpTip text={help} align="start" />}
+        {links}
+      </span>
+      <FieldStrip line={line} fold wide>
+        {shown ? (
+          <input className="add-package__input add-package__input--mono" id={id} value={value} readOnly aria-invalid={invalid} />
+        ) : (
+          <input
+            ref={inputRef}
+            className="add-package__input add-package__input--mono"
+            {...secretInput()}
+            id={id}
+            value={value}
+            aria-invalid={invalid}
+            onChange={(event) => onChange(event.target.value)}
+            autoFocus={autoFocus}
+          />
+        )}
+      </FieldStrip>
+    </div>
+  )
+}
+
+/** The long token of `claude setup-token`: the command that issues it, with why in `note`, and the field to paste it. */
+export function TokenFields({ label = t.account.newKey.longToken, help, note, value, onChange, error, autoFocus }: {
+  label?: string
+  help?: string
+  note?: string
+  value: string
+  onChange: (value: string) => void
+  error: string | null
+  autoFocus?: boolean
+}) {
+  return (
+    <>
+      {note === undefined ? <CommandBlock command={SETUP_TOKEN} /> : (
+        <div className="add-package__field">
+          <span className="add-package__label-row">
+            <span className="add-package__label">{t.addAccount.sign.command}</span>
+            <HelpTip text={note} align="start" />
+          </span>
+          <CommandBlock command={SETUP_TOKEN} />
+        </div>
+      )}
+      <SecretField label={label} help={help} value={value} onChange={onChange} autoFocus={autoFocus} line={error === null ? null : { tone: 'error', text: error }} />
+    </>
+  )
+}

@@ -1,17 +1,14 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { say, t } from '../i18n/index.js'
 import { keySources } from '../keySources.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
-import { HelpTip } from '../pages/settingsParts.js'
-import { useBackdropClose } from '../ui/backdrop.js'
-import { FieldStrip } from '../ui/FieldStrip.js'
-import { CheckIcon, CloseIcon } from '../ui/icons.js'
-import { secretInput } from '../ui/secret.js'
-import { AgentIcon } from './accountParts.js'
-import { KeyFromElsewhere, placeLabel, type PickedKey } from './KeyFromElsewhere.js'
+import { CheckIcon } from '../ui/icons.js'
+import { AgentIcon } from '../layout/accountParts.js'
+import { KeyFromElsewhere, placeLabel, type PickedKey } from '../layout/KeyFromElsewhere.js'
+import { SecretField } from './SecretField.js'
 import '../tools/addPackage.css'
-import './accountAdd.css'
+import '../layout/accountAdd.css'
 
 /** The agents an API key on a machine is for, in the order of the hub's add dialog. */
 export const MACHINE_KEY_AGENTS = ['claude', 'codex', 'opencode'] as const
@@ -50,7 +47,6 @@ const pickedValue = (tail: string): string => '•'.repeat(12) + tail
 export function MachineKeyForm({ head, provider, label, help, action, machine, agents, folder, busy, onAdded, back, extra }: Props) {
   const view = t.machinePanel.view
   const group = useId()
-  const keyId = useId()
   const nameId = useId()
   const { send, sending, failure } = useCommand()
   const [agent, setAgent] = useState(agents[0] ?? 'claude')
@@ -107,34 +103,22 @@ export function MachineKeyForm({ head, provider, label, help, action, machine, a
             </div>
           </fieldset>
         )}
-        <div className="add-package__field">
-          <span className="add-package__label-row">
-            <label className="add-package__label" htmlFor={keyId}>{label ?? (agents.length > 1 ? t.addAccount.key.key : gets(agent) || t.addAccount.key.key)}</label>
-            {help !== undefined && help !== '' && <HelpTip text={help} align="start" />}
-            {places.length > 0 && (
-              <span className="key-from__links">
-                {picked !== null && <button type="button" className="link-button" disabled={working} onClick={typeInstead}>{token ? view.keyFromTypeToken : view.keyFromType}</button>}
-                <KeyFromElsewhere places={places} token={token} kinds={agent === 'opencode' && provider === undefined} disabled={working} onPick={pick} />
-              </span>
-            )}
-          </span>
-          <FieldStrip line={failure !== null ? { tone: 'error', text: say(failure) } : picked === null ? null : { tone: 'plain', text: view.keyFromPicked(token, picked.key.name, picked.place.place === 'hub' ? null : placeLabel(picked.place)) }} fold wide>
-            {picked === null ? (
-              <input
-                ref={keyField}
-                className="add-package__input add-package__input--mono"
-                {...secretInput()}
-                id={keyId}
-                value={key}
-                aria-invalid={failure !== null}
-                onChange={(event) => setKey(event.target.value)}
-                autoFocus={head === undefined}
-              />
-            ) : (
-              <input className="add-package__input add-package__input--mono" id={keyId} value={pickedValue(picked.key.tail)} readOnly aria-invalid={failure !== null} />
-            )}
-          </FieldStrip>
-        </div>
+        <SecretField
+          label={label ?? (agents.length > 1 ? t.addAccount.key.key : gets(agent) || t.addAccount.key.key)}
+          help={help}
+          links={places.length > 0 && (
+            <span className="key-from__links">
+              {picked !== null && <button type="button" className="link-button" disabled={working} onClick={typeInstead}>{token ? view.keyFromTypeToken : view.keyFromType}</button>}
+              <KeyFromElsewhere places={places} token={token} kinds={agent === 'opencode' && provider === undefined} disabled={working} onPick={pick} />
+            </span>
+          )}
+          value={picked === null ? key : pickedValue(picked.key.tail)}
+          shown={picked !== null}
+          onChange={setKey}
+          inputRef={keyField}
+          autoFocus={head === undefined}
+          line={failure !== null ? { tone: 'error', text: say(failure) } : picked === null ? null : { tone: 'plain', text: view.keyFromPicked(token, picked.key.name, picked.place.place === 'hub' ? null : placeLabel(picked.place)) }}
+        />
         {folder === undefined && (
           <div className="add-package__field">
             <label className="add-package__label" htmlFor={nameId}>{t.addAccount.name}</label>
@@ -155,41 +139,5 @@ export function MachineKeyForm({ head, provider, label, help, action, machine, a
         </button>
       </footer>
     </form>
-  )
-}
-
-/** The key form of a machine's signed-out folder in a window of its own (its row's "Enter key", the way dialog's "API key"). */
-export function MachineKeyDialog({ machine, agent, folder, busy, onClose, extra }: {
-  machine: { id: string; name: string }
-  agent: string
-  folder: string
-  busy: boolean
-  onClose: () => void
-  extra?: ReactNode
-}) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const backdrop = useBackdropClose(dialog, onClose)
-  const heading = useId()
-  useEffect(() => {
-    if (dialog.current?.open === false) dialog.current.showModal()
-  }, [])
-  return (
-    <dialog ref={dialog} className="add-package add-package--narrow" aria-labelledby={heading} {...backdrop}
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }}>
-      <div className="add-package__frame">
-        <header className="add-package__head">
-          <h2 id={heading} className="add-package__title">{t.machinePanel.view.keyFolderTitle(folder, machine.name)}</h2>
-          <button type="button" className="panel__close" aria-label={t.common.close} onClick={onClose}>
-            <CloseIcon />
-          </button>
-        </header>
-        <MachineKeyForm machine={machine} agents={[agent]} folder={folder} busy={busy} onAdded={onClose} extra={extra} />
-      </div>
-    </dialog>
   )
 }

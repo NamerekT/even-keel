@@ -6,7 +6,7 @@ import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { fakeAccount, FAKE_LIMITS } from '../live/fakeAccounts.js'
 import { accountAnchor, accountOfAnchor, AccountProblem, AccountProblems, problemTone } from './accountProblems.js'
 
-vi.mock('./AddAccountDialog.js', () => ({ useOpenAdd: () => () => {} }))
+vi.mock('../signin/open.js', () => ({ useOpenSignIn: () => () => {}, useFreshAccounts: () => [] }))
 vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null, command: vi.fn() }) }))
 beforeAll(() => vi.stubGlobal('localStorage', { getItem: () => null }))
 

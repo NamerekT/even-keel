@@ -1,7 +1,6 @@
 import type { SignInCard, SignInPhase } from '../../../src/sessions/signins.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { EvenKeelState, SessionView } from '../../../src/state.js'
-import { accountCommand, withAccount } from './fakeAccounts.js'
 import { ago, session } from './fakeSessions.js'
 
 const PHASES: readonly string[] = ['out', 'waiting', 'continued', 'restarted', 'failed'] satisfies SignInPhase[]
@@ -51,18 +50,15 @@ export function signInFeed(mode: string | null): boolean {
 }
 
 /**
- * `session/signin`: the card waits and the sign-in into its folder starts, its window the accounts page's;
- * `session/signin/cancel`: back to the refusal. Null for any other command.
+ * `session/signin`: the card waits, the sign-in itself is the window's; `session/signin/cancel`: back to the refusal.
+ * Null for any other command.
  */
 export function fakeSignInCommand(state: EvenKeelState, name: string, body: Record<string, unknown>): EvenKeelState | null {
   if (name !== 'session/signin' && name !== 'session/signin/cancel') return null
   const signIns = state.signIns?.map((card) => {
     if (card.sessionId !== body.sessionId) return card
     if (name === 'session/signin/cancel') return { sessionId: card.sessionId, phase: 'out' as const, at: card.at, account: card.account, agent: card.agent, ...(card.way !== undefined && { way: card.way }) }
-    return { ...card, phase: 'waiting' as const, ...(card.way === undefined && { signingIn: true as const }) }
+    return { ...card, phase: 'waiting' as const }
   })
-  const next = { ...state, signIns }
-  const card = signIns?.find((each) => each.sessionId === body.sessionId)
-  if (name === 'session/signin/cancel' || card === undefined || card.way !== undefined) return next
-  return withAccount(next, accountCommand(next.account, 'account/renew', { account: card.account }))
+  return { ...state, signIns }
 }

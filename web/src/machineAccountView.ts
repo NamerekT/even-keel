@@ -116,7 +116,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     const key = `hub:${entry.key}`
     if (!here.has(entry.key)) here.set(entry.key, key)
     away.set(key, { agent: entry.agent, ...(gap.account !== undefined && { account: gap.account }), ...(gap.method !== undefined && { method: gap.method }), ...(gap.global !== undefined && { global: gap.global }), why: 'hub', way: 'subscription', noCli: gap.noCli })
-    return { ...BLANK_ENTRY, key, name: entry.name, agent: entry.agent, status: entry.status }
+    return { ...BLANK_ENTRY, key, name: entry.name, agent: entry.agent, status: entry.status, ...(entry.lastEmail != null && { lastEmail: entry.lastEmail }) }
   })
   const active = card.accounts.find((each) => each.key === card.active)
   const viewKeyOf = (folder: string | null) => {

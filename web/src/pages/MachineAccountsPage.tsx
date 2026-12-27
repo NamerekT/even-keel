@@ -3,7 +3,7 @@ import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { AccountGroups } from '../layout/accountRows.js'
-import { useOpenAdd } from '../layout/AddAccountDialog.js'
+import { useOpenSignIn } from '../signin/open.js'
 import { machineAccountsNone, useMachineRows } from '../layout/MachineAccounts.js'
 import { useNow } from '../layout/useNow.js'
 import { MachineLabel } from '../ui/MachineLabel.js'
@@ -41,11 +41,11 @@ function MachineLevel({ state, machine }: { state: EvenKeelState; machine: strin
 export function MachineAccountsPage({ card }: { card: MachineCard }) {
   const now = useNow(60_000)
   const { state } = useLive()
-  const openAdd = useOpenAdd()
+  const openSignIn = useOpenSignIn()
   const rows = useMachineRows(card)
   if (rows === null) return null
   const add = rows.online ? (
-    <button type="button" className="button" disabled={rows.addOff} onClick={() => openAdd(null)}>
+    <button type="button" className="button" disabled={rows.addOff} onClick={() => openSignIn({ on: card.id })}>
       + {t.account.add}
     </button>
   ) : (

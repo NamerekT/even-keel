@@ -8,7 +8,7 @@ An account on a key: Claude's or Codex's API key, OpenCode's provider key, Copil
 
 ### Replacing the key (BTN-418)
 
-- A revoked or expired key needs no new account: "Replace key" ("Replace token" for Copilot) in the row's ⋯ menu (`AccountRowMenu`), shown whenever the key may be replaced, working or not, and the button next to "The key isn't accepted", open a field for the new one (`ReplaceKeyDialog`, command `account/key`, `AccountWatcher.replaceApiKey`).
+- A revoked or expired key needs no new account: "Replace key" ("Replace token" for Copilot) in the row's ⋯ menu (`AccountRowMenu`), shown whenever the key may be replaced, working or not, and the button next to "The key isn't accepted", open the sign-in window with a field for the new one (command `account/key`, `AccountWatcher.replaceApiKey`).
 - The key goes into the same folder, so its name, roles, pools and Tally history stay: Claude's `env.ANTHROPIC_API_KEY` in `settings.json` and its last 20 characters in `customApiKeyResponses.approved` of `.claude.json` in place of the old key's (the rest of both files as it was), Codex's `OPENAI_API_KEY` in `auth.json`, OpenCode's provider entry in `auth.json` (`replaceKey`), Copilot's token.
 - Refused before anything is written:
   - a key of the wrong form, as on adding;
@@ -54,7 +54,7 @@ An account on a key: Claude's or Codex's API key, OpenCode's provider key, Copil
 
 An API account is a Claude folder whose sessions pay from an Anthropic API key instead of a subscription.
 
-- **What is made.** "API key" in the add dialog (`AddAccountDialog`, command `account/api`, `AccountHomes.addApiKey`) creates `~/.claude-accounts/<folder>` with `settings.json` = `{ "env": { "ANTHROPIC_API_KEY": "…" } }`, and `.claude.json` with the key's last 20 characters in `customApiKeyResponses.approved`, otherwise the CLI asks whether to use the key.
+- **What is made.** "API key" in the sign-in window (command `account/api`, `AccountHomes.addApiKey`) creates `~/.claude-accounts/<folder>` with `settings.json` = `{ "env": { "ANTHROPIC_API_KEY": "…" } }`, and `.claude.json` with the key's last 20 characters in `customApiKeyResponses.approved`, otherwise the CLI asks whether to use the key.
 - **The check on adding.** A key shorter than 21 characters or with spaces is refused (`account.apiKeyInvalid`). Then the key is checked with Anthropic (`checkApiKey`, `src/account/keycheck.ts`): `GET /v1/models?limit=1`, which costs no tokens. 401 or 403 refuses it (`account.apiKeyRejected`); a network error, a timeout or any other status refuses it as unchecked (`account.apiKeyUnchecked`), so no folder is made with a key nobody looked at.
 - **The hourly check.** The watcher checks each API account's key from its `settings.json` once an hour (`KeyChecks`, in memory, so at every start too). A refused key makes the account `needsLogin`: the page says the key isn't accepted, and the chain neither switches to it nor launches on it. A check that learns nothing keeps the last verdict.
 - **`apiKeyHelper`.** A folder set up by hand with `apiKeyHelper` instead of the variable works the same way, but is not checked: there is no key to read.

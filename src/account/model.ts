@@ -368,7 +368,7 @@ export function switchProblem(view: AccountView, key: string): Notice | undefine
   if (key === view.active) return notice('account.alreadyActive', { key })
   if (target.removing) return notice('account.removing', { account: target.status?.email ?? key })
   if (copilotFree(target)) return copilotFreeRefused()
-  if (target.needsLogin || target.status == null || target.status.loggedIn === false) return notice('account.needsLogin', { account: target.status?.email ?? key })
+  if (target.needsLogin || target.status == null || target.status.loggedIn === false) return notice('account.needsLogin', { account: target.status?.email ?? key, agent: target.agent, folder: key })
   return freeHeld(view.accounts, key)
 }
 
@@ -450,7 +450,7 @@ export function launchBlock(view: AccountView, key = view.active): Notice | unde
   if (active.needsLogin) {
     const account = active.status?.email ?? active.key
     // An API folder has no login to renew: its key was refused and a new one is the fix.
-    if (active.apiKey) return notice(active.keyReplaceable === true ? 'account.keyRejected' : 'account.keyRejectedOutside', { account })
+    if (active.apiKey) return active.keyReplaceable === true ? notice('account.keyRejected', { account, ...folder }) : notice('account.keyRejectedOutside', { account })
     return notice('account.loginExpired', { account, ...folder })
   }
   return freeHeld(view.accounts, key)

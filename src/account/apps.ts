@@ -91,7 +91,7 @@ export function appSwitchProblem(view: AccountView, app: string, key: string): N
   const email = target.status?.email ?? key
   if (current.account === key) return notice('app.alreadyUses', { app: label, account: email })
   if (target.removing) return notice('account.removing', { account: email })
-  if (target.needsLogin || target.status?.loggedIn !== true) return notice('account.needsLogin', { account: email })
+  if (target.needsLogin || target.status?.loggedIn !== true) return notice('account.needsLogin', { account: email, agent: target.agent, folder: key })
   if (current.sessions.length > 0) return notice('app.chatsOpen', { app: label, count: current.sessions.length })
   return undefined
 }

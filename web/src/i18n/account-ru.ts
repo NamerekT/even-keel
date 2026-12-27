@@ -8,6 +8,7 @@ export const accountRu = {
     machinesLabel: 'Машины',
     transportShort: { sdk: 'Agent SDK', bg: 'CLI' },
     renameAction: 'Переименовать',
+    signAgain: 'Войти заново',
     hubLink: {
       action: 'Связать с аккаунтом хаба',
       pick: 'Аккаунт хаба',

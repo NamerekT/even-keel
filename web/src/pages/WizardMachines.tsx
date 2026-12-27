@@ -8,9 +8,8 @@ import { useNow } from '../layout/useNow.js'
 import { every } from '../live/background.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
-import { useSignInWay } from '../layout/SignInWay.js'
+import { useOpenSignIn } from '../signin/open.js'
 import { machineAccounts, osLabel } from '../machineAdd.js'
-import { gapCommand, machineLogin } from '../machineSignIn.js'
 import { Band } from '../ui/blocks.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { AddOnButton } from './FixButtons.js'
@@ -204,22 +203,21 @@ export function AccountPickLabel({ agent, name }: { agent: string; name: string 
 
 /**
  * A machine with no agent signed in (BTN-1297): the project connects, its tasks wait. "Sign in on X" signs a hub
- * account in there as its row on the accounts page does (`machines/login`, followed by `MachineLoginDialog`); several
+ * account in there as its row on the accounts page does (the sign-in window); several
  * accounts — a pick first; none to carry — "Add account" with the machine picked.
  */
 function SignInBand({ state, machine }: { state: EvenKeelState; machine: WizardMachine }) {
   const words = t.pool.wizard
   const { send, sending } = useCommand()
+  const open = useOpenSignIn()
   const [picking, setPicking] = useState(false)
   const signIn = state.machineSignIns?.find((each) => each.machine === machine.id)
-  const rows = signIn === undefined ? [] : machineAccounts(state.account.accounts, signIn).flatMap((row) => (row.gap === null || row.gap.noCli ? [] : [{ ...row, gap: row.gap }]))
-  const busy = sending || machineLogin(state.machineSignIns) !== undefined
-  // A CLI folder already signed in as the account is added as it is (BTN-1568), else the sign-in runs there.
-  const { signIn: signInWay, asking } = useSignInWay()
+  const rows = signIn === undefined ? [] : machineAccounts(state.account.accounts, signIn).flatMap((row) => (row.gap === null ? [] : [{ ...row, gap: row.gap }]))
+  const busy = sending || (signIn !== undefined && signIn.login !== null)
+  // A CLI folder already signed in as the account is added as it is (BTN-1568), else the sign-in window runs there.
   const login = ({ entry, gap }: (typeof rows)[number]) => {
-    const go = (method?: string) => void send(...gapCommand(entry.agent, { ...gap, ...(method !== undefined && { method }) }))
-    if (gap.global !== undefined) go()
-    else signInWay(entry.agent, gap.method, go)
+    if (gap.global !== undefined) return void send('machines/useGlobal', { machine: gap.machine, agent: entry.agent })
+    open({ on: gap.machine, agent: entry.agent, account: entry.status?.email ?? entry.key, ...(gap.account !== undefined && { folder: gap.account }) })
   }
   const label = words.signIn(machine.name)
   const action =
@@ -233,7 +231,6 @@ function SignInBand({ state, machine }: { state: EvenKeelState; machine: WizardM
   return (
     <Band tone="warn" action={action} className="wizard-machines__band">
       {words.noAgentNote(machine.name)}
-      {asking}
       {picking && rows.length > 1 && (
         <span className="wizard-machines__accounts" role="group" aria-label={words.pickAccount}>
           {rows.map((row) => (

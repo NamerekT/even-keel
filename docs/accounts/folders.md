@@ -52,7 +52,7 @@ Words used across the area:
 
 - A claude.ai sign-in lives about 30 days, use does not extend it, and it may end any moment of a window: `claude auth status --text` says `Sign-in ends: between <early> and <late>` ([docs](https://code.claude.com/docs/en/authentication), "Check when a stored login ends"). The late end is `refreshTokenExpiresAt`, the early one 3 days before it (`loginEndsFrom`, `web/src/account-state.ts`).
 - The page counts to the early end: the days left, "Renew" next to them in the last week, the yellow problem a day before it, "any moment now" inside the window; the tip of the days left names both ends. Only `needsLogin` — past the late end, or the CLI signed out — makes it an error.
-- "Renew" signs in again in the same account folder; the link and the code field are in the sign-in dialog ([`page.md`](page.md), "The sign-in dialog").
+- "Renew" signs in again in the same account folder; the link and the code field are in the sign-in window ([`page.md`](page.md), "The sign-in window").
 
 ### A plan the CLI refuses (BTN-2013)
 

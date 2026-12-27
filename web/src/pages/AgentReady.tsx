@@ -2,10 +2,9 @@ import type { EvenKeelState } from '../../../src/state.js'
 import { PROVIDERS, readinessOf } from '../accounts.js'
 import { say, t } from '../i18n/index.js'
 import { accountName } from '../accountName.js'
-import { useOpenAdd } from '../layout/AddAccountDialog.js'
 import { CliOffer } from '../layout/CliOffer.js'
-import { useCommand } from '../live/useCommand.js'
-import { useSignInWay } from '../layout/SignInWay.js'
+import { useOpenSignIn } from '../signin/open.js'
+import { HUB_PLACE } from '../signin/target.js'
 import { providerName } from './settingsRun.js'
 import { Status } from './TrackerFields.js'
 import { CommandBlock } from '../ui/blocks.js'
@@ -27,18 +26,16 @@ export function agentCheck(state: EvenKeelState, provider: string): StepCheck {
  * folder's sign-in. "Sign in" opens the page's sign-in dialog in place, "Add an account" the add dialog over the page (BTN-352).
  */
 export function AgentReady({ state, provider }: { state: EvenKeelState; provider: string }) {
-  const openAdd = useOpenAdd()
+  const open = useOpenSignIn()
   const known = PROVIDERS.find((each) => each === provider)
   const copy = state.cliCopies?.[provider]
-  const actions = <CliOffer provider={provider} onDownload={() => { if (known) openAdd(known) }} />
+  const actions = <CliOffer provider={provider} onDownload={() => { if (known) open({ on: HUB_PLACE, agent: known }) }} />
   if (copy && (copy.source !== 'system' && copy.status !== 'ready' || copy.source === 'system' && !copy.system)) return actions
   return <>{copy?.status === 'failed' && actions}<Ready state={state} provider={provider} /></>
 }
 
 function Ready({ state, provider }: { state: EvenKeelState; provider: string }) {
-  const { send, sending, failure } = useCommand()
-  const openAdd = useOpenAdd()
-  const { signIn, asking } = useSignInWay()
+  const open = useOpenSignIn()
   const known = PROVIDERS.find((each) => each === provider)
   const ready = readinessOf(state.account, provider, state.config.shared.accounts[provider] ?? '')
   if (ready.state === 'cliMissing') return <Status>{t.account.cliNotFound}{known !== undefined && <CommandBlock command={installCommand(known, state.platform)} />}</Status>
@@ -47,7 +44,7 @@ function Ready({ state, provider }: { state: EvenKeelState; provider: string }) 
       <Status>
         {t.setup.noAccount(providerName(provider))}{' '}
         {known !== undefined && (
-          <button type="button" className="button button--small" disabled={state.account.login !== null} onClick={() => openAdd(known)}>
+          <button type="button" className="button button--small" disabled={state.account.login !== null} onClick={() => open({ on: HUB_PLACE, agent: known })}>
             {t.setup.addAccount}
           </button>
         )}
@@ -55,25 +52,21 @@ function Ready({ state, provider }: { state: EvenKeelState; provider: string }) 
     )
   const name = accountName(ready.entry, state.account.accounts)
   if (ready.state === 'unsupported') return <Status>{name}: {say(copilotFreeNote())}{' '}
-    {known !== undefined && <button type="button" className="button button--small" disabled={state.account.login !== null} onClick={() => openAdd(known)}>{t.setup.addAccount}</button>}
+    {known !== undefined && <button type="button" className="button button--small" disabled={state.account.login !== null} onClick={() => open({ on: HUB_PLACE, agent: known })}>{t.setup.addAccount}</button>}
   </Status>
   if (ready.state === 'signIn')
     return (
-      <>
-        <Status>
-          {t.setup.signIn(name)}{' '}
-          <button
-            type="button"
-            className="button button--small"
-            disabled={sending || state.account.login !== null}
-            onClick={() => signIn(ready.entry.agent, ready.entry.signInMethod, (method) => void send('account/renew', { account: ready.entry.key, ...(method !== undefined && { method }) }))}
-          >
-            {t.setup.login}
-          </button>
-        </Status>
-        {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
-        {asking}
-      </>
+      <Status>
+        {t.setup.signIn(name)}{' '}
+        <button
+          type="button"
+          className="button button--small"
+          disabled={state.account.login !== null}
+          onClick={() => open({ on: HUB_PLACE, agent: ready.entry.agent, folder: ready.entry.key, account: name })}
+        >
+          {t.setup.login}
+        </button>
+      </Status>
     )
   if (ready.entry.status === null) return <Status plain>{t.setup.checking(name)}</Status>
   return <Status ok>{t.setup.ready(name)}</Status>

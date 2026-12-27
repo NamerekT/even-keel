@@ -361,7 +361,7 @@ describe('launchBlock', () => {
 
   it('asks for a new key when the provider refused an API folder\'s key, not for a renewed login', () => {
     const refused = (keyReplaceable: boolean) => launchBlock(view({ accounts: [entry({ needsLogin: true, apiKey: true, keyReplaceable })] }))
-    expect(refused(true)).toEqual({ code: 'account.keyRejected', params: { account: 'john.doe@example.com' } })
+    expect(refused(true)).toEqual({ code: 'account.keyRejected', params: { account: 'john.doe@example.com', agent: 'claude', folder: 'global' } })
     expect(say(refused(true))).toMatch(/replace it on the Accounts page/)
     expect(refused(false)).toEqual({ code: 'account.keyRejectedOutside', params: { account: 'john.doe@example.com' } })
     expect(say(refused(false))).not.toMatch(/Accounts page|login/)

@@ -28,7 +28,7 @@ The four agents — Claude Code, Codex, OpenCode, Copilot — share the server's
 
 - **Opening it.** A press on the header's account block, in every view: the hub's accounts on the hub, in "All machines" and in the own machine's view, a machine elsewhere's in its view ([machines](../machines.md)). The burger has one Accounts button with the active account's tightest used percentage and a red dot for account errors; it opens the drawer of the view (`ViewAccountPanel`). Pointing at the block still shows the read-only levels, with no link to the page.
 - **From the top:**
-  - under its title and ×, two buttons of one size: "+ Add account" at the left (closes the drawer, opens the add dialog) and "All accounts →" at the right, to `/accounts` (in a machine elsewhere's view `/accounts?machine=<id>`);
+  - under its title and ×, two buttons of one size: "+ Add account" at the left (closes the drawer, opens the sign-in window) and "All accounts →" at the right, to `/accounts` (in a machine elsewhere's view `/accounts?machine=<id>`);
   - the summary of the accounts with problems (`AccountProblems`, below);
   - the yellow band of `settings.json` changes made right in a folder (`AccountSettingsEdits`, [`share.md`](share.md), "Edits in an account folder");
   - the page's agent cards and connection groups in the page's order, the chain's account first, other accounts at work before idle ones.
@@ -61,22 +61,38 @@ The four agents — Claude Code, Codex, OpenCode, Copilot — share the server's
 - **At 760 px and below** page and drawer show the dot, the name, any spending chip, the role and the tightest used percentage (amber from 80%, red at 100%); windows, extra usage, sessions and transport are hidden, and the name and chip may wrap. The percentage is of the plan's windows only: a spent Fable week does not stop sessions on other models, so an account with a model's own week gets a small tag with the model's name before it instead (BTN-1043). The percentage has no tip there, so a tap opens only the row menu, whose head holds what the tip said. The head's actions wrap.
 - Newly added rows glow (`useFreshAccounts`).
 
-### The sign-in dialog
+### The sign-in window (BTN-2599)
 
-`LoginDialog` (`web/src/layout/LoginDialog.tsx`): a renewal or sign-in started from the drawer or a card opens a modal with its steps (`LoginSteps`, as in "Adding" below), unless the add dialog is open, which shows the same steps itself.
+Every button that signs an account in opens one window over the current page (`SignInDialog`, `web/src/signin/`, rendered by `App`), not a page of its own: the setup and the project wizard stay where they are, and their agent's readiness turns "signed in" after it.
 
-- An OpenCode folder whose way is not its own is asked first (`SignInWay`, `askedWays` in `web/src/machineSignIn.ts`): every button that signs in again goes through it. An account whose limits read `usage.chatGptRevoked` stays "signed in", so its row carries the problem with "Sign in" (`chatGptRevoked`); only a folder of the hub: a machine's reason does not reach the hub (BTN-2601).
-- It follows the server's `account.login`, not the click, so it is there in every tab and after a reload, and goes once the sign-in ends.
-- × and Escape cancel the sign-in (`account/cancel`): left running out of sight, it would keep every sign-in button greyed with nothing on screen. A backdrop click does nothing, so a stray click on return from the sign-in tab does not end it.
-- A cancel and the sign-in's 10-minute timeout end the CLI with its tree: SIGTERM, then SIGKILL to what still stands 3 s later (`stopLogin`, `src/account/login-run.ts`), since OpenCode on Linux outlived a SIGTERM there. A sign-in cancelled, timed out or exited with an error leaves one `login:` line in the service log: the agent, the method, the start, how it ended and the output's tail with a spinner as one line and without device codes, tokens and URL queries (BTN-1969).
+- **A button tells what it knows** (`useOpenSignIn`, `signin/open.ts`; `SignTarget`, `signin/target.ts`): the place, the agent, the folder, the account, the way. The window asks only the rest (`signPlan`, `signin/plan.ts`), and a question with one answer is not asked.
+
+  | From | Asked |
+  | --- | --- |
+  | "+ Add account" on the hub | the machine, the agent, the way |
+  | "+ Add" of an agent on the hub | the machine, the way |
+  | "+ Add account" on a machine's page or panel | the agent, the way |
+  | "+ Add" of an agent on a machine | the way |
+  | "Sign in", "Renew", "Sign in again" of a row's menu, a machine's label, a pause, the chat's card, a notification's link | the way |
+  | First setup | the way; the place is the hub |
+
+  With no machine elsewhere the machine is never asked; with all of them off the link it still is, the machines greyed.
+- **Only this folder sends the commands that sign in** (`account/add`, `account/renew`, `account/token`, `account/api`, `account/key`, `account/cloud` and the `machines/*` ones, `signin/commands.ts`); `signin/commands.test.ts` fails on one sent from anywhere else.
+- **A way that needs no answer starts by itself** when a button opened the window; a reload of the address does not start it again.
+- **A running sign-in** shows its steps in the same window, on the hub and on a machine alike. The window of an address shows the sign-in that is its own (`ownsLogin`); with no address it shows any sign-in under way, the hub's first (`RunningSignIn.tsx`), which follows the server's `account.login`, not the click, so it is there in every tab and after a reload, and goes once the sign-in ends.
+  - × and Escape of a running sign-in cancel it (`account/cancel`): left running out of sight, it would keep its place's sign-in buttons greyed with nothing on screen. A backdrop click does nothing, so a stray click on return from the sign-in tab does not end it.
+  - A cancel and the sign-in's 10-minute timeout end the CLI with its tree: SIGTERM, then SIGKILL to what still stands 3 s later (`stopLogin`, `src/account/login-run.ts`), since OpenCode on Linux outlived a SIGTERM there. A sign-in cancelled, timed out or exited with an error leaves one `login:` line in the service log: the agent, the method, the start, how it ended and the output's tail with a spinner as one line and without device codes, tokens and URL queries (BTN-1969).
+- **Greyed is the place that signs in**, not the others: with machines elsewhere "+ Add account" stays on while the hub signs in.
+- **A sign-in again** is named by the agent, the account and the place in the window's title. Claude's subscription asks "Full sign-in" or "Long token"; Codex, OpenCode and Copilot sign in by the folder's own way, else ask it (`askedWays`, `web/src/machineSignIn.ts`); a folder on a key or a token takes a new one in place of it; a folder signed in only in a terminal shows the command. A key kept outside Even Keel has no window: the button leads to the accounts page.
+- **A sign-in that reads signed in but is not.** An account whose limits read `usage.chatGptExpired`, `usage.chatGptRevoked` or `usage.copilotSignIn` carries the problem with "Sign in" in its row, and the header's banner of one such account has the button too (BTN-2599); only a folder of the hub: a machine's reason does not reach the hub (BTN-2601).
 
 ### Adding (BTN-352)
 
-A modal over the current page (`AddAccountDialog`, `web/src/layout/AddAccountDialog.tsx`, rendered by `App`; the pure part in `web/src/accountAdd.ts`), not a page of its own: the setup and the project wizard stay where they are, and their agent's readiness turns "signed in" after it.
+A new account in the sign-in window; the pure part is `web/src/accountAdd.ts`.
 
-- **The address.** Its state is `?addAccount=<provider>&addWay=<id>` (`addOf`, `withAdd`, `withoutAdd`; `?addAccount=` alone is the provider step), so a reload or a link reopens it. The names are its own because it opens over any page: `add` is taken by the plugin dialog of a project's packages (`docs/packages.md`), `account` by the `/stats` filter and the `dev:fake` fixture (BTN-629). The old `/accounts/add?provider=…` redirects to `/accounts` with the dialog open (`legacyAdd`).
-- **History.** An opener pushes a history entry and the provider pick another, each counting its depth in the entry's state (`addDepth`): the browser's Back from the ways goes to the providers, and closing goes back as many entries as were pushed, then drops `addAccount` from the one it lands on.
-- **The provider step,** only when none is given: four compact cards; one whose CLI is not found is off with where to get it (`CLI_MISSING`).
+- **The address.** The window's state is in the page's query (`SIGN_IN_PARAMS`, `src/account/sign-in-address.ts`: `signAgent`, `signOn`, `signFolder`, `signAccount`, `signWay`, `signBy`; open while `signAgent` is there, empty for the agent step), so a reload or a link reopens it, the picked agent and way included. The names are its own because it opens over any page: `add` is taken by the plugin dialog of a project's packages (`docs/packages.md`), `account` by the `/stats` filter and the `dev:fake` fixture (BTN-629), `signIn` by the screen that signs in to Even Keel. The old `/accounts/add?provider=…` redirects to `/accounts` with the window open (`legacyAdd`).
+- **History.** An opener pushes a history entry and each pick another, each counting its depth in the entry's state (`addDepth`): the browser's Back goes one step back, and closing goes back as many entries as were pushed, then drops the window's names from the one it lands on.
+- **The agent step,** only when none is given: four compact cards; one whose CLI is not found is off with where to get it (`CLI_MISSING`).
   - A provider whose checked copy is not ready, or whose installed CLI is missing, opens `CliDownloadDialog` over the pick (BTN-599). Closing it leaves the pick open (Back to it, or the pick in place of an opener's provider); a finished download goes on to the provider's ways.
   - Where the installed CLI is missing and the service could install it (`EvenKeelState.account.installs`, BTN-1502), the dialog, the banner's `CliOffer` and the setup's `CliSourceChoice` show the command with "Install" as the first button (`account/installCli`); its output follows under it (`InstallOutput` in `web/src/layout/CliInstall.tsx`) and the CLI is looked for anew at its end ([machines](../machines/machine-side.md), "Installing a CLI from the page").
 - **The ways in** (`WAYS`): cards to pick (radio, icon, title, one line of what it gives, a check on the picked one), the long text in a "?" tip, and one primary button that names the action.
@@ -90,7 +106,7 @@ A modal over the current page (`AddAccountDialog`, `web/src/layout/AddAccountDia
   - The rows follow what the person did in this tab, as the sign-in itself is on another site: the first until the CLI gives the link, the second once the link is clicked (any button), the third once the field holds text, the device code is copied or the service took the code.
   - The CLI output is what a terminal would show (`TerminalScreen`, `src/terminal-screen.ts`, BTN-1968): a carriage return, cursor moves and erases redraw the lines already there, so a spinner such as OpenCode's "Waiting for authorization" stays one line and a menu leaves only its answer; the last 2 KB are shown. A link or a code counts once something follows it, so a pipe cutting it between chunks never adds a piece. Recordings of every sign-in CLI are in `test/fixtures/sign-in/`.
   - A focus is no step: the dialog opens before the link and focuses the code field meanwhile, then moves the focus to the link once it comes (BTN-529).
-  - A backdrop click and Escape do not close it; Back and × ask, then cancel (`account/cancel`). A sign-in already running when the dialog opens shows its steps. A failed one shows its error with "Try again" (`retryBody`) and "Close".
+  - A backdrop click and Escape do not close it; for a new account Back and × ask, then cancel (`account/cancel`), a sign-in again is cancelled at once. A sign-in already running when the window opens shows its steps. A failed one shows its error with "Try again" (`retryBody`) and "Close".
 - **A device sign-in** — Codex's or OpenCode's (`deviceLogin`, by the login's `agent`) — has no code field: the one-time code, which goes on the provider's page, is read out of the CLI's output (`loginCode`: the line under "Enter this one-time code", or OpenCode's "Enter code: …") into the login's `deviceCode` and shown apart from the output, large, with a "Copy" button (`DeviceCode` in `accountParts.tsx`; it falls back to `execCommand('copy')` where the page has no clipboard API). A code not read leaves the output unfolded, the code in it (not checked live).
 - **Success** — the login turns `null` with no error and no cancel from the dialog, or a key or an instant folder is added: the dialog closes and the new card on `/accounts` glows. The watcher turns the login `null` only after it has re-read the folders, in the same change that brings the account (EKR-180), so the card is there when the dialog closes; on a machine elsewhere both come in one snapshot of its panel.
 - The focus stays inside (`<dialog>`), Enter on a picked way presses the primary button; under 760 px the dialog takes the whole screen.

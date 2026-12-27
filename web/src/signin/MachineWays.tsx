@@ -1,19 +1,22 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { MachineSignIn } from '../../../src/state.js'
-import { WAYS, type Way } from '../accountAdd.js'
+import { WAYS, type Sign, type Way } from '../accountAdd.js'
 import type { Provider } from '../accounts.js'
 import { t } from '../i18n/index.js'
-import { firstMachineWay, machineWayAct } from '../machineAdd.js'
+import { machineWayAct } from '../machineAdd.js'
 import { DialogFailure } from '../ui/DialogFailure.js'
+import { WayCards, wayText } from '../layout/wayCards.js'
 import { MachineClaudeSign } from './MachineClaudeSign.js'
 import { MachineKeyForm } from './MachineKey.js'
-import { WayCards, wayText } from './wayCards.js'
-import './machineAccounts.css'
+import '../layout/machineAccounts.css'
 
 interface Props {
   machine: MachineSignIn
   provider: Provider
+  /** The card picked, kept in the address so a reload keeps it. */
+  way: Way
+  onWay: (way: Way) => void
   /** The hub's accounts: Claude's long token is tied to one of them. */
   accounts: AccountEntry[]
   busy: boolean
@@ -31,6 +34,9 @@ interface Props {
   folder?: string
   /** The hub account the sign-in is already for (`MachineClaudeSign`). */
   of?: string
+  preset?: Sign
+  /** One more button of the key's step (the folder's removal). */
+  extra?: ReactNode
 }
 
 /**
@@ -38,13 +44,12 @@ interface Props {
  * one that cannot work there greyed with why (`machineWayAct`), and under them the picked way's own step — Claude's
  * full sign-in or long token, the machine's key form, or the sign-in's one action.
  */
-export function MachineWays({ machine, provider, accounts, busy, failure, back, onSign, onAdded, ways, folder, of }: Props) {
-  const [way, setWay] = useState<Way>(() => ways?.[0] ?? firstMachineWay(provider))
+export function MachineWays({ machine, provider, way, onWay, accounts, busy, failure, back, onSign, onAdded, ways, folder, of, preset, extra }: Props) {
   const act = machineWayAct(provider, way)
   const text = wayText(provider, way)
   const help = [act.act === 'key' ? '' : text.next, text.rule].filter((line) => line !== '').join(' ')
   const off = (each: Way): string | null => (machineWayAct(provider, each).act === 'off' ? t.addAccount.place.offCloud(machine.name) : null)
-  const cards = (shown: string) => <WayCards provider={provider} ways={ways ?? WAYS[provider]} picked={way} onPick={setWay} help={shown} off={off} />
+  const cards = (shown: string) => <WayCards provider={provider} ways={ways ?? WAYS[provider]} picked={way} onPick={onWay} help={shown} off={off} />
 
   // Another way's step is another form: the picked card is focused again where the old one took the focus away.
   const shown = useRef(way.id)
@@ -57,7 +62,7 @@ export function MachineWays({ machine, provider, accounts, busy, failure, back, 
   }, [way.id])
 
   if (act.act === 'claude') {
-    return <MachineClaudeSign head={cards('')} machine={machine} accounts={accounts} busy={busy} failure={failure} {...(back !== undefined && { back })} {...(of !== undefined && { of })} onFull={() => onSign(undefined)} onAdded={onAdded} />
+    return <MachineClaudeSign head={cards('')} machine={machine} accounts={accounts} busy={busy} failure={failure} {...(back !== undefined && { back })} {...(of !== undefined && { of })} {...(preset !== undefined && { preset })} onFull={() => onSign(undefined)} onAdded={onAdded} />
   }
   if (act.act === 'key') {
     return (
@@ -72,6 +77,7 @@ export function MachineWays({ machine, provider, accounts, busy, failure, back, 
         action={text.action}
         busy={busy}
         onAdded={onAdded}
+        extra={extra}
         {...(back !== undefined && { back })}
         {...(folder !== undefined && { folder })}
       />

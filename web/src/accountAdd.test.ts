@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { notice } from '../../src/notice/notice.js'
-import { addDepth, addOf, cliShown, dirty, freshKeys, HUB_PLACE, intoFolder, legacyAdd, loginRow, onToken, placeOf, accountRefused, retryBody, sameChoices, signsOf, tokenBody, wayGiven, WAYS, withAdd, withoutAdd, withPlace } from './accountAdd.js'
+import { addDepth, cliShown, dirty, freshKeys, intoFolder, legacyAdd, loginRow, onToken, accountRefused, sameChoices, signsOf, tokenBody, WAYS } from './accountAdd.js'
 import { PROVIDERS } from './accounts.js'
 
 const search = (text: string) => new URLSearchParams(text)
@@ -28,88 +28,18 @@ describe('WAYS', () => {
   })
 })
 
-describe('addOf', () => {
-  it('is closed without the parameter', () => {
-    expect(addOf(search(''))).toBeNull()
-    expect(addOf(search('step=agent'))).toBeNull()
-  })
-
-  it("stays closed on the add dialog of /tools (BTN-629)", () => {
-    expect(addOf(search('projects=A&add=huly%40even-keel'))).toBeNull()
-    expect(addOf(search('add=&way=apiKey'))).toBeNull()
-  })
-
-  it('opens on the provider pick when the provider is not given or not known', () => {
-    expect(addOf(search('addAccount='))).toEqual({ provider: null, way: null })
-    expect(addOf(search('addAccount'))).toEqual({ provider: null, way: null })
-    expect(addOf(search('addAccount=gemini&addWay=apiKey'))).toEqual({ provider: null, way: null })
-  })
-
-  it("takes the provider's way, its first when not given or not its own", () => {
-    expect(addOf(search('addAccount=codex&addWay=apiKey'))).toEqual({ provider: 'codex', way: WAYS.codex[1] })
-    expect(addOf(search('addAccount=codex'))).toEqual({ provider: 'codex', way: WAYS.codex[0] })
-    expect(addOf(search('addAccount=claude&addWay=machine'))).toEqual({ provider: 'claude', way: WAYS.claude[0] })
-    expect(addOf(search('addAccount=opencode&addWay=free'))?.way?.id).toBe('free')
-  })
-})
-
-describe('wayGiven', () => {
-  it('tells a way picked in the address, which skips the offer of the CLI sign-in on the machine', () => {
-    expect(wayGiven(search(withAdd('?step=agent', 'claude', 'subscription')))).toBe(true)
-    expect(wayGiven(search(withAdd('?step=agent', 'claude')))).toBe(false)
-    expect(wayGiven(search('addAccount=claude&way=subscription'))).toBe(false)
-  })
-})
-
-describe('withAdd', () => {
-  it("opens the dialog over the page's own address, keeping its parameters", () => {
-    expect(withAdd('?step=agent&projects=none', 'codex')).toBe('?step=agent&projects=none&addAccount=codex')
-    expect(withAdd('', 'claude', 'apiKey')).toBe('?addAccount=claude&addWay=apiKey')
-    expect(withAdd('', null)).toBe('?addAccount=')
-  })
-
-  it('replaces a way of another step', () => {
-    expect(withAdd('?addAccount=claude&addWay=apiKey', null)).toBe('?addAccount=')
-    expect(withAdd('?addAccount=claude&addWay=apiKey', 'claude', 'subscription')).toBe('?addAccount=claude&addWay=subscription')
-  })
-
-  it("closes back to the page's own address", () => {
-    expect(withoutAdd('?step=agent&addAccount=codex&addWay=apiKey')).toBe('?step=agent')
-    expect(withoutAdd('?addAccount=')).toBe('')
-  })
-
-  it("leaves the add dialog of /tools alone (BTN-629)", () => {
-    expect(withAdd('?projects=A&add=huly%40even-keel', null)).toBe('?projects=A&add=huly%40even-keel&addAccount=')
-    expect(withoutAdd('?projects=A&add=huly%40even-keel&addAccount=codex&addWay=apiKey')).toBe('?projects=A&add=huly%40even-keel')
-  })
-})
-
-describe('where the account is added (BTN-1308)', () => {
-  it('is not picked until the first step sets it, and the later steps keep it', () => {
-    expect(placeOf(search('addAccount='))).toBeNull()
-    expect(placeOf(search('addAccount=&addOn='))).toBeNull()
-    expect(withPlace('?machine=machine-1&addAccount=', 'machine-1')).toBe('?machine=machine-1&addAccount=&addOn=machine-1')
-    expect(placeOf(search(withPlace('?addAccount=', HUB_PLACE)))).toBe(HUB_PLACE)
-    expect(placeOf(search(withAdd(withPlace('?addAccount=', HUB_PLACE), 'codex')))).toBe(HUB_PLACE)
-  })
-
-  it('goes with the dialog', () => {
-    expect(withoutAdd('?machine=machine-1&addAccount=&addOn=machine-1')).toBe('?machine=machine-1')
-  })
-})
-
 describe('legacyAdd', () => {
-  it('sends the old add page to the accounts list with the dialog open', () => {
-    expect(legacyAdd(search(''))).toBe('/accounts?addAccount=')
-    expect(legacyAdd(search('provider=codex&back=%2Fsetup%3Fstep%3Dagent'))).toBe('/accounts?addAccount=codex')
+  it('sends the old add page to the accounts list with the window open', () => {
+    expect(legacyAdd(search(''))).toBe('/accounts?signAgent=')
+    expect(legacyAdd(search('provider=codex&back=%2Fsetup%3Fstep%3Dagent'))).toBe('/accounts?signAgent=codex&signOn=hub')
   })
 
   it("takes its connection as the provider's way", () => {
-    expect(legacyAdd(search('provider=claude&connection=apiKey'))).toBe('/accounts?addAccount=claude&addWay=apiKey')
-    expect(legacyAdd(search('provider=copilot&connection=apiKey'))).toBe('/accounts?addAccount=copilot&addWay=token')
-    expect(legacyAdd(search('provider=opencode&connection=cli'))).toBe('/accounts?addAccount=opencode')
-    expect(legacyAdd(search('provider=opencode&connection=apiKey'))).toBe('/accounts?addAccount=opencode&addWay=apiKey')
-    expect(legacyAdd(search('provider=gemini&connection=apiKey'))).toBe('/accounts?addAccount=')
+    expect(legacyAdd(search('provider=claude&connection=apiKey'))).toBe('/accounts?signAgent=claude&signOn=hub&signWay=apiKey')
+    expect(legacyAdd(search('provider=copilot&connection=apiKey'))).toBe('/accounts?signAgent=copilot&signOn=hub&signWay=token')
+    expect(legacyAdd(search('provider=opencode&connection=cli'))).toBe('/accounts?signAgent=opencode&signOn=hub')
+    expect(legacyAdd(search('provider=opencode&connection=apiKey'))).toBe('/accounts?signAgent=opencode&signOn=hub&signWay=apiKey')
+    expect(legacyAdd(search('provider=gemini&connection=apiKey'))).toBe('/accounts?signAgent=')
   })
 })
 
@@ -214,15 +144,6 @@ describe('addDepth', () => {
     expect(addDepth(null)).toBe(0)
     expect(addDepth({ adding: 'x' })).toBe(0)
     expect(addDepth({ adding: -1 })).toBe(0)
-  })
-})
-
-describe('retryBody', () => {
-  it("starts the same sign-in again, by the method it was started with", () => {
-    expect(retryBody(login())).toEqual(['account/add', { agent: 'claude' }])
-    expect(retryBody(login({ agent: 'opencode', method: 'copilot' }))).toEqual(['account/add', { agent: 'opencode', method: 'copilot' }])
-    expect(retryBody(login({ target: 'work' }))).toEqual(['account/renew', { account: 'work' }])
-    expect(retryBody(login({ agent: 'opencode', target: 'work', method: 'copilot' }))).toEqual(['account/renew', { account: 'work', method: 'copilot' }])
   })
 })
 

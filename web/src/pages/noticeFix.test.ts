@@ -67,16 +67,31 @@ describe('noticeFixOf', () => {
 
   it('signs the project’s account in on the machine that has none, not on the hub’s accounts page (BTN-1311)', () => {
     const absent = notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop', agent: 'codex' })
-    expect(noticeFixOf(absent)).toEqual({ to: 'signIn', agent: 'codex', account: 'john.doe@example.com', machine: 'machine-elsewhere' })
+    expect(noticeFixOf(absent)).toEqual({ to: 'signIn', agent: 'codex', account: 'john.doe@example.com', on: 'machine-elsewhere' })
     expect(noticeFixOf(notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: '', name: '' }))).toBeNull()
   })
 
   it('leaves to "Add account" a sign-in a machine of an older version names no agent or folder for (BTN-2560)', () => {
     const where = { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop' }
-    const addOn = { to: 'addOn', machine: 'machine-elsewhere' }
+    const addOn = { to: 'signIn', on: 'machine-elsewhere' }
     expect(noticeFixOf(notice('machines.accountAbsent', where))).toEqual(addOn)
     expect(noticeFixOf(notice('machines.accountSignedOut', where))).toEqual(addOn)
     expect(noticeFixOf(notice('machines.accountSignedOut', { ...where, agent: 'claude' }))).toEqual(addOn)
+  })
+
+  it("opens the sign-in of the folder a notice names: a refused key, a sign-in run out or about to (BTN-2599)", () => {
+    const signIn = { to: 'signIn', agent: 'codex', folder: 'work', account: 'john.doe@example.com' }
+    const where = { account: 'john.doe@example.com', agent: 'codex', folder: 'work' }
+    expect(noticeFixOf(notice('account.keyRejected', where))).toEqual(signIn)
+    expect(noticeFixOf(notice('account.needsLogin', where))).toEqual(signIn)
+    const { account, ...folder } = where
+    expect(noticeFixOf(notice('eventLog.signInEnds', { key: 'Work', at: '2026-12-10T00:00:00Z', ...folder }))).toEqual({ to: 'signIn', ...folder })
+    // A limit that cannot be read for a sign-in's sake leads to it too.
+    const revoked = notice('usage.chatGptRevoked', {})
+    expect(noticeFixOf(notice('eventLog.usageOff', { account, ...folder }, { cause: revoked }))).toEqual(signIn)
+    expect(noticeFixOf(notice('eventLog.usageUnread', { account, ...folder }))).toBeNull()
+    expect(noticeFixOf(notice('account.keyRejected', { account: 'john.doe@example.com' }))).toEqual({ to: 'accounts' })
+    expect(noticeFixOf(notice('copilot.notSignedIn', {}))).toEqual({ to: 'signIn', agent: 'copilot' })
   })
 
   it('opens the sign-in of the hub’s own signed-out account, and the accounts page when its folder is not told (BTN-2560)', () => {
@@ -100,7 +115,7 @@ describe('noticeFixOf', () => {
 
   it('signs an account signed out on a machine elsewhere in again there (BTN-2013)', () => {
     const out = notice('machines.accountSignedOut', { account: 'john.doe@example.com', machine: 'machine-elsewhere', name: 'Example desktop', agent: 'claude', folder: 'john' })
-    expect(noticeFixOf(out)).toEqual({ to: 'signIn', agent: 'claude', account: 'john.doe@example.com', folder: 'john', machine: 'machine-elsewhere' })
+    expect(noticeFixOf(out)).toEqual({ to: 'signIn', agent: 'claude', account: 'john.doe@example.com', folder: 'john', on: 'machine-elsewhere' })
   })
 
   it('sends a model the account does not have to the sessions tab of the project', () => {
@@ -124,10 +139,9 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(notice('chain.limitSpent', { until: '12:00' }))).toEqual({ to: 'project', tab: 'sessions' })
     expect(noticeFixOf(notice('changelog.limitSpent', { account: 'acc', window: 'fiveHour' }))).toEqual({ to: 'project', tab: 'sessions' })
     expect(noticeFixOf(notice('account.signedOut', {}))).toEqual({ to: 'accounts' })
-    expect(noticeFixOf(notice('copilot.notSignedIn', {}))).toEqual({ to: 'accounts' })
   })
 
-  it('sends a refused key the page holds to the accounts, where its Replace key button is, and one it does not to nowhere', () => {
+  it('sends a refused key of a folder not told to the accounts, and one the page does not hold to nowhere', () => {
     expect(noticeFixOf(notice('account.keyRejected', { account: 'bad-key' }))).toEqual({ to: 'accounts' })
     expect(noticeFixOf(notice('account.keyRejectedOutside', { account: 'bad-key' }))).toBeNull()
   })

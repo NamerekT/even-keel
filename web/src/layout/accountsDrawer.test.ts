@@ -128,6 +128,23 @@ describe('the page /accounts (BTN-1669)', () => {
     expect(host.querySelector('.account-blocks--page')).not.toBeNull()
   })
 
+  it('greys "+ Add account" for a sign-in on the hub only where the hub is the one place (BTN-2599)', async () => {
+    const addButton = async (query: string) => {
+      const source = createFakeSource(query)
+      await source.command('account/add', { agent: 'claude' })
+      const host = document.body.appendChild(document.createElement('div'))
+      root = createRoot(host)
+      const page = createElement(LiveProvider, { source, children: createElement(MachineFilterProvider, { children: createElement(Accounts) }) })
+      const router = createMemoryRouter([{ path: '/accounts', element: page }], { initialEntries: ['/accounts'] })
+      await act(async () => root!.render(createElement(RouterProvider, { router })))
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+      return [...host.querySelectorAll('button')].find((button) => button.textContent === '+ Add account')!.disabled
+    }
+    expect(await addButton('?delay=0')).toBe(true)
+    await act(async () => root?.unmount())
+    expect(await addButton('?machines=many&delay=0')).toBe(false)
+  })
+
   it('shows a machine elsewhere\'s accounts with the machine in the filter', async () => {
     const host = await header('machine-1', false, '/accounts')
     expect(host.querySelector('aside')).toBeNull()

@@ -11,7 +11,7 @@ export const SIGN_IN_CONTINUE = 'The sign-in is back: my last message was refuse
 
 /**
  * A session's sign-in card in the chat: `out` — the session's last request was refused for its sign-in; `waiting` — a
- * sign-in from the card, or a new token or key for its folder, is under way or awaited; `continued` — the folder got it
+ * sign-in into its folder, or a new token or key for it, is under way or awaited; `continued` — the folder got it
  * and the session got `SIGN_IN_CONTINUE`; `restarted` — it was refused again and went on in a new process; `failed` —
  * that did not help.
  */
@@ -57,8 +57,6 @@ export interface SignInDeps {
   machineOf: (sessionId: string) => string | undefined
   /** `undefined` — the folder is not known there. */
   folder: (machine: string | undefined, account: string) => FolderSignIn | undefined
-  /** Starts a sign-in into the folder on its machine, as "Renew" of the accounts panel does. */
-  login: (machine: string | undefined, agent: string, account: string, method?: string) => Promise<void>
   /** Sends the session `SIGN_IN_CONTINUE`; `restart` — in a new process. Resolves to whether it reached the session. */
   goOn: (session: SignInSession, restart: boolean) => Promise<boolean>
   changed: () => void
@@ -73,6 +71,8 @@ interface Wait {
   agent: string
   machine: string | undefined
   phase: Exclude<SignInPhase, 'out'>
+  /** How the folder was signed in when the wait was armed. */
+  way: SignInWay | undefined
   /** A sign-in into the folder was seen running since the wait was armed. */
   seen: boolean
   /** When the last continue went: a refusal after it is the session's process holding the old sign-in. */
@@ -83,18 +83,19 @@ interface Wait {
 
 /**
  * The chat's sign-in waits (BTN-2024, invariant 1, exception 16): the hub's memory only, a restart forgets them and the
- * card offers the sign-in again. Armed by the card's "Sign in", which starts a sign-in into the session's folder on
- * its machine; once that sign-in ran and the folder reads signed in, the session gets `SIGN_IN_CONTINUE` once, and a
- * refusal of that one more time in a new process (`restart`). Nothing goes round again. A folder on a token or a key
- * gets no browser sign-in (BTN-2600): the wait ends when a new one is put into it (`replaced`).
+ * card offers the sign-in again. Armed by the card's "Sign in", which opens the page's sign-in window on the session's
+ * folder (BTN-2599): the window starts the sign-in, this only waits for it. Once a sign-in ran and the folder reads
+ * signed in, or a long token was put into a folder that had none, the session gets `SIGN_IN_CONTINUE` once, and a
+ * refusal of that one more time in a new process (`restart`). Nothing goes round again. A new token or key in the place
+ * of the folder's own shows in neither, so its command says so (`replaced`, BTN-2600).
  */
 export class SignIns {
   private readonly waits = new Map<string, Wait>()
 
   constructor(private readonly deps: SignInDeps) {}
 
-  /** The card's "Sign in": the session must be on a refused sign-in now. `method` — the way the person picked. */
-  async arm(sessionId: string, method?: string): Promise<void> {
+  /** The card's "Sign in": the session must be on a refused sign-in now. */
+  arm(sessionId: string): void {
     const session = this.deps.sessions().find((each) => each.sessionId === sessionId)
     if (session === undefined || session.apiErrorKind !== 'auth' || session.folder === undefined) throw fail('signIn.notOut', {})
     const known = this.waits.get(sessionId)
@@ -102,13 +103,10 @@ export class SignIns {
     const way = this.deps.folder(machine, session.folder)?.way
     if (way === 'outside') throw fail('account.keyNotHeld', { agent: session.agent })
     if (known?.phase !== 'waiting') {
-      this.waits.set(sessionId, { at: session.apiErrorAt ?? '', account: session.folder, agent: session.agent, machine, phase: 'waiting', seen: false, sentAt: 0, settled: false })
+      this.waits.set(sessionId, { at: session.apiErrorAt ?? '', account: session.folder, agent: session.agent, machine, phase: 'waiting', way, seen: false, sentAt: 0, settled: false })
       this.deps.log(`sessions: ${session.task}: session ${sessionId} waits for ${way === undefined ? 'a sign-in' : `a new ${way}`} into ${session.folder}${machine === undefined ? '' : ` on ${machine}`}`)
     }
     this.deps.changed()
-    if (way !== undefined) return
-    await this.deps.login(machine, session.agent, session.folder, ...(method === undefined ? [] : [method]))
-    this.check()
   }
 
   /** A new token or key went into the folder: the sessions whose cards were pressed for it go on. */
@@ -169,8 +167,12 @@ export class SignIns {
       wait.seen = true
       return
     }
-    // A sign-in cancelled or refused leaves the folder signed out: the card waits on.
-    if (wait.seen && folder.signedIn) this.send(wait, session, false)
+    if (!folder.signedIn) return
+    // A sign-in cancelled or refused leaves the folder as it was: signed out, or still on its token or key.
+    const passed = wait.seen && (wait.way === undefined || folder.way !== wait.way)
+    // A token put into the folder runs no sign-in.
+    const tokened = folder.way === 'token' && wait.way !== 'token'
+    if (passed || tokened) this.send(wait, session, false)
   }
 
   private watch(wait: Wait, session: SignInSession): void {
