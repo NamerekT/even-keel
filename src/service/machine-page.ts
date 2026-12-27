@@ -59,6 +59,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     ...(entry.keyReplaceable === true && entry.longToken === undefined && { keyReplaceable: true as const }),
     ...(entry.heldKey !== undefined && { heldKey: entry.heldKey }),
     ...(entry.signInMethod !== undefined && { signInMethod: entry.signInMethod }),
+    ...(entry.usage?.reason?.code === 'usage.chatGptRevoked' && { usage: entry.usage }),
     ...(entry.name !== null && entry.name !== '' && { name: entry.name }),
     ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
     ...(polls !== undefined && sessionsOnly(entry, polls) && { sessionsOnly: true as const }),

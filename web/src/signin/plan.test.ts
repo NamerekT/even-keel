@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AccountEntry } from '../../../src/account/model.js'
+import { notice } from '../../../src/notice/notice.js'
 import type { MachineAccount, MachineSignIn } from '../../../src/state.js'
 import { signPlan, type SignState } from './plan.js'
 import { ownsLogin, signInOf, withoutSignIn, withSignIn, type SignTarget } from './target.js'
@@ -163,6 +164,13 @@ describe('a sign-in again on a machine', () => {
     const plan = signPlan(there([], { accounts: [folder({ agent: 'opencode' })] }), at({ agent: 'opencode', folder: 'john' }))
     expect(plan?.step.do === 'choose' && plan.step.ways.map((way) => way.id)).toEqual(['chatgpt', 'copilot', 'go', 'apiKey'])
     expect(step(there([], { accounts: [folder({ agent: 'codex', email: null })] }), at({ agent: 'codex', folder: 'john' }))).toBe('choose')
+  })
+
+  it('signs a folder whose ChatGPT sign-in was revoked in by ChatGPT, whatever it told and known by nothing else (BTN-2609)', () => {
+    const usage = { state: 'stale', reason: notice('usage.chatGptRevoked', {}), since: null } as const
+    const revoked = (extra: Partial<MachineAccount>) => there([], { accounts: [folder({ signedIn: true, email: null, usage, ...extra })] })
+    expect(signPlan(revoked({ agent: 'opencode' }), at({ agent: 'opencode', folder: 'john' }))?.step).toEqual({ do: 'sign', folder: 'john', method: 'chatgpt' })
+    expect(signPlan(revoked({ agent: 'codex' }), at({ agent: 'codex', folder: 'john' }))?.step).toEqual({ do: 'sign', folder: 'john' })
   })
 
   it('takes a key for a folder that runs on one', () => {
