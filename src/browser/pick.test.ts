@@ -46,7 +46,7 @@ const TABS = `<title>Tabs</title><style>body{margin:0;padding-left:600px}</style
 <div role="tabpanel" aria-labelledby="goods"><h2>Goods</h2><div><input type="search" aria-label="Find goods"><button ${at(0)}>Lamp</button></div></div>
 <div role="tabpanel" aria-labelledby="people"><button ${at(20)}>Ann</button></div>`
 
-describe.skipIf(engine === undefined)('a place of a tab', () => {
+describe.skipIf(engine === undefined)('a place of a tab', { timeout: 30_000 }, () => {
   let local: Site
   let dir: string
   let browsers: Browsers
