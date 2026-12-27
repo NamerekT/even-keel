@@ -22,16 +22,36 @@ export function coverFrom(place: Box, things: readonly OverThing[], pointing: bo
   return over.some(({ passes }) => !passes) ? { boxes: null } : { boxes: over.map(({ box }) => box) }
 }
 
-/** Everything of an element but the tab's place; `at` — the element's own corner. */
-export function holePath({ x, y, width, height }: Box, at: { x: number; y: number }): string {
-  const [left, top] = [x - at.x, y - at.y]
-  const [right, bottom] = [left + width, top + height]
-  const points = [[-9999, -9999], [99999, -9999], [99999, 99999], [-9999, 99999], [-9999, -9999], [left, top], [right, top], [right, bottom], [left, bottom], [left, top]]
+/**
+ * Everything of an element but the tab's place; `at` — the element's own corner. `keep` — what of the element itself
+ * stands over the place and must stay.
+ */
+export function holePath(place: Box, at: { x: number; y: number }, keep: readonly Box[] = []): string {
+  const ring = ({ x, y, width, height }: Box) => {
+    const [left, top] = [x - at.x, y - at.y]
+    const [right, bottom] = [left + width, top + height]
+    return [[left, top], [right, top], [right, bottom], [left, bottom], [left, top]]
+  }
+  const hole = ring(place)
+  const points = [[-9999, -9999], [99999, -9999], [99999, 99999], [-9999, 99999], [-9999, -9999], ...hole]
+  // There and back to the hole's corner: under `evenodd` the way between two rings cancels itself.
+  for (const box of keep) if (crosses(place, box)) points.push(...ring(crossed(place, box)), hole[0]!)
   return `polygon(evenodd, ${points.map((each) => each.map((value) => `${value}px`).join(' ')).join(', ')})`
+}
+
+export const crossed = (a: Box, b: Box): Box => {
+  const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)]
+  return { x, y, width: Math.max(Math.min(a.x + a.width, b.x + b.width) - x, 0), height: Math.max(Math.min(a.y + a.height, b.y + b.height) - y, 0) }
 }
 
 /** Parts of the chat's window that stand over the panel with no layer of the browser's own. */
 const PARTS = '.transcript__frame--full:not(.transcript__frame--folded) > .transcript__chat, .chat-bubble, .drop-zone, .tile-ghost'
+
+/** The unlocked rail once it has slid out, and the strip at the edge that brings it (`docs/web/rail.md`). */
+const RAIL = '.rail--loose:not(.rail--away), .rail-edge'
+
+/** What of the rail may stand over a tab that lies in the page itself; a chat's window lies over the rail. */
+export const railOver = (home: Element | null): Box[] => (home === null ? [...document.querySelectorAll(RAIL)].map(boxOf) : [])
 
 export const boxOf = (element: Element): Box => {
   const { x, y, width, height } = element.getBoundingClientRect()
@@ -51,5 +71,6 @@ export function thingsOver(place: Element, home: Element | null): OverThing[] {
     } else things.push({ box: boxOf(dialog), passes: false })
   }
   for (const part of home?.querySelectorAll(PARTS) ?? []) things.push({ box: boxOf(part), passes: !part.matches('.drop-zone, .tile-ghost') })
+  for (const box of railOver(home)) things.push({ box, passes: true })
   return things
 }

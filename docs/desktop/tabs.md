@@ -57,7 +57,7 @@ A view of Electron lies over the whole page or under the whole page, never betwe
 1. **Nothing of ours over the tab** (`cover: null`): the site is on top and has the mouse and the keyboard itself.
 2. **Something of ours over it**: the page goes on top, and the site is seen through a hole in the page. The page's background and every layer between are transparent or cut there (`--app-tab-hole`, a `clip-path`).
 
-- **Nobody announces a menu.** `usePlacedTab` finds what stands over the tab by what it is to the browser: an open popover, an open dialog, the few parts of the chat's window with no layer of their own (`PARTS`). A new menu needs nothing for it; a new thing that is neither a popover nor a dialog goes into `PARTS`.
+- **Nobody announces a menu.** `usePlacedTab` finds what stands over the tab by what it is to the browser: an open popover, an open dialog, the few parts of the chat's window with no layer of their own (`PARTS`). A new menu needs nothing for it; a new thing that is neither a popover nor a dialog goes into `PARTS`. The slid-out [unlocked list](../web/rail.md#the-lock) and its strip at the edge are neither: `railOver` adds them, but only for a tab that lies in the page itself, since a chat's window lies over the list.
 - **When it looks.** At a change of the page's tree, at the start of a transition, an animation or a scroll, at a new size, and then at every frame for 400 ms after the last thing that moved. In a page at rest it does nothing.
 - **The place** goes to the app in the page's CSS pixels; the app adds its strip and the zoom and rounds each edge by itself (`scaled`). While the panel opens or closes, the part of the tab outside it is cut off.
 

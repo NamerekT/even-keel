@@ -41,6 +41,15 @@ export function LockIcon() {
   )
 }
 
+export function LockOpenIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="3" y="7.25" width="10" height="7" rx="1.5" />
+      <path d="M5.25 7.25V4.25a2.75 2.75 0 0 1 5.3-1.05" />
+    </svg>
+  )
+}
+
 export function KeyIcon() {
   return (
     <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">

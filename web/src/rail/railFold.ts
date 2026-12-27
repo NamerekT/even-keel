@@ -4,6 +4,9 @@ import { useState, useSyncExternalStore } from 'react'
 const CLOSE = '(max-width: 1100px)'
 const FOLD_KEY = 'even-keel.rail'
 const QUIET_KEY = 'even-keel.rail.quiet'
+const LOCK_KEY = 'even-keel.rail.lock'
+/** A screen with nothing to point with: a list that went away could not be called back. */
+const NO_HOVER = '(hover: none)'
 
 type Choice = Partial<Record<'wide' | 'close', boolean>>
 
@@ -39,14 +42,27 @@ function store(key: string, value: string): void {
   } catch {}
 }
 
-function subscribe(onChange: () => void): () => void {
-  const query = window.matchMedia(CLOSE)
+const watching = (media: string) => (onChange: () => void) => {
+  const query = window.matchMedia(media)
   query.addEventListener('change', onChange)
   return () => query.removeEventListener('change', onChange)
 }
+const watchClose = watching(CLOSE)
+const watchHover = watching(NO_HOVER)
+
+/** Whether the list stands beside the page, kept in this browser for windows of every width. */
+export function useRailLock(): [locked: boolean, hovers: boolean, lock: (locked: boolean) => void] {
+  const hovers = useSyncExternalStore(watchHover, () => !window.matchMedia(NO_HOVER).matches)
+  const [locked, setLocked] = useState(() => stored(LOCK_KEY) !== 'loose')
+  const lock = (next: boolean) => {
+    setLocked(next)
+    store(LOCK_KEY, next ? 'locked' : 'loose')
+  }
+  return [locked, hovers, lock]
+}
 
 export function useRailFold(): [folded: boolean, fold: (folded: boolean) => void] {
-  const close = useSyncExternalStore(subscribe, () => window.matchMedia(CLOSE).matches)
+  const close = useSyncExternalStore(watchClose, () => window.matchMedia(CLOSE).matches)
   const [saved, setSaved] = useState(() => stored(FOLD_KEY))
   const fold = (folded: boolean) => {
     const next = withFold(saved, close, folded)
