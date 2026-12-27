@@ -238,7 +238,7 @@ select to_char(at, 'MM-DD HH24:MI') as at, reason, source, left(previous, 8) as 
 from handoff_notes where task = 'ACME-123' order by at;
 ```
 
-The ramp-up of each new session: `ramp_req` / `ramp_usd` — requests and money before its first edit (an `Edit`/`Write` other than the note), `reread_prev` — files the previous session also read, `bash_prev` — commands it ran word for word:
+The ramp-up of each new session: `ramp_req` / `ramp_usd` — requests and money before its first edit (an `Edit`/`Write` other than the note, or a command that changed files — `tool_calls.changed_files`), `reread_prev` — files the previous session also read, `bash_prev` — commands it ran word for word:
 
 ```sql
 with h as (select * from handoff_notes where task in ('ACME-123')),
@@ -246,7 +246,9 @@ m as (select mc.session_id, mc.at, mc.cost, mc.input + mc.cache_read + mc.cache_
         row_number() over (partition by mc.session_id order by mc.at) as n
       from message_costs mc join h using (session_id) where mc.agent_id is null),
 fe as (select t.session_id, min(t.at) as at from tool_calls t join h using (session_id)
-       where t.name in ('Edit', 'Write', 'MultiEdit') and t.brief !~* 'handoff' group by 1),
+       where (t.name in ('Edit', 'Write', 'MultiEdit')
+           or (t.changed_files is not null and coalesce(t.error_kind, '') not in ('denied', 'hook')))
+         and t.brief !~* 'handoff' group by 1),
 ramp as (select m.session_id, count(*) as req, round(sum(m.cost), 2) as usd
          from m left join fe using (session_id) where m.at < coalesce(fe.at, 'infinity') group by 1),
 calls as (select l.session_id, b->>'name' as name,
@@ -298,7 +300,8 @@ m as (select c.uuid, mc.at, mc.cost, mc.input + mc.cache_read + mc.cache_write_5
         and mc.at > c.at and mc.at < coalesce(c.next_at, 'infinity')),
 fe as (select c.uuid, min(t.at) as at from c join tool_calls t on t.session_id = c.session_id
          and t.at > c.at and t.at < coalesce(c.next_at, 'infinity')
-       where t.name in ('Edit', 'Write', 'MultiEdit') group by 1),
+       where t.name in ('Edit', 'Write', 'MultiEdit')
+         or (t.changed_files is not null and coalesce(t.error_kind, '') not in ('denied', 'hook')) group by 1),
 ramp as (select m.uuid, count(*) as req, round(sum(m.cost), 2) as usd
          from m left join fe using (uuid) where m.at < coalesce(fe.at, 'infinity') group by 1)
 select c.task, to_char(c.at, 'MM-DD HH24:MI') as at, left(c.session_id, 8) as s, c.seq, c.trigger,

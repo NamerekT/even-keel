@@ -10,7 +10,7 @@ const HANDOFF_REASONS: ReadonlySet<string> = new Set(['relay', 'checkpoint', 're
 const EDIT_TOOLS: ReadonlySet<string> = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const COMMIT = /\bgit\b(?:\s+-[cC]\s+\S+)*\s+commit\b/
 const DETAIL_LIMIT = 200
-const SIGNS_VERSION = 2
+const SIGNS_VERSION = 3
 
 export interface SignRules {
   failureRun: number
@@ -44,14 +44,15 @@ export interface Span {
   kinds: SignKind[]
 }
 
-export function findSigns(entries: TranscriptEntry[], rules: SignRules, launchReason?: string | null): Sign[] {
+/** `changed` — the ids of the shell calls that changed files (`tool_calls.changed_files`): each is an edit. */
+export function findSigns(entries: TranscriptEntry[], rules: SignRules, launchReason?: string | null, changed: ReadonlySet<string> = new Set()): Sign[] {
   const signs: Sign[] = []
   for (const stream of streamsOf(entries)) {
     const calls = stream.events.flatMap((event) => (event.type === 'call' ? [event.call] : []))
     signs.push(
       ...failureRuns(stream.agentId, calls, (call) => call.result?.isError === true, 'failures', rules.failureRun),
       ...failureRuns(stream.agentId, calls, (call) => call.result?.kind === 'denied', 'denied', rules.deniedRun),
-      ...repeats(stream.agentId, calls, rules.repeatRun),
+      ...repeats(stream.agentId, calls, rules.repeatRun, changed),
       ...segmentsOf(stream).flatMap((segment) => rereads(stream.agentId, segment, rules.rereadCount)),
       ...rewinds(stream),
       ...stream.events.flatMap((event) => (event.type === 'compact' ? [point('compact', stream.agentId, event, 'compacted')] : [])),
@@ -116,7 +117,7 @@ function failureRuns(agentId: string | null, calls: Call[], failed: (call: Call)
   return signs
 }
 
-function repeats(agentId: string | null, calls: Call[], min: number): Sign[] {
+function repeats(agentId: string | null, calls: Call[], min: number, changed: ReadonlySet<string>): Sign[] {
   const signs: Sign[] = []
   let seen = new Map<string, Call[]>()
   const flush = () => {
@@ -124,7 +125,7 @@ function repeats(agentId: string | null, calls: Call[], min: number): Sign[] {
     seen = new Map()
   }
   for (const call of calls) {
-    if (EDIT_TOOLS.has(call.name)) {
+    if (EDIT_TOOLS.has(call.name) || changed.has(call.id)) {
       flush()
       continue
     }

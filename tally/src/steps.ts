@@ -21,7 +21,7 @@ export async function refreshSigns(db: TallyDb, rules: SignRules): Promise<{ ses
   for (const state of await db.signStates()) {
     const key = signKey(rules, state.launchReason)
     if (state.key === key && state.signedAt === state.lastAt) continue
-    const signs = findSigns(await db.sessionEntries(state.sessionId), rules, state.launchReason)
+    const signs = findSigns(await db.sessionEntries(state.sessionId), rules, state.launchReason, await db.shellEditCalls(state.sessionId))
     const found = spansOf(state.sessionId, signs)
     await db.writeSigns(state.sessionId, state.lastAt, key, signs, found)
     sessions++

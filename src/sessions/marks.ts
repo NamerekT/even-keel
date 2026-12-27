@@ -2,6 +2,9 @@ import { statusLineIn } from '../badge/status.js'
 
 /** The marks a session leaves in its last message: a checkpoint, a handoff note, a pull request, no changes, another machine. */
 
+/** The most of a session's last message that is kept: an answer goes to the tracker as one comment (BTN-883). */
+export const MESSAGE_LIMIT = 30_000
+
 // The path is optional (BTN-1046): a note kept through `handoff_write` has none.
 const CHECKPOINT_LINE = /^[`*_]*CHECKPOINT:[`*_]*(?:\s*[`*_]*([^`*\s][^`*]*?))?[`*_]*$/
 /** The first line of a handoff note given as the turn's last message (BTN-2124), as the checkpoint request names it. */

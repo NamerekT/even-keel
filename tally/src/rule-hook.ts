@@ -2,10 +2,10 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import { join, resolve } from 'node:path'
 import { IMPORT_ACTIONS, IMPORT_PRECISIONS, RULE_PURPOSES } from '../../src/stats/rule-imports.js'
 import { parseImports } from './rule-imports.js'
-import { ruleFileOf, type RuleFile } from './rules.js'
-import { editedInstructionSize, INSTRUCTION_LIMIT, instructionSizeNotice, isInstructionFile } from './rule-hook-size.js'
+import { ruleFileOf, shellRulePaths, type RuleFile } from './rules.js'
+import { editedInstructionSize, INSTRUCTION_LIMIT, instructionSizeNotice, isInstructionFile, shellInstructionSize, type DiffedFile } from './rule-hook-size.js'
 
-// A Claude Code hook (PostToolUse on Edit/MultiEdit/Write, and Stop) asking a session that edited rule files to
+// A Claude Code hook (PostToolUse on Edit/MultiEdit/Write/Bash/PowerShell, and Stop) asking a session that edited rule files to
 // say why in the rule history; without the why an audit sees the change but cannot judge it. Entry: tally/bin/rule-hook.mjs.
 
 export interface HookState {
@@ -26,14 +26,18 @@ export interface HookInput {
   hook_event_name?: string
   session_id?: string
   tool_name?: string
-  tool_input?: { file_path?: unknown }
-  tool_response?: { originalFile?: unknown; type?: unknown }
+  cwd?: string
+  tool_input?: { file_path?: unknown; command?: unknown }
+  tool_response?: { originalFile?: unknown; type?: unknown; bashEditDiff?: unknown }
   stop_hook_active?: boolean
 }
 
 export const EMPTY_STATE: HookState = { files: [], blocked: [] }
 
 const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'Write'])
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell'])
+/** How lately a file a command names must have changed to count, ms: the command may go on to build or test. */
+const SHELL_FRESH_MS = 10 * 60 * 1000
 const SESSION_ID = /^[\w-]+$/
 const STALE_MS = 30 * 24 * 3600 * 1000
 
@@ -60,31 +64,74 @@ export function journalCheck(text: string, session: string): { logged: boolean; 
   return { logged, errors: logged ? [] : broken, next, taken: [...new Set(taken)] }
 }
 
-export function afterEdit(input: HookInput, state: HookState, journal: string | null, place: HookPlace): { state: HookState; context: string | null } {
-  const path = input.tool_input?.file_path
-  if (!EDIT_TOOLS.has(input.tool_name ?? '') || typeof path !== 'string') return { state, context: null }
-  const file = hookRuleFile(path, place.home)
-  if (file === null) return { state, context: null }
-  const size = editedInstructionSize(input, path)
-  let next = state
-  let warning: string | null = null
-  if (size !== null) {
-    const oversized = { ...state.oversized }
-    if (size.after > INSTRUCTION_LIMIT && size.after > size.before) {
-      oversized[file.display] = size.after
-      warning = instructionSizeNotice({ [file.display]: size.after })
-    } else if (size.after <= INSTRUCTION_LIMIT || size.after < size.before) {
-      delete oversized[file.display]
-    }
-    next = { ...state, oversized }
+interface Edited {
+  display: string
+  size: { before: number; after: number } | null
+}
+
+/**
+ * The rule files a shell call changed: those of the CLI's diff, and those the command plainly writes that are fresh on
+ * disk. The CLI sends a diff of files in git alone and with some models only.
+ */
+function shellEdited(input: HookInput, home: string): Edited[] {
+  const diff = input.tool_response?.bashEditDiff as { files?: unknown; changedFiles?: unknown } | undefined
+  const diffed = new Map<string, DiffedFile | undefined>()
+  for (const path of Array.isArray(diff?.changedFiles) ? diff.changedFiles : []) if (typeof path === 'string') diffed.set(path, undefined)
+  for (const file of Array.isArray(diff?.files) ? (diff.files as DiffedFile[]) : []) if (typeof file?.filePath === 'string') diffed.set(file.filePath, file)
+  const command = input.tool_input?.command
+  if (typeof command === 'string') {
+    for (const path of shellRulePaths(command, input.cwd ?? null, home).keys()) if (!diffed.has(path) && changedLately(path)) diffed.set(path, undefined)
   }
-  if (state.files.includes(file.display)) return { state: next, context: warning }
+  const edited = new Map<string, Edited>()
+  for (const [path, file] of diffed) {
+    const display = hookRuleFile(path, home)?.display
+    if (display !== undefined && !edited.has(display)) edited.set(display, { display, size: shellInstructionSize(file, path) })
+  }
+  return [...edited.values()]
+}
+
+// A command that only reads a rule file may look like one that writes it; a file that is gone was removed or moved.
+function changedLately(path: string): boolean {
+  try {
+    return Date.now() - statSync(path).mtimeMs < SHELL_FRESH_MS
+  } catch {
+    return true
+  }
+}
+
+function editedBy(input: HookInput, home: string): Edited[] {
+  if (SHELL_TOOLS.has(input.tool_name ?? '')) return shellEdited(input, home)
+  const path = input.tool_input?.file_path
+  if (!EDIT_TOOLS.has(input.tool_name ?? '') || typeof path !== 'string') return []
+  const display = hookRuleFile(path, home)?.display
+  return display === undefined ? [] : [{ display, size: editedInstructionSize(input, path) }]
+}
+
+export function afterEdit(input: HookInput, state: HookState, journal: string | null, place: HookPlace): { state: HookState; context: string | null } {
+  const edited = editedBy(input, place.home)
+  if (edited.length === 0) return { state, context: null }
+  let next = state
+  const grown: Record<string, number> = {}
+  for (const { display, size } of edited) {
+    if (size === null) continue
+    const oversized = { ...next.oversized }
+    if (size.after > INSTRUCTION_LIMIT && size.after > size.before) {
+      oversized[display] = size.after
+      grown[display] = size.after
+    } else if (size.after <= INSTRUCTION_LIMIT || size.after < size.before) {
+      delete oversized[display]
+    }
+    next = { ...next, oversized }
+  }
+  const warning = Object.keys(grown).length > 0 ? instructionSizeNotice(grown) : null
+  const fresh = edited.map((each) => each.display).filter((display) => !state.files.includes(display))
+  if (fresh.length === 0) return { state: next, context: warning }
   const session = input.session_id ?? ''
   const context =
-    `Rule file changed: ${file.display}. Before you end the turn, log why in the rule history — ` +
-    `${format(session, place.journal, [file.display], journalCheck(journal ?? '', session).next)} ` +
+    `Rule file changed: ${fresh.join(', ')}. Before you end the turn, log why in the rule history — ` +
+    `${format(session, place.journal, fresh, journalCheck(journal ?? '', session).next)} ` +
     'If this session already has a line there, add the file to its files instead of a new line.'
-  return { state: { ...next, files: [...state.files, file.display] }, context: warning === null ? context : `${context}\n${warning}` }
+  return { state: { ...next, files: [...state.files, ...fresh] }, context: warning === null ? context : `${context}\n${warning}` }
 }
 
 export function beforeStop(input: HookInput, state: HookState, journal: string | null, place: HookPlace): { state: HookState; reason: string | null } {

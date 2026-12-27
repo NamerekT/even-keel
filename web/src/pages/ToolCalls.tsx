@@ -132,6 +132,7 @@ function CallRow({ call, media, onOpen, open, onToggle }: CallProps) {
     <>
       <CallText line={line} />
       {(line.added !== undefined || line.removed !== undefined) && <EditSize added={line.added ?? 0} removed={line.removed ?? 0} />}
+      {line.edit !== undefined && line.edit.added + line.edit.removed > 0 && <EditSize added={line.edit.added} removed={line.edit.removed} />}
       {stopped ? <span>{t.session.chat.tools.stopped}</span> : failure !== null && <span className="tools__failed">{mark}</span>}
       {line.took !== undefined && isCheckCall(checks, line) && <Took ms={line.took} usual={usualOf(usual, line)} />}
     </>
@@ -166,7 +167,14 @@ function CallText({ line }: { line: FeedLine }) {
   const workdir = useContext(CallSources)?.workdir ?? null
   const kind = toolKind(line.name)
   if (line.page !== undefined) return <PageCallText page={line.page} />
-  if (kind === 'run') return <span className="tools__text">{line.subject ?? words.ran}</span>
+  if (kind === 'run') {
+    return (
+      <span className="tools__text">
+        {line.subject ?? words.ran}
+        {line.edit !== undefined && <ChangedFiles edit={line.edit} workdir={workdir} />}
+      </span>
+    )
+  }
   const verb = kind === 'read' ? words.read : kind === 'search' ? words.search : kind !== 'edit' ? null : line.name === 'Write' ? words.write : words.edit
   if (verb === null || line.subject === undefined) return <span className="tools__text">{line.text}</span>
   if (kind === 'search') {
@@ -184,6 +192,20 @@ function CallText({ line }: { line: FeedLine }) {
       <span className="tools__verb">{verb}</span>
       {shownPath(line.subject, workdir)}
       {line.range !== undefined && <span className="tools__range">{words.lines(line.range.from, line.range.to)}</span>}
+    </span>
+  )
+}
+
+const SHOWN_CHANGED = 2
+
+/** The files a command changed, after its description: the first ones by path, the rest counted. */
+function ChangedFiles({ edit, workdir }: { edit: NonNullable<FeedLine['edit']>; workdir: string | null }) {
+  const shown = edit.files.slice(0, SHOWN_CHANGED)
+  const rest = edit.files.length - shown.length + edit.more
+  return (
+    <span className="tools__changed">
+      {shown.map((file) => <span key={file} className="tools__changed-file">{shownPath(file, workdir)}</span>)}
+      {rest > 0 && <span className="tools__range">{t.session.chat.tools.moreFiles(rest, shown.length === 0)}</span>}
     </span>
   )
 }

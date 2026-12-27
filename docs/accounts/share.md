@@ -58,8 +58,8 @@ All stores live in `~/.claude-config` (`configStore`), the working copy of the g
 
 ### The hook guarding them (BTN-902, `src/account/settingsGuard.ts`, `settingsHook.ts`)
 
-- **What it forbids.** An `Edit`, `Write` or `MultiEdit` of a listed, non-global Claude account's `settings.json`. The denial tells the agent to edit shared settings in `~/.claude/settings.json` and resolve account-only changes on Accounts.
-- **How it is installed.** The transfer appends a `PreToolUse` command for `Edit|Write|MultiEdit` after the account's layer: this installation's Node executable and absolute `dist/src/account/settingsHook.js`, separate arguments, no shell, no plugin.
+- **What it forbids.** An `Edit`, `Write` or `MultiEdit` of a listed, non-global Claude account's `settings.json`, and a `Bash`/`PowerShell` command whose text plainly writes it (`writtenFiles`, [protection](../sessions/protection.md#project-standards-btn-359); BTN-2593). The denial tells the agent to edit shared settings in `~/.claude/settings.json` and resolve account-only changes on Accounts.
+- **How it is installed.** The transfer appends a `PreToolUse` command for `Edit|Write|MultiEdit|Bash|PowerShell` after the account's layer: this installation's Node executable and absolute `dist/src/account/settingsHook.js`, separate arguments, no shell, no plugin.
   - Only added Claude folders get it ([`folders.md`](folders.md)), never the global folder or another agent's.
   - Its `--even-keel-account-settings` marker lets the next transfer replace only its own commands, even one mixed into a user's group; user hooks stay.
   - `AccountSettings` strips it before comparing or sharing settings, so installing, updating or removing it is no edit; empty hook lists compare as absent.

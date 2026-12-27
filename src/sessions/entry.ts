@@ -213,6 +213,74 @@ export function editSize(name: string, input: Record<string, unknown>): EditSize
   return undefined
 }
 
+/** The files a shell command changed, as the CLI saw them in git's working tree. */
+export interface ShellEdit extends EditSize {
+  /** Whole paths, at most `SHELL_EDIT_FILES`. */
+  files: string[]
+  /** How many more changed. */
+  more: number
+}
+
+const SHELL_EDIT_FILES = 20
+
+/** The changed files of a shell call by their whole paths, each with its lines; `null` — the CLI sent no diff of it. */
+export interface ShellDiff {
+  sizes: Map<string, EditSize | null>
+  /** How many more changed without a name. */
+  unnamed: number
+}
+
+/**
+ * What a `Bash` result's `toolUseResult.bashEditDiff` tells (Claude Code); `undefined` without the field, which does not
+ * prove that nothing changed.
+ */
+export function shellDiffOf(toolUseResult: unknown): ShellDiff | undefined {
+  const diff = (toolUseResult as { bashEditDiff?: unknown } | null | undefined)?.bashEditDiff
+  if (typeof diff !== 'object' || diff === null) return undefined
+  const { files, changedFiles, moreFiles } = diff as { files?: unknown; changedFiles?: unknown; moreFiles?: unknown }
+  const sizes = new Map<string, EditSize | null>()
+  const isPath = (path: unknown): path is string => typeof path === 'string' && path !== ''
+  for (const path of Array.isArray(changedFiles) ? changedFiles : []) if (isPath(path)) sizes.set(path, null)
+  for (const file of Array.isArray(files) ? (files as { filePath?: unknown; hunks?: unknown }[]) : []) {
+    if (isPath(file?.filePath)) sizes.set(file.filePath, hunkSize(file.hunks))
+  }
+  const unnamed = Array.isArray(changedFiles) || typeof moreFiles !== 'number' ? 0 : moreFiles
+  return sizes.size + unnamed === 0 ? undefined : { sizes, unnamed }
+}
+
+function hunkSize(hunks: unknown): EditSize {
+  const size = { added: 0, removed: 0 }
+  for (const hunk of Array.isArray(hunks) ? (hunks as { lines?: unknown }[]) : []) {
+    for (const line of Array.isArray(hunk?.lines) ? hunk.lines : []) {
+      if (typeof line !== 'string') continue
+      if (line.startsWith('+')) size.added += 1
+      else if (line.startsWith('-')) size.removed += 1
+    }
+  }
+  return size
+}
+
+/** A shell call's diff as one edit: the lines are counted over the files the CLI sent a diff of. */
+export function shellEditOf(toolUseResult: unknown): ShellEdit | undefined {
+  const diff = shellDiffOf(toolUseResult)
+  if (diff === undefined) return undefined
+  const paths = [...diff.sizes.keys()]
+  let added = 0
+  let removed = 0
+  for (const size of diff.sizes.values()) {
+    added += size?.added ?? 0
+    removed += size?.removed ?? 0
+  }
+  return { files: paths.slice(0, SHELL_EDIT_FILES), more: diff.unnamed + Math.max(0, paths.length - SHELL_EDIT_FILES), added, removed }
+}
+
+const TEMPORARY = /(^|\/)\.temp\//
+
+/** The changed files a call's statistics count: temporary ones left out, each as a file call's brief names it. */
+export function trackedEdits(files: readonly string[], cwd: string | undefined): string[] {
+  return files.map((file) => relativePath(file, cwd)).filter((file) => !TEMPORARY.test(file))
+}
+
 /** The lines of `after` and `before` left once their common first and last lines are put aside. */
 export function diffSize(before: string, after: string): EditSize {
   const old = linesOf(before)

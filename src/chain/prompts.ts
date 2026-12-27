@@ -1,7 +1,7 @@
 import type { Language } from '../language.js'
 import { SESSION_MARK } from '../review/model.js'
 import { fill } from '../sessions/prompt.js'
-import { MESSAGE_LIMIT, NOTE_HEAD } from '../sessions/transcript.js'
+import { MESSAGE_LIMIT, NOTE_HEAD } from '../sessions/marks.js'
 import { closeFence } from './fence.js'
 import type { ReturnReason } from './model.js'
 import { USER_MESSAGE_HEAD } from './user-message.js'

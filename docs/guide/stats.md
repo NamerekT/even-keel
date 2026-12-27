@@ -39,7 +39,7 @@ A comparison is easier to judge when you know why a rule changed. Add the hook `
 
 ```json
 "hooks": {
-  "PostToolUse": [{ "matcher": "Edit|MultiEdit|Write", "hooks": [{ "type": "command", "command": "node \"/path/to/even-keel/tally/bin/rule-hook.mjs\"" }] }],
+  "PostToolUse": [{ "matcher": "Edit|MultiEdit|Write|Bash|PowerShell", "hooks": [{ "type": "command", "command": "node \"/path/to/even-keel/tally/bin/rule-hook.mjs\"" }] }],
   "Stop": [{ "hooks": [{ "type": "command", "command": "node \"/path/to/even-keel/tally/bin/rule-hook.mjs\"" }] }]
 }
 ```

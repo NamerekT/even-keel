@@ -83,8 +83,10 @@ const given = (rule, file) =>
   block(rule, `\`${file}\` falls under the rule \`${rule.doc}\`. Follow it in any change of such files; it is below, so there is no need to read it again.`);
 
 /** The reason to refuse the edit `tool` is about to make, or null; the rules it gives are marked as had. */
-export function rulesAt(tool, input, root, rules, marks, userDir) {
-  const call = callOf(tool, input);
+export const rulesAt = (tool, input, root, rules, marks, userDir) => rulesRefusal(callOf(tool, input), root, rules, marks, userDir);
+
+/** `rulesAt` of a call already read: an edit made by a shell command is one too. */
+export function rulesRefusal(call, root, rules, marks, userDir) {
   if (call?.kind !== "edit") return null;
   const parts = copiesOf(call, root).flatMap(([copy, files]) =>
     ruleStandards(copy, rules, userDir).flatMap((rule) => {

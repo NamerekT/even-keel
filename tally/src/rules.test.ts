@@ -147,6 +147,11 @@ describe('shellRuleFiles', () => {
     expect(keys('cd "$DIR" && rm .claude/agents/x.md')).toEqual([])
   })
 
+  it('takes a path from the root of a Unix system as it stands', () => {
+    const files = shellRuleFiles('echo x >> /home/john/.claude/CLAUDE.md', '/home/john/app', '/home/john')
+    expect(files.map((file) => file.key)).toEqual(['~/.claude/claude.md'])
+  })
+
   it('judges the write marker per command segment', () => {
     expect(keys('rm a.txt && grep -rn scout .claude/CLAUDE.md')).toEqual([])
     expect(keys('rm a.txt; ls .claude/agents | head')).toEqual([])

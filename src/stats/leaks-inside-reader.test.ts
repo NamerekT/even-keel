@@ -125,6 +125,17 @@ it('is empty for a session without an edit', async () => {
   expect((await inside({ finding: 'ramp', session: 's3' })).parts).toEqual([])
 })
 
+it('ends the ramp at a shell call that changed files', async () => {
+  await db.query(`update tool_calls set changed_files = '{src/other.ts}' where tool_use_id = 'o2'`)
+  try {
+    // Another period: the reader keeps the answer of the test above.
+    const answer = await reader.leakInside({ scope: 'all', account: null, tz: 'UTC', from: '2026-11-01', to: '2026-11-08', project: 'id-abc', of: { finding: 'ramp', session: 's3' } })
+    expect(answer).toMatchObject({ state: 'ok', data: { parts: [{ kind: 'start', tokens: 30_000 }] } })
+  } finally {
+    await db.query(`update tool_calls set changed_files = null where tool_use_id = 'o2'`)
+  }
+})
+
 it('names the sessions that read a file again, each piece apart, by the last of the reads', async () => {
   const reread = await inside({ finding: 'reread', path: 'src/big.ts' })
   expect(reread).toEqual({

@@ -282,3 +282,21 @@ it('counts a postponement run out again only by the sessions from the day after 
   expect(again.unused.rows).toEqual([{ kind: 'mcp', name: 'docs', sessions: 4, called: 0, recountFrom: '2026-11-02T00:00:00.000Z' }])
   choices = []
 })
+
+// Adds rows, so it stays the last one.
+it('counts a shell call that changed files as an edit, a refused one as nothing', async () => {
+  await db.exec(`insert into tool_calls (tool_use_id, session_id, message_id, name, input_hash, brief, at, is_error, error_kind, error_text) values
+    ${[
+      call('w1', 's4', 'm4a', '13:00:10', 'Read', 'hd', 'Read src/d.ts'),
+      call('w2', 's4', 'm4a', '13:00:11', 'Bash', 'hx', 'Bash refused', 'denied', 'no'),
+      call('w3', 's4', 'm4a', '13:00:12', 'Read', 'hd', 'Read src/d.ts'),
+      // A command whose test failed after its edit.
+      call('w4', 's4', 'm4a', '13:00:13', 'Bash', 'hy', 'Bash rewrite', 'error', 'red'),
+      call('w5', 's4', 'm4a', '13:00:14', 'Read', 'hd', 'Read src/d.ts'),
+    ].join(',\n')}`)
+  await db.exec(`update tool_calls set changed_files = '{src/e.ts,src/d.ts}' where tool_use_id in ('w2', 'w4')`)
+  const now = data(await reader.leaks({ ...query, to: '2026-11-08' }))
+  // w3 repeats w1: the refused command changed nothing. w5 is new: w4 did.
+  expect(now.reread.files).toContainEqual({ path: 'src/d.ts', repeats: 1 })
+  expect(now.ramp).toMatchObject({ sessions: 3 })
+})

@@ -49,6 +49,7 @@ import { ChatTaskPanel, usePanelTab, useTaskPanelOpen } from './ChatTaskPanel.js
 import type { Decision } from './askPick.js'
 import { answeredAsks, type Echo } from './composerHold.js'
 import { MediaViewer } from './MediaViewer.js'
+import { withEdits } from './lateEdits.js'
 import { withPeers } from './latePeers.js'
 import { limitStops, withLimitStops } from './limitStops.js'
 import { useLocalPictures } from './localPictures.js'
@@ -431,7 +432,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
             setSent((now) => now.filter((each) => typeof each.id === 'number' || each.queueKey === undefined || each.mailId !== undefined))
           }
         } else if (from === 0 || found.lines.length > 0 || found.took !== undefined || found.ended !== undefined) {
-          const late = (held: FeedLine[]) => withPeers(withEnded(withTook(held, found.took), found.ended), found.peers)
+          const late = (held: FeedLine[]) => withEdits(withPeers(withEnded(withTook(held, found.took), found.ended), found.peers), found.edits)
           count.current = (from === 0 ? (found.from ?? 0) : from) + found.lines.length
           if (from === 0) older.open({ from: found.from ?? 0, older: found.older ?? [] })
           else {

@@ -123,7 +123,7 @@ function commandLines(command: string): string[] {
 function resolvePath(raw: string, cwd: string | null, home: string): string | null {
   const path = raw.replace(HOME_PREFIX, normal(home)).replace(MSYS_DRIVE, (_, drive: string) => `${drive.toUpperCase()}:/`)
   if (path.includes('$') || path.includes('%')) return null
-  if (/^[a-z]:[\\/]/i.test(path)) return posix.normalize(normal(path))
+  if (path.startsWith('/') || /^[a-z]:[\\/]/i.test(path)) return posix.normalize(normal(path))
   return cwd === null ? null : posix.normalize(`${normal(cwd)}/${normal(path)}`)
 }
 
@@ -135,11 +135,16 @@ function cdTarget(args: string, cwd: string | null, home: string): string | null
   return resolvePath(target, cwd, home)
 }
 
-// Rule files a shell command writes, judged by its text: a write marker in a command segment (between &&, ||, ;, |, a new
-// line) and the file's path among that segment's words, resolved from the folder the cd's before it moved to.
 export function shellRuleFiles(command: string, cwd: string | null, home: string): RuleFile[] {
-  if (!WRITES.test(command)) return []
+  return [...new Map([...shellRulePaths(command, cwd, home).values()].map((file) => [file.key, file])).values()]
+}
+
+// Rule files a shell command writes, by their whole paths, judged by its text: a write marker in a command segment
+// (between &&, ||, ;, |, a new line) and the file's path among that segment's words, resolved from the folder the cd's
+// before it moved to.
+export function shellRulePaths(command: string, cwd: string | null, home: string): Map<string, RuleFile> {
   const files = new Map<string, RuleFile>()
+  if (!WRITES.test(command)) return files
   let dir = cwd
   for (const line of commandLines(command)) {
     const body = line.indexOf('\n')
@@ -158,11 +163,11 @@ export function shellRuleFiles(command: string, cwd: string | null, home: string
         if (!RULE_TOKEN.test(token) || /[*?{}]/.test(token)) continue
         const path = resolvePath(token, dir, home)
         const file = path === null ? null : ruleFileOf(path, home)
-        if (file !== null) files.set(file.key, file)
+        if (file !== null) files.set(path!, file)
       }
     }
   }
-  return [...files.values()]
+  return files
 }
 
 const SECRET_KEYS = new Set(['env', 'headers'])

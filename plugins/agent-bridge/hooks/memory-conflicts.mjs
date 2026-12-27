@@ -13,11 +13,13 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { contextOutput } from "./evenkeel.mjs";
+import { writtenFiles } from "./shell-writes.mjs";
 
 export const CONFLICTS_FILE = join(".git", "even-keel-conflicts.json");
 /** The conflicts sessions saved with the text unchanged (BTN-1746): `SAVED_FILE` of src/memory/git/conflicts.ts. */
 export const SAVED_FILE = join(".git", "even-keel-saved.json");
 const SAVES = new Set(["Edit", "Write", "MultiEdit"]);
+const SHELLS = new Set(["Bash", "PowerShell"]);
 const MARKS_DIR = join(tmpdir(), "even-keel-memory-conflicts");
 
 const hashOf = (text) => createHash("sha256").update(text).digest("hex");
@@ -90,10 +92,30 @@ function folderOf(file) {
 }
 
 /**
+ * The files a shell command saved: those the CLI saw change (`bashEditDiff`) and those its text writes — a save that
+ * left the text as it was is in no diff.
+ */
+function savedByShell(input) {
+  const changed = input.tool_response?.bashEditDiff?.changedFiles;
+  const cwd = input.cwd || ".";
+  const paths = [...(Array.isArray(changed) ? changed : []), ...writtenFiles(input.tool_input?.command, resolve(cwd))];
+  for (const path of new Set(paths)) {
+    if (typeof path !== "string" || path === "") continue;
+    const file = realOf(resolve(cwd, path));
+    const folder = folderOf(file);
+    if (folder !== null) markSaved(folder, file);
+  }
+}
+
+/**
  * The text for the context of this tool call, or null; `marks` keeps what the session was told. A save done (after an
  * edit tool) says nothing: it ends its file's conflict, by a commit when it changed the text, else by `markSaved`.
  */
 export function conflictsFor(input, marksDir = MARKS_DIR) {
+  if (SHELLS.has(input?.tool_name)) {
+    if (input.hook_event_name === "PostToolUse") savedByShell(input);
+    return null;
+  }
   const path = input?.tool_input?.file_path;
   if (typeof path !== "string" || path === "" || typeof input.session_id !== "string") return null;
   const file = realOf(resolve(input.cwd || ".", path));

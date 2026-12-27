@@ -160,9 +160,13 @@ export function openedTabs(calls: readonly Call[]): { tab: string; url?: string 
 
 /** The lines the edits of `lines` add and remove; `null` when none edits. */
 export function editTotals(lines: FeedLine[]): EditTotal | null {
-  const edits = lines.filter((line) => line.kind === 'tool' && (line.added !== undefined || line.removed !== undefined))
-  if (edits.length === 0) return null
-  return edits.reduce((sum, line) => ({ added: sum.added + (line.added ?? 0), removed: sum.removed + (line.removed ?? 0) }), { added: 0, removed: 0 })
+  const sizes = lines.flatMap((line) => {
+    if (line.kind !== 'tool') return []
+    if (line.added !== undefined || line.removed !== undefined) return [{ added: line.added ?? 0, removed: line.removed ?? 0 }]
+    return line.edit !== undefined && line.edit.added + line.edit.removed > 0 ? [line.edit] : []
+  })
+  if (sizes.length === 0) return null
+  return sizes.reduce((sum, size) => ({ added: sum.added + size.added, removed: sum.removed + size.removed }), { added: 0, removed: 0 })
 }
 
 /** The calls, by their ids, whose result came back as an error. */

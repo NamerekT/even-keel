@@ -25,7 +25,20 @@ function listConflicts(...conflicts) {
   writeFileSync(join(folder, CONFLICTS_FILE), JSON.stringify({ conflicts }));
 }
 
-const touch = (file, session = "s-1", event = "PostToolUse", tool = "Read") => ({
+describe("a shell command", () => {
+  const shell = (command, response) => ({ session_id: "s-1", cwd: folder, hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command }, tool_response: response });
+
+  it.each([
+    ["writes it by its text", "echo same > tone.md", {}],
+    ["is seen to change it by the CLI", "node save.mjs", { bashEditDiff: { changedFiles: ["tone.md"] } }],
+  ])("counts as a save when it %s", (_, command, response) => {
+    listConflicts(conflict("tone.md"));
+    expect(conflictsFor(shell(command, response), marks)).toBeNull();
+    expect(JSON.parse(readFileSync(join(folder, SAVED_FILE), "utf8")).saved).toHaveLength(1);
+  });
+});
+
+const touch = (file,session = "s-1", event = "PostToolUse", tool = "Read") => ({
   session_id: session,
   cwd: root,
   hook_event_name: event,

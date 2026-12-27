@@ -310,6 +310,7 @@ export const sessionRu = {
       write: 'Записал',
       search: 'Искал',
       ran: 'Запустил команду',
+      moreFiles: (n: number, alone: boolean) => (alone ? `изменено файлов: ${n}` : `и ещё ${n}`),
       summary: (counts: ToolCounts) =>
         sentence([
           counts.edit === 0 ? '' : `отредактировал ${counts.edit === 1 ? 'файл' : counted('файл', 'файла', 'файлов')(counts.edit)}`,

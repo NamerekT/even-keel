@@ -50,7 +50,9 @@ export abstract class RuleStore extends DbBase {
     await this.upsert(
       `insert into rule_edits select * from jsonb_to_recordset($1::jsonb) as x(
          tool_use_id text, session_id text, agent_id text, key text, at timestamptz, tool text, added int, removed int)
-       on conflict (tool_use_id) do nothing`,
+       -- A shell edit is stored before its result: its size may come with a later chunk.
+       on conflict (tool_use_id) do update set added = excluded.added, removed = excluded.removed
+       where rule_edits.removed is null and excluded.removed is not null`,
       rows.ruleEdits,
     )
     await this.upsert(

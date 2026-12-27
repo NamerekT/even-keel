@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -166,6 +166,54 @@ describe('beforeStop', () => {
   it('lets the stop pass when the id of the session is its own', () => {
     const journal = `${line({ id: 21, sessions: ['ffff0000'] })}\n${line({ id: 22 })}\n`
     expect(beforeStop(stop(), edited, journal, place).reason).toBeNull()
+  })
+})
+
+describe('afterEdit of a shell command', () => {
+  let dir: string | null = null
+  afterEach(() => {
+    if (dir !== null) rmSync(dir, { recursive: true, force: true })
+    dir = null
+  })
+
+  const folder = () => {
+    dir = mkdtempSync(join(tmpdir(), 'rule-hook-shell-')).replaceAll('\\', '/')
+    mkdirSync(join(dir, 'home', '.claude'), { recursive: true })
+    mkdirSync(join(dir, 'app'))
+    writeFileSync(join(dir, 'home', '.claude', 'CLAUDE.md'), '# Global\n')
+    writeFileSync(join(dir, 'app', 'CLAUDE.md'), `${'a'.repeat(13_000)}\nadded\n`)
+    return { place: { home: `${dir}/home`, journal: `${dir}/history.jsonl` }, cwd: `${dir}/app` }
+  }
+  const shell = (cwd: string, command: string, toolResponse: object = {}) =>
+    ({ hook_event_name: 'PostToolUse', session_id: session, tool_name: 'Bash', cwd, tool_input: { command }, tool_response: toolResponse })
+
+  it('reminds of the rule files the command wrote, not of the ones it read', () => {
+    const { place: at, cwd } = folder()
+    const after = afterEdit(shell(cwd, "sed -i 's/a/b/' CLAUDE.md ~/.claude/CLAUDE.md"), EMPTY_STATE, null, at)
+    expect(after.state.files).toEqual([`${cwd}/CLAUDE.md`, '~/.claude/CLAUDE.md'])
+    expect(after.context).toContain(`${cwd}/CLAUDE.md, ~/.claude/CLAUDE.md`)
+    expect(afterEdit(shell(cwd, 'cat CLAUDE.md'), EMPTY_STATE, null, at)).toEqual({ state: EMPTY_STATE, context: null })
+
+    // A file nobody changed lately was only read, whatever the command looks like.
+    const old = new Date(Date.now() - 24 * 3600 * 1000)
+    utimesSync(`${cwd}/CLAUDE.md`, old, old)
+    expect(afterEdit(shell(cwd, 'cp CLAUDE.md /tmp/copy'), EMPTY_STATE, null, at)).toEqual({ state: EMPTY_STATE, context: null })
+  })
+
+  it('takes the files of the diff the command does not name, and warns by the bytes of its lines', () => {
+    const { place: at, cwd } = folder()
+    const bashEditDiff = { files: [{ filePath: `${cwd}/CLAUDE.md`, hunks: [{ lines: [' keep', '+added'] }] }] }
+    const after = afterEdit(shell(cwd, 'node fix.mjs', { bashEditDiff }), EMPTY_STATE, null, at)
+    expect(after.state.files).toEqual([`${cwd}/CLAUDE.md`])
+    expect(after.state.oversized).toEqual({ [`${cwd}/CLAUDE.md`]: 13_007 })
+    expect(after.context).toContain('13007 bytes')
+  })
+
+  it('gives no size warning without the diff', () => {
+    const { place: at, cwd } = folder()
+    const after = afterEdit(shell(cwd, 'echo more >> CLAUDE.md'), EMPTY_STATE, null, at)
+    expect(after.state.files).toEqual([`${cwd}/CLAUDE.md`])
+    expect(after.state.oversized).toBeUndefined()
   })
 })
 

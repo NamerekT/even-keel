@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writtenFiles } from '../../plugins/agent-bridge/hooks/shell-writes.mjs'
 import { pathsOf, samePath } from '../paths.js'
 import { SETTINGS_GUARD_MARK as MARK, stripSettingsGuard } from './settingsGuardStrip.js'
 
@@ -25,7 +26,7 @@ export function withSettingsGuard(settings: Json, config: SettingsGuardConfig): 
   const data = Buffer.from(JSON.stringify(config)).toString('base64url')
   return { ...clean, hooks: { ...hooks, PreToolUse: [
     ...(Array.isArray(hooks.PreToolUse) ? hooks.PreToolUse : []),
-    { matcher: 'Edit|Write|MultiEdit', hooks: [{ type: 'command', command: process.execPath,
+    { matcher: 'Edit|Write|MultiEdit|Bash|PowerShell', hooks: [{ type: 'command', command: process.execPath,
       args: [script, MARK, data], timeout: 5, onFailure: 'continue' }] },
   ] } }
 }
@@ -66,10 +67,14 @@ export async function guardSettingsEdit(input: unknown, config: SettingsGuardCon
   }, platform: NodeJS.Platform = process.platform): Promise<string | null> {
   try {
     const event = object(input)
-    if (!['Edit', 'Write', 'MultiEdit'].includes(String(event.tool_name))) return null
+    const shell = ['Bash', 'PowerShell'].includes(String(event.tool_name))
+    if (!shell && !['Edit', 'Write', 'MultiEdit'].includes(String(event.tool_name))) return null
     const tool = object(event.tool_input)
     const paths = pathsOf(platform)
-    const targets = [tool.file_path, ...(Array.isArray(tool.edits) ? tool.edits.map((edit: unknown) => object(edit).file_path) : [])]
+    const named = shell
+      ? writtenFiles(tool.command, typeof event.cwd === 'string' ? event.cwd : process.cwd())
+      : [tool.file_path, ...(Array.isArray(tool.edits) ? tool.edits.map((edit: unknown) => object(edit).file_path) : [])]
+    const targets = named
       .filter((path): path is string => typeof path === 'string' && path !== '')
       .map((path) => paths.resolve(typeof event.cwd === 'string' ? event.cwd : process.cwd(), path))
       .filter((path) => platform === 'linux' ? paths.basename(path) === 'settings.json' : paths.basename(path).toLowerCase() === 'settings.json')

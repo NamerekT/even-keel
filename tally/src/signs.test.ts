@@ -102,6 +102,18 @@ describe('findSigns repeats', () => {
     const t = new Transcript().bash('npm test').call('Edit', { file_path: 'a.ts' }).bash('npm test')
     expect(findSigns(t.entries(), rules)).toEqual([])
   })
+
+  it('lets a shell call that changed files reset the count', () => {
+    // The call ids of the builder are t<line number of the call>: the second call of a stream is t3.
+    const t = new Transcript().bash('npm test').bash("sed -i 's/a/b/' a.ts").bash('npm test')
+    expect(findSigns(t.entries(), rules, null, new Set(['t3']))).toEqual([])
+    expect(kinds(findSigns(t.entries(), rules))).toEqual(['repeat:2'])
+  })
+
+  it('counts the same editing command run again after its own edit', () => {
+    const t = new Transcript().bash('npm test').bash('node fix.mjs').bash('npm test').bash('node fix.mjs')
+    expect(findSigns(t.entries(), rules, null, new Set(['t3', 't7']))).toEqual([])
+  })
 })
 
 describe('findSigns rereads', () => {

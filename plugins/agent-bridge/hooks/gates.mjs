@@ -4,7 +4,8 @@
 // Keel's folder the same way (src/copilot/rules.ts), but once a session: after a compaction the text comes from here.
 // Codex loads none, and its reads are shell calls.
 import { contextOutput, gatesOf, STATE_DIR } from "./evenkeel.mjs";
-import { rulesAt, rulesHad, rulesOn } from "./rule-gate.mjs";
+import { rulesHad, rulesOn, rulesRefusal } from "./rule-gate.mjs";
+import { writtenFiles } from "./shell-writes.mjs";
 import { callOf, due, givenStore, shellCall, standardsOn } from "./standards.mjs";
 
 /** The agent Even Keel marked the session with; none — Claude Code, or a session started by hand. */
@@ -18,7 +19,7 @@ async function answer(input, root, moment, call) {
   const standard = standardsOn(moment, call, root, gates.standards, givenStore(STATE_DIR, input.session_id, input.agent_id));
   const marks = rulesHad(STATE_DIR, input.session_id, input.agent_id);
   const agent = agentOf();
-  const deny = agent === undefined ? rulesAt(input.tool_name, input.tool_input, root, gates.rules, marks) : null;
+  const deny = agent === undefined ? rulesRefusal(call, root, gates.rules, marks) : null;
   const rule = agent === undefined ? null : rulesOn(call, root, gates.rules, marks, { loads: agent === "copilot" && call.kind === "read" });
   const texts = [standard?.deny, standard?.give, deny, rule?.deny, rule?.give].filter((text) => typeof text === "string").join("\n\n");
   if (texts === "") return null;
@@ -32,9 +33,18 @@ export async function toolAnswer(input, root) {
   return due(moment, call) ? answer(input, root, moment, call) : null;
 }
 
-/** The answer to a shell call of Codex, which reads its files and may patch them through the shell; of another agent null. */
+/**
+ * The answer to a shell call before it runs. Codex reads its files and may patch them through the shell; of Claude Code
+ * only what the command plainly writes is held, as an edit; of another agent null.
+ */
 export async function shellAnswer(input, command, root) {
-  if (agentOf() !== "codex") return null;
-  const call = shellCall(command, input.cwd || root);
-  return call === null ? null : answer(input, root, "before", call);
+  const agent = agentOf();
+  const cwd = input.cwd || root;
+  if (agent === "codex") {
+    const call = shellCall(command, cwd);
+    return call === null ? null : answer(input, root, "before", call);
+  }
+  if (agent !== undefined) return null;
+  const paths = writtenFiles(command, cwd);
+  return paths.length === 0 ? null : answer(input, root, "before", { kind: "edit", paths });
 }

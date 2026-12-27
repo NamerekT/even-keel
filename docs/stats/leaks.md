@@ -155,12 +155,12 @@ messages of the project (`SCOPED`) and a `map*` function that judges it against 
 - **Session start** (`mapStart`) — the median context of the first request of each session's main thread.
 - **Rereads** (`mapReread`) — a `Read` with the same `input_hash` as one before it in the same stretch: session,
   agent and compaction number. The hash includes `offset`/`limit`, so reading a file in parts is no repeat; a read
-  after an `Edit`/`Write`/`MultiEdit` of the same path is none either — the file changed. The figure is the share of
-  repeats among all reads; the window lists the most reread files.
+  after an `Edit`/`Write`/`MultiEdit` of the same path, or a shell call that changed it
+  (`tool_calls.changed_files`), is none either — the file changed. The figure is the share of repeats among all reads; the window lists the most reread files.
 - **Loops** (`mapLoops`) — one agent's calls in a row with the same tool name and `input_hash`, each an `error` (not
   `denied` or `hook`) with the same `error_text`; a series of the norm's length or longer counts.
 - **Long ramp** (`mapRamp`) — the context of the main thread's request that made the session's first edit
-  (`Edit`/`Write`/`MultiEdit`/`NotebookEdit`); sessions without an edit do not count. The figure is how many
+  (`Edit`/`Write`/`MultiEdit`/`NotebookEdit` or a shell call that changed files); sessions without an edit do not count. The figure is how many
   sessions are over the norm; the row names the worst.
 - **Far over the estimate** (`mapOverEstimate`) — closed tasks with an estimate whose work is at the norm's times of it
   or over, a task belonging to the period by its first answer. The work is the task's active time without

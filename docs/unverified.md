@@ -528,6 +528,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 593 | [A machine leaving a signed-out folder for a working one](unverified/machines.md#a-machine-leaving-a-signed-out-folder-for-a-working-one-ekr-267) | a machine with two folders of one account, one of them signed out | the machine stays on `machines.accountSignedOut`; sign the old folder in again, or link the working one by hand | — |
 | 594 | [A signed-out shared folder giving way](unverified/accounts.md#a-signed-out-shared-folder-giving-way-btn-2587) | anyone whose `~/.claude` or `~/.codex` sign-in is lost and who adds the account again | two rows stay or the machine's label stays yellow; remove the old row and pick the role on the new one | — |
 | BTN-2572 | [A tab that follows where the person wrote from](unverified/page.md#a-tab-that-follows-where-the-person-wrote-from-btn-2572) | anyone who asks a session for a page from the desktop app | the tab still opens on the machine; **Open here** moves it, and the hub's log names why | — |
+| BTN-2593 | [Files changed by a shell command, on a live service](unverified/sessions.md#files-changed-by-a-shell-command-on-a-live-service-btn-2593) | anyone whose agent edits files by a command | the command shows as a plain command, or an account guard or standards guard refuses a command that only reads | — |
 
 ### Waiting for the event / not checked by choice
 

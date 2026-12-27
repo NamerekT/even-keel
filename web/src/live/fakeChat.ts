@@ -152,6 +152,9 @@ export function fakeCalls(at: (minutes: number) => string): FeedLine[] {
     { at: at(12), kind: 'failed', text: 'Exit code 1\n FAIL  src/chain/order.test.ts > chainOrder > stops on a cycle\nAssertionError: expected [Function] to throw', tool: 'toolu_fake_c4' },
     call('toolu_fake_c5', 'Edit', 'Edit src/chain/order.ts', { subject: `${ROOT}\\src\\chain\\order.ts`, added: 8, removed: 3 }),
     call('toolu_fake_c6', 'Edit', 'Edit src/chain/order.ts', { subject: `${ROOT}\\src\\chain\\order.ts`, added: 2, removed: 1 }),
+    // Commands that changed files (BTN-2593): one with the CLI's lines, one with many long paths and no lines told.
+    call('toolu_fake_c11', 'Bash', 'Bash Rename the cycle error', { subject: 'Rename the cycle error', detail: "sed -i 's/CycleError/OrderCycleError/' src/chain/order.ts", edit: { files: [`${ROOT}\\src\\chain\\order.ts`], more: 0, added: 3, removed: 3 } }),
+    call('toolu_fake_c12', 'Bash', 'Bash Rewrite the imports', { subject: 'Rewrite the imports of the chain', detail: 'node scripts/rewrite-imports.mjs', edit: { files: [`${ROOT}\\src\\chain\\dependencies\\blockedByRelationsOfTheMilestone.ts`, `${ROOT}\\src\\chain\\slots.ts`, `${ROOT}\\src\\chain\\cleanup.ts`], more: 4, added: 0, removed: 0 } }),
     // Over twice its usual 40 s (`FAKE_USUAL`): its time is yellow (BTN-1303).
     call('toolu_fake_c7', 'Bash', 'Bash npx vitest run src/chain && npx tsc --noEmit', { detail: 'npx vitest run src/chain && npx tsc --noEmit', took: 95_000 }),
     { at: at(12), kind: 'failed', text: 'Exit code -1\nnpx vitest run src/chain', tool: 'toolu_fake_c7', interrupted: true },

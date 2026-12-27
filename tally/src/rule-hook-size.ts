@@ -17,6 +17,31 @@ export function editedInstructionSize(input: HookInput, path: string): { before:
   }
 }
 
+/** A shell edit has no original file: its size before is told by the lines of the CLI's diff, and without one not at all. */
+export function shellInstructionSize(diffed: DiffedFile | undefined, path: string): { before: number; after: number } | null {
+  if (!isInstructionFile(path) || diffed === undefined || !Array.isArray(diffed.hunks)) return null
+  let grown = 0
+  for (const hunk of diffed.hunks as { lines?: unknown }[]) {
+    for (const line of Array.isArray(hunk?.lines) ? hunk.lines : []) {
+      if (typeof line !== 'string') continue
+      if (line.startsWith('+')) grown += Buffer.byteLength(line)
+      else if (line.startsWith('-')) grown -= Buffer.byteLength(line)
+    }
+  }
+  try {
+    const after = readFileSync(path).length
+    return { before: diffed.created === true ? 0 : after - grown, after }
+  } catch {
+    return null
+  }
+}
+
+export interface DiffedFile {
+  filePath?: unknown
+  hunks?: unknown
+  created?: unknown
+}
+
 export function instructionSizeNotice(files: Record<string, number>): string {
   return `Instruction files grew beyond the ${INSTRUCTION_LIMIT}-byte ceiling: ${Object.entries(files).map(([path, bytes]) => `${path} (${bytes} bytes)`).join(', ')}. ` +
     "Move architecture details, history, task IDs and measurements into the area's document or JSDoc. " +

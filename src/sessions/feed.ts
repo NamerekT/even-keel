@@ -6,6 +6,7 @@ import type { UnansweredMail } from '../state.js'
 import type { Alarm } from './alarms.js'
 import type { Ask, AskAnswers } from './ask.js'
 import type { CallEnd } from './checks.js'
+import type { ShellEdit } from './entry.js'
 import type { MachineMark } from './marks.js'
 import type { PageCall } from './page-call.js'
 import type { SessionPush } from './push.js'
@@ -69,6 +70,8 @@ export interface FeedLine {
   /** The lines an edit of a tool line adds and removes, only in a whole transcript. */
   added?: number
   removed?: number
+  /** The files a shell call changed, only in a whole transcript; absent — none, or the agent does not tell. */
+  edit?: ShellEdit
   /** How many pictures an image line has; the page fetches them by the call's id, the data stays in the transcript. */
   images?: number
   /** The questions of an `AskUserQuestion` or `ask_user` tool line, only in a whole transcript. */
@@ -207,6 +210,8 @@ export interface Feed {
   ended?: Record<string, CallEnd>
   /** `peer` of the same calls (`lateTook`), by call id: a message sent by a plain name is a session's only by its answer (BTN-2400). Absent — none. */
   peers?: Record<string, PeerNote>
+  /** `edit` of the same calls (`lateTook`), by call id. Absent — none. */
+  edits?: Record<string, ShellEdit>
   /**
    * The shell commands that run, in the order of their calls, whatever line the read starts from: the page offers to stop
    * them (but for `noStop`) and shows their checks as running. Absent — the agent's transcript is not read for them.

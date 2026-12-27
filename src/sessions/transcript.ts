@@ -11,7 +11,7 @@ import type { ApiErrorKind, CacheTtl, CacheWindow, Feed, FeedExtras, FeedLine, S
 import { cliPrompt, isLocalOutput, typedCommand } from './cliCommand.js'
 import { typedText } from './commandPrompt.js'
 import { mailIn } from './mail.js'
-import { changeMachineOf, checkpointOf, messageNoteOf, noChangesOf, pullRequestOf, type MachineMark } from './marks.js'
+import { changeMachineOf, checkpointOf, MESSAGE_LIMIT, messageNoteOf, noChangesOf, pullRequestOf, type MachineMark } from './marks.js'
 import {
   blocksOf,
   describeTool,
@@ -22,12 +22,14 @@ import {
   parseEntry,
   placeOf,
   subjectOf,
+  trackedEdits,
   type ContentBlock,
   type EditSize,
   type Entry,
   type EntryOrigin,
   type Usage,
 } from './entry.js'
+import { editOfCall } from './shell-edit.js'
 import { pageCallOf } from './page-call.js'
 import { plainNotes } from './page-note.js'
 import { IDLE_HEAD, idleNotice, peerLine, peerMessage, PeerNames, sendAnswer, sentMessage } from './peer.js'
@@ -45,7 +47,7 @@ import { lateAnswerLine, SECRET_TOOL, secretLineOf } from '../secret-requests/ou
 /** The CLI's refusal of a sign-in that ran out, "Login expired · Please run /login" (BTN-2024), whatever `error` it names. */
 const SIGN_IN_ASKED = /\bplease run \/login\b/i
 
-export { changeMachineOf, checkpointOf, messageNoteOf, noChangesOf, NOTE_HEAD, pullRequestOf, withoutMark, type MachineMark } from './marks.js'
+export { changeMachineOf, checkpointOf, MESSAGE_LIMIT, messageNoteOf, noChangesOf, NOTE_HEAD, pullRequestOf, withoutMark, type MachineMark } from './marks.js'
 export type { ApiErrorKind, CacheTtl, CacheWindow, Feed,FeedExtras, FeedLine, Stage, SubagentFeed, TokenTotals, TranscriptSummary, Turn } from './feed.js'
 
 const API_ERROR_KINDS = new Map<unknown, ApiErrorKind>([
@@ -66,8 +68,6 @@ const isStreamCut = (entry: Entry): boolean => entry.apiError === 'connection_fa
 export const FEED_SIZE = 30
 const BACKGROUND_LIMIT = 200
 const TEXT_LIMIT = 500
-/** The most of a session's last message that is kept: an answer goes to the tracker as one comment (BTN-883). */
-export const MESSAGE_LIMIT = 30_000
 const ERROR_LIMIT = 2000
 const WRAP_UP_TEXT = 'Usage limit reached: Claude Code told the session to wrap up the turn'
 const REMOTE_DROPPED = 'Remote Control disconnected'
@@ -152,6 +152,8 @@ export class TranscriptFold {
   private entries = 0
   /** The tool lines of a whole transcript waiting for their call's result, by call id: its time, and its output with `results`. */
   private readonly callLines = new Map<string, FeedLine>()
+  /** The lines of shell calls waiting for their result, by call id, in any transcript: it may say they changed files. */
+  private readonly shellLines = new Map<string, { line: FeedLine; command: string }>()
   /** The shell commands of a whole transcript that run, by call id (`Feed.commands`). */
   private readonly commands: RunningCommands
 
@@ -379,6 +381,7 @@ export class TranscriptFold {
           if (block.name === 'Read' && typeof input.file_path === 'string') this.readFiles.set(block.id, input.file_path.split(/[\\/]/).pop()!)
         }
         if (this.whole && block.name === SHARE_TOOL) line.share = shareOf(input, entry.cwd ?? '')
+        if (SHELLS.has(block.name) && typeof block.id === 'string' && typeof input.command === 'string') this.shellLines.set(block.id, { line, command: input.command })
         const sent = sentMessage(block.name, input)
         if (sent?.toSession === true) this.markSent(line, block.name, sent)
         else if (sent !== null && typeof block.id === 'string') this.unsureSends.set(block.id, { line, sent })
@@ -427,6 +430,7 @@ export class TranscriptFold {
         const hits = call.name === 'Grep' && block.is_error !== true ? hitsOf(resultText(block.content)) : undefined
         if (hits !== undefined) call.hits = hits
       }
+      this.shellAnswered(block.tool_use_id, entry, block.is_error === true)
       this.runningTools.delete(block.tool_use_id)
       this.alarms.answered(block.tool_use_id, entry.toolUseResult, block.is_error === true, entry.timestamp)
       const name = this.callTools.get(block.tool_use_id)
@@ -485,6 +489,20 @@ export class TranscriptFold {
     } else {
       this.pushPeer(entry.timestamp ?? '', entry.origin, resultText(content), false)
     }
+  }
+
+  /** A shell command that changed files edits them: its line, the stage and the badge say so. */
+  private shellAnswered(id: string, entry: Entry, failed: boolean): void {
+    const call = this.shellLines.get(id)
+    if (call === undefined) return
+    const { line, command } = call
+    this.shellLines.delete(id)
+    const edit = editOfCall(command, entry.toolUseResult, failed, entry.cwd)
+    if (edit === undefined) return
+    if (this.whole) line.edit = edit
+    if (stageOfCommand(command) !== undefined || trackedEdits(edit.files, entry.cwd).length === 0) return
+    this.advanceStage('edit')
+    if (line.badge !== undefined) line.badge = { tool: 'Edit', text: line.badge.text.replace(/^\S+/, 'Edit') }
   }
 
   private startTurn(at: string, byAlarm: boolean): void {

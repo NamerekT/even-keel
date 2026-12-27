@@ -121,7 +121,7 @@ A keep-warm ping (`docs/sessions/cache.md`) is a fork without a transcript, yet 
 Where a session was marking time — without an LLM, from the projected rows in `session_activity`. A stream is the main session and each subagent separately (`src/stream.ts`). Kinds:
 
 - `failures` — `failureRun` (3) failed calls in a row; `denied` — `deniedRun` (1) permission refusals in a row;
-- `repeat` — one command (`Bash` and others — by the command text without extra spaces) `repeatRun` (2) times without an edit between them (`Edit`, `Write`, `MultiEdit`, `NotebookEdit` reset the count);
+- `repeat` — one command (`Bash` and others — by the command text without extra spaces) `repeatRun` (2) times without an edit between them (`Edit`, `Write`, `MultiEdit`, `NotebookEdit` and a shell call with `tool_calls.changed_files` reset the count);
 - `reread` — one file read with `Read` `rereadCount` (5) times in a stream between compactions (the path case-insensitive and with `/`; the count restarts after a compaction, as it does in a handoff's new session);
 - `no_commit` — `noCommitReplies` (150) responses of the main session in a row without a successful `git commit`;
 - `rewind` — several user prompts under one parent (`/rewind` or editing a message);

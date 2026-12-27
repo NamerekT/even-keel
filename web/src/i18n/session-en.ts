@@ -313,6 +313,7 @@ export const sessionEn = {
       write: 'Wrote',
       search: 'Searched',
       ran: 'Ran a command',
+      moreFiles: (n: number, alone: boolean) => (alone ? `${n} ${n === 1 ? 'file' : 'files'} changed` : `and ${n} more`),
       summary: (counts: ToolCounts) =>
         sentence([
           counts.edit === 0 ? '' : `edited ${counts.edit === 1 ? 'a file' : counted('file', 'files')(counts.edit)}`,

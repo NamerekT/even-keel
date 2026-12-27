@@ -20,6 +20,7 @@ import type { ApiRequestRow, RequestBetasRow } from './requests.js'
 import type { SessionCostModelRow, SessionCostRow } from './cost-state.js'
 import type { PromptBlockRow, PromptShapeRow, SessionShapeRow } from './shapes.js'
 import type { WebSearchRow } from './web-searches.js'
+import type { ShellEditRow } from './shell-edits.js'
 import { snake } from './db-base.js'
 import { RuleStore } from './db-rules.js'
 import type { Sign, SignKind, Span } from './signs.js'
@@ -51,6 +52,7 @@ export interface ServiceRows {
   sessionCosts?: Rows<SessionCostRow>
   sessionCostModels?: Rows<SessionCostModelRow>
   webSearches?: Rows<WebSearchRow>
+  shellEdits?: Rows<ShellEditRow>
 }
 
 export interface SignState {
@@ -215,9 +217,10 @@ export class TallyDb extends RuleStore implements Store {
 
   /**
    * The rows of the CLI's service lines without a uuid: experiment ids (BTN-2166), prompt shapes (BTN-2167), request
-   * parameters (BTN-2168), the CLI's session totals (BTN-2169), and the web searches of tool results (BTN-2173). A value
-   * seen again keeps its earliest moment, a session's shape its latest too; a block, a shape, a betas list or a request is
-   * written once; totals keep the largest. A tool call's searches may come before its call: the call's row fills in later.
+   * parameters (BTN-2168), the CLI's session totals (BTN-2169), the web searches of tool results (BTN-2173) and the files
+   * shell calls changed (BTN-2593). A value seen again keeps its earliest moment, a session's shape its latest too; a
+   * block, a shape, a betas list or a request is written once; totals keep the largest; a call's files are the last read.
+   * A tool call's searches and files may come before its call: the call's row fills in later.
    */
   async writeServiceRows(rows: ServiceRows): Promise<void> {
     await this.upsert(
@@ -294,6 +297,13 @@ export class TallyDb extends RuleStore implements Store {
        on conflict (tool_use_id) do update set web_searches = excluded.web_searches
        where tool_calls.web_searches is distinct from excluded.web_searches`,
       rows.webSearches ?? [],
+    )
+    await this.upsert(
+      `insert into tool_calls (tool_use_id, changed_files)
+       select * from jsonb_to_recordset($1::jsonb) as x(tool_use_id text, files text[])
+       on conflict (tool_use_id) do update set changed_files = excluded.changed_files
+       where tool_calls.changed_files is distinct from excluded.changed_files`,
+      rows.shellEdits ?? [],
     )
   }
 
@@ -610,6 +620,16 @@ export class TallyDb extends RuleStore implements Store {
       `select distinct model from message_costs_stored where price_model is null and model is not null order by model`,
     )
     return result.rows.map((row) => row.model)
+  }
+
+  /** The shell calls of a session that changed files; a refused one ran nothing. */
+  async shellEditCalls(sessionId: string): Promise<Set<string>> {
+    const result = await this.client.query<{ tool_use_id: string }>(
+      `select tool_use_id from tool_calls
+       where session_id = $1 and changed_files is not null and coalesce(error_kind, '') not in ('denied', 'hook')`,
+      [sessionId],
+    )
+    return new Set(result.rows.map((row) => row.tool_use_id))
   }
 
   async signStates(): Promise<SignState[]> {

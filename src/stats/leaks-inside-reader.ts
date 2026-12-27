@@ -1,5 +1,5 @@
 import { CHARS_PER_TOKEN, type HeavyInside, type LeakInside, type LeakInsideQuery, type LeakNorms, type RampInside, type RampPart, type RampPartKind, type ReadLines, type RereadInside } from './leaks.js'
-import { COMMAND, ctx, EDITS, isoOf, num, rereads, SCOPED, text, tokensOf, TOP_ROWS, type LeaksDb, type Row } from './leaks-reader.js'
+import { COMMAND, ctx, EDITS, isoOf, num, rereads, SCOPED, shellEdit, text, tokensOf, TOP_ROWS, type LeaksDb, type Row } from './leaks-reader.js'
 import { placeOf } from '../sessions/entry.js'
 
 // What is inside one row of a finding (BTN-2524), read when a person opens it: the page's own read stays as it was.
@@ -23,11 +23,12 @@ const inputOf = (alias: string) => `left join lateral (
 // The main thread of session $1 up to the request of its first edit (`RAMP`): that request's context holds the answers
 // of the calls before it, and after a compaction only of those since. One row a call, the totals on each.
 export const RAMP_INSIDE = `with main as materialized (
-  select tc.tool_use_id, tc.session_id, tc.message_id, tc.name, tc.brief, tc.command, tc.at, tc.result_chars, ${ctx('m')} as ctx
+  select tc.tool_use_id, tc.session_id, tc.message_id, tc.name, tc.brief, tc.command, tc.at, tc.result_chars, tc.changed_files,
+    tc.error_kind, ${ctx('m')} as ctx
   from tool_calls tc join messages m on m.message_id = tc.message_id
   where tc.session_id = $1::text and coalesce(m.agent_id, '') = ''
 ), edit as (
-  select message_id, at, ctx from main where name in ${EDITS} order by at, tool_use_id limit 1
+  select message_id, at, ctx from main where name in ${EDITS} or ${shellEdit('main')} order by at, tool_use_id limit 1
 ), cut as (
   select max(c.at) as at from compactions c, edit where c.session_id = $1::text and coalesce(c.agent_id, '') = '' and c.at < edit.at
 ), start as (

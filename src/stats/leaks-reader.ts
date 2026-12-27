@@ -31,6 +31,8 @@ export interface LeaksDb {
 /** The most rows a finding names; its figures count them all. The page shows them a portion at a time. */
 export const TOP_ROWS = 50
 export const EDITS = `('Edit', 'Write', 'MultiEdit', 'NotebookEdit')`
+/** A shell call that changed files is an edit too; a refused one ran nothing. */
+export const shellEdit = (alias: string) => `(${alias}.changed_files is not null and coalesce(${alias}.error_kind, '') not in ('denied', 'hook'))`
 /** The top model of each provider: Claude's Fable and Opus, OpenAI's Sol. */
 const TOP_FAMILIES = `('fable', 'opus', 'sol')`
 const HIGH_EFFORTS = `('high', 'xhigh', 'max')`
@@ -76,6 +78,10 @@ export const rereads = (only = '') => `reads as (
 ), edits as (
   select tc.session_id, tc.at, substr(tc.brief, strpos(tc.brief, ' ') + 1) as path
   from tool_calls tc where tc.name in ${EDITS} and tc.session_id in (select session_id from reads)
+  union all
+  select tc.session_id, tc.at, file.path
+  from tool_calls tc cross join lateral unnest(tc.changed_files) as file(path)
+  where ${shellEdit('tc')} and tc.session_id in (select session_id from reads)
 ), staged as (
   select s.*, sum(s.cut) over (partition by s.session_id, s.agent_id order by s.at, s.cut, s.tool_use_id rows unbounded preceding) as stretch
   from (
@@ -137,7 +143,7 @@ order by s.times desc, s.at limit ${TOP_ROWS}`
 const RAMP = `${SCOPED}, firsts as (
   select distinct on (tc.session_id) tc.session_id, o.task, tc.at, ${ctx('m')} as ctx
   from tool_calls tc join own o on o.message_id = tc.message_id join messages m on m.message_id = tc.message_id
-  where o.agent_id = '' and tc.name in ${EDITS}
+  where o.agent_id = '' and (tc.name in ${EDITS} or ${shellEdit('tc')})
   order by tc.session_id, tc.at, tc.tool_use_id
 ), ranged as (
   select f.* from firsts f cross join bounds where f.at >= bounds.lo and f.at < bounds.hi

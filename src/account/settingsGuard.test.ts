@@ -106,6 +106,7 @@ describe('the managed account settings guard', () => {
       { tool_name: 'Edit', tool_input: { file_path: join(folder, 'settings.json') } },
       { tool_name: 'Write', cwd: folder, tool_input: { file_path: './settings.json' } },
       { tool_name: 'MultiEdit', tool_input: { edits: [{ file_path: join(folder, 'settings.json') }] } },
+      { tool_name: 'Bash', cwd: folder, tool_input: { command: "sed -i 's/a/b/' settings.json" } },
     ]) expect(await guardSettingsEdit(input, config(), ask)).toContain('~/.claude/settings.json')
     expect(await guardSettingsEdit({ tool_name: 'Edit', tool_input: { file_path: join(root, 'codex', 'settings.json') } }, config(), ask)).toBeNull()
   })

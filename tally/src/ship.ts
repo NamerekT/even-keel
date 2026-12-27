@@ -112,4 +112,4 @@ export function slices(rows: MachineRows, limit: number): MachineRows[] {
   return parts
 }
 
-const empty = (): MachineRows => ({ lines: [], messages: [], calls: [], results: [], sessions: [], experiments: [], promptBlocks: [], promptShapes: [], sessionShapes: [], requestBetas: [], apiRequests: [], sessionCosts: [], sessionCostModels: [], webSearches: [] })
+const empty = (): MachineRows => ({ lines: [], messages: [], calls: [], results: [], sessions: [], experiments: [], promptBlocks: [], promptShapes: [], sessionShapes: [], requestBetas: [], apiRequests: [], sessionCosts: [], sessionCostModels: [], webSearches: [], shellEdits: [] })

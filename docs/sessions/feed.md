@@ -11,6 +11,15 @@ The progress feed on the page is the last 30 lines of the fold (`TranscriptFold`
 - **A message that came mid-turn** from Remote Control or the terminal has no `user` line: the CLI writes it as an `attachment` of type `queued_command` (the prompt in `prompt`, `origin.kind: "human"`) next to a `queue-operation` `remove` with `absorbed_mid_turn`. The feed shows it as a prompt without starting a turn.
 - **Not shown** (BTN-1504): the session's own task notifications (another `origin.kind`) and the notice the CLI queues after a resume about the last process's background command (no `origin`, only `commandMode: "task-notification"`); their `enqueue` is no waiting message. `thinking` blocks never reach the feed, even with text (`thinking.display: "updates"`): the model's thinking is not read out of transcripts.
 
+## What counts as an edit (BTN-2593)
+
+- **File tools:** `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, with their lines counted from the call.
+- **A shell call that changed files** (`src/sessions/shell-edit.ts`): the line keeps the command and names the files with the lines added and removed (`FeedLine.edit`); the stage is `edit` and the README badge's action `Edit`, unless the command is a test, a commit or a merge. `.temp/` does not count.
+  - The files are those of the result's `toolUseResult.bashEditDiff`. The CLI sends it for some models only (seen with Opus, not with Sonnet or Haiku) and for files in git.
+  - Without it, a command that did not fail counts what its text plainly writes inside its folder (`writtenFiles`, [protection](protection.md#project-standards-btn-359)), with no lines told. A script names nothing this way.
+  - A result that comes after its line was given is sent again in `Feed.edits`.
+- **Codex, OpenCode and Copilot:** only their own edit tools.
+
 ## The whole transcript
 
 "Whole transcript" is `GET /api/sessions/<id>/transcript`: the same fold without truncation (`whole`), with the full command in `detail` for Bash and PowerShell. For a live session the window reads on with `?after=<how many lines it already has>`: lines are only appended, so a line, once given, keeps its place.

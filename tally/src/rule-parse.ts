@@ -1,5 +1,5 @@
 import { lineDiff } from '../../src/stats/diff.js'
-import { blocksOf, type Entry } from '../../src/sessions/entry.js'
+import { blocksOf, shellDiffOf, type Entry } from '../../src/sessions/entry.js'
 import type { VersionSource } from './rule-changes.js'
 import { textOf } from './rule-scan.js'
 import { canon, hashOf, lineCount, ruleFileOf, shellRuleFiles, skillBody, skillDescriptions, type RuleFile } from './rules.js'
@@ -90,6 +90,8 @@ export function addRuleText(rows: RuleRows, file: RuleFile, content: string): st
 export class RuleCollector {
   private readonly skillArgs = new Map<string, boolean>()
   private readonly backups = new Set<string>()
+  // Shell calls still waiting for their result, with the rows their commands gave.
+  private readonly shellCalls = new Map<string, ShellCall>()
 
   constructor(private readonly context: RuleContext) {}
 
@@ -98,6 +100,7 @@ export class RuleCollector {
     const sessionId = typeof entry.sessionId === 'string' && entry.sessionId !== '' ? entry.sessionId : null
     const at = text(entry.timestamp)
     if (entry.type === 'assistant') this.pushEdits(rows, entry, sessionId, at)
+    else if (entry.type === 'user') this.sizeShellEdits(rows, entry)
     if (sessionId === null || at === null) return
     if (entry.type === 'attachment') this.pushAttachment(rows, entry.attachment as Fields | undefined, sessionId, at)
     else if (entry.type === 'user' && entry.isMeta === true) this.pushSkill(rows, entry, sessionId, at)
@@ -178,11 +181,9 @@ export class RuleCollector {
       if (SHELL_TOOLS.has(block.name)) {
         const command = text(input.command)
         const files = command === null ? [] : shellRuleFiles(command, text(entry.cwd), this.context.home)
-        files.forEach((file, index) => {
-          if (!rows.ruleFiles.has(file.key)) rows.ruleFiles.set(file.key, file)
-          const toolUseId = index === 0 ? block.id! : `${block.id}:${index}`
-          rows.ruleEdits.set(toolUseId, { toolUseId, sessionId, agentId: text(entry.agentId), key: file.key, at, tool: block.name!, added: 0, removed: null })
-        })
+        const call: ShellCall = { sessionId, agentId: text(entry.agentId), at, tool: block.name, edits: [] }
+        this.shellCalls.set(block.id, call)
+        for (const file of files) this.shellEdit(rows, block.id, call, file, { added: 0, removed: null })
         continue
       }
       if (!EDIT_TOOLS.has(block.name)) continue
@@ -201,6 +202,38 @@ export class RuleCollector {
       })
     }
   }
+
+  // The result's diff, where the CLI sends one, sizes the call's edits and names the rule files the command did not.
+  private sizeShellEdits(rows: RuleRows, entry: Entry): void {
+    for (const block of blocksOf(entry.message?.content)) {
+      if (block.type !== 'tool_result' || typeof block.tool_use_id !== 'string') continue
+      const call = this.shellCalls.get(block.tool_use_id)
+      if (call === undefined) continue
+      this.shellCalls.delete(block.tool_use_id)
+      for (const [path, size] of shellDiffOf(entry.toolUseResult)?.sizes ?? []) {
+        const file = ruleFileOf(path, this.context.home)
+        if (file !== null) this.shellEdit(rows, block.tool_use_id, call, file, size ?? { added: 0, removed: null })
+      }
+    }
+  }
+
+  private shellEdit(rows: RuleRows, callId: string, call: ShellCall, file: RuleFile, size: Pick<RuleEditRow, 'added' | 'removed'>): void {
+    if (!rows.ruleFiles.has(file.key)) rows.ruleFiles.set(file.key, file)
+    let index = call.edits.findIndex((edit) => edit.key === file.key)
+    if (index < 0) index = call.edits.length
+    const toolUseId = index === 0 ? callId : `${callId}:${index}`
+    const edit = { toolUseId, sessionId: call.sessionId, agentId: call.agentId, key: file.key, at: call.at, tool: call.tool, ...size }
+    call.edits[index] = edit
+    rows.ruleEdits.set(toolUseId, edit)
+  }
+}
+
+interface ShellCall {
+  sessionId: string | null
+  agentId: string | null
+  at: string | null
+  tool: string
+  edits: RuleEditRow[]
 }
 
 function editSize(tool: string, input: Fields): { added: number; removed: number | null } {

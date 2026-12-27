@@ -13,11 +13,12 @@ export function tookOf(from: string, to: string): number | undefined {
 }
 
 /** The lines of a whole feed from `after` on, with the times of earlier calls the reader may have got still running. */
-export function feedFrom(lines: FeedLine[], after: number): Pick<Feed, 'lines' | 'took' | 'ended' | 'peers'> {
+export function feedFrom(lines: FeedLine[], after: number): Pick<Feed, 'lines' | 'took' | 'ended' | 'peers' | 'edits'> {
   const took = lateTook(lines, after)
   const ended = took === undefined ? undefined : lateFacts(lines, after, took, 'ended')
   const peers = took === undefined ? undefined : lateFacts(lines, after, took, 'peer')
-  return { lines: lines.slice(after), ...(took === undefined ? {} : { took }), ...(ended === undefined ? {} : { ended }), ...(peers === undefined ? {} : { peers }) }
+  const edits = took === undefined ? undefined : lateFacts(lines, after, took, 'edit')
+  return { lines: lines.slice(after), ...(took === undefined ? {} : { took }), ...(ended === undefined ? {} : { ended }), ...(peers === undefined ? {} : { peers }), ...(edits === undefined ? {} : { edits }) }
 }
 
 /** A whole summary's feed from line `after` on, with its last turn and the session's working folder. */
@@ -30,8 +31,8 @@ export function summaryFeed(summary: Pick<TranscriptSummary, 'feed' | 'turn' | '
   }
 }
 
-/** `ended` (BTN-1304) or `peer` (BTN-2400) of the late calls `took` names: what a call's result tells comes with its time. */
-function lateFacts<K extends 'ended' | 'peer'>(lines: readonly FeedLine[], after: number, took: Record<string, number>, key: K): Record<string, NonNullable<FeedLine[K]>> | undefined {
+/** `ended` (BTN-1304), `peer` (BTN-2400) or `edit` of the late calls `took` names: what a call's result tells comes with its time. */
+function lateFacts<K extends 'ended' | 'peer' | 'edit'>(lines: readonly FeedLine[], after: number, took: Record<string, number>, key: K): Record<string, NonNullable<FeedLine[K]>> | undefined {
   const facts: Record<string, NonNullable<FeedLine[K]>> = {}
   for (const line of lines.slice(0, Math.max(0, after))) {
     const fact = line[key]

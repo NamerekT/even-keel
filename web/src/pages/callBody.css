@@ -93,6 +93,23 @@
   min-width: 0;
 }
 
+/* The files a command changed, after its description; they wrap under it on a narrow page. */
+.tools__changed {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-6);
+  min-width: 0;
+  max-width: 100%;
+  margin-left: var(--space-8);
+  color: var(--fg-muted);
+}
+
+.tools__changed-file {
+  display: inline-flex;
+  min-width: 0;
+}
+
 .tools__verb,
 .tools__range {
   flex: none;

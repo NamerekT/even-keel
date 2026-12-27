@@ -120,6 +120,29 @@ describe('rule rows from a transcript', () => {
     ])
   })
 
+  it('sizes a shell edit by the diff of its result and adds the rule files the command did not name', () => {
+    const changed = (path: string, lines: string[]) => ({ filePath: path, hunks: [{ lines }] })
+    const batch = build([
+      { type: 'assistant', uuid: 'u1', cwd: 'D:\\Work\\App', message: { id: 'm1', content: [{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: "sed -i 's/a/b/' CLAUDE.md && node fix.mjs" } }] } },
+      {
+        type: 'user',
+        uuid: 'u2',
+        cwd: 'D:\\Work\\App',
+        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'b1', content: '' }] },
+        toolUseResult: {
+          bashEditDiff: {
+            files: [changed('D:\\Work\\App\\CLAUDE.md', [' keep', '-a', '+b', '+c']), changed('D:\\Work\\App\\tally\\CLAUDE.md', ['+d']), changed('D:\\Work\\App\\src\\a.ts', ['+e'])],
+            moreFiles: 0,
+          },
+        },
+      },
+    ])
+    expect([...batch.ruleEdits.values()].map((edit) => [edit.toolUseId, edit.key, edit.added, edit.removed])).toEqual([
+      ['b1', '/work/app/claude.md', 2, 1],
+      ['b1:1', '/work/app/tally/claude.md', 1, 0],
+    ])
+  })
+
   it('takes rule file versions from file-history backups once per backup', () => {
     const read: string[] = []
     const backups: Record<string, string> = {
