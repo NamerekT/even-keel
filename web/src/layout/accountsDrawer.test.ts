@@ -32,8 +32,8 @@ function Accounts() {
 }
 
 /** The header's accounts block (and `/accounts`) of a view of the fake hub with machines elsewhere: `machine` — its `?machine=`. */
-async function header(machine: string | null, hub = false, path = '/'): Promise<HTMLElement> {
-  const source = createFakeSource('?machines=many&delay=0')
+async function header(machine: string | null, hub = false, path = '/', machines = 'many'): Promise<HTMLElement> {
+  const source = createFakeSource(`?machines=${machines}&delay=0`)
   const now = new Date()
   const block = () => {
     const state = source.snapshot().state!
@@ -117,6 +117,36 @@ describe('the header\'s "Accounts" (BTN-1669)', () => {
     const folders = rows.map((row) => row.querySelector('.account-folder')?.textContent)
     expect(folders).toContain('~/.claude')
     expect(folders).not.toContain('global')
+  })
+})
+
+describe("a machine's account about to lose its sign-in, or on a working key or token (BTN-2602)", () => {
+  const rowOf = (panel: HTMLElement, folder: string) =>
+    [...panel.querySelectorAll('.account-row')].find((row) => row.querySelector('.account-folder')?.textContent === folder)!
+  // happy-dom has no popover, which the row menu opens as.
+  beforeAll(() => Object.assign(HTMLElement.prototype, { showPopover: () => {}, hidePopover: () => {} }))
+  const press = async (row: Element, label: string) => {
+    await act(async () => row.querySelector<HTMLButtonElement>('.account-row__button')!.click())
+    const item = [...row.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((each) => each.textContent === label)
+    expect(item).toBeDefined()
+    await act(async () => item!.click())
+  }
+
+  it("shows the machine's own end of the sign-in with \"Renew\", which opens its sign-in window", async () => {
+    const host = await header('machine-2', false, '/accounts', 'signIn&account=ending')
+    const band = [...host.querySelectorAll('.account-row .account-problem')].find((each) => each.textContent!.includes('sign-in:'))!
+    expect(band).toBeDefined()
+    await act(async () => band.querySelector<HTMLButtonElement>('button[aria-label="Renew sign-in"]')!.click())
+    expect(host.querySelector('#where')!.textContent).toContain('signOn=machine-2&signFolder=')
+  })
+
+  it.each([['build-openai', 'Replace key', 'signFolder=build-openai'], ['ci-long', 'Issue a new token', 'signFolder=ci-long&signBy=token']])
+  ('replaces what %s holds from its row menu, on the machine', async (folder, label, search) => {
+    const host = await header('machine-2', false, '/accounts', 'folders')
+    await press(rowOf(host, folder), label)
+    const where = host.querySelector('#where')!.textContent!
+    expect(where).toContain('signOn=machine-2')
+    for (const part of search.split('&')) expect(where).toContain(part)
   })
 })
 

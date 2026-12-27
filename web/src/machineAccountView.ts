@@ -1,4 +1,4 @@
-import type { AccountEntry, AccountView } from '../../src/account/model.js'
+import { GLOBAL_ACCOUNT, type AccountEntry, type AccountView } from '../../src/account/model.js'
 import type { AccountLevel } from '../../src/account/header-levels.js'
 import { levelsOn } from '../../src/sessions/runs.js'
 import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
@@ -101,8 +101,13 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
     // A folder only the machine has is named by a level as itself: the hub has no folder of that name (BTN-2617).
     if (match === undefined && !hub.accounts.some((each) => each.key === account.key) && !here.has(account.key)) here.set(account.key, key)
     if (!account.signedIn) away.set(key, { agent: account.agent, account: account.key, why: 'out', way: folderWay(account, hub.accounts), ...(account.longToken === true && { onToken: true as const }), ...(account.signInMethod !== undefined && { method: account.signInMethod }), noCli: signIn?.missing.includes(account.agent) === true })
+    // The shared folder never takes a token in place (`tokenFolder`); a key the machine says it can replace (BTN-2602).
+    const replaceable = account.keyReplaceable === true || (account.longToken === true && account.key !== GLOBAL_ACCOUNT)
     return {
       ...machineEntry(account, match),
+      ...(account.signedIn && account.loginExpiresAt !== undefined && { loginExpiresAt: account.loginExpiresAt }),
+      ...(account.longToken === true && { longToken: { until: account.tokenUntil ?? null } }),
+      ...(replaceable && { keyReplaceable: true }),
       ...(account.worksIn !== undefined && { worksIn: account.worksIn }),
       limits: folderLimits(hub, cards, card.id, account, now),
       sessions: account.sessions ?? [],

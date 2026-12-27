@@ -222,11 +222,24 @@ describe('"Own configuration" of a machine (BTN-1745)', () => {
   })
 })
 
-describe("a machine's account as the hub names it, for its sign-ins (machineAccountOf)", () => {
+describe("a machine's account as the hub names it (machineAccountOf)", () => {
   type Entry = AccountView['accounts'][number]
   const entries = (list: object[]) => list as unknown as Entry[]
   const flags = (list: Entry[], flag: keyof MachineAccount, polls?: PollsOf) =>
     Object.fromEntries(list.map((entry) => [entry.key, machineAccountOf(entry, polls)[flag] === true]))
+
+  it("tells when a folder's sign-in ends and a long token's last day, only the dates (BTN-2602)", () => {
+    const list = entries([
+      { key: 'full', agent: 'claude', status: { loggedIn: true, email: null }, needsLogin: false, loginExpiresAt: '2027-01-09T00:00:00.000Z' },
+      { key: 'token', agent: 'claude', status: { loggedIn: true, email: null }, needsLogin: false, loginExpiresAt: null, longToken: { until: '2027-05-01T00:00:00.000Z' } },
+      { key: 'hand', agent: 'claude', status: { loggedIn: true, email: null }, needsLogin: false, loginExpiresAt: null, longToken: { until: null } },
+    ])
+    expect(list.map((entry) => machineAccountOf(entry)).map(({ loginExpiresAt, tokenUntil }) => ({ loginExpiresAt, tokenUntil }))).toEqual([
+      { loginExpiresAt: '2027-01-09T00:00:00.000Z', tokenUntil: undefined },
+      { loginExpiresAt: undefined, tokenUntil: '2027-05-01T00:00:00.000Z' },
+      { loginExpiresAt: undefined, tokenUntil: undefined },
+    ])
+  })
 
   it('marks a long-token folder whose account no machine polls: its limits come only from its sessions (BTN-1266)', () => {
     const token = (key: string, longToken: object) => ({ key, agent: 'claude', status: { loggedIn: true, email: null }, needsLogin: false, longToken })

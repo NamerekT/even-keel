@@ -137,8 +137,8 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
             onClick={() => { if (!signBlocked) pick(() => openSignIn({ on: signOn ?? HUB_PLACE, agent: entry.agent, folder: signFolder ?? entry.key, account: name })) }}>
             {t.account.signAgain}{renewHeld !== null && <span className="roles__why">{say(loginBlockNotice(renewHeld))}</span>}
           </button></li>}
-          {entry.keyReplaceable === true && !entry.removing && <li role="none"><button type="button" role="menuitem" className="roles__offer"
-            onClick={() => pick(() => openSignIn({ on: HUB_PLACE, agent: entry.agent, folder: entry.key, account: name, ...(entry.longToken !== undefined && { sign: 'token' }) }))}>{t.account.replaceKey[keyWord(entry)]}</button></li>}
+          {entry.keyReplaceable === true && !entry.removing && <li role="none"><button type="button" role="menuitem" className="roles__offer" aria-disabled={blocked}
+            onClick={() => { if (!blocked) pick(() => openSignIn({ on: signOn ?? HUB_PLACE, agent: entry.agent, folder: signFolder ?? entry.key, account: name, ...(entry.longToken !== undefined && { sign: 'token' }) })) }}>{t.account.replaceKey[keyWord(entry)]}</button></li>}
           {entry.remoteOff === true && !entry.removing && <li role="none"><button type="button" role="menuitem" className="roles__offer" title={t.account.enableRemoteNote}
             aria-disabled={sending} onClick={() => { if (!sending) pick(() => void send('account/remote', { account: entry.key })) }}>
             {t.account.enableRemote}

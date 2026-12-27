@@ -86,6 +86,7 @@ describe('noticeFixOf', () => {
     expect(noticeFixOf(notice('account.needsLogin', where))).toEqual(signIn)
     const { account, ...folder } = where
     expect(noticeFixOf(notice('eventLog.signInEnds', { key: 'Work', at: '2026-12-10T00:00:00Z', ...folder }))).toEqual({ to: 'signIn', ...folder })
+    expect(noticeFixOf(notice('eventLog.signInEnds', { key: 'Work', at: '2026-12-10T00:00:00Z', ...folder, on: 'm1', machine: 'Build box' }))).toEqual({ to: 'signIn', ...folder, account: 'Work', on: 'm1' })
     // A limit that cannot be read for a sign-in's sake leads to it too.
     const revoked = notice('usage.chatGptRevoked', {})
     expect(noticeFixOf(notice('eventLog.usageOff', { account, ...folder }, { cause: revoked }))).toEqual(signIn)

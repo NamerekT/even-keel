@@ -24,7 +24,7 @@ The source is the event log (`EventLog.add`, `docs/web/event-log.md`): the notif
 | `limitWait` | need | `eventLog.limit` with no such account | — |
 | `red` | important | `eventLog.red` | — |
 | `fixRed` | important | `eventLog.red` whose commit is the `end.commit` of the project's last finished fix in `fixes` | — |
-| `signInEnds` | important | `eventLog.signInEnds`: an account's `loginExpiresAt` is within 3 days (`src/event-log/watch.ts`) | — |
+| `signInEnds` | important | `eventLog.signInEnds`: a sign-in's `loginExpiresAt` is within 3 days, the hub's or a machine elsewhere's, which the notice names (BTN-2602, `src/event-log/watch.ts`) | — |
 | `resetEnds` | important | `eventLog.resetEnds`: a limit reset the person has not pressed ends within `resetDays`, then within a day; one for all the accounts whose resets end in the same minute ([`docs/sessions/resets.md`](sessions/resets.md#reminders-and-the-log)) | — |
 | `queueEmpty` | info | `eventLog.chainEnded`, written by `endLane` (`src/chain/step.ts`) instead of "chain stopped" for that end | — |
 | `update` | info | `eventLog.update`: `updates.available` names a release | — |
@@ -334,7 +334,7 @@ history, not a notification waiting.
   request's has the secret's name in `ask.secret`, BTN-2156), the account
   switch it offered, and a state (BTN-2074, `hold`, `Hold` in `src/notify/holds.ts`): the chain held (its project), a
   limit with no other account (its project and the account active when it was sent), a red main and its fix (the
-  project), a sign-in ending (the account's folder key and the end told), a stopped session (its project, id and the
+  project), a sign-in ending (the account's folder key, the machine elsewhere it is on, and the end told), a stopped session (its project, id and the
   stop's time, BTN-2137), a skipped task whose session waits (the same and the task, BTN-2139), limit resets
   about to end (the accounts and the end told, BTN-981). A question's record goes after a day
   (`ACTION_TTL_MS`, the push's TTL); a switch's stays until it closes, at the latest when its action goes after a day;
@@ -368,6 +368,9 @@ history, not a notification waiting.
   | the same | a push being judged, or running | — the record waits |
   | A sign-in ending | the account's `loginExpiresAt` is later than the one told, and it need not sign in | Signed in again / Вход обновлён |
   | the same | the account is gone | No longer current / Уже не актуально |
+  | the same, on a machine elsewhere | the machine reports a later end of the signed-in folder | Signed in again / Вход обновлён |
+  | the same | the folder or the machine is gone | No longer current / Уже не актуально |
+  | the same | the machine not heard since the hub started | — the record waits |
   | A limit reset about to end | gone from every account told of, before its end | Reset used / Сброс потрачен |
   | the same | the same, after its end | Reset expired / Сброс сгорел |
   | the same | an account's resets are not known now, the end not reached | — the record waits |

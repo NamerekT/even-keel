@@ -13,7 +13,7 @@ import { resetChanges, resetConditions, resetKeyEnd, resetsNow, type ResetMark, 
 import { skipDraft, stopsOf, type SkippedSession, type StopsInput } from './stops.js'
 
 export type WatchInput = EventsInput &
-  Pick<EvenKeelState, 'cliVersions' | 'configError' | 'secretRequests' | 'browserConsents'> &
+  Pick<EvenKeelState, 'cliVersions' | 'configError' | 'secretRequests' | 'browserConsents' | 'machineSignIns'> &
   Pick<StopsInput, 'chain' | 'unattended'> & {
     packages: Pick<EvenKeelState['packages'], 'gateway' | 'projects'>
     account: Pick<EvenKeelState['account'], 'accounts' | 'pool'>
@@ -135,15 +135,7 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
       place: { view: 'accounts' },
     })
   }
-  for (const entry of state.account.accounts) {
-    const left = entry.loginExpiresAt === null ? NaN : Date.parse(entry.loginExpiresAt) - now.getTime()
-    if (entry.needsLogin || !(left > 0 && left <= SIGN_IN_NOTICE_MS)) continue
-    conditions.set(`signIn|${entry.key}|${entry.loginExpiresAt}`, {
-      level: 'warning',
-      notice: notice('eventLog.signInEnds', { key: entry.name ?? entry.key, at: entry.loginExpiresAt!, agent: entry.agent, folder: entry.key }),
-      place: { view: 'accounts' },
-    })
-  }
+  for (const [key, draft] of signInDrafts(state, now)) conditions.set(key, draft)
   for (const [key, draft] of resetConditions(state, now)) conditions.set(key, draft)
   const release = state.updates?.available
   if (release != null) conditions.set(`update|${release.version}`, { level: 'info', notice: notice('eventLog.update', { version: release.version }), place: { view: 'settings', project: null } })
@@ -191,6 +183,25 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     else chains[chain.project] = { paused: chain.paused, error: chain.paused ? chain.error : null }
   }
   return { conditions, quiet, standing: stops.standing, chains, resets: resetsNow(state.account.accounts), due: stops.due }
+}
+
+/** The sign-ins about to end, the hub's and those of the machines elsewhere (BTN-2602), each by its folder and end. */
+function signInDrafts(state: WatchInput, now: Date): [string, EventDraft][] {
+  const soon = (end: string) => Date.parse(end) - now.getTime() > 0 && Date.parse(end) - now.getTime() <= SIGN_IN_NOTICE_MS
+  const draft = (params: { key: string; at: string; agent: string; folder: string; on?: string; machine?: string }): EventDraft =>
+    ({ level: 'warning', notice: notice('eventLog.signInEnds', params), place: { view: 'accounts' } })
+  const hub = state.account.accounts.flatMap((entry): [string, EventDraft][] => {
+    const at = entry.loginExpiresAt
+    if (entry.needsLogin || at === null || !soon(at)) return []
+    return [[`signIn|${entry.key}|${at}`, draft({ key: entry.name ?? entry.key, at, agent: entry.agent, folder: entry.key })]]
+  })
+  const elsewhere = (state.machineSignIns ?? []).flatMap((each) => each.accounts.flatMap((account): [string, EventDraft][] => {
+    const at = account.loginExpiresAt
+    if (!account.signedIn || at === undefined || !soon(at)) return []
+    const about = { key: account.name ?? account.email ?? account.key, at, agent: account.agent, folder: account.key, on: each.machine, machine: each.name }
+    return [[`signIn|${each.machine}|${account.key}|${at}`, draft(about)]]
+  }))
+  return [...hub, ...elsewhere]
 }
 
 /**

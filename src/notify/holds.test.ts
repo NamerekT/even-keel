@@ -171,6 +171,21 @@ describe('holdClosing: a sign-in ending', () => {
     expect(holdClosing(hold, holds({ account: accounts('two', [account('two')]) }), none)).toEqual({ how: 'stale' })
     expect(holdClosing(hold, holds(), none)).toBeNull()
   })
+
+  it("follows a machine's folder by what its machine told, never a hub folder of the same key (BTN-2602)", () => {
+    const there: Hold = { ...hold, machine: 'm1' }
+    const folder = (fields: object = {}) => ({ key: 'one', agent: 'claude', email: null, signedIn: true, loginExpiresAt: hold.at, ...fields })
+    const told = (list: object[], live = ['hub', 'm1']) =>
+      holdsOf(input({ account: accounts('one', [account('one', { loginExpiresAt: '2027-01-09T00:00:00.000Z' })]), machineSignIns: [{ machine: 'm1', accounts: list }], liveMachines: live } as unknown as Partial<HoldsInput>))
+    const closed = (state: Holds) => holdClosing(there, state, none)
+    expect(closed(told([folder({ loginExpiresAt: '2027-01-09T00:00:00.000Z' })]))).toEqual({ how: 'signedIn' })
+    expect(closed(told([folder()]))).toBeNull()
+    expect(closed(told([folder({ signedIn: false, loginExpiresAt: '2027-01-09T00:00:00.000Z' })]))).toBeNull()
+    expect(closed(told([]))).toEqual({ how: 'stale' })
+    // A machine the hub has not heard since it started says nothing; a revoked one ends it.
+    expect(closed(holdsOf(input({ liveMachines: ['hub', 'm1'] } as unknown as Partial<HoldsInput>)))).toBeNull()
+    expect(closed(holdsOf(input({ liveMachines: ['hub'] } as unknown as Partial<HoldsInput>)))).toEqual({ how: 'stale' })
+  })
 })
 
 describe('holdClosing: a limit reset that ends (BTN-981)', () => {

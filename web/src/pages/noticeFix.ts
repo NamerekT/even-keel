@@ -135,8 +135,10 @@ export function noticeFixOf(notice: Notice | null | undefined): NoticeFix | null
   }
   // A notice that names the folder opens its sign-in (BTN-2599): a refused key its new key, a sign-in run out its way.
   if (notice.code === 'account.keyRejected' || notice.code === 'account.needsLogin' || notice.code === 'eventLog.signInEnds') {
-    const { account, agent, folder } = notice.params as { account?: string; agent?: string; folder?: string }
-    if (agent !== undefined && folder !== undefined) return { to: 'signIn', agent, folder, ...(account !== undefined && { account }) }
+    const { account, agent, folder, on, key } = notice.params as { account?: string; agent?: string; folder?: string; on?: string; key?: string }
+    // A machine's folder is named to the window: the hub has no entry of it to name it by (BTN-2602).
+    const named = on === undefined ? account : key
+    if (agent !== undefined && folder !== undefined) return { to: 'signIn', agent, folder, ...(named !== undefined && { account: named }), ...(on !== undefined && { on }) }
     return notice.code === 'account.keyRejected' ? ACCOUNTS : null
   }
   if (notice.code === 'copilot.notSignedIn') return { to: 'signIn', agent: 'copilot' }

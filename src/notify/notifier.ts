@@ -159,7 +159,8 @@ export class Notifier {
   private holdOf(event: NotifyEvent): Hold | null {
     const project = event.project
     if (event.kind === 'signInEnds') {
-      const params = event.notice.params as { key?: unknown; at?: unknown }
+      const params = event.notice.params as { key?: unknown; at: string; folder: string; on?: string }
+      if (params.on !== undefined) return { kind: 'signIn', machine: params.on, account: params.folder, at: params.at }
       const accounts = this.deps.input().account.accounts
       const entry = accounts.find((each) => (each.name ?? each.key) === params.key && each.loginExpiresAt === params.at)
       return entry === undefined ? null : { kind: 'signIn', account: entry.key, at: entry.loginExpiresAt! }

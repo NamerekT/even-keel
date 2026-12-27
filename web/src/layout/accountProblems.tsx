@@ -24,13 +24,20 @@ const CLAUDE_BILLING = 'https://claude.ai/settings/billing'
  * a warning where they still run but something waits for the user. Null — nothing to show.
  */
 export function problemTone(entry: AccountEntry, view: AccountView, now: Date): ProblemTone | null {
-  const token = entry.longToken === undefined ? 'fine' : tokenState(entry.longToken, now)
+  const end = endTone(entry, now)
   if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || entry.usage.reason?.code === 'usage.goKeyExpired' || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null ||
-    token === 'refused' || token === 'over') return 'error'
+    end === 'error') return 'error'
+  if (entry.removing || entry.spendingLimit != null || launchBlock(view, entry.key)?.code === 'account.extraFree' || end === 'warn') return 'warn'
+  return null
+}
+
+/** What the end of a sign-in or of a long token alone says of a row, the hub's or a machine's (BTN-2602). */
+export function endTone(entry: AccountEntry, now: Date): ProblemTone | null {
+  const token = entry.longToken === undefined ? 'fine' : tokenState(entry.longToken, now)
+  if (token === 'refused' || token === 'over') return 'error'
   // A day before the early end of the sign-in's window: it may end any moment of the window (BTN-1443).
   const ending = entry.loginExpiresAt !== null && Date.parse(loginEndsFrom(entry.loginExpiresAt)) - now.getTime() < DAY_MS
-  if (entry.removing || entry.spendingLimit != null || launchBlock(view, entry.key)?.code === 'account.extraFree' || ending || token === 'ending') return 'warn'
-  return null
+  return ending || token === 'ending' ? 'warn' : null
 }
 
 /** The row's `id`, the same in the drawer and on `/accounts`, whose address carries it as `#account-<key>`. */

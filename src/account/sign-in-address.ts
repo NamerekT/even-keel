@@ -5,7 +5,7 @@
  */
 export const SIGN_IN_PARAMS = { agent: 'signAgent', on: 'signOn', folder: 'signFolder', account: 'signAccount', way: 'signWay', sign: 'signBy' } as const
 
-/** The accounts page with the window on a hub folder. */
-export function hubSignInPath(agent: string, folder: string): string {
-  return `/accounts?${new URLSearchParams({ [SIGN_IN_PARAMS.agent]: agent, [SIGN_IN_PARAMS.on]: 'hub', [SIGN_IN_PARAMS.folder]: folder })}`
+/** The accounts page with the window on a folder, `on` — the hub's or a machine elsewhere's id. */
+export function signInPath(agent: string, folder: string, on = 'hub'): string {
+  return `/accounts?${new URLSearchParams({ [SIGN_IN_PARAMS.agent]: agent, [SIGN_IN_PARAMS.on]: on, [SIGN_IN_PARAMS.folder]: folder })}`
 }

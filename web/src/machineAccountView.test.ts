@@ -100,6 +100,27 @@ describe('machineAccountView', () => {
     expect(view.away.get('claude:spare')).not.toHaveProperty('onToken')
   })
 
+  it("carries when a folder's sign-in ends there, a long token's last day and what can be replaced (BTN-2602)", () => {
+    const accounts = [
+      account('full', { loginExpiresAt: '2027-01-09T00:00:00.000Z' }),
+      account('token', { longToken: true, tokenUntil: '2027-05-01T00:00:00.000Z' }),
+      account('hand', { longToken: true }),
+      account('global', { longToken: true }),
+      account('key', { paysPerToken: true, keyReplaceable: true }),
+      account('older', {}),
+    ]
+    const rows = machineAccountView(hub([entry('full', { loginExpiresAt: '2026-12-30T00:00:00.000Z' })]), card({ accounts }), signIn(accounts)).view.accounts
+    expect(Object.fromEntries(rows.map((row) => [row.key, [row.loginExpiresAt, row.longToken?.until, row.keyReplaceable === true]]))).toEqual({
+      'claude:full': ['2027-01-09T00:00:00.000Z', undefined, false],
+      'claude:token': [null, '2027-05-01T00:00:00.000Z', true],
+      'claude:hand': [null, null, true],
+      // The shared folder never takes a token in place (`tokenFolder`).
+      'claude:global': [null, null, false],
+      'claude:key': [null, undefined, true],
+      'claude:older': [null, undefined, false],
+    })
+  })
+
   it('marks a folder there whose link by hand it outgrew (EKR-202)', () => {
     const accounts = [account('resigned', { outgrown: 'team' }), account('folder')]
     const view = machineAccountView(hub([entry('team'), entry('folder')]), card({ accounts }), signIn(accounts))

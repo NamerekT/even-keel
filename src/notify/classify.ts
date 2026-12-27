@@ -134,7 +134,8 @@ export function classify(entry: EventEntry, input: ClassifyInput): NotifyEvent |
       return event(kind, commit)
     }
     case 'eventLog.signInEnds':
-      return event('signInEnds', `${String(params.key)}|${String(params.at)}`)
+      // A machine's folder is its own sign-in, whatever its account is called on the hub (BTN-2602).
+      return event('signInEnds', `${params.on === undefined ? '' : `${String(params.on)}|`}${String(params.key)}|${String(params.at)}`)
     // The last day's message replaces the first one on a phone: the end alone is the key.
     case 'eventLog.resetEnds':
       return event('resetEnds', String(params.at))

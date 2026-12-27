@@ -5,6 +5,7 @@ import { pushStatus } from '../ci/model.js'
 import { pageEvents, type EventsInput } from '../event-log/page-events.js'
 import { stopOf } from '../event-log/stops.js'
 import { resetList, resetMinute } from '../limits/resets.js'
+import type { MachineSignIn } from '../link/view.js'
 import { DEFAULT_BRANCH } from '../settings/defaults.js'
 import { secretNames } from '../secret-requests/outcome.js'
 import type { SecretRequestCard } from '../secret-requests/requests.js'
@@ -13,7 +14,7 @@ import type { Closing } from './closing.js'
 /**
  * An event with no question that closes once the state it told of ends (BTN-2074, `docs/notify.md`): the chain held on
  * an error, its limit with no other account (`account` — the active one when it was sent), a red main, a sign-in
- * ending (`account` — the folder key, `at` — the end it told of), a task's session that stopped and waits (BTN-2137,
+ * ending (`account` — the folder key, `machine` — a machine elsewhere's, `at` — the end it told of), a task's session that stopped and waits (BTN-2137,
  * `at` — its stop, `stopOf`), the same of a task unattended mode skipped (BTN-2139), out of the chain's lanes, the
  * accounts' limit resets that end at `at`, to the minute (BTN-981).
  */
@@ -21,7 +22,7 @@ export type Hold =
   | { kind: 'chain'; project: string }
   | { kind: 'limit'; project: string; account: string }
   | { kind: 'red'; project: string }
-  | { kind: 'signIn'; account: string; at: string }
+  | { kind: 'signIn'; machine?: string; account: string; at: string }
   | { kind: 'reset'; accounts: string[]; at: string }
   | { kind: 'stop'; project: string; session: string; at: string }
   | { kind: 'skip'; project: string; task: string; session: string; at: string }
@@ -45,16 +46,22 @@ export interface Holds {
   skipped: Record<string, readonly string[]>
   left: Record<string, Rest>
   account: AccountView
+  /** The folders of each machine elsewhere the hub has heard since it started. */
+  machines: Record<string, MachineSignIn['accounts']>
+  /** The machines the hub has now; `undefined` — the state does not tell. */
+  live?: readonly string[]
 }
 
 export type HoldsInput = EventsInput & {
+  machineSignIns?: readonly Pick<MachineSignIn, 'machine' | 'accounts'>[]
+  liveMachines?: readonly string[]
   secretRequests?: readonly (Pick<SecretRequestCard, 'task' | 'chat'> & { fields: readonly { name: string }[] })[]
   browserConsents?: readonly Pick<ConsentCard, 'id' | 'task' | 'chat'>[]
   account: AccountView
   config: { projects: Record<string, { branch: string }> }
 }
 
-export const NO_HOLDS: Holds = Object.freeze({ projects: new Set<string>(), chains: {}, main: {}, branches: {}, stops: {}, secrets: new Set<string>(), skipped: {}, left: {}, account: { active: '', accounts: [] } as unknown as AccountView })
+export const NO_HOLDS: Holds = Object.freeze({ projects: new Set<string>(), chains: {}, main: {}, branches: {}, stops: {}, secrets: new Set<string>(), skipped: {}, left: {}, account: { active: '', accounts: [] } as unknown as AccountView, machines: {} })
 
 /** A secret request's key: the chat or the task that asks, and the secret's name. */
 export const secretKey = (owner: string, name: string): string => `${owner}|${name}`
@@ -98,7 +105,8 @@ export function holdsOf(state: HoldsInput): Holds {
     ...(state.browserConsents ?? []).map((card) => ({ owner: card.chat ?? card.task, name: consentKey(card.id) })),
   ]
   const secrets = new Set(asked.flatMap(({ owner, name }) => (owner === null ? [] : [secretKey(owner, name)])))
-  return { projects: new Set(Object.keys(state.config.projects)), chains, main, branches, stops, secrets, skipped, left, account: state.account }
+  const machines = Object.fromEntries((state.machineSignIns ?? []).map((each) => [each.machine, each.accounts]))
+  return { projects: new Set(Object.keys(state.config.projects)), chains, main, branches, stops, secrets, skipped, left, account: state.account, machines, ...(state.liveMachines !== undefined && { live: state.liveMachines }) }
 }
 
 /**
@@ -107,7 +115,7 @@ export function holdsOf(state: HoldsInput): Holds {
  */
 export function holdClosing(hold: Hold, holds: Holds, seen: ReadonlySet<string>, now: Date = new Date()): Closing | null {
   if (hold.kind === 'reset') return resetClosing(hold, holds.account, now)
-  if (hold.kind === 'signIn') return signInClosing(hold, holds.account)
+  if (hold.kind === 'signIn') return hold.machine === undefined ? signInClosing(hold, holds.account) : machineSignInClosing(hold, hold.machine, holds)
   if (!holds.projects.has(hold.project)) return holds.projects.size > 0 ? { how: 'stale' } : null
   if (hold.kind === 'red') {
     const main = holds.main[hold.project]
@@ -155,6 +163,17 @@ function signInClosing(hold: Extract<Hold, { kind: 'signIn' }>, view: AccountVie
   if (view.accounts.length === 0) return null
   const entry = view.accounts.find((each) => each.key === hold.account)
   if (entry === undefined) return { how: 'stale' }
-  if (entry.needsLogin || entry.loginExpiresAt === null) return null
-  return Date.parse(entry.loginExpiresAt) > Date.parse(hold.at) ? { how: 'signedIn' } : null
+  return entry.needsLogin ? null : laterEnd(hold.at, entry.loginExpiresAt)
 }
+
+/** A machine not heard since the hub started says nothing of its folders; one revoked has none left. */
+function machineSignInClosing(hold: Extract<Hold, { kind: 'signIn' }>, machine: string, holds: Holds): Closing | null {
+  if (holds.live !== undefined && !holds.live.includes(machine)) return { how: 'stale' }
+  const folders = holds.machines[machine]
+  if (folders === undefined) return null
+  const folder = folders.find((each) => each.key === hold.account)
+  if (folder === undefined) return { how: 'stale' }
+  return folder.signedIn ? laterEnd(hold.at, folder.loginExpiresAt) : null
+}
+
+const laterEnd = (told: string, now: string | null | undefined): Closing | null => (now != null && Date.parse(now) > Date.parse(told) ? { how: 'signedIn' } : null)

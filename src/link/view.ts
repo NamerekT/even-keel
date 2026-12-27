@@ -305,6 +305,10 @@ export interface MachineAccount {
   worksIn?: string
   /** Signed in with a long token (BTN-1002): no Remote Control there. */
   longToken?: true
+  /** When its sign-in ends there, the late end (`AccountEntry.loginExpiresAt`); absent — no end known. */
+  loginExpiresAt?: string
+  /** A long token's last day; absent — no token there, or one set up by hand. */
+  tokenUntil?: string
   /** It runs on a key or a cloud there (BTN-1585): signed out, it gets no browser sign-in. */
   paysPerToken?: true
   /** The folder keeps an API key of its own there: a key from the hub replaces it in place (BTN-1684). */

@@ -700,11 +700,15 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
       .map((entry) => ({
         key: entry.key, agent: entry.agent, email: entry.status?.email ?? entry.lastEmail ?? null, signedIn: true,
         ...((mode === 'token' || alone || differ) && { longToken: true as const }),
+        ...(entry.loginExpiresAt !== null && { loginExpiresAt: entry.loginExpiresAt }),
         ...(alone && { sessionsOnly: true as const }),
         ...(differ && { limitsDiffer: true as const }),
       })),
   }
-  if (mode === 'folders') desktop.accounts.push(...DESKTOP_KEYS)
+  if (mode === 'folders') {
+    const tokenUntil = new Date(Date.now() + 10 * 86_400_000).toISOString()
+    desktop.accounts.push(...DESKTOP_KEYS, { key: 'ci-long', agent: 'claude', email: 'ci@example.com', signedIn: true, longToken: true, tokenUntil })
+  }
   const active = state.account.accounts.find((entry) => entry.key === state.account.active)
   const activeEmail = active?.status?.email ?? null
   const laptop: MachineSignIn = {

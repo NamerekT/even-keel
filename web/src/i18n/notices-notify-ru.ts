@@ -10,7 +10,7 @@ const HOOK_NAMES: Record<string, string> = { ntfy: 'ntfy', discord: 'Discord', s
 export const NOTIFY_NOTICES_RU = {
   'eventLog.chainEnded': () => 'у цепочки кончились задачи',
   'eventLog.chainAtStop': () => 'цепочка дошла до стопа',
-  'eventLog.signInEnds': (p) => `вход истекает ${day(p.at)}: войдите заново до этого`,
+  'eventLog.signInEnds': (p) => `вход${p.machine === undefined ? '' : ` на «${p.machine}»`} истекает ${day(p.at)}: войдите заново до этого`,
   'eventLog.resetEnds': (p) =>
     `${p.accounts.length === 1 ? 'сброс лимита сгорает' : 'сбросы лимита сгорают'} ${day(p.at)}: ${p.accounts.map((each) => `${each.name} (${RESET_KINDS[each.kind]})`).join(', ')}`,
   'eventLog.resetUsed': (p) => `сброс лимита потрачен (${RESET_KINDS[p.kind] ?? p.kind})`,

@@ -337,6 +337,21 @@ describe('observe', () => {
     ]))
   })
 
+  it("writes a sign-in about to end in a machine's folder, naming the machine, and none where no date is told (BTN-2602)", () => {
+    const folder = (key: string, fields: object = {}) => ({ key, agent: 'claude', email: `${key}@example.com`, signedIn: true, ...fields })
+    const end = '2026-11-07T12:00:00Z'
+    const machineSignIns = [{ machine: 'm1', name: 'Build box', accounts: [
+      folder('work', { name: 'Work', loginExpiresAt: end }), folder('mail', { loginExpiresAt: end }), folder('older'),
+      folder('out', { signedIn: false, loginExpiresAt: end }), folder('later', { loginExpiresAt: '2026-11-20T00:00:00Z' }),
+    ] }]
+    const state = { ...none, account: { accounts: [], pool: [] }, machineSignIns } as unknown as WatchInput
+    const about = { at: end, agent: 'claude', on: 'm1', machine: 'Build box' }
+    expect([...watchedOf(state, () => null, at(0)).conditions].map(([key, draft]) => [key, draft.notice])).toEqual([
+      [`signIn|m1|work|${end}`, notice('eventLog.signInEnds', { key: 'Work', folder: 'work', ...about })],
+      [`signIn|m1|mail|${end}`, notice('eventLog.signInEnds', { key: 'mail@example.com', folder: 'mail', ...about })],
+    ])
+  })
+
   it('writes the accounts of a pool whose limits are not read, as the usage banner tones them', () => {
     const entry = (key: string, state: string, fields: object = {}) => ({ key, agent: 'claude', needsLogin: false, usage: { state, reason: null, since: '2026-11-05T11:00:00Z' }, ...fields })
     const accounts = (list: object[], pool = ['a', 'b', 'c', 'd', 'e']) => ({ ...none, account: { accounts: list, pool: pool.map((account) => ({ account })) } }) as unknown as WatchInput

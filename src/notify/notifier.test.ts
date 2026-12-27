@@ -438,6 +438,12 @@ describe('Notifier: a closed state', () => {
     expect(bodies).toEqual(['Signed in again'])
   })
 
+  it("holds a machine's sign-in by its machine and folder, and opens it there (BTN-2602)", async () => {
+    const entry = said(notice('eventLog.signInEnds', { ...signIn, agent: 'claude', folder: 'work', on: 'm1', machine: 'Build box' }), { view: 'accounts' })
+    const { record } = await closing('signInEnds', entry, { before: NO_HOLDS, after: NO_HOLDS })
+    expect(record).toMatchObject({ path: '/accounts?signAgent=claude&signOn=m1&signFolder=work', hold: { kind: 'signIn', machine: 'm1', account: 'work', at: signIn.at } })
+  })
+
   it('says "Reset used" once the limit reset it told of is gone before its end (BTN-981)', async () => {
     const ends = '2026-12-11T08:59:00.000Z'
     const having = (list: object[]) => {

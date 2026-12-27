@@ -38,6 +38,12 @@ describe('eventPath', () => {
     expect(eventPath(event({ kind: 'signInEnds', notice: ends }))).toBe('/accounts?signAgent=claude&signOn=hub&signFolder=work')
     expect(eventPath(event({ kind: 'update' }))).toBe('/')
   })
+
+  it("names the machine of its folder's ending sign-in and opens it there (BTN-2602)", () => {
+    const ends = event({ kind: 'signInEnds', notice: notice('eventLog.signInEnds', { key: 'Work', at: '2026-12-10T00:00:00Z', agent: 'claude', folder: 'work', on: 'm1', machine: 'Build box' }) })
+    expect(eventPath(ends)).toBe('/accounts?signAgent=claude&signOn=m1&signFolder=work')
+    expect(messageText(ends, 'full', 'en', label).body).toBe('A sign-in ends soon: Work · Build box · 2026-12-10')
+  })
 })
 
 describe('messageText', () => {

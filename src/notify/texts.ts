@@ -1,4 +1,4 @@
-import { hubSignInPath } from '../account/sign-in-address.js'
+import { signInPath } from '../account/sign-in-address.js'
 import type { Language } from '../language.js'
 import { REPORT_PARAM } from '../reports/model.js'
 import type { NotifyEvent } from './classify.js'
@@ -171,8 +171,8 @@ export const textsOf = (language: Language) => TEXTS[language]
 export function eventPath(event: NotifyEvent): string {
   if (event.kind === 'signInEnds') {
     // A notice of an older log names no folder.
-    const { agent, folder } = (event.notice.params ?? {}) as { agent?: string; folder?: string }
-    return agent === undefined || folder === undefined ? '/accounts' : hubSignInPath(agent, folder)
+    const { agent, folder, on } = (event.notice.params ?? {}) as { agent?: string; folder?: string; on?: string }
+    return agent === undefined || folder === undefined ? '/accounts' : signInPath(agent, folder, on)
   }
   if (event.kind === 'limitSwitch' || event.kind === 'limitWait' || event.kind === 'resetEnds') return '/accounts'
   if (event.project === null) return '/'
@@ -191,7 +191,7 @@ function detailOf(event: NotifyEvent): string {
   if (event.kind === 'push') return String(params.text ?? '')
   if (event.kind === 'red' || event.kind === 'fixRed') return String(params.commit ?? '')
   if (event.kind === 'update') return String(params.version ?? '')
-  if (event.kind === 'signInEnds') return `${String(params.key ?? '')} · ${String(params.at ?? '').slice(0, 10)}`
+  if (event.kind === 'signInEnds') return [params.key, params.machine, String(params.at ?? '').slice(0, 10)].filter((each) => each !== undefined).join(' · ')
   if (event.kind === 'limitSwitch' && event.action?.kind === 'switch') return event.action.name
   return ''
 }

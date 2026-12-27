@@ -25,6 +25,7 @@ import { HelpTip } from '../pages/settingsParts.js'
 import { TipFacts, type TipFact } from '../ui/TipFacts.js'
 import { AccountMachines, MachineNotes } from './MachineSignIns.js'
 import { useRowResets } from './AccountResets.js'
+import { MachineEndBand } from './MachineEndBand.js'
 import { MachineTokenNote } from './MachineTokenNote.js'
 import { useLive } from '../live/context.js'
 import { OverageChip, OverageValue, OverageWarning } from './Overage.js'
@@ -170,6 +171,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
 
     {grid}
     <FoldPresence appear={false}>{token !== undefined && (token.sessionsOnly || token.limitsDiffer) && <MachineTokenNote token={token} machine={machine} />}</FoldPresence>
+    {away === undefined && <MachineEndBand entry={entry} view={machine.view} machine={machine} now={now} />}
     <FoldPresence appear={false}>{entry.worksIn !== undefined && <Band tone="warn" className="account-problem">{t.account.worksIn(agentLabel(entry.agent))}</Band>}</FoldPresence>
     <FoldPresence appear={false}>{outgrown !== undefined && <Band tone="warn" className="account-problem" action={
       <button type="button" className="button button--small" disabled={machine.busy} onClick={() => void machine.send('account/unlink', { account: entry.key })}>{t.common.hide}</button>
