@@ -102,8 +102,8 @@ export interface AppRules {
 
 /** The hub to the app. */
 export type AppDown =
-  /** `fresh` — the hub knows nothing of this app's tabs of sessions: they are over, but with `keeps` those the person opened, which the app names (`tabs`). */
-  | { kind: 'hello'; fresh: boolean; keeps?: boolean }
+  /** `fresh` — the hub knows nothing of this app's tabs of sessions: they are over, but with `keeps` those the person opened, which the app names (`tabs`). `logs` — it takes `log`. */
+  | { kind: 'hello'; fresh: boolean; keeps?: boolean; logs?: boolean }
   | { kind: 'ping' }
   | ({ kind: 'call'; id: string; machine: string; scope: TasksScope; message: Message; files: CallFile[]; here?: AppHere } & AppRules)
   | ({ kind: 'move'; id: string; machine: string; scope: TasksScope; name: string; left: LeftTab; lasts?: boolean; here?: AppHere } & AppRules)
@@ -133,6 +133,8 @@ export type AppUp =
   /** Of a call, and of a move and a watch with an empty `reply`; `notice` in that of a move says why the tab did not open. */
   | { kind: 'answer'; id: string; reply: Message; tabs: string[]; files: CallFile[] }
   | { kind: 'cards'; cards: ConsentCard[] }
+  /** A `tab:` line of its browser, for the hub's log: the app's own is out of a session's sight. */
+  | { kind: 'log'; line: string }
   /** The files its tabs have taken, whole at every change (BTN-2479). */
   | { kind: 'downloads'; files: TabDownload[] }
   /** To a `download`: the bytes read with the file's whole size, or why there are none. */

@@ -10,7 +10,9 @@ import { withFiles } from './folder.js'
 import type { Caller } from './host.js'
 import type { LeftTab } from './left-tab.js'
 import type { TabTarget } from './live.js'
+import { DATA } from './server.js'
 import { stepsOf } from './steps.js'
+import { refusalOf, tabLine } from './tab-log.js'
 import type { UnshownPage } from './unshown.js'
 import { asNotice, fail, NoticeError } from '../notice/notice.js'
 
@@ -88,6 +90,7 @@ export class BrowserRoad {
     if (answer?.at === 'app' && answer.tabs.includes(name)) return this.keep(caller, answer.tabs)
     this.untold.delete(tabKey(caller, name))
     this.keep(caller, [...names()].filter((each) => each !== name))
+    this.deps.log(tabLine(caller, name, 'not moved to the desktop app: opened here again'))
     await this.deps.openFor({ ...caller, name }, left.url === '' ? null : left.url)
     throw fail('browser.notMoved', {})
   }
@@ -101,6 +104,7 @@ export class BrowserRoad {
     let free = name === '' ? NEW : name
     for (let number = 2; name === '' && (names.includes(free) || (await this.deps.has(caller, free))); number++) free = `${NEW}-${number}`
     const answer = await this.deps.app({ app, scope: scopeOf(caller), name: free, left: { url: url ?? '', cookies: [], storage: {} }, lasts: true })
+    if (answer === undefined) this.deps.log(tabLine(caller, free, 'not in the app: the hub does not answer'))
     if (answer?.at !== 'app') return this.deps.openFor({ ...caller, name: free }, url)
     this.keep(caller, answer.tabs)
     const { notice } = answer.reply
@@ -124,11 +128,25 @@ export class BrowserRoad {
     const params = message.params as { name?: unknown; arguments?: unknown } | undefined
     const tool = message.method === 'tools/call' ? params?.name : undefined
     const { id } = message
-    if (id === undefined || id === null || typeof tool !== 'string' || tool === 'tab_grid') return this.deps.local.handle(message, scope)
+    if (id === undefined || id === null || typeof tool !== 'string') return this.deps.local.handle(message, scope)
     const args = typeof params?.arguments === 'object' && params.arguments !== null ? (params.arguments as Message) : {}
-    const caller = callerOfScope(scope)
     const named = args.tab
     const tab = typeof named === 'string' && named.trim() !== '' ? named.trim() : MAIN
+    const started = Date.now()
+    const where = tool === 'tab_open' && typeof args.where === 'string' && args.where !== '' ? ` where=${args.where}` : ''
+    const ended = (outcome: string) => this.deps.log(tabLine(callerOfScope(scope), tool === 'tab_list' || tool === 'tab_grid' ? '-' : tab, `call ${tool}${where}, ${Date.now() - started} ms: ${outcome}`))
+    try {
+      const reply = tool === 'tab_grid' ? await this.deps.local.handle(message, scope) : await this.route(message, scope, id, tool, tab, args)
+      ended(outcomeOf(reply))
+      return reply
+    } catch (error) {
+      ended(`failed: ${refusalOf((error as Error).message)}`)
+      throw error
+    }
+  }
+
+  private async route(message: Message, scope: TasksScope, id: unknown, tool: string, tab: string, args: Message): Promise<Message | null> {
+    const caller = callerOfScope(scope)
     const there = this.there.get(callerKey(caller))
     try {
       if (tool === 'tab_list') return await this.list(message, scope)
@@ -174,6 +192,7 @@ export class BrowserRoad {
     const { file: _, ...rest } = args
     const wanted = file === undefined || args.url !== undefined ? plain : withArguments(message, { ...rest, url: await this.deps.fileAddress(caller, file) })
     const answer = await this.ask(caller, { scope, message: wanted, want: there ? 'known' : where === 'app' ? 'app' : 'any', files: [] })
+    if (answer === undefined) this.deps.log(tabLine(caller, tab, 'not in the app: the hub does not answer'))
     if (answer?.at === 'lost') return toolReply(message.id, LOST, true)
     if (answer?.at === 'app') {
       const opened = answer.tabs.includes(tab)
@@ -284,6 +303,13 @@ export class BrowserRoad {
 
 function withArguments(message: Message, args: Message): Message {
   return { ...message, params: { ...(message.params as Message), arguments: args } }
+}
+
+/** How a call ended, in a word; a refusal with its first line. */
+function outcomeOf(reply: Message | null): string {
+  if ((reply?.result as { isError?: boolean } | undefined)?.isError !== true) return 'ok'
+  const why = textOfReply(reply!).split('\n').find((line) => line !== DATA && line !== '') ?? ''
+  return `failed: ${refusalOf(why)}`
 }
 
 const tabKey = (caller: Caller, name: string) => `${callerKey(caller)}\0${name}`

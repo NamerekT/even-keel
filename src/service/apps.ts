@@ -1,6 +1,7 @@
 import type { TabDownload } from '../browser/download-list.js'
 import { randomUUID } from 'node:crypto'
-import { callerKey, callerOfScope, notInApp, scopeOf, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppMove, type AppPresence, type AppRules, type AppUp, type KeptTabs } from '../browser/app-call.js'
+import { callerKey, callerOfScope, notInApp, scopeOf, textOfReply, withTexts, type AppAnswer, type AppAsk, type AppDown, type AppMove, type AppPresence, type AppRules, type AppUp, type AppWant, type KeptTabs, type NotInApp } from '../browser/app-call.js'
+import { callerOfKey, cleaned, isTabLineOf, tabLine } from '../browser/tab-log.js'
 import type { ConsentAnswer, ConsentCard } from '../browser/consents.js'
 import type { Caller } from '../browser/host.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
@@ -100,7 +101,7 @@ export class Apps {
     app.line?.close()
     app.line = line
     app.live = live
-    line.send({ kind: 'hello', fresh, keeps: true })
+    line.send({ kind: 'hello', fresh, keeps: true, logs: true })
     for (const each of app.waiting.splice(0)) line.send(each)
     const joined = app
     return () => {
@@ -135,6 +136,10 @@ export class Apps {
       case 'secret':
         void this.secret(app, up)
         return true
+      case 'log':
+        // Only of the sessions whose tabs it has had.
+        if (isTabLineOf(up.line, [...app.callers].map((key) => key.slice(key.indexOf('\0') + 1)))) this.deps.log(cleaned(up.line).slice(0, 500))
+        return true
       case 'downloads':
         void this.took(app, up.files)
         return true
@@ -155,7 +160,10 @@ export class Apps {
     const id = tabs?.get(typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main') ?? (ask.want === 'known' ? tabs?.values().next().value : undefined)
     const app = id === undefined && ask.want !== 'known' ? await this.nearest(caller.project) : id === undefined ? undefined : this.apps.get(id)
     const why = notInApp(id === undefined ? ask.want : 'known', caller, app === undefined ? undefined : (app.presence ?? { locked: false, front: false, idleMs: Infinity, chats: [] }))
-    if (why !== undefined) return { at: 'machine', why, tabs: this.namesOf(key) }
+    if (why !== undefined) {
+      if (params.name === 'tab_open') this.notHere(caller, typeof named === 'string' && named.trim() !== '' ? named.trim() : 'main', why, ask.want, app?.presence)
+      return { at: 'machine', why, tabs: this.namesOf(key) }
+    }
     return this.run(app!, key, machine, ask.scope, { kind: 'call', message: ask.message, files: ask.files, ...(ask.here !== undefined && { here: ask.here }) })
   }
 
@@ -164,7 +172,10 @@ export class Apps {
     const caller = callerOfScope(scope)
     const key = `${machine}\0${callerKey(caller)}`
     const app = this.apps.get(id)
-    if (app === undefined || !(await this.deps.may(app.device, caller.project))) return { at: 'machine', why: 'away', tabs: this.namesOf(key) }
+    if (app === undefined || !(await this.deps.may(app.device, caller.project))) {
+      this.deps.log(tabLine(caller, name, 'not in the app: away (the person asked; that app is not connected)'))
+      return { at: 'machine', why: 'away', tabs: this.namesOf(key) }
+    }
     return this.run(app, key, machine, scope, { kind: 'move', name, left, ...(lasts === true && { lasts }), ...(here !== undefined && { here }) })
   }
 
@@ -225,6 +236,17 @@ export class Apps {
   serves(id: string, device: string | undefined, machine: string, project: string): boolean {
     const app = this.apps.get(id)
     return app !== undefined && app.device === device && [...app.callers].some((each) => each.startsWith(`${machine}\0${project}/`))
+  }
+
+  /** Why a new tab is not in the app, with what the hub knew of the person this second. */
+  private notHere(caller: Caller, name: string, why: NotInApp, want: AppWant, presence: AppPresence | undefined): void {
+    const known =
+      why === 'away'
+        ? 'no app of this person is connected'
+        : presence === undefined
+          ? 'the app has told nothing of the person'
+          : `app window ${presence.front ? 'in front' : 'behind'}, ${Math.round(presence.idleMs / 1_000)} s without mouse or keyboard, chat ${presence.chats.includes(callerKey(caller)) ? 'open' : 'not open'}, computer ${presence.locked ? 'locked' : 'unlocked'}`
+    this.deps.log(tabLine(caller, name, `not in the app: ${why} (asked ${want}; ${known})`))
   }
 
   private namesOf(key: string): string[] {
@@ -373,7 +395,11 @@ export class Apps {
     app.line?.close()
     app.line = undefined
     for (const [key, tabs] of [...this.tabs]) {
-      for (const [name, id] of [...tabs]) if (id === app.id) tabs.delete(name)
+      for (const [name, id] of [...tabs]) {
+        if (id !== app.id) continue
+        tabs.delete(name)
+        this.deps.log(tabLine(callerOfKey(key.slice(key.indexOf('\0') + 1)), name, 'closed: the desktop app is gone'))
+      }
       if (tabs.size === 0) this.tabs.delete(key)
     }
     for (const { done } of [...app.calls.values()]) done(undefined)

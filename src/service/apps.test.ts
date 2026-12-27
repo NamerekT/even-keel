@@ -19,8 +19,10 @@ describe('Apps', () => {
   let changed: ReturnType<typeof vi.fn>
   let secret: ReturnType<typeof vi.fn>
   let askForeign: boolean
+  let log: string[]
 
   beforeEach(() => {
+    log = []
     vi.useFakeTimers()
     changed = vi.fn()
     askForeign = true
@@ -32,7 +34,7 @@ describe('Apps', () => {
       works: async (machine) => machine !== 'stranger',
       secret: secret as never,
       changed,
-      log: () => {},
+      log: (line) => log.push(line),
     })
   })
   afterEach(() => {
@@ -77,6 +79,28 @@ describe('Apps', () => {
   ] as const)('opens a new tab by where the person is: %s', async (_, presence, want, place) => {
     appOf('a', { presence: { ...presence, chats: [...presence.chats] } })
     expect(await placeOf(askOf('tab_open', { url: 'http://localhost' }, { want }))).toBe(place)
+  })
+
+  it('says in the log why a new tab is not in the app, with what it knew of the person (BTN-2573)', async () => {
+    await apps.call('m1', askOf('tab_open', { url: 'http://a.test' }))
+    appOf('a', { presence: { locked: false, front: false, idleMs: 340_000, chats: [] } })
+    await apps.call('m1', askOf('tab_open', { url: 'http://a.test', tab: 'two' }))
+    expect(log.filter((line) => line.startsWith('tab: '))).toEqual([
+      'tab: p1 ABC-1 main: not in the app: away (asked any; no app of this person is connected)',
+      'tab: p1 ABC-1 two: not in the app: elsewhere (asked any; app window behind, 340 s without mouse or keyboard, chat not open, computer unlocked)',
+    ])
+  })
+
+  it('writes the tab lines an app sends, only of its own sessions, and says when its tabs went with it', async () => {
+    const app = appOf('a')
+    await apps.call('m1', askOf('tab_open', { url: 'http://a.test' }))
+    log.length = 0
+    apps.take('a', 'a', { kind: 'log', line: 'tab: p1 ABC-1 main: closed by the person' })
+    apps.take('a', 'a', { kind: 'log', line: 'tab: p1 ABC-9 main: closed by the person' })
+    apps.take('a', 'a', { kind: 'log', line: 'browser: forged' })
+    app.leave()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(log).toEqual(['tab: p1 ABC-1 main: closed by the person', 'tab: p1 ABC-1 main: closed: the desktop app is gone', 'browser: a desktop app is gone'])
   })
 
   it('has no place in an app before one is connected, or in one whose person may not work in the project', async () => {
@@ -147,7 +171,7 @@ describe('Apps', () => {
     expect(await call).toEqual({ at: 'lost', tabs: [] })
 
     const back = appOf('a')
-    expect(back.said).toEqual([{ kind: 'hello', fresh: true, keeps: true }])
+    expect(back.said).toEqual([{ kind: 'hello', fresh: true, keeps: true, logs: true }])
     expect(await placeOf(askOf('tab_act', {}, { want: 'known' }))).toBe('away')
   })
 
@@ -162,7 +186,7 @@ describe('Apps', () => {
     // The end of the first line comes late, after the second is up.
     before.leave()
     await vi.advanceTimersByTimeAsync(20_000)
-    expect(after.said).toEqual([{ kind: 'hello', fresh: false, keeps: true }])
+    expect(after.said).toEqual([{ kind: 'hello', fresh: false, keeps: true, logs: true }])
     apps.take('a', 'a', { kind: 'answer', id, reply: toolReply(1, 'opened'), tabs: ['main'], files: [] })
     expect(await call).toMatchObject({ at: 'app', tabs: ['main'] })
   })

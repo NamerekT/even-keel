@@ -145,6 +145,27 @@ BTN-2316: `Picker` (`src/browser/picker.ts`), `openField`, `OFFERS` and `PICK` (
 
 A browser holds six connections to one host over HTTP/1.1: a page has its events open, and each watched tab holds one more and takes up to two for a moment. Several windows with tabs may reach the limit, and then the whole page waits; a panel should watch one tab at a time.
 
+## The life of a tab in the log
+
+Every tab is told in `logs/even-keel.log`, a line an event (BTN-2573, `tab-log.ts`): `tab: <project id> <task key or chat id> <tab>: <event>`. It is always written: a fault here does not repeat to order. One tab's life, with the starts and ends of its browser:
+
+```
+grep -E "tab: <project> <task> <tab>:|browser: <project>:" logs/even-keel.log
+```
+
+| Event | Written by |
+| --- | --- |
+| `opened on the machine` or `in the app`, `by the session`, `the person` or `the page`, with the address; `again`, `moved from the machine` | the browser that has the tab (`host.ts`) |
+| `not in the app: <why>`, with what was asked and what the hub knew of the person that second | the hub (`apps.ts`); `the hub does not answer` by the machine |
+| `watched as mirror`, `video` or `pictures`, `shown as …, was …: <why>`, `no longer watched`, the mirror's differences and redraws | whoever serves the picture (`watch.ts`) |
+| `shown in the app window itself`, `no longer on view in the app window` | the app |
+| `closed by …`, `closed: <why>`, `closed here: moved to the desktop app` | the browser that has the tab; `the desktop app is gone` by the hub |
+| `call <tool> where=…, <ms>: ok` or `failed: <first line of the refusal>` | the session's machine (`road.ts`) |
+| `asks: <kind> on <site>`, `… answered: …` | the browser that waits for the yes |
+
+- **Where the lines are.** A machine elsewhere writes its tabs and calls into its own log, the hub writes why a tab is not in the app. The desktop app writes into its own log and sends each line to the hub (`log` of `AppUp`; a hub says `logs` in its `hello`): the person's computer is out of a session's sight.
+- **Nothing private.** No page content, nothing typed, no scrolls, moves or frames. An address keeps its site and path, never `?…`, `#…` or a user in it; a session's file is told without the token of its host; the values of password fields are hidden as in the mirror (`hidden.scrub`).
+
 ## Measured
 
 The picture beside the mirror: [mirror.md](mirror.md#measured). The picture alone, 2026-12-22, Windows, Node.js 26, the real headless shell, a page of 1280×800, the client `watchTab` in Node.js. From the click to the frame that shows it at the client, 60 clicks; the drawing on a screen is not in it.

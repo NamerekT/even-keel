@@ -31,6 +31,7 @@ import { Patience } from './patience.js'
 import { KEEP_PROPERTIES } from './mirror-states.js'
 import { guardPipe, LIMITS } from './pipe.js'
 import type { SecretAnswer } from './secret-answer.js'
+import { refusalOf, shownAddress, tabLine } from './tab-log.js'
 import { isPageFile, SessionFiles } from './session-files.js'
 import type { SiteRules } from './sites.js'
 import { reasonOf, type Step } from './steps.js'
@@ -114,6 +115,8 @@ export interface BrowsersDeps {
   paints?: (tab: Tab) => boolean
   /** A tab came, one a page opened too: the desktop app shows it itself. */
   onTab?: (caller: Caller, tab: Tab, tabs: OwnerTabs) => void
+  /** Where the `tab:` lines go instead of `log`: the desktop app sends them on to the hub. */
+  tabLog?: (line: string) => void
 }
 
 type Engine = Pick<BrowserEngine, 'ready' | 'want' | 'problem' | 'installed' | 'close'>
@@ -136,6 +139,8 @@ interface Running {
   /** Its file is written, or cannot be. */
   recorded: Promise<void>
   cookies: string
+  /** Its tabs close with it, and that is told already. */
+  closing?: boolean
 }
 
 /**
@@ -169,7 +174,7 @@ export class Browsers {
   constructor(private readonly deps: BrowsersDeps) {
     this.engine = deps.engine ?? new BrowserEngine({ dir: join(deps.dir, 'engine'), env: deps.env, log: deps.log, onChange: deps.onChange })
     this.launcher = new Launcher(deps)
-    this.consents = new Consents({ changed: deps.onChange, log: deps.log })
+    this.consents = new Consents({ changed: deps.onChange, log: deps.tabLog ?? deps.log })
     this.records = deps.records ?? new DownloadRecords(deps.dir)
     // Records shared by several are heard by whoever shares them.
     this.unheard = deps.records === undefined ? this.records.onChange(deps.onChange) : () => {}
@@ -252,6 +257,7 @@ export class Browsers {
     tab.abandon()
     tabs.delete(name)
     await tab.close()
+    this.say(caller, name, 'closed here: moved to the desktop app')
     return left
   }
 
@@ -274,7 +280,7 @@ export class Browsers {
         const shown = tabShowing(tabs, address)
         if (shown === undefined && tabs.size >= TABS_EACH) throw fail('browser.tabsFull', { limit: TABS_EACH })
         const name = shown ?? nameFor(found.path, tabs)
-        await this.openAt(caller, name, async () => address)
+        await this.openAt(caller, name, async () => address, 'the person')
         return name
       })
     } catch (error) {
@@ -296,7 +302,9 @@ export class Browsers {
         const browser = await this.browserOf(caller.project)
         const tabs = tabsOf(browser, owner)
         let tab = tabs.get(name)
+        let again = false
         if (tab?.closed === true) {
+          again = true
           tabs.delete(name)
           await tab.close()
           tab = undefined
@@ -306,6 +314,8 @@ export class Browsers {
           if (tabs.size >= TABS_EACH) throw fail('browser.tabsFull', { limit: TABS_EACH })
           tab = this.keep(browser, caller, name === '' ? freeName('tab', tabs) : name, await browser.context.newPage(), { lasts })
           await tab.guard.ready
+          const what = url === null ? 'empty' : browser.hidden.scrub(shownAddress(url))
+          this.say(caller, tab.name, `opened ${this.where} by the person${again ? ' again' : ''}${left !== undefined && !lasts ? ', moved from the machine' : ''}: ${what}`)
         }
         tab.usedAt = this.now()
         if (url !== null) {
@@ -322,9 +332,19 @@ export class Browsers {
         return tab.name
       })
     } catch (error) {
+      const why = error instanceof NoticeError ? error.message : error instanceof BrowserRefused ? error.message : reasonOf(error)
+      this.say(caller, name === '' ? '-' : name, `did not open ${this.where} for the person: ${refusalOf(why)}`)
       if (error instanceof NoticeError) throw error
-      throw fail('browser.tabNotOpened', {}, { detail: error instanceof BrowserRefused ? error.message : reasonOf(error) })
+      throw fail('browser.tabNotOpened', {}, { detail: why })
     }
+  }
+
+  private get where(): string {
+    return this.deps.context === undefined ? 'on the machine' : 'in the app'
+  }
+
+  private say(caller: Caller, name: string, event: string): void {
+    ;(this.deps.tabLog ?? this.deps.log)(tabLine(caller, name, event))
   }
 
   private installed(): void {
@@ -332,7 +352,7 @@ export class Browsers {
     if (this.engine.installed() === undefined || cause !== undefined) throw fail('browser.noEngine', {}, cause === undefined ? {} : { cause })
   }
 
-  private openAt(caller: Caller, name: string, addressFor: (owner: string) => Promise<string>): Promise<string> {
+  private openAt(caller: Caller, name: string, addressFor: (owner: string) => Promise<string>, by = 'the session'): Promise<string> {
     const since = Date.now()
     return this.turn(caller, name, async (owner) => {
       const address = await addressFor(owner)
@@ -344,6 +364,7 @@ export class Browsers {
         const page = await browser.context.newPage().catch(() => undefined)
         if (page === undefined) throw new BrowserRefused('the browser stopped meanwhile: open the address again')
         tab = this.keep(browser, caller, name, page)
+        this.say(caller, name, `opened ${this.where} by ${by}: ${browser.hidden.scrub(shownAddress(address))}`)
       }
       const opened = tab
       return this.patience.run(opened, { what: JSON.stringify(['open', address]), since, told: (text: string) => text }, () => this.used(opened, () => opened.open(address)))
@@ -416,7 +437,7 @@ export class Browsers {
     return Promise.all([...(tabs?.values() ?? [])].map((tab) => tab.line()))
   }
 
-  async closeTab(caller: Caller, name: string): Promise<void> {
+  async closeTab(caller: Caller, name: string, why = 'by the session'): Promise<void> {
     // A call of the tab may wait for a person, and this one for its turn after it.
     ;(await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)?.abandon()
     return this.turn(caller, name, async (owner) => {
@@ -425,15 +446,16 @@ export class Browsers {
       if (tab === undefined) throw missing(name, tabs)
       tabs!.delete(name)
       await tab.close()
+      this.say(caller, name, `closed ${why}`)
     })
   }
 
   /** Closes a tab for the person (BTN-2390); one that is gone already is no failure. */
-  async closeFor({ name, ...caller }: TabTarget): Promise<void> {
+  async closeFor({ name, ...caller }: TabTarget, why = 'by the person'): Promise<void> {
     const tabs = (await this.known(caller.project))?.tabs.get(ownerOf(caller))
     if (tabs?.has(name) !== true) return
     tabs.closedByPerson(name)
-    await this.closeTab(caller, name).catch((error: unknown) => {
+    await this.closeTab(caller, name, why).catch((error: unknown) => {
       if (tabs.has(name)) throw error
     })
   }
@@ -461,6 +483,7 @@ export class Browsers {
       tab.places.left(viewer)
       tab.usedAt = this.now()
     }
+    const shown = (event: string) => this.say(caller, name, event)
     const frame = (next: TabFrame) => {
       tab.places.moved()
       return sink.frame(next)
@@ -477,14 +500,14 @@ export class Browsers {
     }
     try {
       const paint = (dark: boolean) => this.paint(caller.project, browser, tab, dark)
-      const verify = { log: (line: string) => this.deps.log(`browser: ${caller.project}: ${browser.hidden.scrub(line)}`), exact: (address: string, exact: boolean) => tab.person.mirrored(address, exact) }
-      const channel = await watchPage(tab.page, name, { frame, mirror, video: (piece) => sink.video?.(piece) ?? Promise.resolve(), ended: (why) => sink.ended(why) }, leave, before, { verify, hidden: browser.hidden, sized: resize !== undefined, sizeOf: () => this.deps.sizeOf?.(tab), paint, ...(browser.capture !== undefined && { capture: browser.capture }), ...(cast !== undefined && { cast }) })
+      const verify = { log: (line: string) => shown(browser.hidden.scrub(line)), exact: (address: string, exact: boolean) => tab.person.mirrored(address, exact) }
+      const channel = await watchPage(tab.page, name, { frame, mirror, video: (piece) => sink.video?.(piece) ?? Promise.resolve(), ended: (why) => sink.ended(why) }, leave, before, { verify, hidden: browser.hidden, shown, sized: resize !== undefined, sizeOf: () => this.deps.sizeOf?.(tab), paint, ...(browser.capture !== undefined && { capture: browser.capture }), ...(cast !== undefined && { cast }) })
       if (!left) {
         ends.push(tab.files.onChange(() => sink.files(tab.files.state())))
         ends.push(tab.onResized(() => channel.resized()))
         ends.push(
           tab.places.onPicked((picked, jpeg, why) => {
-            if (why !== undefined) this.deps.log(`browser: ${caller.project}: a place was not picked: ${why}`)
+            if (why !== undefined) shown(`a place was not picked: ${why}`)
             sink.place(picked, jpeg)
           }),
         )
@@ -554,8 +577,10 @@ export class Browsers {
         const gone = this.goneFor(`${project}/${owner}`, live === undefined || live.has(owner.slice(owner.indexOf(':') + 1)))
         for (const [name, tab] of [...tabs]) {
           if (!gone && !tab.closed && (tab.lasts || tab.watchers > 0 || tab.guard.held || this.now() - tab.usedAt < IDLE_MS)) continue
+          const why = tab.closed ? 'its page is gone' : gone ? 'its session ended' : `idle for ${IDLE_MS / 60_000} minutes`
           tabs.delete(name)
           await tab.close()
+          this.say(callerOfOwner(project, owner), name, `closed: ${why}`)
         }
         if (tabs.size === 0) browser.tabs.delete(owner)
       }
@@ -779,7 +804,9 @@ export class Browsers {
     const tabs = tabsOf(browser, owner)
     tabs.set(name, tab)
     page.on('close', () => {
-      if (tabs.get(name) === tab) tabs.delete(name)
+      if (tabs.get(name) !== tab) return
+      tabs.delete(name)
+      if (!browser.closing) this.say(caller, name, 'closed: its page closed by itself, by the app or in a crash')
     })
     page.on('popup', (popup) => {
       if (tabs.size >= TABS_EACH) {
@@ -790,6 +817,7 @@ export class Browsers {
       let number = 1
       while (tabs.has(`popup-${number}`)) number++
       this.keep(browser, caller, `popup-${number}`, popup, { opener: guard, lasts })
+      this.say(caller, `popup-${number}`, `opened ${this.where} by the page, from tab ${name}`)
       tab.note(`the page opened a new tab: popup-${number}`)
     })
     this.deps.onTab?.(caller, tab, tabs)
@@ -830,6 +858,8 @@ export class Browsers {
   }
 
   private async shut(project: string, browser: Running): Promise<void> {
+    browser.closing = true
+    for (const [owner, tabs] of browser.tabs) for (const name of tabs.keys()) this.say(callerOfOwner(project, owner), name, 'closed: the browser was closed')
     await within(this.keepCookies(project, browser), CLOSE_MS)
     const closed = await within(browser.context.close().then(() => true, () => true), CLOSE_MS)
     if (closed !== true && browser.pid !== undefined) {
@@ -857,6 +887,9 @@ function ownerOf(caller: Caller): string {
   if (caller.chat !== undefined && caller.chat !== '') return `chat:${caller.chat}`
   throw new BrowserRefused('the browser serves the sessions of a task or a chat that Even Keel started: this address names neither')
 }
+
+/** The caller of `ownerOf`, for a line of the log. */
+const callerOfOwner = (project: string, owner: string): Caller => ({ project, task: owner.slice(owner.indexOf(':') + 1) })
 
 function gateOwner(caller: Caller, owner: string, name: string): TabOwner {
   return { project: caller.project, ...(owner.startsWith('task:') ? { task: caller.task!, chat: null } : { task: null, chat: caller.chat! }), name }

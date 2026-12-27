@@ -248,6 +248,41 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     await browsers.closeTab(ONE, 't1')
     await browsers.open(ONE, 'more', 'about:blank')
   })
+
+  it('tells the life of a tab, a line an event, with nothing of what may hold a token (BTN-2573)', async () => {
+    const tabLines = () => log.filter((line) => line.startsWith('tab: '))
+    await browsers.open(ONE, 'main', `${local.origin}/?token=hunter2#secret`)
+    await browsers.closeTab(ONE, 'main')
+    await browsers.openFor({ ...ONE, name: 'tab' }, null, { lasts: true })
+    await browsers.closeFor({ ...ONE, name: 'tab' })
+    expect(tabLines()).toEqual([
+      `tab: p1 ABC-1 main: opened on the machine by the session: ${local.origin}/`,
+      'tab: p1 ABC-1 main: closed by the session',
+      'tab: p1 ABC-1 tab: opened on the machine by the person: empty',
+      'tab: p1 ABC-1 tab: closed by the person',
+    ])
+  })
+
+  it('says why a tab nobody closed is gone: idle, its session ended, the browser closed, the page itself', async () => {
+    const closed = () => log.filter((line) => line.startsWith('tab: ') && line.includes(': closed'))
+    await browsers.open(ONE, 'main', 'about:blank')
+    now += IDLE_MS
+    await browsers.sweep()
+    await browsers.open(TWO, 'main', 'about:blank')
+    live = new Set(['ABC-1'])
+    await browsers.sweep()
+    await browsers.sweep()
+    await browsers.open(ONE, 'two', `${local.origin}/opens`)
+    await browsers.act(ONE, 'two', stepsOf([{ do: 'click', on: 'text=With opener' }]))
+    await browsers.close()
+    expect(closed()).toEqual([
+      `tab: p1 ABC-1 main: closed: idle for ${IDLE_MS / 60_000} minutes`,
+      'tab: p1 ABC-2 main: closed: its session ended',
+      'tab: p1 ABC-1 two: closed: the browser was closed',
+      'tab: p1 ABC-1 popup-1: closed: the browser was closed',
+    ])
+    expect(log).toContain('tab: p1 ABC-1 popup-1: opened on the machine by the page, from tab two')
+  })
 })
 
 describe('RunningBrowsers', { timeout: 30_000 }, () => {

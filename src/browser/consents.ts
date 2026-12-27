@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { fail } from '../notice/notice.js'
+import { tabLine } from './tab-log.js'
 
 /** `once` — this step, or this site in this tab until it closes; `project` — the site opens, or the secret is typed there, for the project from now on. */
 export type ConsentAnswer = 'once' | 'project' | 'deny'
@@ -50,7 +51,7 @@ export class Consents {
   ask(ask: ConsentAsk): { id: string; answer: Promise<ConsentAnswer | 'gone'> } {
     const id = randomUUID()
     const answer = new Promise<ConsentAnswer | 'gone'>((done) => this.open.set(id, { card: { id, ...ask, since: new Date().toISOString() }, done }))
-    this.deps.log(`browser: ${ask.chat === null ? `task ${ask.task}` : `chat ${ask.chat}`} asks: ${ask.kind} on ${ask.site}`)
+    this.log(ask, `asks: ${ask.kind} on ${ask.site}`)
     this.deps.changed()
     return { id, answer }
   }
@@ -64,7 +65,11 @@ export class Consents {
     const asked = this.open.get(id)
     if (asked === undefined) throw fail('browser.consentGone', {})
     this.end(id, answer)
-    this.deps.log(`browser: ${asked.card.kind} on ${asked.card.site}: ${answer}`)
+    this.log(asked.card, `${asked.card.kind} on ${asked.card.site} answered: ${answer}`)
+  }
+
+  private log({ project, task, chat, tab }: ConsentAsk, event: string): void {
+    this.deps.log(tabLine({ project, task: task ?? chat ?? '' }, tab, event))
   }
 
   /** Nobody waits for it any more: its tab is closed. */
