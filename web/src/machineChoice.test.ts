@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MachineSystems } from '../../src/machine/choice.js'
 import { taskRun } from '../../src/sessions/runs.js'
 import type { ProjectTask } from '../../src/state.js'
-import { pickerOf, taskPlace, withMachine, withSystem } from './machineChoice.js'
+import { anyForAll, pickerOf, taskPlace, withMachine, withSystem } from './machineChoice.js'
 
 const SYSTEMS: MachineSystems = { pc: 'windows', pc2: 'windows', srv: 'linux', lap: 'macos' }
 const LISTED = ['pc', 'srv', 'lap']
@@ -37,6 +37,18 @@ describe('a press in the picker', () => {
   it('takes a system over its machines named before, and lets it go', () => {
     expect(withSystem(['pc', 'srv'], 'windows', SYSTEMS)).toEqual(['srv', 'os:windows'])
     expect(withSystem(['srv', 'os:windows'], 'windows', SYSTEMS)).toEqual(['srv'])
+  })
+
+  it('is "any" once all three systems are picked, the machines named beside them gone (BTN-2610)', () => {
+    expect(withSystem(['os:windows', 'os:linux'], 'macos', SYSTEMS)).toEqual([])
+    expect(withSystem(['os:windows', 'old', 'os:linux'], 'macos', SYSTEMS)).toEqual([])
+    expect(withSystem(['os:windows'], 'linux', SYSTEMS)).toEqual(['os:windows', 'os:linux'])
+    expect(withSystem(['os:windows'], 'linux', { pc: 'windows' })).toEqual(['os:windows', 'os:linux'])
+  })
+
+  it('reads a saved choice of all three systems as "any" (BTN-2610)', () => {
+    expect(anyForAll(['os:macos', 'os:windows', 'srv', 'os:linux'])).toEqual([])
+    expect(anyForAll(['os:windows', 'os:linux', 'lap'])).toEqual(['os:windows', 'os:linux', 'lap'])
   })
 
   it('turns a system into its other machines once one of them is unticked', () => {

@@ -3,10 +3,12 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { taskRun } from '../../../src/sessions/runs.js'
 import { t } from '../i18n/index.js'
 import type { LiveSource } from '../live/connection.js'
 import { LiveProvider } from '../live/context.js'
 import { createFakeSource } from '../live/fake.js'
+import { fakeComponentMachines } from '../live/fakeComponents.js'
 import { chainBlocks } from '../state.js'
 import { ComponentList } from './ComponentList.js'
 import type { PanelFields } from './projectSettingsFields.js'
@@ -53,6 +55,7 @@ async function bench(mode: string) {
     list: () => draw(createElement(ComponentList, { project: 'ABC', fields })),
     ticked: () => rows().filter((row) => row.querySelector('input')!.checked).map((row) => row.querySelector('.machine-picker__name')!.textContent),
     on: () => [...document.querySelectorAll('.machine-picker__system--on')].map((each) => each.textContent),
+    buttons: () => [...document.querySelectorAll('.machine-picker__system')].map((each) => each.textContent),
     /** A task of the component that waits in the chain, with no choice and no session of its own. */
     free: (component: string) => state().chain.projects.ABC!.order.find((id) => state().tasks.find((task) => task.id === id)?.component === component && state().runs.ABC?.[id]?.machines === undefined && (state().taskSessions[id] ?? []).length === 0)!,
   }
@@ -93,6 +96,34 @@ describe('the machines on the card (BTN-2512)', () => {
     await press(words.any)
     await pass(RUN_SETTLE_MS)
     expect(state().runs.ABC?.[bare]?.machines).toBeUndefined()
+  })
+
+  it('turns all three systems into "any" of the task\'s own, over its component (BTN-2610)', async () => {
+    const { card, free, tick, press, pass, state, on, ticked } = await bench('systems')
+    const task = free('Server')
+    await card(task)
+    await tick('home-server')
+    await press('Linux')
+    await press('macOS')
+    await pass(RUN_SETTLE_MS)
+    expect(state().runs.ABC![task]!.machines).toEqual([])
+    expect(on()).toEqual([words.any])
+    expect(ticked()).toEqual([])
+  })
+
+  it('shows a saved choice of all three systems as "any" (BTN-2610)', async () => {
+    const { card, free, on, ticked, state } = await bench('systems')
+    const task = free('Tracker')
+    state().runs = { ...state().runs, ABC: { ...state().runs.ABC, [task]: taskRun({ machines: ['os:windows', 'os:linux', 'os:macos'] }) } }
+    await card(task)
+    expect(on()).toEqual([words.any])
+    expect(ticked()).toEqual([])
+  })
+
+  it('offers only the systems the project has and those picked (BTN-2610)', async () => {
+    const { card, free, buttons } = await bench('systemsNoWindows')
+    await card(free('Tracker'))
+    expect(buttons()).toEqual([words.any, 'Linux', 'macOS'])
   })
 
   it('shows five machines and the ticked ones, and keeps a shown one after it is unticked', async () => {
@@ -147,6 +178,29 @@ describe('the machines of a component', () => {
     const sent = query.mock.calls.find(([name]) => name === 'builtin/component')![1] as { machines: string[] }
     expect(sent.machines).toEqual(['os:windows', 'os:linux'])
     expect(state().tasks.find((task) => task.component === 'Server')!.componentMachines).toEqual(['os:windows', 'os:linux'])
+  })
+
+  it('offer all three systems in the window, new or not, with one machine or none of a system (BTN-2610)', async () => {
+    const { list, press, buttons } = await bench('systemsOne')
+    await list()
+    await press(t.components.add)
+    expect(buttons()).toEqual([words.any, 'Windows', 'Linux', 'macOS'])
+    await act(async () => root!.unmount())
+
+    const other = await bench('systemsNoWindows')
+    await other.list()
+    await other.press(t.components.edit('UI'))
+    expect(other.buttons()).toEqual([words.any, 'Windows', 'Linux', 'macOS'])
+  })
+
+  it('show a saved choice of all three systems as "any" in the list and its window (BTN-2610)', async () => {
+    const { list, press, on, host, state } = await bench('systems')
+    fakeComponentMachines(state(), 'ABC', { Server: { machines: ['os:windows', 'os:linux', 'os:macos'] } })
+    await list()
+    const row = [...host.querySelectorAll<HTMLElement>('.component-list__row')].find((each) => each.getAttribute('aria-label') === t.components.edit('Server'))!
+    expect(row.querySelector('.component-list__machines')!.textContent).toBe(words.any)
+    await press(t.components.edit('Server'))
+    expect(on()).toEqual([words.any])
   })
 
   it('has no column in a project with one machine', async () => {

@@ -3,7 +3,7 @@ import { fits, systemOfEntry, type MachineChoice } from '../../../src/machine/ch
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { entryName, listedMachines, systemsOf } from '../machineChoice.js'
+import { anyForAll, entryName, listedMachines, systemsOf } from '../machineChoice.js'
 import { PencilIcon } from '../ui/icons.js'
 import { MachineMark, SystemMark } from '../ui/MachineIcon.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -134,8 +134,9 @@ export function ComponentList({ project, fields }: { project: string; fields: Pa
 }
 
 /** Where a component's tasks run in one line: the first machine or system, "+N" for the rest, "none here" where the project has none of them. */
-function Machines({ state, project, choice }: { state: EvenKeelState; project: string; choice: MachineChoice }) {
+function Machines({ state, project, choice: saved }: { state: EvenKeelState; project: string; choice: MachineChoice }) {
   const words = t.machines.choice
+  const choice = anyForAll(saved)
   const [first, ...rest] = choice
   if (first === undefined) return <span className="component-list__machines component-list__none">{words.any}</span>
   const system = systemOfEntry(first)
