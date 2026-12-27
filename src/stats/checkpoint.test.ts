@@ -89,6 +89,20 @@ describe('sessionThreshold', () => {
     expect(sessionThreshold({ ...session, agent: 'codex', window: 400_000, compactAt: 218_000 })).toMatchObject({ first: 173_000, late: 173_000, hard: 173_000 })
   })
 
+  it('asks nothing by the tokens of a session that has not changed a file yet, its ceiling as ever (BTN-2551)', () => {
+    const found = sessionThreshold({ ...session, spent: 30_000_000, edited: false })
+    expect(found).toEqual({ first: 288_000, source: 'spent', late: 323_000, hard: 323_000, spent: 30_000_000, spentLimit: null, spentFloor: null })
+  })
+
+  it.each([true, null, undefined])('asks by the tokens spent with %s told of its edits', (edited) => {
+    expect(sessionThreshold({ ...session, edited })).toMatchObject({ spentLimit: SPENT_LIMIT, spentFloor: SPENT_FLOOR })
+  })
+
+  it('leaves a pinned threshold and unknown tokens to a session without edits', () => {
+    expect(sessionThreshold({ ...session, pinned: 250_000, edited: false })).toMatchObject({ first: 250_000, source: 'config' })
+    expect(sessionThreshold({ ...session, spent: null, edited: false })).toMatchObject({ first: DEFAULT_FIRST, source: 'default' })
+  })
+
   it('gives way to a pinned threshold, past the window too', () => {
     for (const pinned of [120_000, 999_999]) {
       expect(sessionThreshold({ ...session, pinned, spent: 50_000_000 })).toMatchObject({ first: pinned, source: 'config', late: null, hard: null, spentLimit: null, spentFloor: null })

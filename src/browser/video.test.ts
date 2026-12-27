@@ -112,6 +112,13 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
       await new Promise((resolve) => setTimeout(resolve, 900))
     }
   }
+  /** A press wakes the video before the page has drawn its answer: a new piece, and a lull after it, may still be of the page before. */
+  const turnsBlue = async (pieces: TabVideo[]) => {
+    const colour = async () => (await seen(viewer, pieces.slice(pieces.findLastIndex(({ key }) => key)))).colour
+    await vi.waitFor(async () => expect(await colour()).toBe('blue'), 10_000)
+    await quiet(pieces)
+    expect(await colour()).toBe('blue')
+  }
 
   it('begins with a key piece at the density of the viewer, sharp once the page stands still', async () => {
     const { channel, pieces, over } = await watch('/')
@@ -127,11 +134,9 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     const { channel, pieces, frames } = await watch('/')
     await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
     await quiet(pieces)
-    const [before, pictures] = [pieces.length, frames.length]
+    const pictures = frames.length
     channel.input([{ kind: 'mouse', type: 'down', x: 8, y: 8, clicks: 1 }, { kind: 'mouse', type: 'up', x: 8, y: 8, clicks: 1 }])
-    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(before), 5_000)
-    await quiet(pieces)
-    expect((await seen(viewer, pieces)).colour).toBe('blue')
+    await turnsBlue(pieces)
     const at = pieces.length
     channel.key!()
     await vi.waitFor(() => expect(pieces[at]?.key).toBe(true), 5_000)
@@ -158,11 +163,8 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     await quiet(pieces)
     expect(await seen(viewer, pieces.slice(pieces.findLastIndex(({ key }) => key)))).toEqual({ size: [1402, 1800], colour: 'red' })
     await browsers.shot(ONE, 'main', { on: '#i' })
-    const after = pieces.length
     channel.input([{ kind: 'mouse', type: 'down', x: 8, y: 8, clicks: 1 }, { kind: 'mouse', type: 'up', x: 8, y: 8, clicks: 1 }])
-    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(after), 5_000)
-    await quiet(pieces)
-    expect((await seen(viewer, pieces.slice(pieces.findLastIndex(({ key }) => key)))).colour).toBe('blue')
+    await turnsBlue(pieces)
     channel.close()
   })
 

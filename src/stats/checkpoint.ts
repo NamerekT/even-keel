@@ -44,7 +44,10 @@ export interface SessionCheckpoint {
   hard: number | null
   /** The tokens the session has read so far; `null` — not known: a machine on an older version does not tell. */
   spent: number | null
-  /** The tokens spent the session is first asked at, and the least context it is asked by them at; `null` — not by them. */
+  /**
+   * The tokens spent the session is first asked at, and the least context it is asked by them at; `null` — not by them,
+   * as of now: a session that has not changed a project file yet gets them after its first edit (BTN-2551).
+   */
   spentLimit: number | null
   spentFloor: number | null
   context: number | null
@@ -114,18 +117,22 @@ export interface SessionFacts {
   shares: CheckpointShares
   agent: string | null
   compactAt: number | null
+  /** Whether the session has changed a project file (`ProjectChanges`); `null` or absent — its machine does not tell. */
+  edited?: boolean | null
 }
 
 /** What one session is asked for a handoff at. */
 export function sessionThreshold(
-  { pinned, spent, window, shares, agent, compactAt }: SessionFacts,
+  { pinned, spent, window, shares, agent, compactAt, edited }: SessionFacts,
 ): Pick<SessionCheckpoint, 'first' | 'source' | 'late' | 'hard' | 'spent' | 'spentLimit' | 'spentFloor'> {
   if (pinned !== null || spent === null) {
     const byContext = pinned === null ? { first: DEFAULT_FIRST, source: 'default' as const } : { first: pinned, source: 'config' as const }
     return { ...withinWindow(byContext, window, shares, agent, compactAt), spent, spentLimit: null, spentFloor: null }
   }
   const ceiling = withinWindow({ first: window ?? CONTEXT_CEILING, source: 'spent' }, window, shares, agent, compactAt)
-  return { ...ceiling, source: 'spent', spent, spentLimit: SPENT_LIMIT, spentFloor: SPENT_FLOOR }
+  // With no edit yet the next session would read the same area again, so only the ceiling asks (BTN-2551).
+  const byTokens = edited !== false
+  return { ...ceiling, source: 'spent', spent, spentLimit: byTokens ? SPENT_LIMIT : null, spentFloor: byTokens ? SPENT_FLOOR : null }
 }
 
 /** `pinned` — the context size from the settings; `null` — the tokens spent decide. */

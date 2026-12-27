@@ -42,6 +42,8 @@ export interface SessionContext {
   compactAt: number | null
   /** The tokens the session has read in all its requests (`spentOf`); `null` — as `context`; absent — a machine before BTN-2436. */
   spent?: number | null
+  /** Whether the session has changed a project file; `null` — as `context`; absent — a machine before BTN-2551. */
+  edited?: boolean | null
 }
 
 /**

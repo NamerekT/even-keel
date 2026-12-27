@@ -155,6 +155,12 @@ export class SessionMonitor {
     return summary.contextEstimated === true ? undefined : summary.contextTokens
   }
 
+  /** Whether a live session has changed a project file, as of the last read; `undefined` — as `tokensOf`. */
+  editedOf(sessionId: string): boolean | undefined {
+    const summary = this.tails.get(sessionId)?.summary()
+    return summary === undefined ? undefined : summary.edited === true
+  }
+
   /** The tokens a live session has used in all its requests, as of the last read; `undefined` — its transcript is not followed. */
   tokensOf(sessionId: string): TokenTotals | undefined {
     return this.tails.get(sessionId)?.summary().tokens
