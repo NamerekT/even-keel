@@ -487,6 +487,12 @@ A pick under **Launch** on a task's card is sent a second after the last press, 
 
 **What to check:** tick a machine on a task's card and close the tab at once; open the task again. The machine is ticked. **If it is wrong:** the task keeps the old launch: pick it again and wait for "saved".
 
+## The sound of a live tab on real devices and systems (BTN-2481)
+
+A tab's sound is captured by the session's own browser and played by the person's ([`live.md`](../browser/live.md#the-sound)). Seen on a Linux server with no sound card, in headless Chromium on both sides, with a test tone ([verified](../verified/page.md)). Not seen: anybody's ears on it; a real phone, an iPhone whose silent switch may mute it; Firefox; a site's video or a call, where the sound and the picture must stay together; a machine elsewhere and a slow line; the Docker image; a Mac; Windows, where the browser is now started unmuted with no output of its own and nothing may play on the machine's speakers.
+
+**What to check:** on the Windows PC with a page that plays a video in a tab of the session's browser: nothing is heard from the PC by itself. Open the tab from a phone, press the speaker button: the sound comes within a second, stays with the picture for 10 minutes, and stops when you press it again or go to another tab of the panel. **If it is wrong:** leave the button off; turn the `browser` package off if the machine's speakers play.
+
 ## The video of a live tab on real devices and systems (BTN-2480)
 
 A tab shown as video is captured and encoded by the session's own browser ([`live.md`](../browser/live.md#the-video)). Seen on a Linux server through the page of Even Keel in headless Chromium, on a phone's size too ([verified](../verified/page.md)). Not seen: a real phone, over a mobile network too, where the video must slow down and not fall behind; Safari on an iPhone, whose decoder may hold a frame back or refuse the largest size; Firefox; a site's own video and a captcha in the picture; a machine elsewhere over a slow line; the browser on a Mac and in the Docker image, where the whole Chromium starts instead of the headless shell; on Windows, the browser under the service `EvenKeel` in session 0 (seen only under the host with the tray). There too its start must leave no failed logon (event 4625) of the service's user, which several times over would lock the account.

@@ -566,3 +566,38 @@ describe('the video of a tab (BTN-2480)', () => {
     expect(page.ends).toMatchObject([{ code: 'browser.channelLost' }])
   })
 })
+
+describe('the sound of a tab (BTN-2481)', () => {
+  /** A page that looks at the tab, with what it heard. */
+  async function listen(watches: TabWatches, watched: WatchedTab, who: { mirror?: boolean; density?: number } = {}) {
+    const page = viewer()
+    const heard: string[] = []
+    const leave = await watches.watch(watched, { ...page, sound: (packets) => void heard.push(Buffer.from(packets).toString()) }, who)
+    const id = page.ids[0]!
+    return { heard, leave, turn: (on: boolean) => watches.take(id, undefined, { sound: on }) }
+  }
+
+  it('is asked of the tab while somebody wants it, and goes to those alone', async () => {
+    const watches = new TabWatches()
+    const { seen, watched } = tab()
+    const one = await listen(watches, watched)
+    const two = await listen(watches, watched, { mirror: true })
+    seen.sink!.sound!(Buffer.from('before'))
+    expect(seen.casts.some((cast) => cast?.sound === true)).toBe(false)
+
+    two.turn(true)
+    expect(seen.casts.at(-1)).toMatchObject({ mirror: true, sound: true })
+    seen.sink!.sound!(Buffer.from('a'))
+    expect([one.heard, two.heard]).toEqual([[], ['a']])
+
+    one.turn(true)
+    two.turn(false)
+    expect(seen.casts.at(-1)).toMatchObject({ sound: true })
+    seen.sink!.sound!(Buffer.from('b'))
+    expect([one.heard, two.heard]).toEqual([['b'], ['a']])
+
+    one.leave()
+    expect(seen.casts.at(-1)?.sound).toBeUndefined()
+    two.leave()
+  })
+})

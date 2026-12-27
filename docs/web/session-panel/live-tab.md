@@ -72,6 +72,10 @@ In the mirror there are neither the copy button nor the phone's keyboard button:
 - **The suggestions of a field with a `<datalist>`** stand at the field the same way, but the keyboard stays with the page, where the person types on (`PageSuggestions`, BTN-2317). The list takes only the up and down arrows without a modifier, Escape, and Enter once an option is marked; the page does not see those presses. Typing narrows the list and takes the mark off. The keyboard gone elsewhere closes it.
 - **The wheel** over either list scrolls the list, not the page under it.
 
+## The sound
+
+BTN-2481 ([the way of it](../../browser/live.md#the-sound)). A speaker button stands in the row of controls while the page makes sound, and after that while it is on, to turn it off. It is off at first and is kept nowhere: another tab of the panel or a closed panel takes the watch away and the sound with it, so only the tab a person looks at is heard. A hidden browser window is silent and goes on sounding once it is shown. On a narrow screen the row's buttons get 36 px instead of 40 while the button is there, or the address has no room. A tab of the desktop app has no button.
+
 ## Pointing at a place
 
 BTN-2222. **Element** and **Area** in the row of controls let a person point at a place of the page and write a remark to it, a block over the message field ([`reply.md`](reply.md)). What the machine does is in [`places.md`](../../browser/places.md).

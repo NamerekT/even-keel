@@ -76,6 +76,8 @@ export interface PageOf<Failure> {
   failed: Failure | null
   /** The address, without parameters, whose mirror differs from the page even drawn anew (BTN-2483). */
   inexact?: string
+  /** The tab makes sound now (BTN-2481). */
+  audible?: boolean
   picker: PagePicker | null
   /** The element lit up by `look`. */
   under: Box | null

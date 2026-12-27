@@ -161,6 +161,12 @@ export class TabDoor {
     return this.channels.has(id)
   }
 
+  /** A piece of the tab's sound, as `files`. */
+  sound(id: string, packets: Uint8Array): boolean {
+    this.channels.get(id)?.sink.sound?.(packets)
+    return this.channels.has(id)
+  }
+
   /** The mirror's next batch, as `frame`. */
   async mirror(id: string, batch: MirrorBatch | null): Promise<boolean> {
     const channel = this.channels.get(id)

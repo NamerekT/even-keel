@@ -49,6 +49,8 @@ To see every site as video from the start, choose **Video** in **Settings** → 
 
 Video needs a page of Even Keel opened over `https://`, or on the machine itself. Over plain `http://` from another device, and in a browser that shows no such video, you get pictures one after another instead: less sharp, and more to download.
 
+While the page makes sound, a speaker button stands over it. The sound is off until you press it, and nothing plays on the session's machine. You hear the tab only while you look at it: go to another tab of the panel, and it is off again. A page of Even Keel opened over plain `http://` from another device has no such button, and neither has a tab of the desktop app.
+
 The page is as wide as the panel. Drag the panel's edge, and the page takes the new size once you let go, so a narrow panel shows how it looks on a phone.
 
 It is also in your theme: a site that has a dark one shows it while Even Keel is dark, and changes with it, keeping what you typed. A site without one stays as it is. The session sees the page in the same theme.

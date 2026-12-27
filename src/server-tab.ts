@@ -22,6 +22,8 @@ export const TAB_OPEN = '/api/tab/open'
 export const TAB_CLOSE = '/api/tab/close'
 export const TAB_ENGINE = '/api/tab/engine'
 export const TAB_WARM = '/api/tab/warm'
+/** With more than this not yet taken by the page's connection its sound is dropped: late sound is noise. */
+const SOUND_BEHIND_BYTES = 256 * 1024
 /** A pasted text of the longest kind `inputsOf` takes, every character of it escaped. */
 const MAX_INPUT_BYTES = 2 * 1024 * 1024
 const MAX_JSON_BYTES = 64 * 1024
@@ -104,6 +106,7 @@ async function watchTab(tabs: TabRoutes, hub: Pick<EventHub, 'alongside'>, respo
         },
         frame: (n, { info, jpeg }) => send({ n, info }, jpeg),
         video: (n, { info, body, ...video }) => send({ n, info, video }, body),
+        sound: (packets) => void (response.writableLength > SOUND_BEHIND_BYTES || send({ sound: true }, packets)),
         mirror: (n, batch) => {
           if (batch === null) return send({ mirror: null })
           const { body, ...mirror } = batch
@@ -134,7 +137,7 @@ const densityOf = (asked: string | null): number => Math.min(Math.max(Number(ask
 
 async function takeInput(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
   try {
-    const { watch, ack, drawn, shown, key, theme, input } = await readJsonBody(request, MAX_INPUT_BYTES)
+    const { watch, ack, drawn, shown, key, theme, sound, input } = await readJsonBody(request, MAX_INPUT_BYTES)
     const id = textOf(watch, 'watch')
     const batch = input === undefined ? undefined : inputsOf(input)
     if (input !== undefined && batch === undefined) throw fail('request.required', { field: 'input' })
@@ -142,7 +145,8 @@ async function takeInput(tabs: TabRoutes, request: IncomingMessage, response: Se
     if (drawn !== undefined && typeof drawn !== 'number') throw fail('request.required', { field: 'drawn' })
     if (shown !== undefined && typeof shown !== 'number') throw fail('request.required', { field: 'shown' })
     if (theme !== undefined && darkOf(theme).dark === undefined) throw fail('request.required', { field: 'theme' })
-    const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(drawn !== undefined && { drawn }), ...(shown !== undefined && { shown }), ...(key === true && { key }), ...darkOf(theme), ...(batch !== undefined && { input: batch }) })
+    if (sound !== undefined && typeof sound !== 'boolean') throw fail('request.required', { field: 'sound' })
+    const taken = tabs.watches.take(id, device, { ...(ack !== undefined && { ack }), ...(drawn !== undefined && { drawn }), ...(shown !== undefined && { shown }), ...(key === true && { key }), ...(sound !== undefined && { sound }), ...darkOf(theme), ...(batch !== undefined && { input: batch }) })
     sendJson(response, 200, taken ? {} : { gone: true })
   } catch (error) {
     sendFailure(response, error)

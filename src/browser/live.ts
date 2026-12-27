@@ -87,6 +87,8 @@ export interface TabSink {
    * Resolves once it is on its way to a viewer: how many may wait for that is `Pace`.
    */
   video?(video: TabVideo | null): Promise<void>
+  /** The tab's sound while somebody has it on (BTN-2481): packets as `soundPackets` reads them. Dropped on a slow way. */
+  sound?(packets: Uint8Array): void
   /** The mirror's next batch, every one in its order; `null` — the page cannot be mirrored. Resolves as `frame` does. */
   mirror?(batch: MirrorBatch | null): Promise<void>
   /** Told once the tab is watched and at every change. */
@@ -139,6 +141,8 @@ export interface RecordHead {
   info?: FrameInfo
   /** The record's bytes are a piece of the video, with `info` and numbered by `n` as well; `null` — there is none any more. */
   video?: VideoHead | null
+  /** The record's bytes are Opus packets of the tab's sound (`soundPackets`). */
+  sound?: true
   /** The record's bytes are a batch of the mirror, numbered by `n` as well; `null` — the page cannot be mirrored. */
   mirror?: MirrorHead | null
   /** Only from a machine to its hub. */
@@ -150,6 +154,19 @@ export interface RecordHead {
   /** Only from a machine to its hub. */
   done?: FilesDone
   end?: Notice
+}
+
+/** The Opus packets of a piece of a tab's sound: each comes after its length of 2 bytes. */
+export function soundPackets(piece: Uint8Array): Uint8Array<ArrayBuffer>[] {
+  const bytes = new Uint8Array(piece)
+  const lengths = new DataView(bytes.buffer)
+  const packets: Uint8Array<ArrayBuffer>[] = []
+  for (let at = 0; at + 2 <= bytes.length; ) {
+    const end = at + 2 + lengths.getUint16(at)
+    packets.push(bytes.subarray(at + 2, end))
+    at = end
+  }
+  return packets
 }
 
 const HEAD_BYTES = 8

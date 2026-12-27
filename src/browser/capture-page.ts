@@ -42,12 +42,17 @@ export type Told =
   | { is: 'frame'; n: number; key: boolean; codec: string; width: number; height: number }
   /** Nothing has moved for a while, and the last frame went out sharp: it may sleep. */
   | { is: 'still' }
+  /** Opus packets of the tab's sound, each after its length of 2 bytes (`soundPackets`). */
+  | { is: 'sound' }
+  /** Told of a tab that is listened to (`listen`), at once and at each change. */
+  | { is: 'audible'; on: boolean }
   | { is: 'failed'; why: string }
 
 /**
  * The hidden page (BTN-2480, `docs/browser/live.md`), as text for the reason of `in-page.ts`. It captures tabs of its
  * browser and encodes them; `evenKeelCapture` is what `Capture` calls. H.264 as Annex B: a key frame brings its own
- * parameters, so a viewer may begin at any.
+ * parameters, so a viewer may begin at any. A tab gives one stream at a time, so its sound (BTN-2481) is taken by the
+ * capture of its picture, or by one of its own where nobody wants a picture.
  */
 export const CAPTURE = `(() => {
   const FPS = 30
@@ -63,7 +68,13 @@ export const CAPTURE = `(() => {
   /** A tab given its size anew draws itself in this long; the frame before that is of the window's size. */
   const LAID_MS = 60
   const MOST_PIXELS = 9400000
+  /** Sound this long silent is not sent. */
+  const QUIET_S = 0.5
+  /** Packets of 20 ms told at once. */
+  const PACKETS = 3
   const all = new Map()
+  /** The tabs listened to for being audible, by the id of the listener. */
+  const ears = new Map()
   const tell = (id, head, body) => ${TOLD}(id + ' ' + JSON.stringify(head) + '\\n' + (body || ''))
   const codecOf = (width, height) => {
     const blocks = Math.ceil(width / 16) * Math.ceil(height / 16)
@@ -75,16 +86,32 @@ export const CAPTURE = `(() => {
     const codec = codecOf(width, height)
     return { codec, width, height, framerate: FPS, latencyMode: 'realtime', contentHint: 'text', bitrate: Math.round(Math.min(10e6, Math.max(1.5e6, width * height * (width * height > 1500000 ? 2 : 4)))), avc: { format: 'annexb' } }
   }
-  const streamOf = async (source, { width, height }, ask) => {
+  const tabOf = async (target) => (await chrome.debugger.getTargets()).find((each) => each.id === target)?.tabId
+  const streamOf = async (source, size, hears, ask) => {
     let id
     if (source.target === undefined) id = await ask()
     else {
-      const found = (await chrome.debugger.getTargets()).find((each) => each.id === source.target)
-      if (!found || found.tabId === undefined) throw new Error('the tab to capture is gone')
-      id = await chrome.tabCapture.getMediaStreamId({ targetTabId: found.tabId })
+      const found = await tabOf(source.target)
+      if (found === undefined) throw new Error('the tab to capture is gone')
+      id = await chrome.tabCapture.getMediaStreamId({ targetTabId: found })
     }
-    return navigator.mediaDevices.getUserMedia({ video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, maxWidth: width, maxHeight: height, maxFrameRate: FPS } } })
+    const taken = (more) => ({ mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, ...more } })
+    return navigator.mediaDevices.getUserMedia({ ...(size && { video: taken({ maxWidth: size.width, maxHeight: size.height, maxFrameRate: FPS }) }), ...(hears && { audio: taken() }) })
   }
+  const listen = async (id, { target }) => {
+    ears.set(id, undefined)
+    const tab = await tabOf(target)
+    const { audible } = await chrome.tabs.get(tab)
+    // Given up while it was asked for.
+    if (!ears.has(id)) return
+    ears.set(id, tab)
+    tell(id, { is: 'audible', on: audible === true })
+  }
+  // A view of the desktop app has no tabs of the extension's kind.
+  globalThis.chrome?.tabs?.onUpdated.addListener((tab, { audible }) => {
+    if (audible === undefined) return
+    for (const [id, of] of ears) if (of === tab) tell(id, { is: 'audible', on: audible })
+  })
   const small = new OffscreenCanvas(16, 16).getContext('2d', { willReadFrequently: true })
   const isBlack = (frame) => {
     small.drawImage(frame, 0, 0, 16, 16)
@@ -93,10 +120,10 @@ export const CAPTURE = `(() => {
 
   class Captured {
     constructor(id, source) {
-      Object.assign(this, { id, source, n: 0, limit: 0, slow: false, encoding: 0, average: 0, heavyUntil: 0, wantsKey: true, held: false, beginning: 0, opened: 0, laying: false, over: false, turn: Promise.resolve() })
+      Object.assign(this, { id, source, n: 0, limit: 0, slow: false, encoding: 0, average: 0, heavyUntil: 0, wantsKey: true, held: false, hears: false, packets: [], quiet: 0, beginning: 0, opened: 0, laying: false, over: false, turn: Promise.resolve() })
     }
 
-    /** Captures the tab at this size from now on. The capture before goes first: a tab gives one at a time. */
+    /** Captures the tab's picture at this size from now on, none where there is no size. The capture before goes first: a tab gives one at a time. */
     begin(size) {
       clearTimeout(this.wakes)
       this.asked = size
@@ -104,20 +131,33 @@ export const CAPTURE = `(() => {
       this.turn = this.turn.then(() => this.open(size)).catch((error) => this.fail(error)).then(() => void this.beginning--)
       return this.turn
     }
+    hear(on) {
+      if (on === this.hears) return
+      this.hears = on
+      return this.begin(this.asked)
+    }
     async open(asked) {
       if (this.over || asked !== this.asked) return
-      const most = Math.sqrt(MOST_PIXELS / (asked.width * asked.height))
-      const size = { ...asked, density: Math.min(asked.density, 2, most) }
-      if (size.density > 1 && !(await VideoEncoder.isConfigSupported(configOf(sizeAt(size, size.density)))).supported) size.density = 1
+      let size
+      if (asked) {
+        const most = Math.sqrt(MOST_PIXELS / (asked.width * asked.height))
+        size = { ...asked, density: Math.min(asked.density, 2, most) }
+        if (size.density > 1 && !(await VideoEncoder.isConfigSupported(configOf(sizeAt(size, size.density)))).supported) size.density = 1
+      }
       clearTimeout(this.stops)
       this.sharpen = this.still = false
-      this.track?.stop()
-      this.track = undefined
+      this.stopTracks()
       this.drop('raw')
       this.drop('last')
-      const stream = await streamOf(this.source, sizeAt(size, size.density), () => this.ask())
+      if (!size) this.closeEncoder()
+      const hears = this.hears
+      if (!size && !hears) return
+      const stream = await streamOf(this.source, size && sizeAt(size, size.density), hears, () => this.ask())
+      if (this.over) return stream.getTracks().forEach((each) => each.stop())
+      this.sound = stream.getAudioTracks()[0]
+      if (this.sound) void this.listen(this.sound)
       const track = stream.getVideoTracks()[0]
-      if (this.over) return track.stop()
+      if (!track) return
       this.track = track
       this.size = size
       this.doubted = false
@@ -161,6 +201,44 @@ export const CAPTURE = `(() => {
         this.moves()
         this.push()
       }
+    }
+
+    async listen(track) {
+      const reader = new MediaStreamTrackProcessor({ track }).readable.getReader()
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (this.sound !== track || this.over || done) return void value?.close()
+        this.encodeSound(value)
+        value.close()
+      }
+    }
+    encodeSound(data) {
+      const samples = new Float32Array(data.numberOfFrames)
+      let loud = false
+      for (let channel = 0; channel < data.numberOfChannels && !loud; channel++) {
+        data.copyTo(samples, { planeIndex: channel, format: 'f32-planar' })
+        loud = samples.some((value) => value !== 0)
+      }
+      this.quiet = loud ? 0 : this.quiet + data.numberOfFrames / data.sampleRate
+      if (this.quiet > QUIET_S) return
+      if (!this.voice || this.voice.state === 'closed') {
+        this.voice = new AudioEncoder({ output: (chunk) => this.said(chunk), error: (error) => this.fail(error) })
+        this.voice.configure({ codec: 'opus', sampleRate: data.sampleRate, numberOfChannels: data.numberOfChannels, bitrate: 64000 })
+      }
+      this.voice.encode(data)
+    }
+    said(chunk) {
+      this.packets.push(chunk)
+      if (this.packets.length < PACKETS) return
+      const bytes = new Uint8Array(this.packets.reduce((sum, each) => sum + 2 + each.byteLength, 0))
+      let at = 0
+      for (const each of this.packets) {
+        new DataView(bytes.buffer).setUint16(at, each.byteLength)
+        each.copyTo(bytes.subarray(at + 2))
+        at += 2 + each.byteLength
+      }
+      this.packets = []
+      tell(this.id, { is: 'sound' }, bytes.toBase64())
     }
 
     moves() {
@@ -240,8 +318,9 @@ export const CAPTURE = `(() => {
     }
     /** Nothing is taken off the tab, and it costs nothing, until \`wake\`. */
     sleep() {
-      // A frame that came since it was told still is to be followed by another word of it.
-      if (!this.still || this.held) return
+      // A frame that came since it was told still is to be followed by another word of it. With the sound on it stays
+      // awake: the wake begins the capture anew where no frame comes, and the sound would break off.
+      if (!this.still || this.held || this.hears) return
       clearTimeout(this.wakes)
       this.track.enabled = false
     }
@@ -275,10 +354,26 @@ export const CAPTURE = `(() => {
       all.delete(this.id)
       clearTimeout(this.stops)
       clearTimeout(this.wakes)
-      this.track?.stop()
+      this.stopTracks()
       this.drop('raw')
       this.drop('last')
+      this.closeEncoder()
+    }
+    stopTracks() {
+      this.track?.stop()
+      this.sound?.stop()
+      this.track = this.sound = undefined
+      if (this.voice && this.voice.state !== 'closed') this.voice.close()
+      this.packets = []
+      this.quiet = 0
+      this.laying = false
+    }
+    /** With it goes what it had not made yet. */
+    closeEncoder() {
       if (this.encoder && this.encoder.state !== 'closed') this.encoder.close()
+      this.encoder = undefined
+      this.encoding = 0
+      this.wantsKey = true
     }
   }
 
@@ -286,8 +381,11 @@ export const CAPTURE = `(() => {
     if (what === 'start') {
       const captured = new Captured(id, given[0])
       all.set(id, captured)
+      captured.hears = given[2]
       return void captured.begin(given[1])
     }
+    if (what === 'listen') return void listen(id, given[0]).catch(() => {})
+    if (what === 'deaf') return void ears.delete(id)
     all.get(id)?.[what](...given)
   }
 })()`

@@ -6,8 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { Capture } from './capture.js'
 import { ALL_FREE, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
-import type { TabFrame, TabSink, TabVideo } from './live.js'
-import type { Cast } from './mirror-shape.js'
+import { soundPackets, type PageState, type TabFrame, type TabSink, type TabVideo } from './live.js'
+import { PICTURE, type Cast } from './mirror-shape.js'
 
 const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
@@ -17,7 +17,29 @@ const FILM: Cast = { picture: true, mirror: false, video: { density: 2, alone: t
 
 const CORNERS = '<title>Corners</title><style>body{margin:0}i{position:fixed;width:40px;height:40px;background:rgb(200,0,0)}</style><i style="left:0;top:0"></i><i style="right:0;bottom:0"></i>'
 
-/** What a viewer's browser makes of the pieces: the size of the last picture and the colour of its middle, or `inset` pixels from its top left (from its bottom right, if negative). */
+const NOISY = `<title>Noisy</title><button style="position:fixed;left:0;top:0;width:100px;height:100px" onclick="const audio = new AudioContext(); const tone = audio.createOscillator(); tone.connect(audio.destination); tone.start()">play</button>`
+
+/** The loudest sample a viewer's browser makes of the packets. */
+async function loudness(viewer: Page, packets: Uint8Array[]): Promise<number> {
+  return viewer.evaluate(async (given) => {
+    let most = 0
+    const decoder = new AudioDecoder({
+      output: (data) => {
+        const samples = new Float32Array(data.numberOfFrames)
+        data.copyTo(samples, { planeIndex: 0, format: 'f32-planar' })
+        for (const sample of samples) most = Math.max(most, Math.abs(sample))
+        data.close()
+      },
+      error: (error) => { throw error },
+    })
+    decoder.configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2 })
+    for (const [at, body] of given.entries()) decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: at * 20_000, data: Uint8Array.from(atob(body), (each) => each.charCodeAt(0)) }))
+    await decoder.flush()
+    return most
+  }, packets.map((body) => Buffer.from(body).toString('base64')))
+}
+
+/** What a viewer's browser makes of the pieces:the size of the last picture and the colour of its middle, or `inset` pixels from its top left (from its bottom right, if negative). */
 async function seen(viewer: Page, pieces: TabVideo[], inset = 0): Promise<{ size: number[]; colour: string }> {
   return viewer.evaluate(async ([given, inset]) => {
     let last: VideoFrame | undefined
@@ -46,7 +68,7 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
   let failures: string[]
 
   beforeAll(async () => {
-    local = await site({ '/': PAGE, '/moving': MOVING, '/corners': CORNERS })
+    local = await site({ '/': PAGE, '/moving': MOVING, '/corners': CORNERS, '/noisy': NOISY })
     other = await launchEngine(engine!)
     viewer = await other.newPage()
     await viewer.goto(`${local.origin}/`)
@@ -174,6 +196,32 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     const last = pieces.slice(pieces.findLastIndex(({ key }) => key))
     expect(await seen(viewer, last, 30)).toEqual({ size: [2560, 1600], colour: 'red' })
     expect(await seen(viewer, last, -30)).toEqual({ size: [2560, 1600], colour: 'red' })
+    channel.close()
+  })
+
+  it('tells that the tab sounds, and gives the sound to who wants it, without the video and beside it (BTN-2481)', async () => {
+    const states: PageState[] = []
+    const packets: Uint8Array[] = []
+    const { channel, pieces } = await watch('/noisy', { page: (state) => void states.push(state), sound: (body) => void packets.push(...soundPackets(body)) }, PICTURE)
+    expect(states.some(({ audible }) => audible === true)).toBe(false)
+    channel.input([{ kind: 'mouse', type: 'down', x: 8, y: 8, clicks: 1 }, { kind: 'mouse', type: 'up', x: 8, y: 8, clicks: 1 }])
+    await vi.waitFor(() => expect(states.at(-1)?.audible).toBe(true), 10_000)
+    expect(packets).toEqual([])
+
+    channel.cast!({ ...PICTURE, sound: true })
+    await vi.waitFor(() => expect(packets.length).toBeGreaterThan(20), 10_000)
+    expect(await loudness(viewer, packets)).toBeGreaterThan(0.1)
+
+    channel.cast!({ ...FILM, sound: true })
+    await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
+    const beside = packets.length
+    await vi.waitFor(() => expect(packets.length).toBeGreaterThan(beside + 20), 10_000)
+
+    channel.cast!(FILM)
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    const after = packets.length
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(packets.length).toBe(after)
     channel.close()
   })
 

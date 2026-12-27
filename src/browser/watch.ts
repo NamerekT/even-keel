@@ -40,7 +40,7 @@ const DOZE_MS = 120
 const HAND_MS = 5_000
 
 /** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
-type PageSink = Pick<TabSink, 'frame' | 'video' | 'mirror' | 'ended'>
+type PageSink = Pick<TabSink, 'frame' | 'video' | 'sound' | 'mirror' | 'ended'>
 type PageChannel = Pick<TabChannel, 'input' | 'close'> & Required<Pick<TabChannel, 'cast' | 'asset' | 'key'>> & {
   /** The page got another size by itself. */
   resized(): void
@@ -278,19 +278,25 @@ class WatchedPage implements PageChannel {
     return this.page.viewportSize() ?? this.sizeOf?.()
   }
 
-  /** Begins or ends the video as the viewers want it. One that failed is not tried again for them. */
+  /** Begins or ends the capture as the viewers want it: the video, the sound or both. One that failed is not tried again for them. */
   private filmed(): void {
-    const { video: wish } = this.want
-    if (wish === undefined) {
+    const { sink } = this
+    const density = sink.video === undefined ? undefined : this.want.video?.density
+    const sound = sink.sound !== undefined && this.want.sound === true
+    if (density === undefined && !sound) {
       this.video?.close()
       this.video = undefined
       this.film = 'none'
       return
     }
-    if (this.video !== undefined) return this.video.wants(wish.density)
+    if (this.video !== undefined) {
+      this.video.wants({ ...(density !== undefined && { density }), sound })
+      if (density === undefined) this.film = 'none'
+      else if (this.film === 'none') this.film = 'opening'
+      return
+    }
     const size = this.viewed
-    const { sink } = this
-    if (this.film !== 'none' || this.capture === undefined || sink.video === undefined || size === undefined) return
+    if (this.film === 'failed' || this.capture === undefined || size === undefined) return
     const again = (why: string) => void this.recast(this.want, why).catch(() => {})
     const failed = (error: unknown) => {
       if (this.video !== video || this.closed) return
@@ -300,7 +306,7 @@ class WatchedPage implements PageChannel {
       void sink.video?.(null).catch(() => {})
       again('the video failed')
     }
-    const video = new Video(this.capture, this.page, (piece) => sink.video!(piece), {
+    const video = new Video(this.capture, this.page, sink, {
       opened: () => this.laid(),
       shown: () => {
         this.film = 'shown'
@@ -312,9 +318,9 @@ class WatchedPage implements PageChannel {
         void this.laid().then(rest, rest)
       },
       failed,
-    }, size, wish.density)
+    }, size, { ...(density !== undefined && { density }), sound })
     this.video = video
-    this.film = 'opening'
+    this.film = density === undefined ? 'none' : 'opening'
     if (isShot(this.page)) video.hold(true)
     video.start().catch(failed)
   }
