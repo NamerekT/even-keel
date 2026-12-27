@@ -83,7 +83,7 @@ export function useMachineRows(card: MachineCard, project?: string): MachineRows
     failure,
     send: machineSend(send, card.id, accounts.folders),
     route: (own) => machineSend(own, card.id, accounts.folders),
-    switchOff: machineSwitchOff(accounts, card),
+    switchOff: machineSwitchOff(accounts, card, hub.active),
     signIn: (away) => {
       if (away.global === undefined && away.why === 'out' && away.account !== undefined) {
         return <FolderSignIn machine={{ id: card.id, name: card.name, online }} agent={away.agent} folder={away.account} way={away.way} {...(away.method !== undefined && { method: away.method })} busy={busy}

@@ -504,6 +504,8 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
     const chat = ctx.chatSessions.chatOf(sessionId)
     return chat === undefined ? undefined : (ctx.chatTitles.last(sessionId) ?? chat)
   }
+  // The levels name the hub's folders; a hub folder with none here keeps its name.
+  const folderHereOf = (key: string) => ctx.folderForHub(key) ?? key
   return new AccountWatcher({
     homes: ctx.homes,
     agentOf: ctx.agentOf,
@@ -532,8 +534,9 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
     loginBlock: (): LoginBlock | null => loginBlock(ctx.brief.active(), ctx.agents, ctx.activeAccount(), chatName),
     sessionsIn: (key) => liveSessions(ctx.agents, key, chatName),
     workingIn: (key) => ctx.agents.some((agent) => (agent.account ?? 'global') === key && !agent.resting && isLive(agent) && lampOf(agent, null) === 'working'),
-    projectsOn: (key) => projectsByAccount(ctx.configStore.current, Object.keys(ctx.configStore.current.projects), (project) => ctx.brief.levelsOf(project))[key] ?? [],
-    pool: () => poolEntries(ctx.configStore.current, Object.keys(ctx.configStore.current.projects)),
+    projectsOn: (key) => Object.entries(projectsByAccount(ctx.configStore.current, Object.keys(ctx.configStore.current.projects), (project) => ctx.brief.levelsOf(project)))
+      .flatMap(([hub, projects]) => (folderHereOf(hub) === key ? projects : [])),
+    pool: () => poolEntries(ctx.configStore.current, Object.keys(ctx.configStore.current.projects)).map((entry) => ({ ...entry, account: folderHereOf(entry.account) })),
     makeShared: (agent, key) => {
       ctx.configStore.saveSharedAccount(agent, key)
       console.log(`accounts: ${key} is the shared ${agent} account, the shared one named no folder`)

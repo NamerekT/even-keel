@@ -268,6 +268,7 @@ export const noticesRu: NoticeTexts = {
   'machines.accountsOffline': (p) => `Машина ${p.name} сейчас не подключена к хабу: менять её аккаунты можно, когда она вернётся`,
   'machines.accountNotOnHub': (p) =>
     `${p.account} есть только на машине ${p.name}: выберите его в поле «Профиль и аккаунт» настроек проекта. Аккаунт Even Keel — настройка хаба: для него сначала добавьте аккаунт на хабе или свяжите с аккаунтом хаба`,
+  'machines.accountHeld': () => 'Even Keel уже на этом аккаунте: какая папка машины его ведёт, выбирают пунктом «Связать с аккаунтом хаба»',
   'machines.linkOtherAgent': (p) =>
     `${p.account} на машине ${p.name} нельзя связать с ${p.hub}: связь соединяет аккаунты только одного агента`,
   'machines.linkOtherAccount': (p) =>

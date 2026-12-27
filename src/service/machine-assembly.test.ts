@@ -39,6 +39,62 @@ it('builds account and monitor reads from changing briefs and writes only to the
   expect(ctx.sessions).toBe(host.sessions)
 })
 
+/**
+ * The account options of a machine whose folder `john`, named as the hub's, is signed out, and whose folders
+ * `john-token` and `work-2` hold the long tokens of the accounts of the hub's folders `john` and `work`.
+ */
+function renamedFolders({ elsewhere = true, tokens = true } = {}) {
+  const read = emptyBrief()
+  read.config.projects = { p: '/machine/repo' }
+  read.config.keys = { p: 'ABC' }
+  read.config.accounts = { claude: 'john' }
+  read.config.settings = { p: { accounts: { claude: 'work' } } }
+  read.accounts = {
+    john: { agent: 'claude', account: 'uuid-john', email: 'john.doe@example.com' },
+    work: { agent: 'claude', account: 'uuid-work', email: 'jane.doe@example.com' },
+  }
+  const brief = new BriefCopy()
+  brief.take(read)
+  const held: Record<string, string> = tokens ? { 'john-token': 'uuid-john', 'work-2': 'uuid-work' } : {}
+  const homes = ['john', 'john-token', 'work-2'].map((key) => ({ key, agent: 'claude', dir: `/machine/${key}`, global: false }))
+  const host = {
+    ...(elsewhere && { planFirst: true }),
+    homes: { global: { dir: '/machine/global' }, list: () => homes, configFile: (home: { dir: string }) => `${home.dir}/.claude.json`, apiKeyOf: () => null, free: () => false, cloudMarkOf: () => null },
+    account: {
+      shownEmailOf: () => null,
+      longToken: (key: string) => (held[key] === undefined ? undefined : { account: { account: held[key], email: null } }),
+      accountOf: () => undefined,
+      worksIn: () => undefined,
+      signInBroken: (key: string) => key === 'john',
+    },
+    keyOrganizations: new Map(),
+    managementKeys: new Map(),
+    agents: [],
+    sessions: [],
+  } as unknown as MachineHost
+  return (wireAccount(machineContext(host, brief, laterTell())) as unknown as { options: { active(): string; pool(): unknown[]; projectsOn(key: string): string[] } }).options
+}
+
+it('labels and guards on a machine elsewhere the folders its sessions run in (BTN-2568)', () => {
+  const account = renamedFolders()
+  expect(account.active()).toBe('john-token')
+  expect(account.pool()).toEqual([
+    { project: null, provider: 'claude', account: 'john-token' },
+    { project: 'p', provider: 'claude', account: 'work-2' },
+  ])
+  expect(account.projectsOn('work-2')).toEqual(['p'])
+})
+
+it("names no folder as Even Keel's where a machine elsewhere has none of its account", () => {
+  expect(renamedFolders({ tokens: false }).active()).toBe('')
+})
+
+it("names the hub's own folders on the hub's own machine", () => {
+  const account = renamedFolders({ elsewhere: false })
+  expect(account.active()).toBe('john')
+  expect(account.projectsOn('work')).toEqual(['p'])
+})
+
 it("hands words for a session's hooks to the hub only from a link that takes them (BTN-1931)", () => {
   const tell = laterTell()
   expect(tell.mail).toBeUndefined()

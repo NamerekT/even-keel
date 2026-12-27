@@ -42,20 +42,24 @@ describe('machineSwitchOff', () => {
   const card = { id: 'pc', name: 'Office PC', projects: [] as MachineCard['projects'] } as MachineCard
 
   it('lets Even Keel move to an account the hub has a folder of', () => {
-    expect(machineSwitchOff(accounts(new Map([['view-john', 'hub-john']])), card)('view-john')).toBeUndefined()
+    expect(machineSwitchOff(accounts(new Map([['view-john', 'hub-john']])), card, 'hub-jane')('view-john')).toBeUndefined()
+  })
+
+  it("offers no move to another folder of the account Even Keel is on already (BTN-2568)", () => {
+    expect(machineSwitchOff(accounts(new Map([['view-john', 'hub-john']])), card, 'hub-john')('view-john')).toEqual({ code: 'machines.accountHeld', params: {} })
   })
 
   it('names the account the hub lacks by its e-mail, else by the machine\'s folder', () => {
-    const off = machineSwitchOff(accounts(new Map()), card)
+    const off = machineSwitchOff(accounts(new Map()), card, '')
     expect(off('view-john')).toEqual({ code: 'machines.accountNotOnHub', params: { name: 'Office PC', account: 'john@example.com' } })
     expect(off('view-key')).toEqual({ code: 'machines.accountNotOnHub', params: { name: 'Office PC', account: 'key-folder' } })
   })
 
   it('offers the account to a project the machine takes tasks of, else to any of its pool (EKR-156)', () => {
     const taking = { ...card, projects: [project('off', false), project('on', true)] }
-    expect(machineSwitchOff(accounts(new Map()), taking)('view-john')?.params).toEqual({ name: 'Office PC', account: 'john@example.com', project: 'on' })
+    expect(machineSwitchOff(accounts(new Map()), taking, '')('view-john')?.params).toEqual({ name: 'Office PC', account: 'john@example.com', project: 'on' })
     const resting = { ...card, projects: [project('off', false)] }
-    expect(machineSwitchOff(accounts(new Map()), resting)('view-john')?.params).toEqual({ name: 'Office PC', account: 'john@example.com', project: 'off' })
+    expect(machineSwitchOff(accounts(new Map()), resting, '')('view-john')?.params).toEqual({ name: 'Office PC', account: 'john@example.com', project: 'off' })
   })
 })
 

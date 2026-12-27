@@ -31,7 +31,7 @@ export interface MachineRows extends MachineAccounts {
   send: Send
   /** The same as `send` over another command's `send`: a row menu's window sends through its own, to show the refusal in it (EKR-168). */
   route: (send: Send) => Send
-  /** Why Even Keel can not move to a row: the hub has no folder of its account. */
+  /** Why Even Keel can not move to a row: the hub has no folder of its account, or is on it already. */
   switchOff: (key: string) => Notice | undefined
 }
 
@@ -75,12 +75,14 @@ export function linkOutgrown(accounts: MachineAccounts, card: MachineCard, hub: 
 /**
  * Even Keel's account is the hub's: a machine's account the hub has no folder of can not take it (`docs/accounts.md`).
  * It can still be a project's (BTN-1986): the notice names a project of the machine's pool, one it takes tasks of first,
- * whose settings its button opens (EKR-156).
+ * whose settings its button opens (EKR-156). Another folder of the account the hub's `active` folder holds has nothing
+ * to move either: which folder here runs it is the machine's matching, or a link by hand (BTN-2568).
  */
-export function machineSwitchOff(accounts: MachineAccounts, card: MachineCard): (key: string) => Notice | undefined {
+export function machineSwitchOff(accounts: MachineAccounts, card: MachineCard, active: string): (key: string) => Notice | undefined {
   const project = (card.projects.find((each) => each.enabled) ?? card.projects[0])?.project
   return (key) => {
-    if (accounts.hubFolders.has(key)) return undefined
+    const hub = accounts.hubFolders.get(key)
+    if (hub !== undefined) return hub === active ? notice('machines.accountHeld', {}) : undefined
     const entry = accounts.view.accounts.find((each) => each.key === key)
     const account = entry?.status?.email ?? accounts.folders.get(key) ?? key
     return notice('machines.accountNotOnHub', project === undefined ? { name: card.name, account } : { name: card.name, account, project })
