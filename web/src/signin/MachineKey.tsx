@@ -27,6 +27,8 @@ interface Props {
   agents: readonly string[]
   /** The machine's folder the key is for (its signed-out row): no name, the hub puts the key in place or makes a folder of its name. */
   folder?: string
+  /** The folder keeps a key of its own: the new one goes in its place, in the hub's words (BTN-2626). */
+  replace?: boolean
   busy: boolean
   onAdded: () => void
   back?: () => void
@@ -44,7 +46,7 @@ const pickedValue = (tail: string): string => '•'.repeat(12) + tail
  * provider and keeps it in its own folder; the refusal shows under the field. A key taken from another place
  * (EKR-155) goes by `machines/sharedKey`: the hub reads it there itself, the page never sees it.
  */
-export function MachineKeyForm({ head, provider, label, help, action, machine, agents, folder, busy, onAdded, back, extra }: Props) {
+export function MachineKeyForm({ head, provider, label, help, action, machine, agents, folder, replace = false, busy, onAdded, back, extra }: Props) {
   const view = t.machinePanel.view
   const group = useId()
   const nameId = useId()
@@ -86,7 +88,7 @@ export function MachineKeyForm({ head, provider, label, help, action, machine, a
   return (
     <form className="add-package__form" onSubmit={(event) => void submit(event)}>
       <div className="add-package__body">
-        {head ?? <p className="add-package__lead">{folder === undefined ? view.keyLead(machine.name) : view.keyFolderLead(machine.name)}</p>}
+        {head ?? <p className="add-package__lead">{replace ? t.account.replaceKeyLead : folder === undefined ? view.keyLead(machine.name) : view.keyFolderLead(machine.name)}</p>}
         {agents.length > 1 && (
           <fieldset className="add-package__field">
             <legend className="add-package__label add-package__legend">{view.keyAgent}</legend>
@@ -104,7 +106,7 @@ export function MachineKeyForm({ head, provider, label, help, action, machine, a
           </fieldset>
         )}
         <SecretField
-          label={label ?? (agents.length > 1 ? t.addAccount.key.key : gets(agent) || t.addAccount.key.key)}
+          label={label ?? (replace ? t.account.newKey[token ? 'token' : 'key'] : agents.length > 1 ? t.addAccount.key.key : gets(agent) || t.addAccount.key.key)}
           help={help}
           links={places.length > 0 && (
             <span className="key-from__links">
@@ -135,7 +137,7 @@ export function MachineKeyForm({ head, provider, label, help, action, machine, a
         {extra}
         <span className="add-package__spacer" />
         <button type="submit" className="button button--primary" disabled={!ready}>
-          {action ?? (folder === undefined ? view.keyAdd : view.keySave)}
+          {action ?? (replace ? t.account.replace : folder === undefined ? view.keyAdd : view.keySave)}
         </button>
       </footer>
     </form>

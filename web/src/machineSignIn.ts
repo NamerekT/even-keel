@@ -16,8 +16,9 @@ import { placedOn } from './machineChoice.js'
  */
 export type FolderWay = 'subscription' | 'key' | 'token' | 'unknown'
 
-export function folderWay(account: Pick<MachineAccount, 'key' | 'agent' | 'email' | 'longToken' | 'paysPerToken' | 'usage'>, hub: readonly AccountEntry[]): FolderWay {
-  if (account.paysPerToken === true) return 'key'
+export function folderWay(account: Pick<MachineAccount, 'key' | 'agent' | 'email' | 'longToken' | 'paysPerToken' | 'keyReplaceable' | 'usage'>, hub: readonly AccountEntry[]): FolderWay {
+  // OpenCode Go's folder holds a key and pays for a subscription (BTN-2626).
+  if (account.paysPerToken === true || account.keyReplaceable === true) return 'key'
   if (account.longToken === true) return 'token'
   const same = hub.find((entry) => entry.agent === account.agent && entry.key === account.key)
   if (same !== undefined && paysPerToken(same)) return 'key'
@@ -42,7 +43,7 @@ export function askedWays(agent: string, told: string | undefined): readonly str
 /** An account whose ChatGPT sign-in the provider revoked: it reads signed in, so only its limits say so. */
 export const chatGptRevoked = (entry: Pick<MachineAccount, 'usage'>): boolean => entry.usage?.reason?.code === 'usage.chatGptRevoked'
 
-/** The way an account's sign-in again goes: a revoked ChatGPT sign-in of OpenCode is ChatGPT's, else the folder's own. */
+/** The way an account's sign-in again goes:a revoked ChatGPT sign-in of OpenCode is ChatGPT's, else the folder's own. */
 export function renewWay(entry: Pick<MachineAccount, 'agent' | 'signInMethod' | 'usage'>): string | undefined {
   return entry.agent === OPENCODE && chatGptRevoked(entry) ? 'chatgpt' : entry.signInMethod
 }

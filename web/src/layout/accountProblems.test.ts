@@ -144,6 +144,29 @@ describe('the last week of a sign-in (BTN-2622)', () => {
   })
 })
 
+describe("a machine's row of an expired OpenCode Go key (BTN-2626)", () => {
+  const row = (change: Partial<AccountEntry> = {}) => {
+    const account = view('go')
+    const entry = { ...account.accounts.find((each) => each.key === 'go-expired')!, ...change }
+    const machine = { card: { id: 'machine-1', name: 'Example laptop' }, folders: new Map([[entry.key, 'go']]), online: true, busy: false }
+    return renderToStaticMarkup(createElement(MachineEndBand, { entry, view: account, machine: machine as unknown as MachineRows, now: NOW }))
+  }
+
+  it("says so in red with \"Replace key\", as the hub's row does", () => {
+    const html = row()
+    expect(html).toContain('ui-band--error')
+    expect(html).toContain('OpenCode Go key expired')
+    expect(html).toContain(`>${t.account.replaceKey.key}</button>`)
+    expect(html).not.toContain(t.account.login)
+  })
+
+  it('has no button where the key is not replaced from Even Keel', () => {
+    const html = row({ keyReplaceable: false })
+    expect(html).toContain('ui-band--error')
+    expect(html).not.toContain('<button')
+  })
+})
+
 describe('accountOfAnchor', () => {
   it('reads the account back from the address, encoded or not', () => {
     expect(accountOfAnchor(`#${accountAnchor('jane.roe')}`)).toBe('jane.roe')

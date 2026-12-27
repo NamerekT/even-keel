@@ -101,7 +101,7 @@ function machineStep(hub: AccountEntry[], machine: MachineSignIn, agent: Provide
   if (folder === undefined) return absentStep(machine, agent, target, entry)
   const own = folder.key
   switch (folderWay(folder, hub)) {
-    case 'key': return { do: 'key', folder: own }
+    case 'key': return { do: 'key', folder: own, ...(folder.keyReplaceable === true && { replace: true as const }) }
     case 'token':
       // Only a folder on a token there itself takes a new one in place.
       if (target.sign === 'token' && folder.longToken === true) return { do: 'token', folder: own, replace: true }

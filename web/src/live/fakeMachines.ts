@@ -9,7 +9,7 @@ import { JOIN_KIND, type JoinRequest } from '../../../src/jobs/model.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineAccount, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
-import { signInBroken } from '../../../src/limits/usage.js'
+import { goKeyExpired, signInBroken } from '../../../src/limits/usage.js'
 import { localDay } from '../stats/period.js'
 import { fakePlaces } from './fakePlaces.js'
 import type { FakePlaceOf } from './fakeProjects.js'
@@ -302,7 +302,7 @@ export class FakeNetwork {
   private cardAccounts(state: EvenKeelState, id: string, own: boolean, until: Date): Pick<MachineCard, 'accounts' | 'active'> {
     const posted = own ? undefined : state.machineSignIns?.find((each) => each.machine === id)
     if (posted !== undefined) {
-      const accounts = posted.accounts.map((each) => ({ ...each, name: null, limits: each.signedIn && !signInBroken(each.usage) ? state.limits : null }))
+      const accounts = posted.accounts.map((each) => ({ ...each, name: null, limits: each.signedIn && !signInBroken(each.usage) && !goKeyExpired(each.usage) ? state.limits : null }))
       return { accounts, active: accounts.find((each) => each.signedIn)?.key ?? null }
     }
     const spent = { fiveHour: { usedPercentage: 100, resetsAt: until.toISOString() }, sevenDay: null, updatedAt: new Date().toISOString(), source: 'usage' } as unknown as NonNullable<EvenKeelState['limits']>
@@ -703,6 +703,7 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
         ...((mode === 'token' || alone || differ) && { longToken: true as const }),
         ...(entry.loginExpiresAt !== null && { loginExpiresAt: entry.loginExpiresAt }),
         ...(signInBroken(entry.usage) && { usage: entry.usage }),
+        ...(goKeyExpired(entry.usage) && { usage: entry.usage, keyReplaceable: true as const }),
         ...(alone && { sessionsOnly: true as const }),
         ...(differ && { limitsDiffer: true as const }),
       })),
