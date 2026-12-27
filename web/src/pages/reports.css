@@ -103,6 +103,16 @@
   white-space: nowrap;
 }
 
+/* The card's place that grows (BTN-2474): the card's gap between its parts, and one height for every one-line state —
+   the loader's (`.ui-loader--line`) and a row with a button. */
+.reports-card > .reports-card__body {
+  --glide-gap: var(--space-12);
+}
+
+.reports-card .ui-empty {
+  min-height: 35px;
+}
+
 .report-more,
 .reports-card__all {
   align-self: flex-start;

@@ -70,6 +70,7 @@ The entry of the event log is `eventLog.report` with the place `{ view: 'report'
 ## The page
 
 - **The card** (`ReportsCard`) stands under the strip of stats and is read apart from it. The last seven reports (`REPORT_ROWS`), then "Show all".
+- **The card never gets lower while it reads** (BTN-2474). That reports are off is known from the page's state: that line stands from the first frame, above the table, with no loader. Otherwise a one-line loader (`fit="line"`) is as high as a one-line answer, and a longer one grows under it in a `Glide`. The last answer of each project is kept for the page's life (`REPORTS_MEMORY`), so a project opened again shows it at once.
 - **The windows** (`ReportWindows`, a chunk of its own): the archive, a report, the settings, in the order they lie. The address holds each: `report=<id>[,<id>…]`, `reports=<project>` for the archive, `report-settings=<project>` (`reportAddress.ts`). Each opens as a step of the history, so Escape, a press outside and "back" close the top one alone; `ReportWindows.test.ts` holds it.
 - **A report's id** is `<project's id>.<uuid>` (`reportId`): a notification's address holds only ids, and the page learns from each which project to ask.
 - **The settings** are held by `useOptimistic` in `ReportWindows`, above both windows, so the report under them changes at the press and keeps its scroll.

@@ -7,9 +7,10 @@ import type { EvenKeelState } from '../../../src/state.js'
  * `?reportsState=<state>`: the reports are on and there are some (BTN-2430). `on` — two weeks of them; `one` — a single one of
  * one task; `many` — a year of them with ten times the tasks; `long` — long titles; `empty` — none has come yet; `idle` —
  * the last day has no finished task; `partial` — a machine and the stats did not answer; `late` — made long after its
- * day; `slow` — read for five seconds; `fail` — the reads fail. Without the parameter they are off and there are none.
+ * day; `slow` — read for five seconds; `fail` — the reads fail; `old` — they are off, with three from before. Without
+ * the parameter they are off and there are none.
  */
-export type FakeReports = 'on' | 'one' | 'many' | 'long' | 'empty' | 'idle' | 'partial' | 'late' | 'slow' | 'fail'
+export type FakeReports = 'on' | 'one' | 'many' | 'long' | 'empty' | 'idle' | 'partial' | 'late' | 'slow' | 'fail' | 'old'
 
 const DAY_MS = 24 * 60 * 60_000
 const HOUR_MS = 60 * 60_000
@@ -65,10 +66,10 @@ interface Period {
 
 /** The last day's first; each Monday brings the week before it too. */
 function periodsOf(mode: string | null): Period[] {
-  const days = mode === null || mode === 'empty' ? 0 : mode === 'one' ? 1 : mode === 'many' ? 365 : 14
+  const days = mode === null || mode === 'empty' ? 0 : mode === 'one' ? 1 : mode === 'old' ? 3 : mode === 'many' ? 365 : 14
   return Array.from({ length: days }, (_, back) => back).flatMap((back) => {
     const day: Period = { kind: 'day', back }
-    return new Date(lastEnd() - back * DAY_MS).getDay() === 1 && days > 1 ? [{ kind: 'week', back } satisfies Period, day] : [day]
+    return new Date(lastEnd() - back * DAY_MS).getDay() === 1 && days > 3 ? [{ kind: 'week', back } satisfies Period, day] : [day]
   })
 }
 

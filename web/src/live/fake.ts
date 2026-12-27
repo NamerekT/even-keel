@@ -176,7 +176,7 @@ export function createFakeSource(search: string): LiveSource {
   if (current.state !== null) current.state.chain.active = current.state.chain.active.map((lane) => withFakeSpent(current.state!, lane))
   if (params.has('site') && current.state !== null) current.state = withFakeSite(current.state, params.get('site')!)
   if (params.has('badgeState') && current.state !== null) current.state = withFakeBadge(current.state, params.get('badgeState')!)
-  if (params.has('reportsState') && current.state !== null) current.state = withFakeReports(current.state)
+  if (params.has('reportsState') && params.get('reportsState') !== 'old' && current.state !== null) current.state = withFakeReports(current.state)
   if (params.has('fillMilestone') && current.state !== null) current.state = withMilestonePreview(current.state, params.get('fillMilestone')!)
   if (params.has('landing') && current.state !== null) current.state = withFakeLanding(current.state, params.get('landing')!)
   if (params.get('models') === 'missing' && current.state !== null) {

@@ -2,8 +2,11 @@ import type { CSSProperties, ReactNode } from 'react'
 import { LOADER_MS, useLoader, type LoaderPhase } from './loaderPhase.js'
 import './loader.css'
 
-/** How much room the loader takes: a box of its own, the rest of a flex column (a window), most of the page, or a small window of a field's list. */
-export type LoaderFit = 'block' | 'fill' | 'page' | 'menu'
+/**
+ * How much room the loader takes: a box of its own, the rest of a flex column (a window), most of the page, a small
+ * window of a field's list, or one line as high as a row with a button.
+ */
+export type LoaderFit = 'block' | 'fill' | 'page' | 'menu' | 'line'
 
 // The boat of the logo (web/public/favicon.svg), moved 8 units right to sit in the middle of a 48-wide sea.
 const MAST = 'M23.4 3h1.3v15h-1.3Z'

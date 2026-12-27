@@ -6,6 +6,7 @@ import { reportTexts } from '../i18n/report-texts.js'
 import { useSharedNow } from '../layout/useNow.js'
 import { useCommand } from '../live/useCommand.js'
 import { Band, Card, EmptyState } from '../ui/blocks.js'
+import { Glide } from '../ui/Glide.js'
 import { SlidersIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -17,10 +18,16 @@ import { HelpTip } from './settingsParts.js'
 import { browserZone } from './TimeField.js'
 import { useReportRead } from './useReportRead.js'
 
-/** The project's last reports under its stats strip (BTN-2430), read apart from it: neither waits for the other. */
+/** For the page's whole life, so a project opened again shows its reports at once. */
+const REPORTS_MEMORY = new Map<string, ReportList>()
+
+/**
+ * The project's last reports under its stats strip (BTN-2430), read apart from it: neither waits for the other. The card
+ * never gets lower while it reads (BTN-2474): what is known without the read stands first, and the rest grows under it.
+ */
 export function ReportsCard({ state, project, address }: { state: EvenKeelState; project: string; address: ReportAddress }) {
   const text = reportTexts()
-  const { data, error, retry } = useReportRead<ReportList>('reports/list', { project })
+  const { data, error, retry } = useReportRead<ReportList>('reports/list', { project }, REPORTS_MEMORY)
   const { send, sending, failure } = useCommand()
   const settings = reportSettings(state, project)
   const turnOn = () => void send('reports/settings', { project, settings: withSchedule(settings, { on: true }, browserZone()) })
@@ -42,29 +49,32 @@ export function ReportsCard({ state, project, address }: { state: EvenKeelState;
         </Tipped>
       }
     >
-      {error !== null && <ReadFailure error={error} onRetry={retry} />}
-      <Loading busy={data === null && error === null} label={text.reading}>
-        {data !== null && data.rows.length > 0 && <ReportRows rows={data.rows} onOpen={address.open} />}
-        {data !== null && data.total > data.rows.length && (
-          <button type="button" className="button reports-card__all" onClick={() => address.showAll(project)}>
-            {text.showAll}
-            <span className="count-badge">{text.count(data.total)}</span>
-          </button>
-        )}
-        {data !== null && !settings.on && (
-          <EmptyState
-            action={
-              <button type="button" className="button button--primary" aria-busy={sending || undefined} disabled={sending} onClick={turnOn}>
-                {text.turnOn}
-              </button>
-            }
-          >
-            {text.off}
-          </EmptyState>
-        )}
-        {data !== null && settings.on && data.total === 0 && <FirstReport settings={settings} onSettings={() => address.showSettings(project)} />}
-      </Loading>
-      {failure !== null && <Band tone="error">{say(failure)}</Band>}
+      <Glide className="reports-card__body">
+        {/* Reports that are off are known from the state: nothing to wait for, their line stands from the first frame. */}
+        <Loading busy={settings.on && data === null && error === null} label={text.reading} fit="line">
+          {!settings.on && (
+            <EmptyState
+              action={
+                <button type="button" className="button button--primary" aria-busy={sending || undefined} disabled={sending} onClick={turnOn}>
+                  {text.turnOn}
+                </button>
+              }
+            >
+              {text.off}
+            </EmptyState>
+          )}
+          {failure !== null && <Band tone="error">{say(failure)}</Band>}
+          {error !== null && <ReadFailure error={error} onRetry={retry} />}
+          {data !== null && data.rows.length > 0 && <ReportRows rows={data.rows} onOpen={address.open} />}
+          {data !== null && data.total > data.rows.length && (
+            <button type="button" className="button reports-card__all" onClick={() => address.showAll(project)}>
+              {text.showAll}
+              <span className="count-badge">{text.count(data.total)}</span>
+            </button>
+          )}
+          {data !== null && settings.on && data.total === 0 && <FirstReport settings={settings} onSettings={() => address.showSettings(project)} />}
+        </Loading>
+      </Glide>
     </Card>
   )
 }
