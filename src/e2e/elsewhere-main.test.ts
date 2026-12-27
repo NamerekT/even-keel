@@ -131,8 +131,10 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     await run.post('project/settings', save('next'))
     expect(form().branch).toBe('next')
     expect(git(solo, 'symbolic-ref', '--short', 'HEAD')).toBe('next')
-    git(solo, 'switch', '-q', 'main')
     const drift = () => run.service.getState().machineDrift?.[project]?.[machine]
+    // The save's answer comes after the folder's new branch: no drift is left from the branch before it (BTN-2629).
+    expect(drift()).toBeUndefined()
+    git(solo, 'switch', '-q', 'main')
     await run.until(() => drift()?.current === 'main', `the machine's folder off the branch: ${JSON.stringify(drift())}`)
     await run.post('project/branch/adopt', { project, machine })
     expect(form().branch).toBe('main')

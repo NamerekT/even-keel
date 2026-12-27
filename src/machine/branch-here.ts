@@ -11,8 +11,11 @@ export interface BranchHereDeps {
   folderOf(project: string): string | null | undefined
   /** git with the project's credentials, for the fetch before a move: a branch only on the remote is taken from there. */
   fetchGit?: (project: string) => Git
-  /** The folder of the project may stand elsewhere now: read it again. */
-  moved(project: string): void
+  /**
+   * The folder of the project may stand elsewhere now: read it again. A move answers only after it, so the facts that go
+   * before its result carry the new branch.
+   */
+  moved(project: string): void | Promise<void>
 }
 
 const STAYED: BranchShift = { before: { current: null, head: null, branches: [] }, move: { kind: 'stay' } }
@@ -34,14 +37,14 @@ export function branchHere(deps: BranchHereDeps): MachineBranch {
       try {
         return await shiftBranch(deps.git, repo, null, branch, project)
       } finally {
-        deps.moved(project)
+        await deps.moved(project)
       }
     },
     back: async (project, branch, shift) => {
       const repo = folder(project)
       if (repo === null) return
       await shiftBack(deps.git, repo, branch, shift)
-      deps.moved(project)
+      await deps.moved(project)
     },
   }
 }
@@ -85,21 +88,19 @@ export class CheckoutWatch {
     return this.current
   }
 
-  /** Reads every folder; a read under way is followed by one more, so a change made meanwhile is seen. */
+  /** Reads every folder; a read under way is followed by one more. Resolves once a read begun after this call is done. */
   check(): Promise<void> {
-    if (this.reading !== undefined) {
-      this.again = true
-      return this.reading
-    }
-    const read = this.readAll().catch((error: unknown) => this.deps.log?.(`git: the branches of the projects' folders were not read: ${error instanceof Error ? error.message : String(error)}`))
-    this.reading = read.finally(() => {
-      this.reading = undefined
-      if (this.again) {
-        this.again = false
-        void this.check()
-      }
-    })
+    if (this.reading !== undefined) this.again = true
+    else this.reading = this.readWhileAsked()
     return this.reading
+  }
+
+  private async readWhileAsked(): Promise<void> {
+    do {
+      this.again = false
+      await this.readAll().catch((error: unknown) => this.deps.log?.(`git: the branches of the projects' folders were not read: ${error instanceof Error ? error.message : String(error)}`))
+    } while (this.again)
+    this.reading = undefined
   }
 
   private async readAll(): Promise<void> {

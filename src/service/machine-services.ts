@@ -80,7 +80,7 @@ export interface MachineServicesDeps {
   /** The home folder git's global config is read in; the process's by default (tests). */
   home?: string
   /** A project's folder may stand on another branch now (`CheckoutWatch.check`). */
-  checkouts?: () => void
+  checkouts?: () => void | Promise<void>
   /** The installation's update to the hub's build (BTN-1609); absent — the hub's own machine, which the hub never asks. */
   update?: MachineServices['update']
   /** The machine's folders of projects (BTN-2126); absent — the hub's own machine, whose projects lie anywhere. */

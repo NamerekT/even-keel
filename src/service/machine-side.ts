@@ -175,7 +175,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     launched: async (entry) => records.launched(entry),
     cloneProgress: cloneTold((payload) => void end.emit(CLONE_PROGRESS_EVENT, payload).catch(() => {})),
     chats: wireMachineChats(machine),
-    checkouts: () => void checkouts.check(),
+    checkouts: () => checkouts.check(),
     ...(options.update !== undefined && { update: options.update }),
     ...(options.roots !== undefined && { roots: options.roots }),
     ...(options.tabs !== undefined && { tabs: options.tabs }),
