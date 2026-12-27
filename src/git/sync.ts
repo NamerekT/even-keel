@@ -10,17 +10,21 @@ export const REJECTED = /\[rejected\]|\[remote rejected\][^\n]*\((?:incorrect ol
 
 /** What git (curl or ssh under it) says when it never reached the remote; a refusal of the remote is not among it. */
 const UNREACHABLE =
-  /Failed to connect|Could not resolve host|Could not resolve hostname|Temporary failure in name resolution|Operation timed out|Connection timed out|Connection reset|Connection refused|Network is unreachable|No route to host/i
+  /Failed to connect|Could not resolve host|Could not resolve hostname|Temporary failure in name resolution|Operation timed out|Connection timed out|Connection reset|Connection refused|closed by remote host|send disconnect: Broken pipe|Network is unreachable|No route to host/i
 
 /**
  * What git says when the remote's server failed with a 5xx (BTN-1654): its message in `[remote rejected]` or a
- * `remote:` line, or curl's status of the HTTP answer.
+ * `remote:` line, or curl's status of the HTTP answer. A self-hosted forge whose application is down while its SSH
+ * answers says so in words of its own (BTN-2586).
  */
 const SERVER_ERROR =
-  /\[remote rejected\][^\n]*\((?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)\)|^remote:.*(?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)|The requested URL returned error: 5\d\d|HTTP 5\d\d/m
+  /\[remote rejected\][^\n]*\((?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout)\)|^remote:.*(?:Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout|Internal API unreachable|The git server, Gitaly, is not available)|^(?:remote: )?Forgejo: Internal Server Connection Error|The requested URL returned error: 5\d\d|HTTP 5\d\d/m
 
 /** A server hook declined the push: whatever the hook printed, that is the remote's decision. */
 const HOOK_DECLINED = /\[remote rejected\][^\n]*hook declined/
+
+/** The one decline that is no decision: GitLab's own hook could not get an answer from GitLab (BTN-2586). */
+const GITLAB_HOOK_FAILED = /^remote: GitLab: 500 Internal Server Error/m
 
 /**
  * Git of this clone could not update a local ref, its remote-tracking one mostly, because another process of the same
@@ -40,6 +44,7 @@ export function transientFailure(failure: Notice): TransientFailure | null {
   const detail = failure.detail ?? ''
   if (UNREACHABLE.test(detail)) return 'network'
   if (REF_RACE.test(detail)) return 'race'
+  if (GITLAB_HOOK_FAILED.test(detail)) return 'server'
   return SERVER_ERROR.test(detail) && !HOOK_DECLINED.test(detail) ? 'server' : null
 }
 
