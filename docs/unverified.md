@@ -29,7 +29,7 @@ A new entry goes into the file of its area, under a `##` heading that names the 
 
 ## What to check first
 
-Every entry has exactly one row in the tables below. The number in the first column is the entry's permanent ID: it is never changed, never reused and never renumbered to a new order, because the code's rare-event keys, the log, the rows of [verified.md](verified.md) and the check tasks name an entry by it. A new entry takes the next free whole number (one above the largest ID in the tables, no letters, no number "between" two others). Inside a section the rows go by ID, ascending: the number first, then its letters, then the digits after them (0, 0a, 0b, 1, 1a, 37f2, 37h1), so a new row goes where its ID falls.
+Every entry has exactly one row in the tables below. The number in the first column is the entry's permanent ID: it is never changed, never reused and never renumbered to a new order, because the code's rare-event keys, the log, the rows of [verified.md](verified.md) and the check tasks name an entry by it. A new entry takes the key of the task that writes it (`BTN-2550`, `EKR-269`), its second and later entries a letter (`BTN-2550a`, `BTN-2550b`): two tasks running at once cannot take the same one. The plain numbers are the older entries and end at 594; one that arrives above that with a merge is renamed to its task's key. Inside a section the rows go by ID, ascending, so a new row goes where its ID falls: the numbers first (by number, its letters, the digits after them: 0, 0a, 0b, 1, 1a, 37f2, 37h1), then the keys (`BTN` before `EKR`, by task number, then letter).
 
 The section says how soon an entry should be checked:
 
