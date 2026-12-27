@@ -690,7 +690,7 @@ describe('Even Keel HTTP server', () => {
     await post('/api/account/code', { code: 'abc#def' })
     await post('/api/account/cancel')
     await post('/api/account/renew', { account: 'work' })
-    expect(calls).toEqual([['add', 'claude'], ['code', 'abc#def'], ['cancel'], ['renew', 'work', undefined]])
+    expect(calls).toEqual([['add', 'claude'], ['code', 'abc#def'], ['cancel'], ['renew', 'work']])
 
     const again = await post('/api/account/add', { agent: 'codex' })
     expect(again.status).toBe(400)

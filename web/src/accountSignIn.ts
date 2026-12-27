@@ -127,7 +127,7 @@ function hubStep(hub: AccountEntry[], target: SignTarget, ways: readonly Way[]):
 
 const signStep = (method: string | undefined) => ({ do: 'sign' as const, ...(method !== undefined && { method }) })
 
-const claudeStep =(entry: AccountEntry | undefined): MachineStep => ({ do: 'claude', ...(entry !== undefined && { hubKey: entry.key }) })
+const claudeStep = (entry: AccountEntry | undefined): MachineStep => ({ do: 'claude', ...(entry !== undefined && { hubKey: entry.key }) })
 
 /** A new account on the machine: by what the hub knows of its own folder of it. */
 function absentStep(machine: MachineSignIn, target: SignTarget, entry: AccountEntry | undefined, choose: MachineStep): MachineStep | null {
