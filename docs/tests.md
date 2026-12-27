@@ -103,6 +103,14 @@ npx vitest run --maxWorkers=1 --sequence.shuffle.files --sequence.seed=<N>
 - **The setup files count for every test**, so `test/pglite.ts` and `test/shared-worker.ts` load product code by a path vitest does not see: with a plain import of `web/src/i18n`, one new phrase ran all 1,672 files instead of 231. A test in `scripts/changed-tests.test.ts` keeps it so.
 - The end-to-end folders stay out, as in `npm test`, but the last line names the `src/e2e/` files of the area as a ready `npm run test:e2e` command, or says that none matches; run it yourself. `scripts/changed-e2e.ts` takes a scenario that is changed or imports a changed fixture, one that has an address or a name the diff changes or removes (unless more than three have it), and those of the changed folder (`AREAS`). `src/e2e-cli/` and `src/e2e-trackers/` are not named.
 
+**One whole run is enough for a merge.** It takes up to 20 minutes, so what goes around it matters:
+
+- **Merge the main checkout's branch first, look, then start the run.** The merge is a command of its own: in `git merge … | tail -3 && npm run test:changed` the exit code is `tail`'s, so a conflict goes unseen and the tests run on conflict markers.
+- **A red run**: fix, then run only the files that were red, `npx vitest run <files>`. When they are green, the run counts as passed.
+- **The whole run again** only when the fix changed product code that other tests reach, or when a newer merge brought changes to the files the branch changed too. New commits elsewhere are no reason: CI runs the whole suite after the push.
+
+In BTN-2560 (2026-12-27) four such runs and one of whole folders took 94 of the task's 174 minutes: one went over conflict markers, one repeated 15,000 tests for a lost space and an old expectation.
+
 A replay over the 276 full runs of 224 tasks of 2026-12-13…24: the median task needs about 250 of 1,671 test files. Of the 68 failures of a test file whose name the output kept, 51 were in the task's set. The 17 others look like timeouts under load and flaky tests; one of them, `src/browser/secret-step.test.ts` in BTN-2355, was Windows with no socket to give (`ERR_NO_BUFFER_SPACE`), which `Tab.open` tries again since BTN-2451.
 
 ## Large runs wait for each other (BTN-2428)
