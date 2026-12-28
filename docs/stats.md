@@ -270,13 +270,24 @@ The `/stats` page, its server and rule changes. The collector and the database t
 - **The cache.** A response is cached for 60 s, an error for 5 s; the page refreshes it every 5 minutes. A second call
   with the same key while the first is read waits for its answer instead of sending its own queries, so the badge and
   the page share one `period` (BTN-1178).
+- **A read that ran out of time** (BTN-2675) answers `{ state: 'timeout' }`, without Postgres's text (`isTimeout` of
+  `leaks-reader.ts`: `57014`); anything else stays `error` with the link to the connection. The page says there is too
+  much data, in place of the part that was not read:
+  - the period — in place of the tiles, with "Last 7 days" when the chosen period is longer;
+  - the history — in place of the chart, without the button: a period does not shorten it. The rest of the page stands
+    on `period`: the project list has the names of its tasks and chats and of the chosen filter, without amounts (the
+    period does not hold all of a project's spend), and the accounts are those of its limit windows;
+  - both, or "All time" without its history (the history's first day) — one notice on the page, with the button.
+  A failure of the previous period or filter is not shown for the new one: the place reads as loading
+  (`useStatsAnswer`).
 - **A tab in the background does not read** (BTN-2151). `useStatsAnswer` reads again every 5 minutes only while the
   tab is in view, on a computer too (the title's question count and the rest of the polls go on as they were): a read
   due in the background runs at once on the return when 5 minutes have passed since the last one, otherwise in its own
   time, and the old numbers stay up until the answer. A tab opened in the background makes its first read when first
   shown. A window another window covers may count as visible to the browser; that is left as it is.
 - **The reader's pool** (`readerPool` in `src/stats/reader.ts`, BTN-1178): 8 clients, 5 s to open a connection, 20 s
-  `statement_timeout`, 30 s for a query to wait for a free client.
+  `statement_timeout`, 30 s for a query to wait for a free client. The embedded Tally (PGlite) does not apply
+  `statement_timeout`, so a read there never answers `timeout`.
   - `pg-pool` has one `connectionTimeoutMillis` for both the connect and the queue wait, so the pool's value is the
     queue wait and each client gets its own connect timeout; with one 5 s for both, a burst of `period` (then ten queries
     of ~2 s each) beside `history` failed the queue's tail with "timeout exceeded when trying to connect" while Tally

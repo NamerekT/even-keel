@@ -15,6 +15,8 @@ export const statsRU = {
     unchosenLink: 'Настроить',
     dbError: (error: string) => `База Tally недоступна: ${error}`,
     connectionLink: 'Проверить подключение в настройках',
+    timeout: 'Данных слишком много: прочитать статистику не успели.',
+    shorter: 'Последние 7 дней',
     newer: (version: number, known: number) =>
       `База Tally уже на версии схемы ${version}, а этот Even Keel знает только до ${known}: его обновили и откатили. Обновите Even Keel снова — до тех пор статистика не читается и не собирается.`,
     restart: (version: number, known: number) =>
@@ -87,6 +89,7 @@ export const statsRU = {
       find: 'Найти',
       findLabel: 'Найти проект',
       empty: 'Расхода за период нет.',
+      unread: 'Список проектов не прочитан.',
       include: (project: string) => `Учитывать ${project}`,
       only: 'Оставить только этот проект',
       selectAll: 'Все',

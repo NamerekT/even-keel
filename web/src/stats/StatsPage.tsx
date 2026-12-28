@@ -16,7 +16,7 @@ import { useFolds, type Fold } from './folds.js'
 import { chartData, dayCosts, firstDay, projectColors, projectTotals, type Metric } from './history.js'
 import { MachineSelect } from './machineOptions.js'
 import { markPlaces, pickMark } from './marks.js'
-import { autoStep, localDay, resolvePeriod, type DayRange, type PeriodChoice } from './period.js'
+import { autoStep, dayCount, localDay, resolvePeriod, type DayRange, type PeriodChoice } from './period.js'
 import { PeriodPicker } from './PeriodPicker.js'
 import { PageHead } from '../ui/blocks.js'
 import { ProjectList } from '../ui/ProjectList.js'
@@ -76,7 +76,8 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
   const query: PeriodQuery = { ...filter, ...range, projects: view.projects }
   const periodKey = waitsHistory ? null : JSON.stringify(query) + visibilityKey
   const periodLoaded = useStatsAnswer(periodKey, () => statsPeriod(query))
-  const period = loadedData(periodLoaded)
+  // "All time" starts on the history's first day: without the history, a period read before is no answer to it.
+  const period = waitsHistory ? null : loadedData(periodLoaded)
   // The top of the page has the database to itself; the sections below are read after it (BTN-2432).
   const topRead = historyLoaded !== null && periodLoaded !== null
   const stepsLoaded = useStatsAnswer(topRead && !isStale(periodLoaded, periodKey) ? periodKey : null, () => statsSteps(query))
@@ -115,6 +116,10 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
       chart: chartData(history, range, step, metric, view.projects, colors),
     }
   }, [history, range.from, range.to, step, metric, view.projects?.join(','), slotsKey])
+  const colors = derived?.colors ?? new Map(Object.entries(slots))
+  // Without the history the list has the names the period and the address know, and no amounts: the period holds the
+  // spend of its tasks and chats alone, not all of a project's.
+  const named = period === null ? [] : [...new Set([...period.tasks, ...(period.chats ?? [])].map((each) => each.project).concat(view.projects ?? []))].sort()
 
   const setView = (next: Partial<StatsView>) => setParams(viewSearch({ ...view, ...next }))
   const choose = (period: PeriodChoice) => {
@@ -130,6 +135,9 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
   const zoomOut = () => {
     if (outer !== null) setView({ period: outer, step: null })
   }
+  const shorter = periodKey === null || dayCount(range) > 7 ? () => choose({ preset: '7d' }) : undefined
+  // With neither read there is one notice, and it is the period's: a shorter period gets the page back.
+  const unread = historyLoaded === null ? null : periodKey === null ? historyLoaded : periodLoaded
 
   return (
     <div className="page stats-page">
@@ -141,6 +149,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
           firstDay={history === null ? null : firstDay(history)}
           heat={derived?.heat ?? new Map()}
           onChange={choose}
+          unbounded={waitsHistory}
         />
         <div className="stats-page__filters">
           <label className="stats-page__filter">
@@ -162,7 +171,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
               value={view.account ?? ''}
               options={[
                 { value: '', label: t.stats.all },
-                ...[...new Set([...(history?.accounts ?? []), ...(view.account === null ? [] : [view.account])])].map((account) => accountOption(state, account)),
+                ...[...new Set([...(history?.accounts ?? period?.windows.map((each) => each.account) ?? []), ...(view.account === null ? [] : [view.account])])].map((account) => accountOption(state, account)),
               ]}
               onChange={(account) => setView({ account: account || null })}
             />
@@ -171,34 +180,38 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
         </div>
       </PageHead>
 
-      {history === null || derived === null ? (
-        <AnswerNotice loaded={historyLoaded} shape="page" />
+      {history === null && period === null ? (
+        <AnswerNotice loaded={unread} shape="page" onShorter={shorter} />
       ) : (
-        <div className="stats-page__body" aria-busy={isStale(historyLoaded, historyKey)}>
+        <div className="stats-page__body" aria-busy={history !== null && isStale(historyLoaded, historyKey)}>
           <ProjectList
-            items={derived.totals.map(({ project, cost }) => ({ project, amount: cost, label: formatUsd(cost) }))}
-            colors={derived.colors}
-            empty={t.stats.projects.empty}
+            items={derived === null ? named.map((project) => ({ project })) : derived.totals.map(({ project, cost }) => ({ project, amount: cost, label: formatUsd(cost) }))}
+            colors={colors}
+            empty={derived === null ? t.stats.projects.unread : t.stats.projects.empty}
             selected={view.projects}
             onChange={(projects) => setView({ projects })}
           />
           <div className="stats-page__main" aria-busy={isStale(periodLoaded, periodKey)}>
             <div className="stats-page__group">
-            {period === null ? <AnswerNotice loaded={periodLoaded} shape="tiles" /> : <Tiles period={period} />}
-            <SpendChart
-              data={derived.chart}
-              range={range}
-              step={step}
-              metric={metric}
-              onStep={(next) => setView({ step: next === autoStep(range) ? null : next })}
-              onMetric={setMetric}
-              onZoom={zoom}
-              zoomedFrom={outer === null ? null : resolvePeriod(outer, today, firstDay(history))}
-              onZoomOut={zoomOut}
-              marks={places}
-              picked={picked}
-              onPick={pick}
-            />
+            {period === null ? <AnswerNotice loaded={periodLoaded} shape="tiles" onShorter={shorter} /> : <Tiles period={period} />}
+            {history === null || derived === null ? (
+              <AnswerNotice loaded={historyLoaded} />
+            ) : (
+              <SpendChart
+                data={derived.chart}
+                range={range}
+                step={step}
+                metric={metric}
+                onStep={(next) => setView({ step: next === autoStep(range) ? null : next })}
+                onMetric={setMetric}
+                onZoom={zoom}
+                zoomedFrom={outer === null ? null : resolvePeriod(outer, today, firstDay(history))}
+                onZoomOut={zoomOut}
+                marks={places}
+                picked={picked}
+                onPick={pick}
+              />
+            )}
             {period !== null && <><Sources period={period} /><Limits period={period} fold={fold('limits')} /></>}
             </div>
             <RulesSection
@@ -217,7 +230,7 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
               models={{ beforeModels: view.beforeModels, afterModels: view.afterModels }}
               onModels={setView}
               modelOptions={period?.models.map(each => each.key) ?? []}
-              colors={derived.colors}
+              colors={colors}
               trackerUrls={state.trackerUrls}
             />
             {period !== null && (

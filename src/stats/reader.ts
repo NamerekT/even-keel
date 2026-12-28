@@ -11,7 +11,7 @@ import { iso, mapHistory, mapPeriod, mapTask, maybe, number, text, type Row } fr
 import type { ArchivedRow } from '../logbook/archive.js'
 import { readCompare, readRuleDiff, readRules, type RulesDb } from './rules-reader.js'
 import { readSteps, readTasksActive, readTaskSteps } from './steps-reader.js'
-import { readFileReads, readLeaks, type FileReads } from './leaks-reader.js'
+import { isTimeout, readFileReads, readLeaks, type FileReads } from './leaks-reader.js'
 import { readLeakInside } from './leaks-inside-reader.js'
 import type { LeakChoice, LeakInside, LeakInsideQuery, LeakNorms, LeaksQuery, StatsLeaks } from './leaks.js'
 import { builtTallyVersion, TALLY_SCHEMA_VERSION, tallyVersion } from './tally-schema.js'
@@ -522,7 +522,7 @@ export class StatsReader {
       // A reader moved meanwhile (`setReader`) dropped this read: its answer is of the old database.
       if (this.flying.get(key) !== answer) return
       this.flying.delete(key)
-      if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' ? ERROR_CACHE_MS : CACHE_MS), answer: done })
+      if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' || done.state === 'timeout' ? ERROR_CACHE_MS : CACHE_MS), answer: done })
     })
     return answer
   }
@@ -535,6 +535,7 @@ export class StatsReader {
       if (version > TALLY_SCHEMA_VERSION) return { state: 'newer', version, known: TALLY_SCHEMA_VERSION, restart: version <= this.built() }
       return { state: 'ok', data: await read(pool) }
     } catch (error) {
+      if (isTimeout(error)) return { state: 'timeout' }
       return { state: 'error', error: error instanceof Error ? error.message : String(error) }
     }
   }

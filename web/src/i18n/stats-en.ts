@@ -16,6 +16,8 @@ export const statsEN: Messages['stats'] = {
     unchosenLink: 'Set them up',
     dbError: (error: string) => `The Tally database is unavailable: ${error}`,
     connectionLink: 'Check the connection in the settings',
+    timeout: 'There is too much data: the stats could not be read in time.',
+    shorter: 'Last 7 days',
     newer: (version: number, known: number) =>
       `The Tally database is at schema version ${version}, and this Even Keel knows only up to ${known}: it was updated and then rolled back. Update Even Keel again — stats are not read or collected until then.`,
     restart: (version: number, known: number) =>
@@ -88,6 +90,7 @@ export const statsEN: Messages['stats'] = {
       find: 'Find',
       findLabel: 'Find a project',
       empty: 'No spend in the period.',
+      unread: 'The list of projects was not read.',
       include: (project: string) => `Include ${project}`,
       only: 'Keep only this project',
       selectAll: 'All',

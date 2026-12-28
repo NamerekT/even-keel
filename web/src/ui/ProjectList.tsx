@@ -10,9 +10,9 @@ export interface ProjectItem {
   project: string
   /** What the item shows, when `project` is an id. */
   name?: string
-  /** Length of the bar under the name, against the largest. */
-  amount: number
-  label: string
+  /** Length of the bar under the name, against the largest; absent — not known: no bar. */
+  amount?: number
+  label?: string
 }
 
 /** `selected === null` — every project. Without `colors` the items have no swatch. */
@@ -34,7 +34,7 @@ export function ProjectList({
   const [open, setOpen] = useState(false)
   const list = useRef<HTMLUListElement>(null)
   const chosen = (project: string) => selected === null || selected.includes(project)
-  const max = Math.max(0, ...items.map((each) => each.amount))
+  const max = Math.max(0, ...items.map((each) => each.amount ?? 0))
   const needle = query.trim().toLowerCase()
   const shown = needle === '' ? items : items.filter((each) => (each.name ?? each.project).toLowerCase().includes(needle))
   const count = selected === null ? items.length : selected.length
@@ -72,10 +72,12 @@ export function ProjectList({
                   <button type="button" className="projects__name" title={t.stats.projects.only} onClick={() => onChange([project])}>
                     {name}
                   </button>
-                  <span className="projects__cost">{label}</span>
-                  <span className="projects__bar" aria-hidden="true">
-                    <span style={{ width: `${max === 0 ? 0 : (amount / max) * 100}%` }} />
-                  </span>
+                  {label !== undefined && <span className="projects__cost">{label}</span>}
+                  {amount !== undefined && (
+                    <span className="projects__bar" aria-hidden="true">
+                      <span style={{ width: `${max === 0 ? 0 : (amount / max) * 100}%` }} />
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

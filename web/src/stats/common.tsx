@@ -23,6 +23,7 @@ export type Loaded<T> = { key: string; answer: StatsAnswer<T> } | { key: string;
 /**
  * A Tally answer for `key`, read again every 5 minutes while the tab is in view, on any device (BTN-2151). It is a background read and stays off the top bar (BTN-1257):
  * where it is shown says it is reading — a skeleton, the strip's own, a placeholder at the header's numbers.
+ * Data of the previous key stays until the new one comes; a failure of the previous key is no answer to the new one.
  */
 export function useStatsAnswer<T>(key: string | null, load: () => Promise<StatsAnswer<T>>, refresh = true): Loaded<T> | null {
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null)
@@ -47,7 +48,7 @@ export function useStatsAnswer<T>(key: string | null, load: () => Promise<StatsA
     }
   }, [key])
 
-  return loaded
+  return isStale(loaded, key) && loadedData(loaded) === null ? null : loaded
 }
 
 export function loadedData<T>(loaded: Loaded<T> | null): T | null {
@@ -77,10 +78,24 @@ export function Skeleton({ shape }: { shape: SkeletonShape }) {
   )
 }
 
-export function AnswerNotice({ loaded, shape = 'lines' }: { loaded: Loaded<unknown> | null; shape?: SkeletonShape }) {
+/** `onShorter` — where a shorter period would get the read through: the button of a read that ran out of time. */
+export function AnswerNotice({ loaded, shape = 'lines', onShorter }: { loaded: Loaded<unknown> | null; shape?: SkeletonShape; onShorter?: () => void }) {
   if (loaded === null) return <Skeleton shape={shape} />
   if ('failure' in loaded) return <p className="notice notice--error">{t.stats.failed(loaded.failure)}</p>
   if (loaded.answer.state === 'off') return <OffNotice reason={loaded.answer.reason} />
+  if (loaded.answer.state === 'timeout')
+    return (
+      <Band
+        tone="error"
+        action={onShorter && (
+          <button type="button" className="button button--small" onClick={onShorter}>
+            {t.stats.shorter}
+          </button>
+        )}
+      >
+        {t.stats.timeout}
+      </Band>
+    )
   if (loaded.answer.state === 'error')
     return (
       <p className="notice notice--error">
