@@ -64,7 +64,9 @@ describe.skipIf(engine === undefined)('drawSheets', { timeout: 30_000 }, () => {
   it.each([1, 1.25, 2])('shows the whole of a picture taken at scale %s, and of a part of it that part', async (scale) => {
     const picture = await quarters(scale)
     const drawn = async (part: Cell['part']) => (await drawSheets(browser, sheetsOf([{ caption: ['one'], picture, part }], BOX)))[0]!
-    const sizes = async (sheet: Buffer) => (await boundsOf(browser, sheet, COLOURS)).map((each) => each && [Math.round((each.right - each.left) / 4) * 4, Math.round((each.bottom - each.top) / 4) * 4])
+    // A blurred edge of a JPEG takes a pixel or two of a colour off a side, a different count per system and scale.
+    const near = (side: number, expected: number) => (Math.abs(side - expected) <= 4 ? expected : side)
+    const sizes = async (sheet: Buffer) => (await boundsOf(browser, sheet, COLOURS)).map((each) => each && [near(each.right - each.left, 200), near(each.bottom - each.top, 160)])
 
     const whole = await drawn({ x: 0, y: 0, width: 200, height: 160 })
     expect(await sizes(whole)).toEqual([[200, 160], [200, 160], [200, 160], [200, 160]])
