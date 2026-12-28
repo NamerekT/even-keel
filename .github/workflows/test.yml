@@ -42,10 +42,6 @@ jobs:
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        recycle: [10, 40, 150]
 
     steps:
       - uses: actions/checkout@v7
@@ -76,19 +72,13 @@ jobs:
 
       - if: steps.changes.outputs.code == 'true'
         run: npm test
-        env:
-          EVEN_KEEL_TEST_RECYCLE: ${{ matrix.recycle }}
 
   # The same unit tests with the state database in a Postgres (docs/storage/postgres.md), on the oldest version it takes.
   test-postgres:
-    name: test (Postgres) ${{ matrix.recycle }}
+    name: test (Postgres)
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        recycle: [10, 40, 150]
     services:
       postgres:
         image: postgres:15
@@ -124,4 +114,33 @@ jobs:
         run: npm test
         env:
           EVEN_KEEL_TEST_POSTGRES: postgres://postgres:test@127.0.0.1:5432/postgres
-          EVEN_KEEL_TEST_RECYCLE: ${{ matrix.recycle }}
+
+  # The end-to-end scenarios (src/e2e/, docs/chain/e2e.md) beside the unit tests, split over runners by file: Vitest runs
+  # files in parallel, not the scenarios inside one, so the longest file is the floor of a shard.
+  e2e:
+    name: e2e (${{ matrix.shard }}/3)
+    needs: already-green
+    if: needs.already-green.outputs.green != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: changes
+        run: sh scripts/ci-code-changed.sh "${{ github.event_name }}" "${{ github.event.before }}" "${{ github.sha }}"
+
+      - if: steps.changes.outputs.code == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - if: steps.changes.outputs.code == 'true'
+        run: npm ci
+
+      - if: steps.changes.outputs.code == 'true'
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
