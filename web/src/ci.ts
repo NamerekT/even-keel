@@ -1,4 +1,16 @@
-import { pushStatus, stuckSince, type CiView } from '../../src/ci/model.js'
+import { pushStatus, stuckSince, type CiView, type RunnerRetryView } from '../../src/ci/model.js'
+import { formatLineTime } from './format.js'
+import { t } from './i18n/index.js'
+
+/** What a run no runner took says of itself: the rerun to come, or why there will be none (BTN-2683). */
+export function runnerText(retry: RunnerRetryView | undefined, now: Date): string {
+  if (retry === undefined) return t.ci.notTaken
+  if (retry.gaveUp === 'limit') return t.ci.notTakenLimit(retry.of)
+  if (retry.gaveUp === 'refused' || retry.next === undefined) return t.ci.notTakenRefused
+  // Past its time the rerun is held back by the chain's wait or a read: the old time would mislead.
+  if (Date.parse(retry.next) <= now.getTime()) return t.ci.notTakenDue(retry.attempt, retry.of)
+  return t.ci.notTakenNext(retry.attempt, retry.of, formatLineTime(retry.next))
+}
 
 export type CiLevel = 'error' | 'stuck' | 'failure' | 'off' | 'running' | 'success' | 'idle'
 

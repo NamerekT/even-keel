@@ -1186,6 +1186,7 @@ export const noticesRu: NoticeTexts = {
   'eventLog.ciRerunGreen': (p) => `main зелёный на ${p.commit} после перезапуска упавших заданий — чинить нечего`,
   'eventLog.ciRerunRed': (p) => `main снова красный на ${p.commit} после перезапуска упавших заданий`,
   'eventLog.ciRerunFailed': (p) => `упавшие задания ${p.commit} не перезапущены; починка — сразу`,
+  'eventLog.ciRunnerRerunFailed': (p) => `${p.commit} не взял ни один раннер, а его задания не перезапущены; перезапустите вручную`,
   'eventLog.ask': () => 'задаёт вопрос',
   'eventLog.waits': (p) => (p.text === '' ? 'сессия остановилась и ждёт вас' : `сессия остановилась и ждёт вас: «${p.text}»`),
   'eventLog.skipped': (p) => (p.text === '' ? 'пропущена в режиме без присмотра: сессия ждёт вас' : `пропущена в режиме без присмотра: сессия ждёт вас: «${p.text}»`),

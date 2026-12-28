@@ -224,10 +224,35 @@ export interface MainPush {
   unreported?: true
 }
 
+/** A failed run no runner took that Even Keel reruns (BTN-2683), in the gate of one project that watches it. */
+export interface RunnerRetry {
+  commit: string
+  /** `stoppedAt` of the latest ending without a runner. */
+  ended: string
+  /** When the next rerun is due. */
+  next: string
+  /** Reruns spent on the run, made by Even Keel or seen made by anyone. */
+  attempts: number
+  /** The rerun after `ended` is among `attempts`: asked for by Even Keel or seen under way. */
+  counted?: true
+  /** No more reruns: the token may not make one, or a newer commit came. */
+  stopped?: 'refused' | 'superseded'
+  /** The latest ending or rerun: the late watch of a push lasts `LATE_MS` past it. */
+  at: string
+}
+
 export interface MainGate {
   /** The last commit of main the CI or the project's check passed. */
   green?: string
   check?: MainPush
+  /**
+   * The chain's push left unchecked because no runner took it (BTN-719) or the CI did not answer (`unanswered`,
+   * EKR-136): the launch went on, but a verdict said later still judges it, a red one as any red main. The next push of
+   * the chain ends the watch, or `LATE_MS` without a rerun for want of a runner to wait for.
+   */
+  late?: { push: MainPush; unanswered?: true }
+  /** The runs rerun for want of a runner, by `retryKey`. */
+  retries?: Record<string, RunnerRetry>
   /** A push the CI could not judge: the project's check runs on it in the next task's place before that task starts. */
   local?: MainPush
   /**

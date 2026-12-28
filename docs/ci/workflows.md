@@ -74,7 +74,7 @@ Not yet seen on a real push: [`unverified/ci.md`](../unverified/ci.md#a-commit-a
 
 ## Polling
 
-Terms: a *push* is a move of the watched branch's ref; the *late watch* (`MainCheck.late`, in memory) keeps watching a push the chain already left unchecked, so a verdict that comes later still counts.
+Terms: a *push* is a move of the watched branch's ref; the *late watch* (`ci[<project>].late` of the chain state) keeps watching a push the chain already left unchecked, so a verdict that comes later still counts.
 
 ### When the API is asked
 
@@ -105,7 +105,7 @@ What each push of the history brought is read from the project's checkout (`read
 GitHub Actions and GitLab.com runs start within a second; a self-hosted forge with one shared runner can keep a run queued for minutes while it builds another repository ([`verified/ci.md`](../verified/ci.md)). Two things cover it (BTN-719):
 
 - **A busy runner.** A queued run is not stuck while the runner is busy (`runnerBusy` in `src/ci/verdict.ts`): a run of the same repository at work, or one of any repository the service watches whose CI is of the same kind on the same host (`verdictOf`'s `neighbours`, every watch of every project, counted or not).
-- **The late watch.** A push the chain left unchecked because a CI said `ci.notTaken` stays watched: a run taken later decides it — green as any green, red files the fix as any red `main` — until the chain's next push of the project, `LATE_MS` (an hour) or a restart. While it waits the chain asks for a fresh look on each step (`CiWatch.want`), so a rerun of a finished run is seen. The same watch holds a push left unchecked because the CI did not answer (EKR-136) — a request timed out while its run was under way, as GitHub's API does a few times a day: once it answers again, its verdict decides as above, and the panel says the CI did not answer instead of no runner took it (`MainCiView.late.unanswered`). A failed call is still retried every `ERROR_RETRY_MS`; the fresh look does not hurry it.
+- **The late watch.** A push the chain left unchecked because a CI said `ci.notTaken` stays watched: a run taken later decides it — green as any green, red files the fix as any red `main` — until the chain's next push of the project, or `LATE_MS` (an hour) past the push or the latest rerun of its runs; while a rerun for want of a runner is still to come, as long as `RUNNER_WINDOW_MS` (24 h) from the push. The watch is in the chain state, so a restart keeps it. While it waits the chain asks for a fresh look on each step (`CiWatch.want`), so a rerun of a finished run is seen. The same watch holds a push left unchecked because the CI did not answer (EKR-136) — a request timed out while its run was under way, as GitHub's API does a few times a day: once it answers again, its verdict decides as above, and the panel says the CI did not answer instead of no runner took it (`MainCiView.late.unanswered`). A failed call is still retried every `ERROR_RETRY_MS`; the fresh look does not hurry it.
 
 ### A run no runner took
 
@@ -115,6 +115,14 @@ A run no runner took can also come back finished, as a failure. GitHub cancels a
 - `CiWatch` reads the jobs of every failed run of its history once (the current run's jobs are reused; a run that ends anew — a rerun keeps the run's id — is read again; jobs it cannot read leave the run failed and are asked again at the next poll) and marks the run `CiRun.notTaken` when every job that did not pass or was skipped is such a job (`failedUntaken` in `model.ts`).
 - `viewVerdict` does not count a marked run as red, and does not take a commit whose runs are over for green while one of them is marked: the commit says `ci.notTaken` and goes to the late watch, and a rerun of the same run gives the real verdict. A run where any job really failed stays red. A marked run is also left out of the median.
 - PR mode's poll reads its own runs (`reviewDeps.check` in `src/review/wiring.ts`) and drops such a run of the pull request's head too (BTN-778): after `readFailure` read the jobs of a failed run the session was not told of, a run `failedUntaken` holds for gives no `ci` feedback, and its `failedKey` is kept for that pull request so the next polls neither read its jobs again nor pass it on; a rerun that ends anew is read again, and the keys go when the run leaves the polled list or the pull request is merged or closed. Jobs that cannot be read leave the run as a failure with its link alone. `outcomeOf` skips a run marked `CiRun.notTaken` as well.
+
+**The reruns** (BTN-2683, `RunnerRetries` in `src/chain/runnerretry.ts`, stepped after the watches on each CI tick). A marked run is rerun with `CiWatch.rerun`, so green jobs stay green. Where: `ci.rerunFailed` on with the guard, a CI the project's `ci.kinds` count, one that can rerun through its API (GitHub, GitLab). Which runs: of the watched branch's last commit only, started by a push or by hand (`schedule` and `pull` are left), ended less than `RUNNER_WINDOW_MS` ago when first seen.
+
+- **Times.** `RUNNER_PAUSE_MS` (15 min) after the run ended, at most `RUNNER_ATTEMPTS` (10) times. A rerun waits for a history read made after its due time, so a run rerun by hand or by `release-checks --start` is seen under way and counted, not started twice.
+- **Held** while the chain still waits for the verdict on that commit, so the wait grows by nothing; a commit whose own rerun of a real failure is awaited is not held. A real failure keeps its one rerun (below in [`main-ci.md`](../chain/main-ci.md)): these reruns do not spend it.
+- **Records.** `ci[<project>].retries`, by `<CI url>#<run id>`: one per run however many projects watch the repository, the last 20 per project. A newer commit ends one (`superseded`).
+- **Failures.** A refusal (`ci.rerunDenied`, or `ci.rerunUnsupported`) ends it with one warning event `eventLog.ciRunnerRerunFailed`; another error counts as an attempt and is tried again after the pause.
+- **The page** gets `CiView.retries` by run id; the card says which attempt is to come and when, or why none is (`runnerText` in `web/src/ci.ts`).
 
 ### A queued run with jobs at work
 

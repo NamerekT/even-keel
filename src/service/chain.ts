@@ -5,9 +5,10 @@ import { Dispatcher, type LaunchEntry } from '../chain/dispatcher.js'
 import { carryNameOf, fixNameOf, isCarryName, isFixName, isOwnName, projectOfCarry, projectOfFix } from '../chain/fix.js'
 import { chainQuiet, ForwardMerger } from '../chain/forward.js'
 import { hubMainDeps } from '../chain/mainci.js'
-import type { CarrySession } from '../chain/model.js'
+import type { CarrySession, ChainState } from '../chain/model.js'
 import { PROMPTS } from '../chain/prompts.js'
 import { DEFAULT_QUIET } from '../chain/quiet.js'
+import { RunnerRetries } from '../chain/runnerretry.js'
 import { loadChainState, saveChainState, saveClosedTask } from '../chain/store.js'
 import { gitlabUrls } from '../ci/adapters.js'
 import { createCiWatches } from '../ci/wiring.js'
@@ -120,6 +121,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'refreshProject'
   | 'remotes'
   | 'reports'
+  | 'runnerRetries'
   | 'resumeIn'
   | 'resumeWith'
   | 'retryAfterLimit'
@@ -182,6 +184,27 @@ export function taskSource(ctx: ChainContext, project: string, task: string): { 
   }
 }
 
+function saveChain(ctx: ChainContext, state: ChainState): void {
+  ctx.writes.add('the chain state', saveChainState(ctx.db, state))
+  ctx.hub.broadcastSoon('state', ctx.getState)
+}
+
+/** Reruns of the runs no runner took, on every shown CI of every project (BTN-2683). */
+export function wireRunnerRetries(ctx: ChainContext): RunnerRetries {
+  return new RunnerRetries({
+    gates: () => ctx.dispatcher.state.ci,
+    watches: () => [...ctx.ciWatches.byProject.keys()].flatMap((project) => ctx.ciWatches.shown(project).map((watch) => ({ project, watch }))),
+    enabled: (project, kind) => {
+      const { guard, rerunFailed, kinds } = ctx.configStore.current.settings[project]?.ci ?? DEFAULT_CI
+      return guard && rerunFailed && kinds.includes(kind)
+    },
+    save: () => saveChain(ctx, ctx.dispatcher.state),
+    event: (draft) => ctx.eventLog.add(draft),
+    log: (message) => console.log(message),
+    now: () => new Date(),
+  })
+}
+
 export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): Promise<Dispatcher> {
   const closing = wireClosing(ctx)
   return new Dispatcher(await loadChainState(ctx.db), {
@@ -229,10 +252,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
       const id = found.machine
       return namedBlock(found.block, { id, name: link.network.names()[id] ?? '', own: id === own }, ctx.cliCopies.consented())
     },
-    save: (state) => {
-      ctx.writes.add('the chain state', saveChainState(ctx.db, state))
-      ctx.hub.broadcastSoon('state', ctx.getState)
-    },
+    save: (state) => saveChain(ctx, state),
     journal: (launched) => {
       const link = ctx.machineLink
       const machine = link.assignments.machineOf(launched.project, launched.task) ?? link.machines.own()

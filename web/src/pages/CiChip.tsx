@@ -341,6 +341,7 @@ function CiBody({ view, now, urls, fixes, extras }: { view: CiView; now: Date; u
           current={view.current}
           brought={view.current.manual ? undefined : view.brought?.[view.current.commit]}
           busy={view.busy}
+          retries={view.retries}
           now={now}
           urls={urls}
           fixes={fixes}

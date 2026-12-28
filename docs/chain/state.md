@@ -30,7 +30,7 @@ The tracker is the source of truth for statuses; the dispatcher keeps no status 
 
 **CI and fixes of main** ([main-ci](main-ci.md))
 
-- per project (`ci[<project>]`): the last green commit, the push it waits on (for the CI or the project's own check), the last red commit whose failed jobs it reran (`rerun`, BTN-846), the start and end of the last run of `commands.afterGreen` (`afterGreenRun`, BTN-829);
+- per project (`ci[<project>]`): the last green commit, the push it waits on (for the CI or the project's own check), the last red commit whose failed jobs it reran (`rerun`, BTN-846), the push left unchecked and watched late (`late`), the reruns of runs no runner took (`retries`, BTN-2683), the start and end of the last run of `commands.afterGreen` (`afterGreenRun`, BTN-829);
 - the last green commit each machine elsewhere was sent to run `afterGreen` on (`project_machines.after_green`, BTN-994, `docs/machines/landings.md`, "After a green main");
 - the fix of a red main — the session it started or the task it created — with the task whose session it stopped for the fix (`fix`);
 - the fix and carry sessions the user skipped, until their worktree is cleaned up (`skippedSessions`);

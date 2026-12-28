@@ -28,6 +28,8 @@ export function startTicks(ctx: ServiceContext, machine: MachineContext, sweepFi
   ctx.applyCi()
   setInterval(() => {
     for (const watch of ctx.ciWatches.all()) void watch.tick()
+    // Over what the earlier ticks have read.
+    ctx.runnerRetries.step()
   }, CI_TICK_MS).unref()
   setInterval(() => void ctx.forwards.tick().catch(() => { }), FORWARD_TICK_MS).unref()
   setInterval(pollIntake, INTAKE_TICK_MS).unref()

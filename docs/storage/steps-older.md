@@ -80,3 +80,4 @@ A version with a state step is changed by both: the step in the database, the na
 - **v42** — with step 95 ([`steps.md`](steps.md)).
 - **v43** (BTN-2329): the optional `major` of an OpenCode session record (`state/opencode/sessions/`), the major version of the CLI its last turn ran on. Only a restamp: omitted means 1.x.
 - **v44** (BTN-2668): a project's `color` may be an own colour, `#rrggbb`, beside a slot 1–8. Only a restamp, with no state step: the value is a row of `setting_values` as before.
+- **v45** (BTN-2683): the optional `late` and `retries` of a project's CI state (`ci[<project>]` of the chain's lists): the push watched late and the reruns of runs no runner took. Only a restamp, with no state step; omitted means neither.

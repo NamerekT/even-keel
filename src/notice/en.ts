@@ -1213,6 +1213,7 @@ export const en = {
   'eventLog.ciRerunGreen': (p: { project: string; commit: string }) => `main is green at ${p.commit} on a rerun of its failed jobs: nothing to fix`,
   'eventLog.ciRerunRed': (p: { project: string; commit: string }) => `main is red again at ${p.commit} on a rerun of its failed jobs`,
   'eventLog.ciRerunFailed': (p: { project: string; commit: string }) => `the failed jobs of ${p.commit} were not rerun; a fix follows at once`,
+  'eventLog.ciRunnerRerunFailed': (p: { project: string; commit: string }) => `no runner took ${p.commit}, and its jobs were not rerun; rerun it by hand`,
   'eventLog.ask': (_: { task: string }) => 'asks a question',
   /** A task's session ended its turn and waits (BTN-2137): `session` and `at` tell the stop, `text` is how its last message begins. */
   'eventLog.waits': (p: { task: string; session: string; at: string; text: string }) => (p.text === '' ? 'stopped and waits for you' : `stopped and waits for you: “${p.text}”`),

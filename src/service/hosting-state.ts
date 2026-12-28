@@ -146,7 +146,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
       projects: Object.fromEntries(Object.keys(readers.projects).map((reader) => [idPrefixOf(readers, reader), ctx.trackers.setupOf(reader)?.issueUrl(reader) ?? null])),
       pages: Object.fromEntries(Object.keys(readers.projects).map((reader) => [reader, ctx.trackers.setupOf(reader)?.projectUrl?.(reader) ?? null])),
     },
-    ci: ciViews(ctx.ciWatches),
+    ci: ciViews(ctx.ciWatches, (project, view) => ctx.runnerRetries.viewOf(project, view)),
     mainCi: Object.fromEntries([...ctx.ciWatches.byProject.keys()].flatMap((project) => {
       const main = ctx.dispatcher.main?.view(project)
       return main === undefined ? [] : [[project, main]]
