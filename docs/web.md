@@ -31,6 +31,7 @@ The area is split by subtopic, a file each in `docs/web/`: read this table, then
 | [`wizard-repository.md`](web/wizard-repository.md) | The wizard's repository field, clones and folders; the creation job and its window |
 | [`fake-states.md`](web/fake-states.md) | Fake states of `dev:fake` |
 | [`screenshots.md`](web/screenshots.md) | Screenshots and motion frame sheets |
+| [`mocks.md`](web/mocks.md) | A mock of a screen from the page's own components (`npm run mock`): when it and when a snapshot, its file, the bar, the check |
 
 ## Terms
 

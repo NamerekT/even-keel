@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Mock</title>
+<style>
+body { margin: 0; background: #0b0b0b; color: #ccc; font: 13px system-ui; display: flex; flex-direction: column; height: 100dvh }
+#bar { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 12px }
+#bar span { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center }
+#bar b { font-weight: 400; color: #888; margin-right: 4px }
+#bar button { background: #222; color: #ccc; border: 0; padding: 4px 9px; border-radius: 5px; font: inherit }
+#bar button.on { background: #3b63c9; color: #fff }
+#stage { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: flex-start }
+iframe { border: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; background: #141413 }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage"><iframe id="screen" title="Mock"></iframe></div>
+<script type="module">
+const packed = __PACKED__
+const frame = document.getElementById('screen')
+const bar = document.getElementById('bar')
+const picks = {}
+let theme = 'dark'
+let drawn = false
+
+const open = async (text) => new Response(new Blob([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+const show = async (which) => { frame.srcdoc = await open(packed[which]) }
+const send = () => frame.contentWindow.postMessage({ picks, theme }, '*')
+
+function row(name, values, pick) {
+  const line = document.createElement('span')
+  const title = document.createElement('b')
+  title.textContent = name
+  line.append(title)
+  for (const value of values) {
+    const button = document.createElement('button')
+    button.textContent = value
+    button.className = value === values[0] ? 'on' : ''
+    button.dataset.pick = `${name}:${value}`
+    button.onclick = () => {
+      for (const other of line.querySelectorAll('button')) other.className = other === button ? 'on' : ''
+      pick(value)
+    }
+    line.append(button)
+  }
+  bar.append(line)
+}
+
+const size = (side) => (value) => { frame.style[side] = value === 'full' ? '' : `${value}px` }
+
+addEventListener('message', (event) => {
+  if (event.source !== frame.contentWindow || !event.data?.switches) return
+  send()
+  if (drawn) return
+  drawn = true
+  for (const [name, values] of Object.entries(event.data.switches)) row(name, values, (value) => { picks[name] = value; send() })
+  if (packed.today) row('look', ['mock', 'today'], show)
+  row('theme', ['dark', 'light'], (value) => { theme = value; send() })
+  row('width', ['full', '1000', '390'], size('width'))
+  row('height', ['full', '640', '420'], size('height'))
+})
+show('mock')
+</script>
+</body>
+</html>
