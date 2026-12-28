@@ -11,6 +11,7 @@ on:
     branches:
       - main
       - 'release/**'
+      - 'btn-2689/task' # TEMPORARY
   schedule:
     - cron: '10 2 * * *'
   workflow_dispatch:
@@ -52,7 +53,7 @@ jobs:
   test:
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: macos-15-intel
     # As e2e: a slow Intel runner was still at the tests at 20 with nothing hung (2026-12-23).
     timeout-minutes: 30
 
@@ -82,16 +83,20 @@ jobs:
       # (2026-11-30). The night takes the files in random order, a new one each night, to find what one file leaves for
       # another (docs/tests.md, "Sharing a worker").
       - if: steps.changes.outputs.code == 'true'
-        run: npm test -- --mode no-browser ${{ github.event_name == 'schedule' && format('--sequence.shuffle.files --sequence.seed={0}', github.run_number) || '' }}
+        run: npm test -- --mode no-browser --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.temp/r.json
+        timeout-minutes: 25
         env:
           E2E_SLOW_RUNNER: 2
+
+      - if: always()
+        run: node scripts/tmp-mac-probe.mjs report .temp/r.json
 
   # The unit tests on the real Chromium (docs/browser.md, "Tests"), found by what they import (scripts/vitest-scope.ts).
   test-browser:
     name: test (browser)
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: macos-15-intel
     timeout-minutes: 30
 
     steps:
@@ -114,22 +119,28 @@ jobs:
       - if: steps.changes.outputs.code == 'true'
         run: npx playwright-core install chromium --no-shell
 
+      - run: node scripts/tmp-mac-probe.mjs
+
       - if: steps.changes.outputs.code == 'true'
-        run: npm run test:browser ${{ github.event_name == 'schedule' && format('-- --sequence.shuffle.files --sequence.seed={0}', github.run_number) || '' }}
+        run: npm run test:browser -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.temp/r.json
+        timeout-minutes: 25
         env:
           E2E_SLOW_RUNNER: 2
+
+      - if: always()
+        run: node scripts/tmp-mac-probe.mjs report .temp/r.json
 
   e2e:
     name: e2e (${{ matrix.shard }}/3)
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: macos-15-intel
     # Above the service job's 20: the doubled timeouts and a retry may take a slow shard past them.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1]
 
     steps:
       - uses: actions/checkout@v7
@@ -161,7 +172,7 @@ jobs:
   # job says so; it is not worked around.
   service:
     needs: already-green
-    if: needs.already-green.outputs.green != 'true'
+    if: false # TEMPORARY
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: ${{ inputs.debug && 90 || 20 }}
     env:
