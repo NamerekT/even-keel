@@ -667,6 +667,26 @@ a.ci__key:hover {
   margin-left: auto;
 }
 
+/* What Even Keel does about a run no runner took is a line of its own under the name, past the dot (BTN-2683). */
+.ci__workflow.ci__line--notTaken {
+  flex-wrap: wrap;
+}
+
+.ci__workflow .ci__runner {
+  flex-basis: 100%;
+  margin-left: 0;
+  padding-left: var(--space-16);
+  white-space: normal;
+}
+
+/* The fold's caret stays with the name, not between the two lines. */
+.ci__job-summary:has(> .ci__workflow.ci__line--notTaken) > .ui-fold__caret {
+  align-self: start;
+  display: flex;
+  align-items: center;
+  height: 18px;
+}
+
 /* The gap under a fold's label lives in its body, so a folded section takes no more than its label. */
 .ci__fold > .ui-fold__body .ci__jobs,
 .ci__fold > .ui-fold__body .ci__history {

@@ -186,6 +186,7 @@ const context = {
   get browserHotkeys() { return browserHotkeys },
   set browserHotkeys(value: typeof browserHotkeys) { browserHotkeys = value },
   get dispatcher() { return dispatcher },
+  get runnerRetries() { return runnerRetries },
   get emailAt() { return emailAt },
   get eventLog() { return eventLog },
   get raised() { return raised },
@@ -690,6 +691,7 @@ const reports: ReportsService = wireReports(context)
 /** The temporary folders of done and idle sessions (BTN-2487). */
 const tempSweep: TempSweep = wireTempSweep(context)
 const dispatcher = await chainService.wireDispatcher(context, machineLink.port)
+const runnerRetries = chainService.wireRunnerRetries(context)
 await machineLink.start()
 // The project chats (BTN-1230): their sessions are found again by name after a restart, like the chain's.
 const projectChats = await wireProjectChats(context)

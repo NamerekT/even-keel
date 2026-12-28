@@ -104,6 +104,8 @@ describe(`frozen samples of schema v${SCHEMA_VERSION}`, { timeout: 60_000 }, () 
       { path: 'src/a.ts', lines: 3 },
       { path: 'src/b.ts', lines: null },
     ])
+    expect(state.ci[ABC]?.late).toMatchObject({ push: { tasks: ['ABC-1'] }, unanswered: true })
+    expect(Object.values(state.ci[ABC]?.retries ?? {})).toMatchObject([{ attempts: 3, counted: true, stopped: 'refused' }])
   })
 
   it('reads the questions, the launches and the accounts', async () => {

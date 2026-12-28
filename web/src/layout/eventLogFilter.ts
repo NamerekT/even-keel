@@ -47,6 +47,7 @@ const categories = {
   'eventLog.ciRerunGreen': 'main',
   'eventLog.ciRerunRed': 'main',
   'eventLog.ciRerunFailed': 'main',
+  'eventLog.ciRunnerRerunFailed': 'main',
   'eventLog.limit': 'limits',
   'eventLog.limitHeld': 'limits',
   'eventLog.creditHeld': 'limits',

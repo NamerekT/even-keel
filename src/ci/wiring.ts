@@ -24,16 +24,20 @@ interface CiWiring {
 
 /**
  * The shown CIs of each project for the page; one with a queued run of its push names the run that holds its runner
- * (BTN-828), among every CI the service watches, as the verdict reads it.
+ * (BTN-828), among every CI the service watches, as the verdict reads it; `retries` — the reruns of runs no runner took.
  */
-export function ciViews(watches: CiWatches<CiWatch>): Record<string, CiView[]> {
+export function ciViews(watches: CiWatches<CiWatch>, retries: (project: string, view: CiView) => CiView['retries']): Record<string, CiView[]> {
   const neighbours = watches.all().map((watch) => watch.view)
   const withBusy = (view: CiView): CiView => {
     if (view.current?.runs.some((each) => each.run.status === 'queued') !== true) return view
     const busy = busyRunner(view, neighbours)
     return busy === null ? view : { ...view, busy }
   }
-  return Object.fromEntries([...watches.byProject.keys()].map((project) => [project, watches.shown(project).map((watch) => withBusy(watch.view))]))
+  const forPage = (project: string, view: CiView): CiView => {
+    const shown = retries(project, view)
+    return withBusy(shown === undefined ? view : { ...view, retries: shown })
+  }
+  return Object.fromEntries([...watches.byProject.keys()].map((project) => [project, watches.shown(project).map((watch) => forPage(project, watch.view))]))
 }
 
 /** The service's CI watches, sharing API answers for clones of the same repository. */

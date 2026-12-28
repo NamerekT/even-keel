@@ -58,7 +58,7 @@ describe('Dispatcher and the CI of main', () => {
     dispatcher.check()
     await dispatcher.idle()
     expect(launched).toEqual(['ABC/ABC-1', 'ABC/ABC-2'])
-    expect(dispatcher.state.ci.ABC).toEqual({})
+    expect(dispatcher.state.ci.ABC?.check).toBeUndefined()
     expect(log).toContain('ci: ABC: bbbbbbb stays unchecked: Forgejo: no runner took bbbbbbb')
   })
 

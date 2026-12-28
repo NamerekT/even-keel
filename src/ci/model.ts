@@ -126,6 +126,17 @@ export interface BusyRunner {
   url: string
 }
 
+/** What Even Keel does about a run no runner took (BTN-2683). */
+export interface RunnerRetryView {
+  /** The rerun to come; once given up, the reruns spent or the one refused. */
+  attempt: number
+  of: number
+  /** When it is due; absent — given up. */
+  next?: string
+  /** `limit` — every rerun is spent; `refused` — the token may not rerun. */
+  gaveUp?: 'limit' | 'refused'
+}
+
 /** One CI of a project for the page. */
 export interface CiView {
   kind: CiKind
@@ -147,6 +158,8 @@ export interface CiView {
   pushed: { commit: string; at: string } | null
   /** Set by the service for the page: who holds the runner (`busyRunner`); absent — nobody. */
   busy?: BusyRunner
+  /** Set by the service for the page: the reruns of the runs no runner took, by run id; absent — none. */
+  retries?: Record<number, RunnerRetryView>
   /**
    * The subjects of the commits each push of the history brought since the previous push, merges left out (BTN-1586), by
    * the push's commit; a push without a key — unknown, its line keeps the top commit's title.

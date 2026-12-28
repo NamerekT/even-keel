@@ -127,6 +127,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'choiceFor'
   | 'checkReports'
   | 'ciWatches'
+  | 'runnerRetries'
   | 'claudeAccount'
   | 'claudeConfigs'
   | 'cliCopies'

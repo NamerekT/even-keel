@@ -115,6 +115,33 @@ describe('the CI of main end to end', { timeout: scaled(60_000) }, () => {
     expect([...run.board.created.values()][0]).toMatchObject({ project: PROJECT_ID, title: `CI on main failed: ${commit}`, priority: 'high' })
   })
 
+  it('reruns by itself a run no runner took, after a pause, and counts its green late (BTN-2683)', async () => {
+    run.project.ci = { fixTask: true }
+    run.ci.rerunnable = true
+    run.board.add('ABC-1')
+    run.board.add('ABC-2', 'ABC-1')
+    run.agent.script('ABC-1', commitAndMerge('one.txt'))
+    run.agent.script('ABC-2', parked(new Gate(), commitAndMerge('two.txt')))
+    run.ci.outcome = (subject) => (subject.includes('ABC-1') ? 'queued' : 'success')
+    await run.start()
+    await run.startChain(PROJECT_ID)
+
+    await run.until(() => run.board.status('ABC-1') === 'Done' && run.ci.runOf('ABC-1') !== undefined, 'the push of ABC-1 queued by the CI')
+    await run.until(() => chain()?.ciWait !== undefined, 'the chain waiting for the verdict')
+    run.ci.giveUp('ABC-1')
+    await run.until(() => calls('launch', 'ABC-2').length === 1, 'ABC-2 launched past the run no runner took')
+    expect(run.ci.reran).toEqual([])
+    const commit = run.ci.runOf('ABC-1')!.commit.slice(0, 7)
+
+    await run.pass(15 * 60_000)
+    await run.until(() => run.ci.reran.length === 1, 'the run no runner took rerun')
+    expect(run.log).toContain(`ci: ABC: no runner took it: rerun 1 of 10 of run ${run.ci.runOf('ABC-1')!.number} of ${commit}`)
+
+    run.ci.finish('ABC-1', 'success')
+    await run.until(() => run.log.includes(`ci: ABC: ${commit} is green after all`), 'the late green counted')
+    expect(run.board.created.size).toBe(0)
+  })
+
   it('keeps a push whose run is under way watched through one failed poll, then reruns its red jobs and files the fix (EKR-136)', async () => {
     run.project.ci = { fixTask: true }
     run.ci.rerunnable = true

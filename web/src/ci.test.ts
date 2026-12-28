@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { CiRun, CiView, CurrentRun } from '../../src/ci/model.js'
-import { ciLevel, worstCiLevel } from './ci.js'
+import { ciLevel, runnerText, worstCiLevel } from './ci.js'
+import { formatLineTime } from './format.js'
+import { t } from './i18n/index.js'
 
 const NOW = new Date('2026-10-12T12:00:00Z')
 
@@ -80,5 +82,27 @@ describe('worstCiLevel', () => {
     const uncounted = view({ counted: false, current: push(run({ status: 'failure' })) })
     expect(worstCiLevel([view(), uncounted], NOW)).toBe('success')
     expect(worstCiLevel([uncounted], NOW)).toBe('failure')
+  })
+})
+
+describe('runnerText', () => {
+  const next = (at: string) => ({ attempt: 3, of: 10, next: at })
+
+  it('says no runner took it while nothing is known of reruns', () => {
+    expect(runnerText(undefined, NOW)).toBe(t.ci.notTaken)
+  })
+
+  it('names the attempt to come and its time', () => {
+    const at = '2026-10-12T12:05:00Z'
+    expect(runnerText(next(at), NOW)).toBe(t.ci.notTakenNext(3, 10, formatLineTime(at)))
+  })
+
+  it('shows no past time for a rerun that is due and held back', () => {
+    expect(runnerText(next('2026-10-12T11:00:00Z'), NOW)).toBe(t.ci.notTakenDue(3, 10))
+  })
+
+  it('says why it gave up', () => {
+    expect(runnerText({ attempt: 10, of: 10, gaveUp: 'limit' }, NOW)).toBe(t.ci.notTakenLimit(10))
+    expect(runnerText({ attempt: 0, of: 10, gaveUp: 'refused' }, NOW)).toBe(t.ci.notTakenRefused)
   })
 })

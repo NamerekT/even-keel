@@ -4,12 +4,13 @@ import { failedKey } from '../ci/model.js'
 import { shortCommit, type CiVerdict, type RedRun } from '../ci/verdict.js'
 import { englishOf, notice, noticeOf, type Notice } from '../notice/notice.js'
 import { isFixName } from './fix.js'
+import { retriesOf, retryAlive, RUNNER_WINDOW_MS } from './runnerretry.js'
 import type { AfterGreenRun, ChainState, MainCheckDeps, MainCheckRun, MainCiView, MainFailure, MainGate, MainPush, PushBy, RedReport, SessionFix } from './model.js'
 
 /** How long the chain waits for the tracker to list the fix task it has just created. */
 export const FIX_LISTED_MS = 5 * 60_000
 
-/** How long a push left unchecked because no runner took it is still watched for a late verdict (BTN-719). */
+/** How long a push left unchecked is still watched for a late verdict (BTN-719), past the last rerun of its runs. */
 export const LATE_MS = 60 * 60_000
 
 /** How long the rerun of a red commit's failed jobs is awaited before the red it started from decides (BTN-846). */
@@ -51,12 +52,6 @@ export class MainCheck {
   private readonly remotes = new Map<string, string>()
   /** The latest push of main the chain did not make, by project (BTN-707): awaited only for `commands.afterGreen`, it holds no launch. */
   private readonly outside = new Map<string, MainPush>()
-  /**
-   * The chain's push that stayed unchecked because no runner took it in time (BTN-719) or the CI did not answer
-   * (`unanswered`, EKR-136), by project: the launch went on, but a verdict said later still judges it, a red one as any
-   * red main. The next push of the chain or `LATE_MS` ends the watch.
-   */
-  private readonly late = new Map<string, { push: MainPush; unanswered: boolean }>()
   /** Who pushed the latest commits of each project's main the service saw (BTN-829), oldest first. */
   private readonly pushers = new Map<string, Map<string, PushBy>>()
   /** The commit the latest landing of each project pushed, until `pushed` takes it after the task's close (BTN-1941). */
@@ -82,11 +77,11 @@ export class MainCheck {
 
   /** What the CI panel shows of the project's main (BTN-829). */
   view(project: string): MainCiView {
-    const late = this.late.get(project)
+    const late = this.state.ci[project]?.late
     const judging = this.state.ci[project]?.check?.commit ?? late?.push.commit
     const record = this.state.ci[project]?.afterGreenRun
     const after = record !== undefined && this.deps.afterGreen(project) ? { ...record, running: this.afterRuns.get(project)?.commit === record.commit } : undefined
-    const until = late === undefined ? '' : new Date(Date.parse(late.push.at) + LATE_MS).toISOString()
+    const until = late === undefined ? '' : new Date(this.lateSince(project, late.push) + LATE_MS).toISOString()
     return {
       ...(judging !== undefined && { judging }),
       ...(late !== undefined && { late: { commit: late.push.commit, until, ...(late.unanswered && { unanswered: true as const }) } }),
@@ -148,7 +143,7 @@ export class MainCheck {
       return
     }
     if (gate.green === commit) return
-    this.late.delete(project)
+    delete gate.late
     const pushedTree = from.main?.tree ?? (tree === null ? null : await this.machine.tree(project, commit, from.machine).catch(() => null))
     const checked = tree !== null && pushedTree === tree
     const earlier = [...(gate.local?.tasks ?? []), ...(gate.check?.tasks ?? [])]
@@ -356,33 +351,53 @@ export class MainCheck {
   /** A late verdict on a push left unchecked: green as any green, red files the fix as any red main. */
   private async settleLate(open: IsOpen, stops: MainStop[], fixes: string[]): Promise<boolean> {
     let changed = false
-    for (const [project, { push }] of [...this.late]) {
-      const gate = this.gate(project)
+    for (const [project, gate] of Object.entries(this.state.ci)) {
+      const push = gate.late?.push
+      if (push === undefined) continue
       const rerunBefore = gate.rerun
       const { verdict, reran } = await this.judged(project, gate, push)
       if (gate.rerun !== rerunBefore) changed = true
       if (verdict.state === 'green') {
-        this.late.delete(project)
+        delete gate.late
         changed = true
         this.passed(project, gate, push, 'is green after all')
       } else if (verdict.state === 'red') {
-        this.late.delete(project)
+        delete gate.late
         changed = true
         const before = gate.fix
         const stop = await this.red(project, gate, push, { ci: verdict.failed, ...(reran ? { reran: true as const } : {}) }, open)
         if (stop !== null) stops.push({ project, notice: stop })
         else if (gate.fix !== before && gate.fix?.report !== undefined) fixes.push(project)
       } else if (verdict.state === 'none') {
-        this.late.delete(project)
-      } else if (this.now().getTime() - Date.parse(push.at) >= LATE_MS) {
-        this.late.delete(project)
-        this.log(`ci: ${project}: ${shortCommit(push.commit)} was not judged within ${LATE_MS / 60_000} minutes; no longer watched`)
+        delete gate.late
+        changed = true
+      } else if (this.lateOver(project, push)) {
+        delete gate.late
+        changed = true
+        const minutes = Math.round((this.now().getTime() - Date.parse(push.at)) / 60_000)
+        this.log(`ci: ${project}: ${shortCommit(push.commit)} was not judged within ${minutes} minutes; no longer watched`)
       } else {
         // A run GitHub failed for want of a runner is over (BTN-761): only a fresh look sees its rerun.
         this.deps.lookAgain(project)
       }
     }
     return changed
+  }
+
+  /** What the late watch of a push lasts `LATE_MS` from: the push, or the latest rerun of its runs. */
+  private lateSince(project: string, push: MainPush): number {
+    const gate = this.state.ci[project]
+    const reruns = retriesOf(this.state.ci, push.commit).map((retry) => retry.at)
+    if (gate?.rerun?.commit === push.commit) reruns.push(gate.rerun.at)
+    return Math.max(Date.parse(push.at), ...reruns.map((at) => Date.parse(at)))
+  }
+
+  /** A rerun for want of a runner still to come keeps the watch, though no longer than `RUNNER_WINDOW_MS` (BTN-2683). */
+  private lateOver(project: string, push: MainPush): boolean {
+    const now = this.now().getTime()
+    if (now - this.lateSince(project, push) < LATE_MS) return false
+    const awaited = this.deps.rerunFailed(project) && now - Date.parse(push.at) < RUNNER_WINDOW_MS && retriesOf(this.state.ci, push.commit).some(retryAlive)
+    return !awaited
   }
 
   /**
@@ -484,7 +499,7 @@ export class MainCheck {
       // One failed poll in the middle of a run must not drop the commit (EKR-136): what the CI says later still judges it.
       if (reasons.length > 0) {
         const unanswered = !reasons.some((reason) => reason.code === 'ci.notTaken')
-        this.late.set(project, { push, unanswered })
+        gate.late = { push, ...(unanswered && { unanswered }) }
         this.log(`ci: ${project}: ${commit} is still watched: ${unanswered ? 'the CI judges it once it answers' : 'a run taken later judges it'}`)
       }
       return

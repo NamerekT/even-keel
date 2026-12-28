@@ -16,9 +16,11 @@ import {
   type CurrentRun,
   type PushRuns,
   type RunLook,
+  type RunnerRetryView,
   type WorkflowRun,
 } from '../../../src/ci/model.js'
 import type { TrackerUrls } from '../../../src/state.js'
+import { runnerText } from '../ci.js'
 import { formatAgo, formatClock } from '../format.js'
 import { t } from '../i18n/index.js'
 import { issueLink } from '../state.js'
@@ -82,6 +84,8 @@ interface PushProps {
   /** The commits the push brought, merges left out (BTN-1586); absent — unknown. */
   brought: string[] | undefined
   busy: BusyRunner | undefined
+  /** The reruns of the runs no runner took, by run id. */
+  retries: Record<number, RunnerRetryView> | undefined
   now: Date
   urls: TrackerUrls
   fixes: Fixes
@@ -93,7 +97,7 @@ interface PushProps {
  * Its commit's title, commit, event, tasks, and the state and time of the run the verdict waits for longest.
  * A push of one workflow keeps that run's number and jobs in the block; one of several has a row per workflow (BTN-828).
  */
-function PushBlock({ current, brought, busy, now, urls, fixes, hold }: PushProps) {
+function PushBlock({ current, brought, busy, retries, now, urls, fixes, hold }: PushProps) {
   const { search } = useLocation()
   const runs = runsOf(current)
   const lead = leadRun(runs, now)
@@ -127,7 +131,7 @@ function PushBlock({ current, brought, busy, now, urls, fixes, hold }: PushProps
         {by !== undefined && !fixed && <span className="ci__seg">{t.ci.by[by]}</span>}
         <Timing run={lead} median={lead.usual ?? null} now={now} meter={single !== null} />
       </div>
-      <FoldSlot>{single !== null && status === 'notTaken' && <p className="ci__state">{t.ci.notTaken}</p>}</FoldSlot>
+      <FoldSlot>{single !== null && status === 'notTaken' && <p className="ci__state">{runnerText(retries?.[single.run.id], now)}</p>}</FoldSlot>
       <FoldSlot>{hold}</FoldSlot>
       <FoldSlot>
         {(tasks.length > 0 || fixed) && (
@@ -156,7 +160,7 @@ function PushBlock({ current, brought, busy, now, urls, fixes, hold }: PushProps
           </p>
         )}
       </FoldSlot>
-      {single !== null ? <Jobs jobs={single.jobs} run={single.run} now={now} /> : <Workflows runs={current.runs} busy={busy} now={now} />}
+      {single !== null ? <Jobs jobs={single.jobs} run={single.run} now={now} /> : <Workflows runs={current.runs} busy={busy} retries={retries} now={now} />}
     </div>
   )
 }
@@ -196,11 +200,11 @@ export function Timing({ run, median, now, meter }: { run: CiRun; median: number
 }
 
 /** A row per workflow of the push: its dot, name, number and own time against its own usual length; its jobs fold under it. */
-function Workflows({ runs, busy, now }: { runs: WorkflowRun[]; busy: BusyRunner | undefined; now: Date }) {
+function Workflows({ runs, busy, retries, now }: { runs: WorkflowRun[]; busy: BusyRunner | undefined; retries: PushProps['retries']; now: Date }) {
   return (
     <ul className="ci__workflows">
       {runs.map(({ run, jobs }) => {
-        const line = <WorkflowLine run={run} busy={busy} now={now} />
+        const line = <WorkflowLine run={run} busy={busy} retry={retries?.[run.id]} now={now} />
         return (
           <li key={run.id} className="ci__job">
             {jobs.length === 0 ? (
@@ -217,7 +221,7 @@ function Workflows({ runs, busy, now }: { runs: WorkflowRun[]; busy: BusyRunner 
   )
 }
 
-function WorkflowLine({ run, busy, now }: { run: CiRun; busy: BusyRunner | undefined; now: Date }) {
+function WorkflowLine({ run, busy, retry, now }: { run: CiRun; busy: BusyRunner | undefined; retry: RunnerRetryView | undefined; now: Date }) {
   const look = runLook(run)
   return (
     <span className={`ci__workflow ci__line--${look}`}>
@@ -227,7 +231,7 @@ function WorkflowLine({ run, busy, now }: { run: CiRun; busy: BusyRunner | undef
         #{run.number}
       </a>
       {look === 'notTaken' ? (
-        <span className="ci__when">{t.ci.notTaken}</span>
+        <span className="ci__when ci__runner">{runnerText(retry, now)}</span>
       ) : run.status === 'queued' && busy !== undefined ? (
         <span className="ci__when" title={t.ci.busyTitle}>
           {waitText(busy)}
