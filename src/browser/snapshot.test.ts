@@ -164,6 +164,13 @@ describe('hidden values', () => {
     expect(it.scrub('/login?p=hun+ter%262')).toBe(`/login?p=${MASK}`)
   })
 
+  it('go in base64, in lowercase percent digits and as JSON escapes (BTN-2686)', () => {
+    const it = hidden('пароль/1')
+    expect(it.scrub(`Basic ${Buffer.from('log:пароль/1').toString('base64')} end`)).toBe(`Basic ${MASK} end`)
+    expect(it.scrub(`?p=${encodeURIComponent('пароль/1').toLowerCase()}&x`)).toBe(`?p=${MASK}&x`)
+    expect(it.scrub('{"p":"\\u043f\\u0430\\u0440\\u043e\\u043b\\u044c\\/1"}')).toBe(`{"p":"${MASK}"}`)
+  })
+
   it('are matched with the whitespace the tree collapses', () => {
     expect(hidden('a1  b2 ').scrub('x a1 b2')).toBe(`x ${MASK}`)
   })
