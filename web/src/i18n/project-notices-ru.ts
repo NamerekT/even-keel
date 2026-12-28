@@ -8,6 +8,8 @@ export const projectNoticesRu = {
   dismissAll: 'Готово для всех',
   leftover: (task: string) => `${task} закрыта, но после неё не всё прошло гладко — проверьте руками.`,
   dismiss: 'Убрал',
+  afterGreen: (commit: string) => `Команда после зелёного main в ${commit} не прошла — проверьте руками.`,
+  afterGreenSummary: (commits: string) => `После зелёного main: ${commits}`,
   forwardWaits: (count: number, into: string) => `${counted('коммит', 'коммита', 'коммитов')(count)} этого проекта ждут переноса в ${into}.`,
   forwardPushFailed: (into: string) => `Релизная ветка влилась в ${into}, но не отправилась — отправит следующая синхронизация.`,
   forwardNow: 'Перенести сейчас',

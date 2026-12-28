@@ -23,20 +23,24 @@ import { LimitResetBand, resetHoldShown } from './LimitResetBand.js'
 import { PullFixButton } from './PullButtons.js'
 import { TrackerFixButtons } from './TrackerFixButtons.js'
 import { UntrustedCommands } from './TrustCommands.js'
-import { forwardTone, projectErrors, warningTasks } from './noticeGroups.js'
+import { forwardTone, projectErrors, warningCards } from './noticeGroups.js'
 import './projectNotices.css'
 
 export function ProjectNotices({ state, project, rows, settingsOpen = false }: { state: EvenKeelState; project: string; rows: string[]; settingsOpen?: boolean }) {
   const { send, failure } = useCommand()
   const [dismissing, setDismissing] = useState(false)
   const { cards } = useMachineFilter()
-  const tasks = warningTasks(state.chain.leftovers[project] ?? [], rows)
+  const warned = warningCards(state.chain.leftovers[project] ?? [], rows)
+  const tasks = warned.map((card) => card.task)
+  const cleanups = warned.filter((card) => card.afterGreen === null).map((card) => card.task)
+  const commits = warned.flatMap((card) => card.afterGreen ?? [])
   const tone = forwardTone(state.forwards[project])
   const count = tasks.length + (tone !== null && tone !== 'error' ? 1 : 0)
   const errors = [...projectErrors(state.chain.projects[project]?.error ?? null, chainStatus(state.chain, project)), ...completionNotices(state, project), ...moveNotices(state, project)]
     .filter((error) => notDismissed(state, errorMark(error.code, project), JSON.stringify(error)))
   const summary = [
-    ...(tasks.length > 0 ? [t.project.cleanupSummary(tasks.slice(0, 3).join(', ') + (tasks.length > 3 ? '…' : ''))] : []),
+    ...(cleanups.length > 0 ? [t.project.cleanupSummary(firstThree(cleanups))] : []),
+    ...(commits.length > 0 ? [t.project.afterGreenSummary(firstThree(commits))] : []),
     ...(tone !== null && tone !== 'error' ? [forwardSummary(state, project)] : []),
   ]
   const dismissAll = async () => {
@@ -161,6 +165,8 @@ function driftShown(state: EvenKeelState, project: string) {
   return notDismissed(state, noticeId('branch.drift', project), JSON.stringify(drift)) ? drift : undefined
 }
 
+const firstThree = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '')
+
 function forwardSummary(state: EvenKeelState, project: string): string {
   const forward = state.forwards[project]!
   const into = projectLabel(state, forward.into)
@@ -271,22 +277,18 @@ function Forward({ state, project }: { state: EvenKeelState; project: string }) 
 /** A task whose chain row shows what its cleanup left, `rows`, is told of there, with its own "Done" (BTN-332). */
 function Leftovers({ state, project, rows, busy }: { state: EvenKeelState; project: string; rows: string[]; busy: boolean }) {
   const { send, sending, failure } = useCommand()
-  const leftovers = (state.chain.leftovers[project] ?? []).filter((each) => !rows.includes(each.task))
-  const tasks = [...new Set(leftovers.map((each) => each.task))]
 
   return (
     <div className="leftovers">
-      <FoldList items={tasks.map((task) => ({ key: task, children:
+      <FoldList items={warningCards(state.chain.leftovers[project] ?? [], rows).map(({ task, afterGreen, leftovers }) => ({ key: task, children:
         <div className="notice notice--warn leftovers__item">
           <div className="leftovers__text">
-            <strong>{t.project.leftover(task)}</strong>
-            {leftovers
-              .filter((each) => each.task === task)
-              .map((each, index) => (
-                <p key={index} className="leftovers__line">
-                  <Said notice={each.notice} />
-                </p>
-              ))}
+            <strong>{afterGreen === null ? t.project.leftover(task) : t.project.afterGreen(afterGreen)}</strong>
+            {leftovers.map((each, index) => (
+              <p key={index} className="leftovers__line">
+                <Said notice={each.notice} />
+              </p>
+            ))}
           </div>
           <button type="button" className="button" disabled={sending || busy} onClick={() => void send('chain/dismiss', { project, task })}>
             {t.project.dismiss}

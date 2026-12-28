@@ -43,7 +43,7 @@ async function rebuildPlan(args: string[]): Promise<UpdatePlan> {
   const running = runningBeforeRebuild(await response.json(), readRecord(result))
   return {
     mode: 'rebuild',
-    install: dependenciesChanged(root) ? 'install' : null,
+    install: dependenciesChanged(root) ? 'ci' : null,
     root,
     home,
     target: { version, tag: checkout.commit },

@@ -9,7 +9,7 @@ export class CheckoutMoved extends StepError {}
 export interface StepPlan {
   mode: UpdateMode
   /** `null` — a rebuild whose `package-lock.json` did not change. */
-  install: 'ci' | 'install' | null
+  install: 'ci' | null
   /** An installation from npm; none — a git checkout. */
   package?: NpmPackage
 }

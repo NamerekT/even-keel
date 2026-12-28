@@ -642,6 +642,8 @@ export function createFakeSource(search: string): LiveSource {
           notice: notice('cleanup.branchKept', { branch: 'abc-3/task' }, { detail: "error: the branch 'abc-3/task' is not fully merged" }),
         },
         { task: 'ABC-2', at: ago(120), notice: textNotice('ABC-2: the worktree was kept (an entry saved before BTN-62)') },
+        // Only a command after the green main: the card blames no task.
+        { task: 'ABC-1', at: ago(140), notice: notice('afterGreen.failed', { command: 'npm run deploy', code: 1, commit: 'e394827' }) },
       ],
     }
     // ABC-4's cleanup left its files: its row stays in view; the current task's are its session's and show nothing.
