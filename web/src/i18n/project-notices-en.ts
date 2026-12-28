@@ -8,6 +8,8 @@ export const projectNoticesEn = {
   dismissAll: 'Done for all',
   leftover: (task: string) => `${task} is closed, but not everything after it went through — check by hand.`,
   dismiss: 'Done',
+  afterGreen: (commit: string) => `A command after the green main at ${commit} failed — check by hand.`,
+  afterGreenSummary: (commits: string) => `After the green main: ${commits}`,
   forwardWaits: (count: number, into: string) =>
     `${counted('commit', 'commits')(count)} of this project ${count === 1 ? 'waits' : 'wait'} to go into ${into}.`,
   forwardPushFailed: (into: string) => `The release branch went into ${into}, but its push failed; the next sync pushes it.`,
