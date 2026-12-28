@@ -2,7 +2,7 @@ import type { BaseWindow, WebContentsView } from 'electron'
 import type { Box } from '../../src/browser/place.js'
 import type { AppTabCover } from '../../web/src/desktop/bridge.js'
 import type { SiteTab } from './site-tab.js'
-import { Still, stillView, type StillView } from './still.js'
+import { Still, type StillView } from './still.js'
 import { MouseRoute, scaled } from './tab-rules.js'
 
 const CLEAR = '#00000000'
@@ -32,7 +32,7 @@ export class Stage {
     /** The strip's height now. */
     private readonly top: () => number,
     private readonly setFullScreen: (on: boolean) => void,
-    makeStill: () => StillView = stillView,
+    makeStill: () => StillView,
   ) {
     this.still = new Still(window, makeStill)
     window.on('focus', () => {

@@ -13,6 +13,7 @@ import type { Language } from './settings.js'
 import { setupScreenOf, type SetupAct } from './setup-screen.js'
 import type { LocalSetup } from './setup.js'
 import { Stage } from './stage.js'
+import { stillView } from './still-view.js'
 import { textsOf } from './texts.js'
 
 /** The strip's height, set by the design (BTN-2363). */
@@ -97,7 +98,7 @@ export class AppWindow {
       titleBarOverlay: this.overlay(),
       webPreferences: { preload: join(HERE, 'shell.cjs') },
     })
-    this.stage = new Stage(this.window, () => (this.fullScreen ? 0 : STRIP), (on) => this.setFullScreen(on))
+    this.stage = new Stage(this.window, () => (this.fullScreen ? 0 : STRIP), (on) => this.setFullScreen(on), stillView)
     this.stage.paint(this.strip.color)
     AppWindow.all.add(this)
     this.window.webContents.on('will-navigate', (event) => event.preventDefault())

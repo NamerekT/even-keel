@@ -37,7 +37,7 @@ Every tab is one of a session (BTN-2473): the agent of its chat sees it in `tab_
 | `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
 | `site.cts` | the preload of every page and frame of a site: the answers about passkeys |
 | `mark-layer.ts` | what draws the marks inside the site |
-| `still.ts` | what the person sees of a tab while [the agent's picture](#the-agents-pictures) is taken |
+| `still.ts`, `still-view.ts` | what the person sees of a tab while [the agent's picture](#the-agents-pictures) is taken; the Electron view that shows it |
 | `list-layer.ts` | what draws [the suggestions of a field](#a-fields-suggestions) inside the site |
 | `downloads.ts`, `downloads-here.ts` | [the person's downloads](#the-persons-downloads) |
 | `tab-rules.ts` | the rules that need no Electron, with their tests |
