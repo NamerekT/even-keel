@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
@@ -95,6 +95,13 @@ describe("a machine's folders of projects", { timeout: 120_000 }, () => {
     await roots.setMain(dir)
     await roots.remove(main)
     expect(await store.consents()).toEqual([{ project: 'project-1', folder: join(main, 'first') }])
+  })
+
+  it('tells where a folder written through a link leads, so that the hub takes a repository git names by that (BTN-2684)', async () => {
+    const linked = join(dir, 'linked')
+    symlinkSync(other, linked, 'junction')
+    expect(await roots.add(linked)).toEqual({ folder: linked, added: true })
+    expect(told.at(-1)?.roots).toEqual([{ folder: main }, { folder: linked, real: other }])
   })
 
   it('does not take the main folder off', async () => {

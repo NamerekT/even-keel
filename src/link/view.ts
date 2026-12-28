@@ -53,6 +53,11 @@ export interface MachineAbout {
 export interface MachineRoot {
   folder: string
   missing?: true
+  /**
+   * Where `folder` leads when a link is in it (BTN-2684): git on the machine names a repository by that, and the hub
+   * cannot resolve another machine's links. None — no link, or a machine older than the field.
+   */
+  real?: string
 }
 
 /**

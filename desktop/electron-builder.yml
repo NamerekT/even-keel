@@ -15,6 +15,7 @@ files:
   - dist/src/listen.js
   - dist/src/paths.js
   - dist/src/reports/label.js
+  - dist/src/secret-requests/forms.js
   - dist/src/server-response.js
   - dist/src/windows-path.js
   - dist/src/windows-registry.js

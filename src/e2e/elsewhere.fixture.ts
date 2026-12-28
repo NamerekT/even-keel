@@ -122,6 +122,7 @@ export class Elsewhere {
     const { assemblePollWorks } = await import('../service/hub-bootstrap.js')
     const { machinePermission } = await import('../sessions/served.js')
     const { GitFolderMarks } = await import('../machine/marks.js')
+    const { ProjectRoots } = await import('../machine/roots.js')
     const { joined, about, options } = this.joined!
 
     const log = (line: string) => void this.log.push(line)
@@ -138,6 +139,9 @@ export class Elsewhere {
     }
     const db = await openMachineDatabase(join(stateDir, MACHINE_DIR))
     if (first) await storeJoin(db, encodeToken(joined), this.root)
+    // As the machine's service reports them: a Mac's temporary folder is written through a link.
+    const projectRoots = new ProjectRoots({ db })
+    await projectRoots.check()
     const writes = new Writes(log)
     const tell = laterTell()
     let side: MachineSide | undefined
@@ -152,7 +156,7 @@ export class Elsewhere {
     context = machine
     served = host
     const transport = httpsTransport(joined, { log })
-    side = wireMachineSide(machine, { transport: options.transport?.(transport) ?? transport, store: new DatabaseMachineStore(db), about: async () => about, ...(options.update !== undefined && { update: options.update }),
+    side = wireMachineSide(machine, { transport: options.transport?.(transport) ?? transport, store: new DatabaseMachineStore(db), about: async () => ({ roots: projectRoots.view.roots, ...about }), ...(options.update !== undefined && { update: options.update }),
       ...(options.marks === true && { marks: new GitFolderMarks(() => ({ machine: joined.machine, name: 'elsewhere' })) }), tabs: httpsTabs(joined), tunnels: httpsTunnels(joined), alone: true, log })
     const pollWorks = assemblePollWorks(machine)
     this.parts = { db, writes, receiver, host, context: machine, side, pollWorks, ticks: [] }

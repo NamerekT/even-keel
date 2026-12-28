@@ -17,8 +17,8 @@ export function rootsOf(about: Pick<MachineAbout, 'root' | 'roots'> | null | und
 
 export function isRoots(value: unknown): value is MachineRoot[] {
   return Array.isArray(value) && value.every((root: unknown) => {
-    const { folder, missing } = (root ?? {}) as Record<string, unknown>
-    return typeof folder === 'string' && folder !== '' && (missing === undefined || missing === true)
+    const { folder, missing, real } = (root ?? {}) as Record<string, unknown>
+    return typeof folder === 'string' && folder !== '' && (missing === undefined || missing === true) && (real === undefined || (typeof real === 'string' && real !== ''))
   })
 }
 

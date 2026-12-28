@@ -1,9 +1,9 @@
-import { stat } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import type { PGlite } from '@electric-sql/pglite'
 import { addStoredRoot, DatabaseMachineStore, dropStoredRoot, setMainRoot, storedRoots, type StoredRoot } from '../link/machine-store.js'
 import type { FolderMarks } from '../link/machine.js'
 import { shellPath, type RootsView } from '../link/roots.js'
-import { isInside, samePath, pathsOf } from '../paths.js'
+import { isInside, samePath, sameSpelling, pathsOf } from '../paths.js'
 import type { InstallSource } from '../updates/model.js'
 
 /** How often the machine looks whether its folders of projects are on the disk. */
@@ -33,8 +33,18 @@ const onDisk = async (folder: string): Promise<boolean> => {
   }
 }
 
+/** `MachineRoot.real`: where `folder` leads, when that is not how it is written. */
+const leadsTo = async (folder: string): Promise<string | undefined> => {
+  try {
+    const real = await realpath(folder)
+    return sameSpelling(real, folder) ? undefined : real
+  } catch {
+    return undefined
+  }
+}
+
 /**
- * The folders of projects of this machine (BTN-2126, `docs/machines/link.md`, "The folders of projects"): the hub may
+ * The folders of projects of this machine (BTN-2126,`docs/machines/link.md`, "The folders of projects"): the hub may
  * put a project into any of them, the main one by default. A folder is added only on the machine itself; the hub may
  * pick the main one and take one off, which gives it nothing more to touch.
  */
@@ -62,10 +72,13 @@ export class ProjectRoots {
 
   private async read(): Promise<RootsView> {
     const stored = await storedRoots(this.deps.db)
-    const present = await Promise.all(stored.map(({ folder }) => this.exists(folder)))
     const view: RootsView = {
       root: stored.find(({ main }) => main)?.folder ?? null,
-      roots: stored.map(({ folder }, index) => ({ folder, ...(!present[index]! && { missing: true as const }) })),
+      roots: await Promise.all(stored.map(async ({ folder }) => {
+        if (!(await this.exists(folder))) return { folder, missing: true as const }
+        const real = await leadsTo(folder)
+        return { folder, ...(real !== undefined && { real }) }
+      })),
     }
     const differs = JSON.stringify(view) !== JSON.stringify(this.current)
     this.current = view
