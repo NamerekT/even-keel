@@ -30,6 +30,12 @@ export async function launchEngine(engine: string, options: { args?: string[]; i
   settleOsPassword(dir)
   const browser = (await chromium.launchPersistentContext(dir, { executablePath: engine, chromiumSandbox: false, ...options })).browser()!
   browser.once('disconnected', () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
+  // The picture of the first window after the start comes out stretched on macOS, or is not taken (BTN-2690).
+  if (process.platform === 'darwin') {
+    const first = await browser.newContext()
+    await (await first.newPage()).screenshot().catch(() => {})
+    await first.close()
+  }
   return browser
 }
 

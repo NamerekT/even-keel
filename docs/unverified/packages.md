@@ -151,7 +151,7 @@ To check, in an app of a build with BTN-2575: open in a session's tab a page wit
 
 ## A session's tab watched from a hub on a real Mac (BTN-2690)
 
-A headless Chromium on macOS cancels the list of a `<select>` and keeps a window frame of its own around the view. Both are answered in code (`NO_MENUS` in `picker.ts`, `WatchedPage.frames` in `watch.ts`) and seen only by the browser tests on GitHub's Mac runners, Intel above all. Not seen: a person watching such a tab on their own Mac, a window of a date or colour field that stays open there.
+A headless Chromium on macOS cancels the list of a `<select>` and keeps a window frame of its own around the view. Both are answered in code (`NO_MENUS` in `picker.ts`, `WatchedPage.laid` in `watch.ts`) and seen only by the browser tests on GitHub's Mac runners, Intel above all. Not seen: a person watching such a tab on their own Mac, a window of a date or colour field that stays open there.
 
 If wrong, the live tab of a session on a Mac freezes or stays blank after a new size, or a pressed list shows nothing to pick from; the session itself goes on.
 

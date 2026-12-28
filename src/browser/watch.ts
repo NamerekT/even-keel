@@ -1,5 +1,4 @@
 import type { CDPSession, Page } from 'playwright-core'
-import { probeLog } from '../../scripts/tmp-probe/log.js'
 import { notice, type Notice } from '../notice/notice.js'
 import type { Capture } from './capture.js'
 import type { Hidden } from './hidden.js'
@@ -29,6 +28,9 @@ const BUSY_MS = 500
 const RESIZED_MS = 100
 /** At a fractional scale of the screen a native view is drawn up to a pixel off the size it was given. */
 const ROUNDED = 1
+/** The frame of a headless window on macOS, and the least width a window takes there (BTN-2690). */
+const MAC_FRAME = 87
+const MIN_WINDOW = 500
 const DRAWN = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))'
 /** A page out of sight draws nothing: it is not waited for longer. */
 const DRAWN_MS = 250
@@ -154,13 +156,12 @@ class WatchedPage implements PageChannel {
       // At once, whether or not the frame is taken: past a few unconfirmed ones Chromium drops frames, the last one too.
       void this.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
       // `timestamp` is when the frame was taken, by the clock of this computer, where the browser runs.
-      if (this.closed|| (metadata.timestamp !== undefined && metadata.timestamp * 1000 < this.since)) return
+      if (this.closed || (metadata.timestamp !== undefined && metadata.timestamp * 1000 < this.since)) return
       if (this.film === 'resting' || this.film === 'asleep') this.watch()
       if (this.shot || this.each === 'watchman') return
       const { deviceWidth: width, deviceHeight: height, pageScaleFactor: scale } = metadata
       // A picture taken past `shoot` is a frame too, of its part's size: left as the last one it would stay in view.
       const view = this.viewed
-      probeLog(`frame ${width}x${height} view=${view?.width}x${view?.height} ts+${Math.round(metadata.timestamp! * 1000 - this.since)}`)
       if (view !== undefined && (Math.abs(width - view.width) > ROUNDED || Math.abs(height - view.height) > ROUNDED)) return
       this.pace()
       void this.framed({ info: { width, height, scale }, jpeg: Buffer.from(data, 'base64') })
@@ -329,15 +330,17 @@ class WatchedPage implements PageChannel {
 
   /**
    * A tab behind another one, the hidden page too, gets the window's size from Chromium as its capture begins: the page
-   * keeps the size it was given, but the video would show the window's, with black around it.
+   * keeps the size it was given, but the video would show the window's, with black around it. A headless window on macOS
+   * has a frame that the library does not count, and its view comes that much short of the page (BTN-2690).
    */
   private async laid(): Promise<void> {
     const size = this.viewed
     if (this.closed || size === undefined || isShot(this.page)) return
-    if (process.platform === 'darwin' && this.page.viewportSize() !== null) {
+    // The window makes room for its frame, or its own late resize takes the view's size back. A narrower one than it
+    // takes would widen the view by that resize instead.
+    if (process.platform === 'darwin' && this.page.viewportSize() !== null && size.width >= MIN_WINDOW) {
       const { windowId } = await this.cdp.send('Browser.getWindowForTarget')
-      await this.cdp.send('Browser.setWindowBounds', { windowId, bounds: { width: size.width, height: size.height + 87 } })
-      probeLog(`window ${JSON.stringify((await this.cdp.send('Browser.getWindowBounds', { windowId })).bounds)}`)
+      await this.cdp.send('Browser.setWindowBounds', { windowId, bounds: { width: size.width, height: size.height + MAC_FRAME } })
     }
     await this.cdp.send('Emulation.setVisibleSize', { width: size.width, height: size.height })
   }
@@ -356,11 +359,8 @@ class WatchedPage implements PageChannel {
     this.each = each
     // Before the start: its frame may come ahead of the answer.
     this.shot = isShot(this.page)
-    // A headless window on macOS has a frame of its own that the library does not count: a page given a size, or a tab
-    // that has gone nowhere yet, shows that much less of itself until its view is given the size too (BTN-2690).
-    probeLog(`frames each=${each} view=${JSON.stringify(this.page.viewportSize())} shot=${this.shot} inner=${await this.page.evaluate('innerWidth + "x" + innerHeight').catch(String)}`)
+    // A page given a size, or a tab that has gone nowhere yet, may be short of it on macOS (`laid`).
     if (each !== 'watchman' && this.page.viewportSize() !== null) await this.laid()
-    probeLog(`laid inner=${await this.page.evaluate('innerWidth + "x" + innerHeight').catch(String)}`)
     if (each === 0 || this.closed) return
     // The browser draws at twice the density for the video: a picture is the page's own size.
     const size = this.viewed
