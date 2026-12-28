@@ -7,7 +7,7 @@ import { QUIET_MS } from './drive.js'
 import { ALL_FREE, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
 import type { PagePicker, PageState, TabChannel, TabInput } from './live.js'
-import { Picker } from './picker.js'
+import { NO_MENUS, Picker } from './picker.js'
 import { stepsOf } from './steps.js'
 import { pause } from './wait.js'
 
@@ -170,11 +170,16 @@ describe.skipIf(engine === undefined)('a list no key reaches (BTN-2321)', { time
     pressed = []
     page.keyboard.press = async (name) => void pressed.push(name)
     picker = new Picker(page, () => true, () => {})
-    await page.mouse.click(40, 30)
-    picker.look()
+    await pressField()
     await vi.waitFor(() => expect(picker.now).not.toBeNull(), 5_000)
   })
   afterEach(() => page.close())
+  /** As a person's press: the picker hears it, then the page gets it. */
+  const pressField = async () => {
+    picker.heard(press(40, 30)[1]!)
+    await page.mouse.click(40, 30)
+    picker.look()
+  }
 
   it.each([
     ['with the option picked', '1', { value: 'Black', said: ['focus', 'input', 'change'] }],
@@ -190,10 +195,74 @@ describe.skipIf(engine === undefined)('a list no key reaches (BTN-2321)', { time
 
   it('opens again after that', async () => {
     await picker.pick(picker.now!.id, null)
-    await page.mouse.click(40, 30)
-    picker.look()
+    await pressField()
     await vi.waitFor(() => expect(picker.now).not.toBeNull(), 5_000)
-    expect(await list()).toMatchObject({ open: true })
+    expect(await list()).toMatchObject({ open: !NO_MENUS })
+  })
+})
+
+/** On headless macOS Chromium cancels a list at once: the menu is the system's, and such a window shows none (BTN-2690). */
+describe.skipIf(engine === undefined)('a list the browser shows no menu of (BTN-2690)', { timeout: 30_000 }, () => {
+  const PAGE = `<style>body{margin:0}select{position:absolute;left:20px;top:20px;width:200px;height:30px}#rows{top:60px;height:60px}</style>
+<select id="colour" aria-label="Colour"><option>White<option>Black</select><select id="rows" aria-label="Rows" size="3"><option>One<option>Two</select>`
+  let browser: Browser
+  let page: Page
+  let picker: Picker
+  const [down, escape] = [(x: number, y: number) => press(x, y)[1]!, key('Escape', 'Escape', 27)[0]!]
+  const inputs = (input: TabInput) => {
+    picker.heard(input)
+    picker.look()
+  }
+  const told = (value: object | null) => vi.waitFor(() => (value === null ? expect(picker.now).toBeNull() : expect(picker.now).toMatchObject(value)), 5_000)
+  const COLOUR_LIST = { type: 'select', name: 'Colour', value: '0', box: { x: 20, y: 20, width: 200, height: 30 } }
+
+  beforeAll(async () => {
+    browser = await launchEngine(engine!)
+  })
+  afterAll(() => browser?.close())
+  beforeEach(async () => {
+    page = await browser.newPage()
+    await page.setContent(PAGE)
+    picker = new Picker(page, () => true, () => {}, true)
+    // Focused and not open, as the field stands there once the browser has cancelled its list.
+    await page.focus('#colour')
+  })
+  afterEach(() => page.close())
+
+  it('tells the list of a field the person pressed', async () => {
+    inputs(down(100, 35))
+    await told(COLOUR_LIST)
+    expect(await page.evaluate(`colour.matches(':open')`)).toBe(false)
+  })
+
+  it('tells none until the person asks, and sends it away by a press elsewhere and by Escape', async () => {
+    picker.look()
+    await pause(600)
+    expect(picker.now).toBeNull()
+    inputs(down(100, 35))
+    await told(COLOUR_LIST)
+    inputs(down(600, 500))
+    await told(null)
+    inputs(key(' ', 'Space', 32, ' ')[0]!)
+    await told(COLOUR_LIST)
+    inputs(escape)
+    await told(null)
+  })
+
+  it('tells none for a list that stands in the page', async () => {
+    await page.focus('#rows')
+    inputs(down(100, 70))
+    await pause(600)
+    expect(picker.now).toBeNull()
+  })
+
+  it('gives the page the option picked, and keeps the list closed after that', async () => {
+    inputs(down(100, 35))
+    await told(COLOUR_LIST)
+    expect(await picker.pick(picker.now!.id, '1')).toBe(true)
+    await pause(600)
+    expect(picker.now).toBeNull()
+    expect(await page.evaluate('colour.value')).toBe('Black')
   })
 })
 

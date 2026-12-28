@@ -15,12 +15,18 @@ const POLL_MS = 300
 /** A page too busy to answer after an input, or one that may still be finding its suggestions, is asked this many times more. */
 const MORE_LOOKS = 5
 
+/**
+ * A headless Chromium on macOS cancels the list of a `<select>` at once: the menu is the system's, and such a window
+ * shows none. There a list goes by the person's inputs, as the suggestions of a field do.
+ */
+export const NO_MENUS = process.platform === 'darwin'
+
 interface Point {
   x: number
   y: number
 }
 
-/** An input that asks for a field's suggestions, `at` — by a press there; `null` — one that sends them away; `undefined` — neither. */
+/** An input that asks for a field's list or suggestions, `at` — by a press there; `null` — one that sends them away; `undefined` — neither. */
 function askOf(input: TabInput): { at?: Point } | null | undefined {
   if (input.kind === 'text') return {}
   if (input.kind === 'mouse' && input.type === 'down') return (input.button ?? 'left') === 'left' ? { at: input } : null
@@ -35,11 +41,12 @@ const holds = (box: NonNullable<Awaited<ReturnType<ElementHandle['boundingBox']>
 /**
  * The list, the calendar or the palette a person opened in a tab (BTN-2316). The browser draws them outside the page, so
  * neither the picture nor the page's own events have them; it does say of the field that it is `:open`. It says nothing
- * of a field's suggestions (BTN-2317): whether they show goes by the person's inputs.
+ * of a field's suggestions (BTN-2317), nor of a list it has cancelled (`NO_MENUS`): whether they show goes by the
+ * person's inputs.
  */
 export class Picker {
   now: PagePicker | null = null
-  /** The person's last press or key asked for suggestions. */
+  /** The person's last press or key asked for a list or suggestions. */
   private asked: { at?: Point } | null = null
   private field: ElementHandle | undefined
   private looks: number[] = []
@@ -52,6 +59,7 @@ export class Picker {
     private readonly page: Page,
     private readonly watched: () => boolean,
     private readonly changed: (open: boolean) => void,
+    private readonly noMenus = NO_MENUS,
   ) {}
 
   /** The person's input, right before the page gets it. */
@@ -105,7 +113,8 @@ export class Picker {
     if (read === undefined) return this.again()
     const [offers, box, same] = read
     if (box === null) return
-    if (offers.type === 'datalist') {
+    // What goes by the person's inputs, and not by what the browser says.
+    if (offers.type === 'datalist' || (offers.type === 'select' && this.noMenus)) {
       // The person went on meanwhile: the looks after that input tell.
       if (this.asked !== asked) return
       // A press elsewhere that left the focus in the field.
@@ -133,9 +142,9 @@ export class Picker {
   }
 
   /** `null` — nothing is open there; `undefined` — it did not say. */
-  private async openIn(frame: Frame | null, suggests: boolean): Promise<ElementHandle | null | undefined> {
+  private async openIn(frame: Frame | null, asked: boolean): Promise<ElementHandle | null | undefined> {
     if (frame === null) return null
-    return within(frame.evaluateHandle(openField(suggests)).then((found) => found.asElement(), () => null), READ_MS)
+    return within(frame.evaluateHandle(openField(asked, this.noMenus)).then((found) => found.asElement(), () => null), READ_MS)
   }
 
   private inTurn<T>(work: () => Promise<T>): Promise<T> {

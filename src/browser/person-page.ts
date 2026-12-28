@@ -80,16 +80,19 @@ export const SUGGESTED = '/^(text|search|url|tel|email|number)$/'
 
 /**
  * The focused field of a frame while the browser shows its list, calendar or palette outside the page; one the page draws
- * itself (`base-select`) is in the picture already. With `suggests` a field with a `<datalist>` too, which is never
- * `:open` (BTN-2317): whether its suggestions show is the caller's to know.
+ * itself (`base-select`) is in the picture already. With `asked` a field with a `<datalist>` too, which is never `:open`
+ * (BTN-2317): whether its suggestions show is the caller's to know. With `noMenus` a `<select>` as well: the browser
+ * cancels its list at once there, and it is `:open` for a moment or never (BTN-2690).
  */
-export const openField = (suggests: boolean) => `(() => {
+export const openField = (asked: boolean, noMenus = false) => `(() => {
   let element = document.activeElement
   while (element && element.shadowRoot && element.shadowRoot.activeElement) element = element.shadowRoot.activeElement
   if (!element || !/^(select|input)$/.test(element.localName)) return null
   // A frame keeps its active element when the focus goes to another one; a field of several values is not completed whole.
-  if (${suggests} && element.list && ${SUGGESTED}.test(element.type) && !element.multiple && !element.readOnly && !element.disabled) return document.hasFocus() ? element : null
-  if (!element.matches(':open')) return null
+  if (${asked} && element.list && ${SUGGESTED}.test(element.type) && !element.multiple && !element.readOnly && !element.disabled) return document.hasFocus() ? element : null
+  // One of several rows stands in the page.
+  const cancelled = ${asked && noMenus} && element.localName === 'select' && !element.multiple && element.size <= 1 && !element.disabled && document.hasFocus()
+  if (!cancelled && !element.matches(':open')) return null
   if (element.localName === 'input') return ${JSON.stringify(PICKED_FIELDS)}.includes(element.type) ? element : null
   return getComputedStyle(element).appearance === 'base-select' ? null : element
 })()`
