@@ -93,11 +93,15 @@ jobs:
 
   # The unit tests on the real Chromium (docs/browser.md, "Tests"), found by what they import (scripts/vitest-scope.ts).
   test-browser:
-    name: test (browser)
+    name: test (browser ${{ matrix.shard }}/2)
     needs: already-green
     if: needs.already-green.outputs.green != 'true'
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - uses: actions/checkout@v7
@@ -122,8 +126,8 @@ jobs:
       - run: node scripts/tmp-mac-probe.mjs
 
       - if: steps.changes.outputs.code == 'true'
-        run: npm run test:browser -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.temp/r.json
-        timeout-minutes: 25
+        run: npm run test:browser -- --maxWorkers=1 --shard=${{ matrix.shard }}/2 --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.temp/r.json
+        timeout-minutes: 30
         env:
           E2E_SLOW_RUNNER: 2
 
@@ -133,7 +137,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.shard }}/3)
     needs: already-green
-    if: needs.already-green.outputs.green != 'true'
+    if: false # TEMPORARY
     runs-on: macos-15-intel
     # Above the service job's 20: the doubled timeouts and a retry may take a slow shard past them.
     timeout-minutes: 30

@@ -1,4 +1,5 @@
 // TEMPORARY (BTN-2689): how fast the engine draws on a Mac runner, and what a vitest run of it took. Removed before the merge.
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { cpus, loadavg } from 'node:os'
 import { chromium } from 'playwright-core'
@@ -43,5 +44,6 @@ if (process.argv[2] === 'report') {
     await time('renderer', () => page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl'); return gl ? String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)) : 'no webgl' }))
     await browser?.close()
   }
+  lines.push(`load after ${loadavg().map((each) => each.toFixed(1))}`, ...execFileSync('ps', ['-A', '-r', '-o', '%cpu=,comm='], { encoding: 'utf8' }).split('\n').slice(0, 12))
   say('engine', lines)
 }
