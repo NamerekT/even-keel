@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Browser, BrowserContext } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { launchEngine, site, testEngine, type Site } from './engine.fixture.js'
+import { boundsOf, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Hidden } from './hidden.js'
 import { at, finish, HOLD, record, RELEASE, type Seen } from './motion-page.js'
 import { stepsOf } from './steps.js'
@@ -129,6 +129,22 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
     expect(text).toContain('out on div#box')
     expect(text).toContain('what the page drew, by time')
     expect(picture).toBeDefined()
+  })
+
+  // As a tab of the desktop app on such a screen: an emulated scale would leave the screencast at CSS pixels.
+  it.each([['one clock', '/smooth'], ['what the page drew', '/goes']])('shows the far corner of a screen scaled above 100 %%: %s', async (way, path) => {
+    const scaled = await launchEngine(engine!, { args: ['--force-device-scale-factor=1.25', '--window-size=1000,700'] })
+    try {
+      tab = new Tab('main', await (await scaled.newContext({ viewport: null })).newPage(), new Hidden())
+      await tab.open(`${local.origin}${path}`)
+      await tab.page.evaluate(`document.body.insertAdjacentHTML('beforeend', '<i style="position:fixed;right:0;bottom:0;width:60px;height:60px;background:#00f"></i>')`)
+      const { picture, text } = await go()
+      keep(`scaled${path.replace('/', '-')}`, picture)
+      expect(text).toContain(way)
+      expect((await boundsOf(browser, picture!, [[0, 0, 255]]))[0]).toBeDefined()
+    } finally {
+      await scaled.close()
+    }
   })
 
   it('does not tell the page of an end once more', async () => {

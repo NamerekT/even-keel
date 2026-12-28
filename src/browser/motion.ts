@@ -95,13 +95,13 @@ async function film(tab: MotionTab, cdp: CDPSession, ask: MotionAsk): Promise<Mo
     cells = await clocked(tab.page, first.seen, area, facts.span)
     text.push('the pictures: the animations stopped at each moment on one clock')
   } else if (again === undefined) {
-    cells = series(first, area, facts.span)
+    cells = series(first, view, area, facts.span)
     text.push('the pictures: what the page drew, by time')
   } else {
     const stopped = again.length === 0 ? undefined : await tab.steps(again)
     if (stopped !== undefined) return { picture: undefined, text: [...text, `no pictures: the way back ${stopped}`].join('\n') }
     const second = await run(tab, cdp, ask, true)
-    cells = series(second, unionOf(area, second.seen.area, view), factsOf(second.seen).span)
+    cells = series(second, view, unionOf(area, second.seen.area, view), factsOf(second.seen).span)
     text.push('the pictures: what the page drew in a second run, by time')
   }
   if (again === undefined) text.push('there was one run for the numbers and the pictures: filming costs the page a little, so with doubts about missed frames give again, the steps back to before the movement')
@@ -205,7 +205,8 @@ async function clocked(page: Page, seen: Seen, area: Area, span: number): Promis
       await answered(page.evaluate(at(time)), ANSWER_MS)
       const picture = await shoot(page, () => page.screenshot({ type: 'jpeg', quality: QUALITY, clip: area, timeout: ANSWER_MS }))
       const caption = [`${Math.round(moment)} ms`, ...seen.animations.slice(0, CAPTION_ANIMATIONS).map((each) => progressAt(each, time))]
-      cells.push({ caption, picture, part: { x: 0, y: 0, width: area.width, height: area.height } })
+      const { width, height } = area
+      cells.push({ caption, picture: { data: picture, width, height }, part: { x: 0, y: 0, width, height } })
     }
     return cells
   } catch {
@@ -215,8 +216,8 @@ async function clocked(page: Page, seen: Seen, area: Area, span: number): Promis
   }
 }
 
-/** The pictures of the run at an even step; one shown again is said to be so: the page drew nothing new. */
-function series({ seen, shown }: Run, area: Area, span: number): Cell[] | string {
+/** The pictures of the run at an even step; one shown again is said to be so: the page drew nothing new. Each is of the whole `view`. */
+function series({ seen, shown }: Run, view: Size, area: Area, span: number): Cell[] | string {
   if (shown.length === 0) return 'the page drew nothing'
   const start = seen.origin + seen.zero
   const lastDrawn = shown.at(-1)!.wall - start
@@ -231,6 +232,6 @@ function series({ seen, shown }: Run, area: Area, span: number): Cell[] | string
     const picture = shown.findLast((each) => each.wall - start <= moment + 8) ?? shown[0]!
     const caption = `${Math.round(moment)} ms${picture === before ? ', nothing new drawn' : ''}`
     before = picture
-    return { caption: [caption], picture: picture.data, part: area }
+    return { caption: [caption], picture: { data: picture.data, ...view }, part: area }
   })
 }

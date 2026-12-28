@@ -325,6 +325,14 @@ For the time of an agent's picture the app lays a still over the tab on view ([h
 
 If it is wrong: the tab goes dark, jumps or freezes for a moment at the agent's picture, or a key or a press is lost; the agent's picture is as before.
 
+## `tab_motion`'s frames of the app's tab on a scaled screen (BTN-2661)
+
+The sheet sizes each frame in CSS pixels ([how](../browser/motion.md#the-pictures)). Tests on a headless Chromium with a forced screen scale of 125 % showed the far corner of the tab in both kinds of frames. Assumed: the desktop app's tab on such a screen gives the same, the whole tab without `on` and that element with it.
+
+**Check:** on a screen scaled to 125 % or more, in a session's tab of the app scrolled to nothing special, have the agent run `tab_motion` without `on` and with `on` on an element near the right bottom corner, once on a CSS transition and once on a script's movement, and compare the frames with `tab_shot`.
+
+If it is wrong: the frames are cut at the right and bottom, or show another place than `on`; `tab_shot` still shows the tab as it is.
+
 ## "Continue with Google" in a tab of the installed desktop app (BTN-2651)
 
 The app's tabs now show the sites `EvenKeel/<version>` in their user agent ([why](../desktop/tabs.md#what-a-site-may-do)). Windows of the real Electron with clean profiles let the Google sign-in through under such a name and refused the bare one, and in the installed app the sign-in passed on Cloudflare after "Sign out of every site", in a tab the agent had opened ([verified](../verified/platforms.md)). Assumed:

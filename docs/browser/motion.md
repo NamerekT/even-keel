@@ -28,6 +28,7 @@ A recorder in the page (`motion-page.ts`) collects them, `motion-facts.ts` puts 
 - **Animations of the browser** (CSS, transitions, `element.animate`) whose elements are still there: after the run copies of them are put on one clock and stopped at the start, the quarters, the keyframes and the ends. The step is not done again. Copies, since the page's own animation moved to and fro would tell the page of its end once more; the layout under them is that of the end of the run.
 - **A script's movement**, or an element gone at the end: what the page drew (`Page.startScreencast`), at an even step of 50 ms or more. A picture shown twice is captioned `nothing new drawn`.
 - At most 12 frames, fewer when one sheet does not hold them.
+- A picture is sized on the sheet in the CSS pixels of what it shows (the whole tab for the screencast, the taken area for the rest), never by its own: on a screen scaled above 100 % it has more of them.
 
 ### One run or two
 

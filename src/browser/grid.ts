@@ -165,7 +165,7 @@ async function take(browser: Browser, hidden: Hidden, guardOf: (page: Page) => G
     const faults = await tab.faults()
     if (one.signedIn && signIns === undefined) faults.unshift("the project's sign-ins could not be read, so it is a new visitor's page")
     return {
-      cell: { caption: [captionOf(one, index)], picture: data, part: { x: 0, y: 0, ...one.size } },
+      cell: { caption: [captionOf(one, index)], picture: { data, ...one.size }, part: { x: 0, y: 0, ...one.size } },
       faults: stopped === undefined ? faults : [hidden.scrub(stopped), ...faults],
     }
   }
