@@ -58,6 +58,7 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
   const working = busy || sending
   const owner = fixed ? owners[0] : owners.find((each) => valueOf(each) === picked)
   const pasting = sign === 'token'
+  const issuing = machine.issuesToken === true && token.trim() === ''
 
   const share = async (from: string) => {
     setVia('shared')
@@ -67,9 +68,11 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
     event.preventDefault()
     if (working) return
     if (sign === 'full') return onFull()
-    if (token.trim() === '') return
+    if (token.trim() === '' && !issuing) return
     setVia('paste')
     const whose = owner === undefined ? { name: name.trim() } : owner.account !== undefined ? { account: owner.account } : { folder: owner.folder }
+    // An issued one is a run of its own: the window shows its steps once the machine starts it.
+    if (issuing) return void (await send('machines/setupToken', { machine: machine.machine, ...whose }))
     if (await send('machines/token', { machine: machine.machine, ...whose, token })) onAdded()
   }
   const band = sign === 'full' ? failure : via === 'shared' && refused !== null ? say(refused) : null
@@ -119,6 +122,9 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
               </div>
             )}
             <TokenFields
+              {...(machine.issuesToken === true && {
+                issue: { lead: owner === undefined ? t.addAccount.sign.issueLead : t.addAccount.sign.issueAs(owner.who), help: t.addAccount.sign.issueThere },
+              })}
               help={owner === undefined ? `${t.account.machineTokenLeadOther} ${t.account.machineTokenLacksOther}` : `${t.account.machineTokenLead(owner.who)} ${t.account.machineTokenLacks}`}
               value={token}
               onChange={setToken}
@@ -141,8 +147,8 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
           </button>
         )}
         {pasting && (
-          <button type="submit" className="button button--primary" disabled={working || token.trim() === ''}>
-            {t.account.machineTokenAdd}
+          <button type="submit" className="button button--primary" disabled={working || (token.trim() === '' && !issuing)}>
+            {issuing ? t.addAccount.sign.get : t.account.machineTokenAdd}
           </button>
         )}
       </footer>

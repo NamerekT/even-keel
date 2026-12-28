@@ -29,11 +29,13 @@ interface Props {
   azure: AzureCredentials | undefined
   readAzure: () => void
   accounts: AccountEntry[]
+  /** Even Keel issues a long token itself: with none pasted the action asks for one. */
+  issues: boolean
   onSubmit: (way: Way, draft: Draft) => Promise<void>
 }
 
 /** The ways a provider's new account signs in on the hub, as cards to pick one from, what the picked one needs under them, and its one action. */
-export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, failure, aws, readAws, gcloud, readGcloud, azure, readAzure, accounts, onSubmit }: Props) {
+export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, failure, aws, readAws, gcloud, readGcloud, azure, readAzure, accounts, issues, onSubmit }: Props) {
   const text = wayText(provider, way)
   const key = way.kind === 'key'
   const cloud = way.kind === 'cloud'
@@ -43,7 +45,8 @@ export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, 
   const into = token && intoFolder(draft, sameChoices(accounts)) !== undefined
   // What the way needs and its rule live in the "?" of the heading they belong to: the key, the sign-in, or the way's own.
   const help = [token ? '' : text.next, text.rule].filter((line) => line !== '').join(' ')
-  const ready = !sending && (token ? (draft.token ?? '').trim() !== '' : key ? draft.key.trim() !== '' : cloud ? cloudReady(draft.cloud ?? EMPTY_CLOUD) : true)
+  const issuing = token && issues && (draft.token ?? '').trim() === ''
+  const ready = !sending && (token ? issuing || (draft.token ?? '').trim() !== '' : key ? draft.key.trim() !== '' : cloud ? cloudReady(draft.cloud ?? EMPTY_CLOUD) : true)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (ready) void onSubmit(way, draft)
@@ -59,7 +62,7 @@ export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, 
     <form className="add-package__form" onSubmit={submit} onKeyDown={enter}>
       <div className="add-package__body">
         <WayCards provider={provider} ways={WAYS[provider]} picked={way} onPick={onPick} help={key || signs ? '' : help} />
-        {signs && <SignFields draft={draft} onDraft={onDraft} choices={sameChoices(accounts)} accounts={accounts} failure={failure} hint={help} checking={sending} />}
+        {signs && <SignFields draft={draft} onDraft={onDraft} choices={sameChoices(accounts)} accounts={accounts} failure={failure} hint={help} checking={sending && !issuing} issues={issues} />}
         {key && (
           // A refusal of a key account is about the key (its form, the provider's answer), so it goes under the key.
           <SecretField
@@ -75,7 +78,7 @@ export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, 
           <label className="add-package__field">
             <span className="add-package__label">{t.addAccount.name}</span>
             {/* The check's wait is the state of the last field: it is what the button below is waiting on. */}
-            <FieldStrip line={(cloud || token) && sending ? { tone: 'plain', text: token ? t.addAccount.sign.checking : t.addAccount.cloud.checking } : null} fold wide>
+            <FieldStrip line={(cloud || (token && !issuing)) && sending ? { tone: 'plain', text: token ? t.addAccount.sign.checking : t.addAccount.cloud.checking } : null} fold wide>
               <input
                 className="add-package__input"
                 value={draft.name}
@@ -96,7 +99,7 @@ export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, 
         )}
         <span className="add-package__spacer" />
         <button type="submit" className="button button--primary" disabled={!ready}>
-          {token ? t.addAccount.sign.action : text.action}
+          {issuing ? t.addAccount.sign.get : token ? t.addAccount.sign.action : text.action}
         </button>
       </footer>
     </form>

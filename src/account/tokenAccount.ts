@@ -48,7 +48,7 @@ function keep(accounts: TokenAccounts, home: AccountHome, token: string, tie: To
  * A subscription account on a long token (BTN-1005), after one short turn has run on the token: in the account's own
  * folder when it has one here (`tokenFolder`, BTN-2564), its sign-in left on disk under the token, else in a new folder
  * named `name` (`made`). `account` — the hub's account a machine's token is of (BTN-1002); `sameAs` may come as null
- * through the link.
+ * through the link. `wanted` is asked after the turn (BTN-2562): no — nothing is written, `null`.
  */
 export async function addTokenAccount(
   accounts: TokenAccounts,
@@ -56,11 +56,13 @@ export async function addTokenAccount(
   token: string,
   sameAs?: string | null,
   account?: TokenAccountOf | null,
-): Promise<{ home: AccountHome; made: boolean }> {
+  wanted: () => boolean = () => true,
+): Promise<{ home: AccountHome; made: boolean } | null> {
   const value = assertLongToken(token)
   const same = picked(accounts.homes, sameAs)
   const own = tokenFolder(accounts, value, same, account ?? undefined)
   await proven(accounts, value)
+  if (!wanted()) return null
   const tie = { ...(same !== undefined && same.key !== own?.key && { sameAs: same.key }), ...(account != null && { account }) }
   if (own === undefined) return { home: accounts.homes.addLongToken(name, value, accounts.now(), tie), made: true }
   keep(accounts, own, value, tie)
@@ -68,9 +70,14 @@ export async function addTokenAccount(
 }
 
 /** A new token in the folder of a long-token account, its name, roles and pools kept, checked as a first one is. */
-export async function replaceToken(accounts: TokenAccounts, home: AccountHome, token: string): Promise<void> {
+export async function replaceToken(accounts: TokenAccounts, home: AccountHome, token: string, wanted: () => boolean = () => true): Promise<void> {
   const value = assertLongToken(token)
-  if (home.global || accounts.homes.longTokenOf(home) === null) throw fail('account.keyNotHeld', { agent: home.agent })
+  assertOnToken(accounts.homes, home)
   await proven(accounts, value)
-  keep(accounts, home, value, {})
+  if (wanted()) keep(accounts, home, value, {})
+}
+
+/** Only a folder of its own on a long token takes a new one in its place. */
+export function assertOnToken(homes: AccountHomes, home: AccountHome): void {
+  if (home.global || homes.longTokenOf(home) === null) throw fail('account.keyNotHeld', { agent: home.agent })
 }

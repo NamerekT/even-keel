@@ -39,6 +39,13 @@ describe('screenText', () => {
     expect(screenText('\u001b[sstep 1\u001b[u\u001b[Kstep 2')).toBe('step 2')
   })
 
+  // Windows's ConPTY places every line by its row and column instead of printing line breaks (BTN-2562).
+  it('puts the cursor at a row and a column', () => {
+    expect(screenText('title\u001b[3;2Htoken\u001b[m\u001b[5;1Hafter')).toBe('title\n\n token\n\nafter')
+    expect(screenText('one\ntwo\u001b[HX\u001b[2fY')).toBe('Xne\nYwo')
+    expect(screenText('abc\u001b[;3Hz')).toBe('abz')
+  })
+
   it('clears everything on a full-screen erase', () => {
     expect(screenText('old\nscreen\u001b[2J\u001b[Hnew')).toBe('new')
   })

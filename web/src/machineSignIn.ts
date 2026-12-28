@@ -59,9 +59,11 @@ export function machineLoginFacts(machine: MachineSignIn, state: LoginState): { 
   const login = machine.login
   if (login === null) return null
   const access = loginAccess(login.agent, login.method)
-  if (login.target === null) return { access, folder: null, email: null, used: null }
-  const folder = machine.accounts.find((each) => each.key === login.target)
-  return { access, folder: login.target, email: folder?.email ?? null, used: loginUsed(machine, login.agent, login.target, folder, state) }
+  // A token issued into a folder that keeps its own sign-in runs beside it, with no target.
+  const target = login.target ?? login.token?.folder ?? null
+  if (target === null) return { access, folder: null, email: null, used: null }
+  const folder = machine.accounts.find((each) => each.key === target)
+  return { access, folder: target, email: folder?.email ?? null, used: loginUsed(machine, login.agent, target, folder, state) }
 }
 
 /**

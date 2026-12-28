@@ -15,6 +15,7 @@ import {
   type LongToken,
   type PoolEntry,
   type SettingsEdit,
+  type TokenAsk,
 } from '../../../src/account/model.js'
 import { appSwitchProblem, type AppAccount } from '../../../src/account/apps.js'
 import { cloudConnectionOf, cloudEnv, cloudOf, type AwsProfiles, type AzureCredentials, type GcloudCredentials } from '../../../src/account/cloud.js'
@@ -309,6 +310,7 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
     apps: [vscode],
     pool: SHARED_POOL,
     missing: [],
+    issuesToken: true,
     login: null,
     loginBlock: idle
       ? null
@@ -665,6 +667,11 @@ export function accountCommand(account: AccountView, name: string, body: Record<
     }
     return { ...account, login: { ...(FAKE_LOGINS[agent] ?? FAKE_LOGIN), agent, ...(method !== undefined && { method }), target, startedAt: ago(0) } }
   }
+  if (name === 'account/setupToken') {
+    if (account.login !== null && account.login.error === null) throw fail('login.running', {})
+    const target = body.replace === true ? String(body.folder) : null
+    return { ...account, login: { ...FAKE_LOGIN, output: '', target, token: body as TokenAsk, startedAt: ago(0) } }
+  }
   // A management key reads the balance before it is kept (BTN-868): "rejected" and "offline" in it act out the refusals.
   if (name === 'account/management-key') {
     const value = body.key === null ? '' : String(body.key).trim()
@@ -798,6 +805,14 @@ export function accountCommand(account: AccountView, name: string, body: Record<
     if (login === null) throw fail('login.none', {})
     if (String(body.code).trim() === 'fail') {
       return { ...account, login: { ...login, error: notice('login.exited', { code: '1' }, { detail: 'Invalid code' }) } }
+    }
+    if (login.token !== undefined) {
+      // "check" leaves the run on its check turn.
+      if (String(body.code).trim() === 'check') return { ...account, login: { ...login, codeSent: true, checking: true } }
+      const made = 'sk-ant-oat01-issued-here'
+      return login.target === null
+        ? accountCommand({ ...account, login: null }, 'account/token', { ...login.token, token: made })
+        : accountCommand({ ...account, login: null }, 'account/key', { account: login.target, key: made })
     }
     const renewed = { loginExpiresAt: inDays(30), needsLogin: false }
     if (login.target === null) {

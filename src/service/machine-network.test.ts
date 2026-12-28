@@ -852,6 +852,15 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
       { args: ['told-token', 'sk-ant-oat01-told-told-told-told-told', null, { account: 'uuid-2', email: 'jane.roe@example.com' }] },
     ])
     await expect(network.sharedToken(joined.machine, 'hub-folder')).rejects.toThrow(/hub-folder/)
+    // A token the machine's CLI issues (BTN-2562): whose it is goes as a pasted one's does, and no token through the hub.
+    await network.setupToken(joined.machine, { account: 'hub-folder', name: 'Laptop' })
+    await network.setupToken(joined.machine, { folder: 'john.doe@example.com' })
+    await network.setupToken(joined.machine, { folder: 'token', replace: true })
+    expect(sent('account.issueToken')).toEqual([
+      { args: [{ name: 'Laptop', sameAs: null, account: { account: 'uuid-1', email: 'john.doe@example.com' }, asked: { account: 'hub-folder', name: 'Laptop' } }] },
+      { args: [{ name: '', sameAs: 'john.doe@example.com', account: { account: 'uuid-9', email: 'john.doe@example.com' }, asked: { folder: 'john.doe@example.com' } }] },
+      { args: [{ name: '', replace: 'token', asked: { folder: 'token', replace: true } }] },
+    ])
     expect(lines.join(' ')).not.toContain('sk-ant-oat01')
     await expect(network.login(OWN, 'claude')).rejects.toThrow(/no such machine/)
   })

@@ -159,7 +159,7 @@ Once the hub has a machine, **Add account** and a provider's **Add** on the hub 
 A machine left alone for weeks is best on a [long token](accounts.md#claude-a-full-sign-in-or-a-long-token). Under **Long token** of a machine's **Add account**:
 
 - **The same token as …** comes first for each hub account already on a long token: one press hands the machine the token the hub keeps, with nothing to issue or paste;
-- **A new token** has the `claude setup-token` command, the field and whose token it is: an account of the hub or one the machine remembers. For any other, or when none is known, name the account yourself: the hub has no full sign-in to read its limits from.
+- **A new token** asks whose it is — an account of the hub or one the machine remembers — and **Get a token** issues it on that machine: open the link, paste the code, and the token stays there. One issued by `claude setup-token` goes under **Paste a token you have**. For any other account, or when none is known, name the account yourself: the hub has no full sign-in to read its limits from.
 
 The machine checks the token and keeps it in the account it already has there, else in a new one. The hub then gives the machine the limits it reads from its own full sign-in of that account, and the account's **Machines** column shows the machine's label with a key. So one full sign-in of the account, on the hub, is enough for the limits of every machine on a token; the machines on a token still have no Remote Control, so answer their sessions from the page's chat or in the tracker.
 

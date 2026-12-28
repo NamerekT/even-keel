@@ -38,8 +38,11 @@ export function signIns(host: NetworkHost): MachineSignIn[] {
         output: login.output,
         error: login.error,
         codeSent: login.codeSent,
+        ...(login.token !== undefined && { token: login.token }),
+        ...(login.checking === true && { checking: login.checking }),
       },
       missing: panel.missing,
+      ...(panel.issuesToken === true && { issuesToken: panel.issuesToken }),
       ...(panel.globals !== undefined && panel.globals.length > 0 && { globals: panel.globals }),
       ...(panel.installs !== undefined && { installs: panel.installs }),
       ...(panel.install !== undefined && { install: panel.install }),
@@ -82,13 +85,40 @@ export async function useGlobal(host: NetworkHost, machine: string, agent: strin
  * project. The token passes through the hub only as the command's payload and is not logged; the machine checks it
  * with one short turn.
  */
-export async function token(host: NetworkHost, machine: string, token: string, { account, folder, name }: MachineTokenOwner): Promise<void> {
+export async function token(host: NetworkHost, machine: string, token: string, owner: MachineTokenOwner): Promise<void> {
   const control = await accountsOf(host, machine)
+  const { name, sameAs, of } = tokenPlace(host, machine, owner)
+  host.options.log(`machines: a long token of ${whoseToken(of)} is added on machine ${machine}`)
+  await control.addLongToken(name, token, sameAs, of)
+}
+
+/**
+ * The same token issued by the machine's own CLI (BTN-2562), placed as `token`'s; `replace` — in the place of
+ * `folder`'s own. The link and the code go through the hub as a sign-in's; the token stays on the machine.
+ */
+export async function setupToken(host: NetworkHost, machine: string, owner: MachineTokenOwner & { replace?: boolean }): Promise<void> {
+  const control = await accountsOf(host, machine)
+  const { replace, ...asked } = owner
+  if (replace === true) {
+    if (asked.folder === undefined) throw fail('account.unknown', { key: '' })
+    host.options.log(`machines: a long token is issued on machine ${machine} for its folder ${asked.folder}`)
+    await control.issueToken({ name: '', replace: asked.folder, asked: { ...asked, replace: true } })
+    return
+  }
+  const { name, sameAs, of } = tokenPlace(host, machine, asked)
+  host.options.log(`machines: a long token of ${whoseToken(of)} is issued on machine ${machine}`)
+  await control.issueToken({ name, sameAs, account: of, asked })
+}
+
+/** Where a long token on the machine goes, and whose account it is tied to. */
+function tokenPlace(host: NetworkHost, machine: string, { account, folder, name }: MachineTokenOwner) {
   const own = folder === undefined ? undefined : host.peers.get(machine)?.remote.facts()?.identities?.[folder]
   const of = (account === undefined ? undefined : host.options.hubAccount?.(account)) ?? (own === undefined ? undefined : { account: own.account, email: own.email }) ?? null
-  const whose = of === null ? 'no account known' : (of.email ?? of.account)
-  host.options.log(`machines: a long token of ${whose} is added on machine ${machine}`)
-  await control.addLongToken(name ?? (of === null ? (account ?? folder ?? '') : ''), token, folder ?? null, of)
+  return { name: name ?? (of === null ? (account ?? folder ?? '') : ''), sameAs: folder ?? null, of }
+}
+
+function whoseToken(of: ReturnType<typeof tokenPlace>['of']): string {
+  return of === null ? 'no account known' : (of.email ?? of.account)
 }
 
 /**

@@ -46,7 +46,7 @@ A Claude subscription signs in one of two ways, picked in the add dialog:
 
 | | Full sign-in | Long token |
 | --- | --- | --- |
-| How | Claude Code's own: a link, the sign-in and a code | the token `claude setup-token` issues, pasted into the dialog |
+| How | Claude Code's own: a link, the sign-in and a code | a link and a code as well, or a token of `claude setup-token` pasted into the dialog |
 | Lives | about 30 days, not extended by use | a year |
 | Limits | read every five minutes, each model's week too; an early reset is seen at once | only while a session of the account runs, without a model's own week; a chain waits for the reset time it was told |
 | E-mail on the page | yes | no |
@@ -62,7 +62,7 @@ A Claude subscription signs in one of two ways, picked in the add dialog:
 
 **One account, one row.** However you sign an account in, it stays one row with its name, its uses and its history: a long token for an account that is already here goes into that account, and a full sign-in puts it back. A token that is refused changes nothing, and sessions that are running finish on the sign-in they started with.
 
-**Long token.** Run `claude setup-token` in a terminal on any machine with Claude Code, sign in with the account you need and paste the token; one short turn checks it before it is kept. The account's row says "long token" and its last day; a month before it, the row says the token ends soon. A refused or outdated token asks for a new one: **Issue a new token** puts it into the same folder, with the account's name and uses kept. Whether a token really lasts its year has not been checked yet.
+**Long token.** Press **Get a token**: the window gives a link and takes the code from the page you signed in on, a phone's too, and Even Keel keeps the token itself. A token you already have, or one issued by `claude setup-token` in a terminal on any machine with Claude Code, goes under **Paste a token you have**; that is also the only way where Even Keel cannot open a terminal itself. One short turn checks the token before it is kept. The account's row says "long token" and its last day; a month before it, the row says the token ends soon. A refused or outdated token asks for a new one: **Issue a new token** puts it into the same folder, with the account's name and uses kept. Whether a token really lasts its year has not been checked yet.
 
 Take the full sign-in when you watch the limits or use Remote Control; take the token for a machine left alone for weeks, where a dropped sign-in would stop the chain with nobody there. A token does not say whose it is, so when you add one, pick the account in **The same account as** if it is already on the page: the token goes into that account. The account you share with your apps takes no token: picked there, the token gets a row of its own, which shows that account's limits and resets. How a machine of a hub gets the hub's token is in [Accounts on a machine](hub-machine.md#a-long-token-on-a-machine).
 

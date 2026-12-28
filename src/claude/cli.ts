@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import type { AccountHome } from '../account/homes.js'
 import { KeychainCredentials } from '../account/keychain.js'
+import type { TokenEvents, TokenProcess } from '../account/login-run.js'
 import { parseAuthStatus, type AccountStatus } from '../account/model.js'
 import { gatewayName, type OneTurn, type OneTurnAnswer, type SessionMcp, type SessionStart } from '../agent/contract.js'
 import { execFailure } from '../agent/exec-failure.js'
@@ -31,6 +32,7 @@ import { mentionPictures } from './pictures.js'
 import { daemonVersionOf, noDaemonIn } from './release.js'
 import { RENEW_ARGS, RenewFirst, usesOtherCredentials } from './renew-first.js'
 import { watchRenewal } from './renewal.js'
+import { runSetupToken } from './setup-token.js'
 import { descendantsOf, killLeftovers, leftoversAfterStop, sessionProcessAlive } from './tree.js'
 
 const run = promisify(execFile)
@@ -201,6 +203,28 @@ export class ClaudeCli {
       }
       child.once('close', done)
       child.once('error', done)
+    }
+    return child
+  }
+
+  /** `claude setup-token` under a pseudo-terminal in the folder; its own link goes to `onLocalLink` as `authLogin`'s. */
+  setupToken(home: AccountHome, events: TokenEvents, onLocalLink?: (url: string) => void): TokenProcess {
+    const browser = onLocalLink === undefined ? null : openLoginBrowser()
+    const env = browser === null ? this.envOf(home) : { ...this.envOf(home), BROWSER: browser.program }
+    const file = binaryPath(this.bin(), env, home.dir) ?? this.bin()
+    let child: TokenProcess
+    try {
+      child = runSetupToken(file, ['setup-token'], { cwd: home.dir, env }, events)
+    } catch (error) {
+      browser?.remove()
+      throw error
+    }
+    if (browser !== null && onLocalLink !== undefined) {
+      const stop = browser.watch(onLocalLink)
+      child.once('exit', () => {
+        stop()
+        browser.remove()
+      })
     }
     return child
   }

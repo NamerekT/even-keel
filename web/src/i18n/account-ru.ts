@@ -129,6 +129,7 @@ export const accountRu = {
     machineLoginUsed: (machine: string) => `Задачи цепи на ${machine} берут этот аккаунт.`,
     machineLoginUnused: (machine: string) => `Задачи цепи на ${machine} этот аккаунт пока не берут.`,
     machineLoginNote: 'Вход идёт на той машине: аккаунт хранит её CLI, хаб передаёт только ссылку и код.',
+    machineIssueNote: 'Токен выпускается на той машине и остаётся там, хаб передаёт только ссылку и код.',
     machineToken: 'Долгий токен',
     machineTokenTip: 'Войти на машине токеном claude setup-token: браузер там не нужен, но и Remote Control не будет.',
     machineTokenTitle: (machine: string) => `Долгий токен на ${machine}`,

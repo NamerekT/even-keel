@@ -119,6 +119,8 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
   }
 
   const provider = agent ?? 'claude'
+  // Whether a long token is issued where this sign-in goes; elsewhere it is only pasted.
+  const issues = (machine === undefined ? account.issuesToken : machine.issuesToken) === true
   // The hub's CLI of the agent: one with no copy to run asks for it over the agent pick (BTN-599).
   const copy = agent === undefined ? undefined : state.cliCopies?.[agent]
   const copyNeeded = machine === undefined && step.do === 'add' && copy !== undefined && (copy.source !== 'system' && copy.status !== 'ready' || copy.source === 'system' && !copy.system)
@@ -283,10 +285,14 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
         azure={account.azure}
         readAzure={() => void send('account/azure')}
         accounts={account.accounts}
+        issues={issues}
         onSubmit={async (chosen, draft) => {
           before.current = account.accounts.map((entry) => entry.key)
           if (onToken(of, chosen, draft)) {
-            if (await send('account/token', tokenBody(draft, sameChoices(account.accounts)))) done()
+            const { token, ...asked } = tokenBody(draft, sameChoices(account.accounts))
+            // With none pasted one is issued, and the window closes as a sign-in's does, once that run ends.
+            if (String(token).trim() === '') await send('account/setupToken', asked)
+            else if (await send('account/token', { ...asked, token })) done()
           } else if (chosen.kind === 'cloud') {
             if (await send('account/cloud', cloudBody(draft.name, draft.cloud ?? EMPTY_CLOUD))) setCloudAdded(true)
           } else if (chosen.kind === 'key') {
@@ -336,11 +342,11 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
           : <MachineWays {...at} provider={provider} way={way} onWay={pickWay} {...(back !== null && { back })} onSign={(method) => void sign(undefined, method)} onAdded={done} />
       case 'claude':
         return at === undefined
-          ? <HubClaudeStep plan={plan} step={step} preset={step.preset} tied={step.tied} busy={busy} failure={hubRefused} onFull={() => void sign(step.folder, undefined)} onDone={done} onCancel={close} />
+          ? <HubClaudeStep plan={plan} step={step} preset={step.preset} tied={step.tied} issues={issues} busy={busy} failure={hubRefused} onFull={() => void sign(step.folder, undefined)} onDone={done} onCancel={close} />
           : <MachineClaudeSign {...at} preset={step.preset} {...(step.hubKey !== undefined ? { of: step.hubKey } : step.folder !== undefined && { folder: step.folder })} onFull={() => void sign(step.folder, undefined)} onAdded={done} />
       case 'token': {
         const of = account.accounts.find((each) => each.key === step.hubKey)
-        return <TokenStep plan={plan} step={step} who={of?.status?.email ?? who} onDone={done} onCancel={close} />
+        return <TokenStep plan={plan} step={step} who={of?.status?.email ?? who} issues={issues} onDone={done} onCancel={close} />
       }
       case 'key':
         return at === undefined

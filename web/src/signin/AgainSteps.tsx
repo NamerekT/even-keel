@@ -6,7 +6,7 @@ import { useCommand } from '../live/useCommand.js'
 import { CommandBlock } from '../ui/blocks.js'
 import { DialogFailure } from '../ui/DialogFailure.js'
 import { WayCards, wayText } from '../layout/wayCards.js'
-import { tokenCommand } from './commands.js'
+import { issueCommand, tokenCommand } from './commands.js'
 import type { Plan } from './plan.js'
 import { SecretField, TokenFields } from './SecretField.js'
 import { SignWays } from './SignFields.js'
@@ -69,16 +69,22 @@ interface SecretProps {
   onCancel: () => void
 }
 
-/** Sends the pasted secret; its refusal stays under the field. */
-function useSecret({ plan, step, onDone }: Omit<SecretProps, 'onCancel'>) {
+/**
+ * Sends the pasted secret; its refusal stays under the field. With `issues` and nothing pasted, asks for a token to be
+ * issued instead: the window shows that run's own steps once it starts.
+ */
+function useSecret({ plan, step, onDone, issues = false }: Omit<SecretProps, 'onCancel'> & { issues?: boolean }) {
   const { send, sending, failure } = useCommand()
   const [value, setValue] = useState('')
+  const issuing = issues && value.trim() === ''
+  const ready = issuing || value.trim() !== ''
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (value.trim() === '' || sending) return
+    if (!ready || sending) return
+    if (issuing) return void (await send(...issueCommand(plan, step)))
     if (await send(...tokenCommand(plan, step, value))) onDone()
   }
-  return { value, setValue, sending, error: failure === null ? null : say(failure), submit }
+  return { value, setValue, sending, ready, issuing, error: failure === null ? null : say(failure), submit }
 }
 
 /** The end of a step that takes a secret: "Cancel" and its action. */
@@ -97,13 +103,15 @@ function SecretFoot({ action, sending, ready, onCancel }: { action: string; send
 }
 
 /** A long token and nothing else: the button that opened the window said the way. `who` — whose a new one is. */
-export function TokenStep({ who, ...props }: SecretProps & { who: string }) {
-  const { value, setValue, sending, error, submit } = useSecret(props)
+export function TokenStep({ who, ...props }: SecretProps & { who: string; issues: boolean }) {
+  const { value, setValue, sending, ready, issuing, error, submit } = useSecret(props)
   const replace = props.step.replace === true
+  const words = t.addAccount.sign
   return (
     <form className="add-package__form" onSubmit={(event) => void submit(event)}>
       <div className="add-package__body">
         <TokenFields
+          {...(props.issues && { issue: replace ? { lead: words.issueReplace } : { lead: words.issueAs(who), help: t.account.machineTokenLacks } })}
           help={replace ? t.account.replaceTokenLead : `${t.account.machineTokenLead(who)} ${t.account.machineTokenLacks}`}
           value={value}
           onChange={setValue}
@@ -111,7 +119,7 @@ export function TokenStep({ who, ...props }: SecretProps & { who: string }) {
           autoFocus
         />
       </div>
-      <SecretFoot action={replace ? t.account.replace : t.account.machineTokenAdd} sending={sending} ready={value.trim() !== ''} onCancel={props.onCancel} />
+      <SecretFoot action={issuing ? words.get : replace ? t.account.replace : t.account.machineTokenAdd} sending={sending} ready={ready} onCancel={props.onCancel} />
     </form>
   )
 }
@@ -131,10 +139,11 @@ export function KeyStep({ word, ...props }: SecretProps & { word: 'key' | 'token
 }
 
 /** The hub folder's Claude subscription signed in again: the full sign-in or a long token (BTN-2599). */
-export function HubClaudeStep({ plan, step, preset, tied = false, busy, failure, onFull, onDone, onCancel }: SecretProps & { preset: Sign; tied?: boolean; busy: boolean; failure: ReactNode; onFull: () => void }) {
+export function HubClaudeStep({ plan, step, preset, tied = false, busy, failure, issues, onFull, onDone, onCancel }: SecretProps & { preset: Sign; tied?: boolean; busy: boolean; failure: ReactNode; issues: boolean; onFull: () => void }) {
   const [sign, setSign] = useState<Sign>(preset)
   // A folder on a token takes the new one in place of its own; a full sign-in keeps it, and the token gets its folder's account.
-  const token = useSecret({ plan, step: { ...step, ...(preset === 'token' && { replace: true }) }, onDone })
+  const token = useSecret({ plan, step: { ...step, ...(preset === 'token' && { replace: true }) }, onDone, issues })
+  const words = t.addAccount.sign
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (sign === 'token') return void token.submit(event)
@@ -149,7 +158,7 @@ export function HubClaudeStep({ plan, step, preset, tied = false, busy, failure,
     <form className="add-package__form" onSubmit={submit} onKeyDown={enter}>
       <div className="add-package__body">
         <SignWays sign={sign} tied={tied} onSign={setSign} />
-        {sign === 'token' && <TokenFields note={t.addAccount.sign.commandNote} value={token.value} onChange={token.setValue} error={token.error} />}
+        {sign === 'token' && <TokenFields {...(issues && { issue: { lead: preset === 'token' ? words.issueReplace : words.issueSame } })} note={words.commandNote} value={token.value} onChange={token.setValue} error={token.error} />}
       </div>
       <DialogFailure>{sign === 'full' && failure}</DialogFailure>
       <footer className="add-package__foot">
@@ -162,8 +171,8 @@ export function HubClaudeStep({ plan, step, preset, tied = false, busy, failure,
             {t.addAccount.onMachine.signIn}
           </button>
         ) : (
-          <button type="submit" className="button button--primary" disabled={token.sending || token.value.trim() === ''}>
-            {t.addAccount.sign.action}
+          <button type="submit" className="button button--primary" disabled={token.sending || !token.ready}>
+            {token.issuing ? words.get : words.action}
           </button>
         )}
       </footer>

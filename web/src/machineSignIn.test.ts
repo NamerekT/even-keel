@@ -241,6 +241,11 @@ describe('what a sign-in on a machine names (BTN-1585)', () => {
     expect(used([], {}, machine({ login: login({ target: 'spare' }), accounts, active: 'spare' }))).toBe(true)
   })
 
+  it('names the folder a token is issued into, which the sign-in has no target for (BTN-2562)', () => {
+    const issuing = machine({ login: login({ target: null, token: { folder: 'work' } }), accounts })
+    expect(machineLoginFacts(issuing, state([hubWork()]))).toMatchObject({ folder: 'work', email: 'john.doe@example.com' })
+  })
+
   describe("a task's own account (EKR-207)", () => {
     const codex = (patch = {}) => ({ provider: 'codex', model: null, effort: null, ...patch })
 

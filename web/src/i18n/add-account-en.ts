@@ -243,6 +243,13 @@ export const addAccount = {
     sameInto: "The token goes into this account's folder",
     checking: 'Checking: one short turn on the token, up to two minutes…',
     action: 'Check and add token',
+    get: 'Get a token',
+    paste: 'Paste a token you have',
+    issueLead: 'Open the link, sign in with the account you need and paste the code from the page here. Even Keel takes the token itself.',
+    issueAs: (who: string) => `Open the link, sign in as ${who} and paste the code from the page here. Even Keel takes the token itself.`,
+    issueSame: 'Open the link, sign in with the same account and paste the code from the page here. Even Keel takes the token itself.',
+    issueReplace: 'Open the link, sign in with the same account and paste the code from the page here. The new token goes into the same folder: the name, roles and place in pools stay.',
+    issueThere: 'The token stays on that machine: the hub passes only the link and the code.',
   },
   rows: {
     open: 'Open the sign-in page',

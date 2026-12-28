@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **A long token without a terminal**: **Get a token** in the sign-in window gives the link and takes the code, on this computer or a machine of the hub, from a phone too. Pasting a token of `claude setup-token` still works.
+
 ### Changed
 
 - **Sessions may create components and labels** on the built-in tracker: both switches, in **Components** and **Labels**, are now on by default. A switch you turned off stays off.

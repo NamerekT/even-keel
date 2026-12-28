@@ -1,3 +1,4 @@
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
 import type { AccountAgent, AccountWatcherOptions, Known, Running } from './watcher-options.js'
 import { TerminalScreen } from '../terminal-screen.js'
@@ -5,9 +6,9 @@ import { CLAUDE } from '../claude/name.js'
 import { CODEX } from '../codex/name.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { AccountHome } from './homes.js'
-import { loginLogLine, stopLogin } from './login-run.js'
+import { loginLogLine, stopLogin, type TokenEvents, type TokenOutcome, type TokenProcess } from './login-run.js'
 import { otherSignIn, sameAccountMark, type AccountMark } from './sign-in-check.js'
-import { loginCode, loginUrls, missingNotice, needsLogin, secondFreeProblem, type AccountEntry, type AccountLogin, type AccountStatus } from './model.js'
+import { loginCode, loginUrls, missingNotice, needsLogin, secondFreeProblem, type AccountEntry, type AccountLogin, type AccountStatus, type TokenAsk } from './model.js'
 
 const MAX_OUTPUT_CHARS = 16 * 1024
 const SHOWN_OUTPUT_CHARS = 2 * 1024
@@ -69,7 +70,7 @@ export class SignInRun {
       this.current = { ...this.current, localUrl }
       this.options.onChange()
     }
-    let child: Running['child']
+    let child: ChildProcessWithoutNullStreams
     try {
       child = this.options.agentOf(home).login(renewal ?? home, method, onLocalLink)
     } catch (error) {
@@ -129,6 +130,82 @@ export class SignInRun {
       this.fail(running, notice('login.exited', { code: String(code) }, { detail: lastLine }))
     })
     this.options.onChange()
+  }
+
+  /**
+   * A long token the CLI issues (BTN-2562), run in `scratch`, a folder of its own removed once the CLI is done. Nothing of
+   * its output is kept: the page gets the link and the steps, the token goes to `keep` alone, which asks `wanted` before
+   * it writes, so a cancel during its check turn adds nothing.
+   */
+  beginToken(scratch: AccountHome, target: string | null, token: TokenAsk, keep: (token: string, wanted: () => boolean) => Promise<void>): void {
+    const issue = this.options.agentOf(scratch).issueToken
+    if (issue === undefined) {
+      this.discard(scratch)
+      throw fail('login.noTerminal', {})
+    }
+    this.output = ''
+    this.screen = new TerminalScreen()
+    const running = { home: scratch, adding: true } as Running
+    const step = (patch: Partial<AccountLogin>) => {
+      if (this.running !== running || this.current === null) return
+      this.current = { ...this.current, ...patch }
+      this.options.onChange()
+    }
+    let timeout: NodeJS.Timeout | undefined
+    const events: TokenEvents = {
+      url: (url) => step({ urls: [url] }),
+      end: (outcome) => {
+        clearTimeout(timeout)
+        void this.issued(running, outcome, keep)
+      },
+    }
+    let child: TokenProcess
+    try {
+      child = issue(scratch, events, (localUrl) => step({ localUrl }))
+    } catch (error) {
+      this.discard(scratch)
+      throw fail('login.startFailed', {}, { detail: error instanceof Error ? error.message : String(error) })
+    }
+    running.child = child
+    this.running = running
+    this.current = { agent: scratch.agent, token, target, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
+    timeout = setTimeout(() => {
+      const minutes = Math.round(this.options.loginTimeoutMs / 60_000)
+      if (this.running === running) this.logEnd(`timed out after ${minutes} min`)
+      this.fail(running, notice('login.timeout', { minutes }))
+      stopLogin(child)
+    }, this.options.loginTimeoutMs)
+    this.options.onChange()
+  }
+
+  private async issued(running: Running, outcome: TokenOutcome, keep: (token: string, wanted: () => boolean) => Promise<void>): Promise<void> {
+    if (this.running !== running || this.current === null) return
+    this.discard(running.home)
+    running.adding = false
+    if (!('token' in outcome)) {
+      this.logEnd(outcome.refusal === null ? 'ended with no token' : 'refused the code')
+      this.fail(running, outcome.refusal === null ? notice('login.noToken', {}) : notice('login.tokenRefused', {}, { detail: outcome.refusal }))
+      return
+    }
+    running.finishing = true
+    this.current = { ...this.current, checking: true }
+    this.options.onChange()
+    const wanted = () => this.running === running
+    try {
+      await keep(outcome.token, wanted)
+    } catch (error) {
+      if (wanted()) this.logEnd('its token was not taken')
+      this.fail(running, noticeOf(error))
+      return
+    }
+    const changed = await this.host.reread()
+    if (wanted()) {
+      this.running = undefined
+      this.current = null
+      this.options.onChange()
+    } else if (changed) {
+      this.options.onChange()
+    }
   }
 
   private async finish(running: Running): Promise<void> {

@@ -285,6 +285,8 @@ export interface MachineSignIn {
   login: MachineLogin | null
   /** The agents whose CLI the machine does not find: no sign-in of theirs is offered there. */
   missing: string[]
+  /** It can issue a Claude long token itself (BTN-2562); absent — a token is only pasted there. */
+  issuesToken?: true
   /** Its CLI folders signed in but not added (BTN-1568): "Use it" adds one for the hub's account of the same e-mail. */
   globals?: import('../account/model.js').GlobalSignIn[]
   /** By agent, the official installer's command the machine runs for its "Install" (BTN-1502); none — none there. */
@@ -345,7 +347,7 @@ export interface MachineAccount {
 }
 
 /** The machine's sign-in under way as its panel shows it (`AccountLogin`); the code the person types goes back through the hub. */
-export type MachineLogin = Pick<AccountLogin, 'agent' | 'method' | 'as' | 'target' | 'startedAt' | 'urls' | 'deviceCode' | 'output' | 'error' | 'codeSent'>
+export type MachineLogin = Pick<AccountLogin, 'agent' | 'method' | 'as' | 'target' | 'startedAt' | 'urls' | 'deviceCode' | 'output' | 'error' | 'codeSent' | 'token' | 'checking'>
 
 /** The page of one machine, the own one or one elsewhere (BTN-1272, `docs/machines/page.md`, "The machine's page"). */
 export interface MachinePage {

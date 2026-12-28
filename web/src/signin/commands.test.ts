@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { AccountLogin } from '../../../src/account/model.js'
 import type { MachineSignIn } from '../../../src/state.js'
-import { machineSend, retryBody, signCommand, tokenCommand } from './commands.js'
+import { issueCommand, machineSend, retryBody, signCommand, tokenCommand } from './commands.js'
 import type { Plan } from './plan.js'
 
 const machine: MachineSignIn = { machine: 'machine-1', name: 'Example laptop', online: true, accounts: [], login: null, missing: [] }
@@ -30,6 +30,16 @@ describe('tokenCommand', () => {
   })
 })
 
+describe('issueCommand (BTN-2562)', () => {
+  it('asks for the token where a pasted one would go', () => {
+    expect(issueCommand(onHub, { folder: 'ci', replace: true })).toEqual(['account/setupToken', { folder: 'ci', replace: true }])
+    expect(issueCommand(onHub, { folder: 'john', hubKey: 'john' })).toEqual(['account/setupToken', { sameAs: 'john' }])
+    expect(issueCommand(there, { folder: 'ci', replace: true })).toEqual(['machines/setupToken', { machine: 'machine-1', folder: 'ci', replace: true }])
+    expect(issueCommand(there, { hubKey: 'john' })).toEqual(['machines/setupToken', { machine: 'machine-1', account: 'john' }])
+    expect(issueCommand(there, { folder: 'ann' })).toEqual(['machines/setupToken', { machine: 'machine-1', folder: 'ann' }])
+  })
+})
+
 describe('retryBody', () => {
   const login = (patch: Partial<AccountLogin> = {}): AccountLogin =>
     ({ agent: 'claude', target: null, startedAt: '2026-10-24T10:00:00.000Z', urls: [], deviceCode: null, output: '', error: null, codeSent: false, ...patch })
@@ -39,6 +49,11 @@ describe('retryBody', () => {
     expect(retryBody(login({ agent: 'opencode', method: 'copilot' }))).toEqual(['account/add', { agent: 'opencode', method: 'copilot' }])
     expect(retryBody(login({ target: 'work' }))).toEqual(['account/renew', { account: 'work' }])
     expect(retryBody(login({ agent: 'opencode', target: 'work', method: 'copilot' }))).toEqual(['account/renew', { account: 'work', method: 'copilot' }])
+  })
+
+  it('asks for a token again as it was asked, a replacement included', () => {
+    expect(retryBody(login({ target: 'ci', token: { folder: 'ci', replace: true } }))).toEqual(['account/setupToken', { folder: 'ci', replace: true }])
+    expect(retryBody(login({ token: { name: 'Spare', sameAs: 'john' } }))).toEqual(['account/setupToken', { name: 'Spare', sameAs: 'john' }])
   })
 })
 
@@ -51,18 +66,20 @@ describe('machineSend', () => {
     await send('account/renew', { account: 'work' })
     await send('account/add', { agent: 'codex', method: 'device' })
     await send('account/renew', { account: 'work', method: 'copilot' })
+    await send('account/setupToken', { folder: 'ci', replace: true })
     expect(sent).toEqual([
       ['machines/code', { machine: 'machine-2', code: 'one-time-code' }],
       ['machines/cancel', { machine: 'machine-2' }],
       ['machines/login', { machine: 'machine-2', account: 'work' }],
       ['machines/login', { machine: 'machine-2', agent: 'codex', method: 'device' }],
       ['machines/login', { machine: 'machine-2', account: 'work', method: 'copilot' }],
+      ['machines/setupToken', { machine: 'machine-2', folder: 'ci', replace: true }],
     ])
   })
 })
 
 /** The commands that sign an account in, or hand it a secret, as a string of the code; comments name them in backticks. */
-const SIGNING = /(['"])(?:account\/(?:add|renew|token|api|key|cloud)|machines\/(?:login|token|key|sharedKey|sharedToken|account\/key))\1/
+const SIGNING = /(['"])(?:account\/(?:add|renew|token|setupToken|api|key|cloud)|machines\/(?:login|token|setupToken|key|sharedKey|sharedToken|account\/key))\1/
 
 const source = fileURLToPath(new URL('..', import.meta.url))
 

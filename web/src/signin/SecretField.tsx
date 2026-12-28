@@ -1,12 +1,13 @@
-import { useId, type ReactNode, type Ref } from 'react'
+import { useId, useState, type ReactNode, type Ref } from 'react'
 import { t } from '../i18n/index.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { CommandBlock } from '../ui/blocks.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
+import { Fold } from '../ui/Fold.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
 import { secretInput } from '../ui/secret.js'
 
-/** Needs a terminal of its own: without one it prints nothing, so the page does not drive it (BTN-1005). */
+/** Prints nothing without a terminal: run by hand for a paste, or by Even Keel under a pseudo-terminal (BTN-2562). */
 const SETUP_TOKEN = 'claude setup-token'
 
 interface Props {
@@ -56,8 +57,12 @@ export function SecretField({ label, help, links, value, onChange, line, shown =
   )
 }
 
-/** The long token of `claude setup-token`: the command that issues it, with why in `note`, and the field to paste it. */
-export function TokenFields({ label = t.account.newKey.longToken, help, note, value, onChange, error, autoFocus }: {
+/**
+ * The long token of `claude setup-token`: the command that issues it, with why in `note`, and the field to paste it.
+ * Where Even Keel issues it itself (`issue`, its words), they stand folded under it.
+ */
+export function TokenFields({ issue, label = t.account.newKey.longToken, help, note, value, onChange, error, autoFocus }: {
+  issue?: { lead: string; help?: string }
   label?: string
   help?: string
   note?: string
@@ -66,7 +71,9 @@ export function TokenFields({ label = t.account.newKey.longToken, help, note, va
   error: string | null
   autoFocus?: boolean
 }) {
-  return (
+  // Read once: a fold that follows the field would close as it is cleared.
+  const [typed] = useState(value !== '')
+  const paste = (
     <>
       {note === undefined ? <CommandBlock command={SETUP_TOKEN} /> : (
         <div className="add-package__field">
@@ -78,6 +85,18 @@ export function TokenFields({ label = t.account.newKey.longToken, help, note, va
         </div>
       )}
       <SecretField label={label} help={help} value={value} onChange={onChange} autoFocus={autoFocus} line={error === null ? null : { tone: 'error', text: error }} />
+    </>
+  )
+  if (issue === undefined) return paste
+  return (
+    <>
+      <p className="add-package__lead">
+        {issue.lead}
+        {issue.help !== undefined && <HelpTip text={issue.help} align="start" />}
+      </p>
+      <Fold summary={t.addAccount.sign.paste} defaultOpen={typed}>
+        <div className="account-add__paste-body">{paste}</div>
+      </Fold>
     </>
   )
 }

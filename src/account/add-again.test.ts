@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountHomes, type AccountHome } from './homes.js'
+import type { TokenEvents } from './login-run.js'
 import { heldLongToken, LONG_TOKEN_FILE, readLongToken } from './longToken.js'
 import { AccountWatcher } from './watcher.js'
 import type { AccountWatcherOptions } from './watcher-options.js'
@@ -72,7 +73,16 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
         loggedOut.push(home.key)
         signOut(home)
       },
+      issueToken: (_home: AccountHome, events: TokenEvents) => {
+        const written: string[] = []
+        const stopped = vi.fn()
+        issued.push({ events, written, stopped })
+        return Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, kill: stopped, stdin: { write: (text: string) => written.push(text) } })
+      },
     }
+    const issued: { events: TokenEvents; written: string[]; stopped: () => void }[] = []
+    const logged: string[] = []
+    let gate = Promise.resolve()
     const removing = new Set<string>()
     const last = new Map<string, string>()
     const names = new Map<string, string>()
@@ -101,8 +111,10 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
       forget: (key: string) => void names.delete(key),
       managementKeys: { forget: () => {} },
       configPending: () => false,
+      log: (line: string) => void logged.push(line),
       checkCloud: async (home: AccountHome) => {
         turns.push(home.key)
+        await gate
         const token = heldLongToken(home.dir)!.token
         if (refused.has(token)) throw new Error('401 authentication_failed')
         return { model: null }
@@ -173,7 +185,14 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
       return home
     }
 
-    return { accounts, homes, add, renew, signedIn, signedOut, signedOutShared, keys, folders, loggedOut, removing, global, names, moved, held, turns, refused, expired }
+    /** Holds every check turn until the returned call. */
+    function holdTurns(): () => void {
+      let release!: () => void
+      gate = new Promise((resolve) => (release = resolve))
+      return release
+    }
+
+    return { accounts, homes, add, renew, signedIn, signedOut, signedOutShared, keys, folders, loggedOut, removing, global, names, moved, held, turns, refused, expired, issued, logged, holdTurns }
   }
 
   it.each(['claude', 'codex'])('signs %s in again in the folder of the account that stands signed out', async (agent) => {
@@ -431,6 +450,97 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
       expect(await renew(home.key, JOHN)).toBeNull()
       expect(tokenIn(home)).toBeUndefined()
       expect(expired).toEqual([home.key])
+    })
+
+    describe('that the CLI issues here (BTN-2562)', () => {
+      const asked = { name: 'Spare' }
+      const ask = { name: 'Spare', asked }
+      const done = (accounts: AccountWatcher) => vi.waitFor(() => expect(accounts.view.login === null || accounts.view.login.error !== null).toBe(true))
+
+      it('shows the link, takes the code and keeps the token in a new folder, the token in neither the view nor the log', async () => {
+        const { accounts, issued, folders, logged } = await watcher()
+
+        accounts.issueToken(ask)
+        issued[0]!.events.url('https://claude.ai/oauth/authorize?code=true')
+        expect(accounts.view.login).toMatchObject({ token: asked, urls: ['https://claude.ai/oauth/authorize?code=true'] })
+        accounts.code('abc#def')
+        expect(issued[0]!.written.join('').trim()).toBe('abc#def')
+        issued[0]!.events.end({ token: TOKEN })
+        expect(accounts.view.login).toMatchObject({ checking: true })
+        expect(JSON.stringify(accounts.view)).not.toContain(TOKEN)
+        await done(accounts)
+
+        expect(accounts.view.login).toBeNull()
+        expect(folders()).toEqual(['spare'])
+        expect(accounts.view.accounts).toMatchObject([{ key: 'spare', needsLogin: false, longToken: {} }])
+        expect(logged.join(' ')).not.toContain(TOKEN)
+      })
+
+      it('puts a new token in the place of a folder’s own', async () => {
+        const { accounts, homes, issued, folders } = await watcher()
+        await accounts.addLongToken('Spare', TOKEN)
+
+        accounts.issueToken({ name: '', replace: 'spare', asked: { folder: 'spare', replace: true } })
+        expect(accounts.view.login).toMatchObject({ target: 'spare' })
+        issued[0]!.events.end({ token: NEXT })
+        await done(accounts)
+
+        expect(folders()).toEqual(['spare'])
+        expect(tokenIn(homes.find('spare')!)).toBe(NEXT)
+      })
+
+      it.each([
+        [{ refusal: 'OAuth error: invalid code' }, 'login.tokenRefused'],
+        [{ refusal: null }, 'login.noToken'],
+      ])('adds nothing when the run ends as %o', async (outcome, code) => {
+        const { accounts, issued, folders, turns } = await watcher()
+
+        accounts.issueToken(ask)
+        issued[0]!.events.end(outcome)
+        await done(accounts)
+
+        expect(accounts.view.login).toMatchObject({ error: { code }, token: asked })
+        expect(folders()).toEqual([])
+        expect(turns).toEqual([])
+      })
+
+      it('adds nothing when the check turn refuses the token', async () => {
+        const { accounts, issued, folders, refused, logged } = await watcher()
+        refused.add(TOKEN)
+
+        accounts.issueToken(ask)
+        issued[0]!.events.end({ token: TOKEN })
+        await done(accounts)
+
+        expect(accounts.view.login).toMatchObject({ error: { code: 'account.tokenRejected' } })
+        expect(folders()).toEqual([])
+        expect(logged.join(' ')).not.toContain(TOKEN)
+      })
+
+      it('adds nothing on a cancel during the check turn', async () => {
+        const { accounts, issued, folders, turns, holdTurns } = await watcher()
+        const release = holdTurns()
+
+        accounts.issueToken(ask)
+        issued[0]!.events.end({ token: TOKEN })
+        await vi.waitFor(() => expect(turns).toHaveLength(1))
+        accounts.cancel()
+        release()
+
+        await vi.waitFor(() => expect(folders()).toEqual([]))
+        expect(accounts.view.login).toBeNull()
+        expect(accounts.view.accounts).toEqual([])
+      })
+
+      it('stops the CLI on a cancel before the token', async () => {
+        const { accounts, issued } = await watcher()
+
+        accounts.issueToken(ask)
+        accounts.cancel()
+
+        expect(issued[0]!.stopped).toHaveBeenCalled()
+        expect(accounts.view.login).toBeNull()
+      })
     })
 
     it('signs out the full sign-in left under the token when the folder is removed', async () => {
