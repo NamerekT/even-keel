@@ -20,9 +20,6 @@ const MORE_LOOKS = 5
  */
 export const NO_MENUS = process.platform === 'darwin'
 
-/** TEMPORARY (BTN-2690). */
-const probe = (line: string) => void (globalThis as { probe?: string[] }).probe?.push(`${Date.now() % 100_000} ${line}`)
-
 interface Point {
   x: number
   y: number
@@ -66,7 +63,6 @@ export class Picker {
 
   /** The person's input, right before the page gets it. */
   heard(input: TabInput): void {
-    probe(`heard ${input.kind} ${'type' in input ? input.type : ''}`)
     const asked = askOf(input)
     if (asked !== undefined) this.asked = asked
   }
@@ -101,10 +97,8 @@ export class Picker {
 
   private async read(): Promise<void> {
     const { asked } = this
-    probe(`read asked=${asked !== null} more=${this.more} looks=${this.looks.join(',')}`)
     const found = await Promise.all(this.page.frames().map((frame) => this.openIn(frame, asked !== null)))
     const field = found.find((each) => each != null)
-    probe(`found ${found.map((each) => (each === undefined ? 'silent' : each === null ? 'none' : 'field')).join(',')}`)
     if (field == null) {
       if (found.includes(undefined)) return this.again()
       if (this.now !== null) this.tell(null, undefined)
@@ -112,7 +106,6 @@ export class Picker {
     }
     const about = Promise.all([field.evaluate(functionOf<Omit<PagePicker, 'id' | 'box'>>(OFFERS)), field.boundingBox(), this.field?.evaluate((before, now) => before === now, field).catch(() => false)])
     const read = await within(about, READ_MS)
-    probe(`about ${read === undefined ? 'silent' : JSON.stringify([read[0].type, read[0].options.length, read[1]])} same=${this.asked === asked}`)
     if (read === undefined) return this.again()
     const [offers, box, same] = read
     if (box === null) return
