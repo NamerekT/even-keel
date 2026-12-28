@@ -39,6 +39,7 @@ export function signIns(host: NetworkHost): MachineSignIn[] {
         error: login.error,
         codeSent: login.codeSent,
         ...(login.token !== undefined && { token: login.token }),
+        ...(login.into !== undefined && { into: login.into }),
         ...(login.checking === true && { checking: login.checking }),
       },
       missing: panel.missing,

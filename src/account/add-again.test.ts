@@ -476,6 +476,18 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
         expect(logged.join(' ')).not.toContain(TOKEN)
       })
 
+      it('names the folder the token will go into while the CLI issues it (BTN-2678)', async () => {
+        const { accounts, signedIn } = await watcher()
+        const home = await signedIn(JOHN)
+
+        accounts.issueToken({ name: '', account: { account: JOHN.uuid, email: JOHN.email }, asked: { account: 'hub-john' } })
+        expect(accounts.view.login).toMatchObject({ into: home.key, target: null })
+        accounts.cancel()
+
+        accounts.issueToken(ask)
+        expect(accounts.view.login).toMatchObject({ into: null })
+      })
+
       it('puts a new token in the place of a folder’s own', async () => {
         const { accounts, homes, issued, folders } = await watcher()
         await accounts.addLongToken('Spare', TOKEN)

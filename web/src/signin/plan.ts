@@ -97,7 +97,7 @@ const machineWays = (agent: Provider): readonly Way[] => WAYS[agent].filter((way
 
 function machineStep(hub: AccountEntry[], machine: MachineSignIn, agent: Provider, target: SignTarget): Step | null {
   const folder = target.folder === undefined ? undefined : machine.accounts.find((each) => each.agent === agent && each.key === target.folder)
-  const entry = hubEntry(hub, agent, target, folder)
+  const entry = namedAccount(hub, agent, target, folder)
   if (folder === undefined) return absentStep(machine, agent, target, entry)
   const own = folder.key
   switch (folderWay(folder, hub)) {
@@ -135,7 +135,7 @@ function absentStep(machine: MachineSignIn, agent: Provider, target: SignTarget,
 }
 
 /** The hub's account of the target: the one the machine's folder is known to be of, else by its e-mail, key or name. */
-function hubEntry(hub: AccountEntry[], agent: Provider, target: SignTarget, folder: MachineAccount | undefined): AccountEntry | undefined {
+export function namedAccount(hub: AccountEntry[], agent: Provider, target: SignTarget, folder?: MachineAccount): AccountEntry | undefined {
   const own = hub.filter((each) => each.agent === agent)
   const tied = own.filter((each) => folder?.hubKeys?.includes(each.key) === true)
   return tied.find((each) => each.longToken === undefined) ?? tied[0]
