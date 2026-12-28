@@ -10,7 +10,7 @@ import { setupDeps } from './here.js'
 import type { Get } from './hub.js'
 import { setApplicationMenu, showAppMenu, trayMenu, type MenuActions } from './menu.js'
 import { AppNotifications } from './notifications.js'
-import { mayUse, siteOf } from './rules.js'
+import { appAgent, mayUse, siteOf } from './rules.js'
 import { HubSearch } from './search.js'
 import { SettingsFile } from './settings.js'
 import { LocalSetup } from './setup.js'
@@ -148,8 +148,7 @@ function start(): void {
   const inFront = () => [...AppWindow.all].some((each) => each.window.isFocused() && !each.window.isMinimized() && each.page !== null)
 
   const { defaultSession } = session
-  // The page's hub names the device by the mark (`deviceNameOf`); a site behind a sign-in sees a plain Chromium.
-  app.userAgentFallback = `${app.userAgentFallback.replace(/ Electron\/\S+/, '').replace(new RegExp(` ${app.getName().replaceAll(' ', '')}\\S*/\\S+`), '')} EvenKeel/${app.getVersion()}`
+  app.userAgentFallback = appAgent(app.userAgentFallback, app.getName(), app.getVersion())
   defaultSession.setUserAgent(app.userAgentFallback)
   defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) => answer(mayUse(permission, 'securityOrigin' in details && details.securityOrigin ? details.securityOrigin : details.requestingUrl, settings.current.hub)))
   defaultSession.setPermissionCheckHandler((_contents, permission, origin) => mayUse(permission, origin, settings.current.hub))

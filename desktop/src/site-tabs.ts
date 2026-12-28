@@ -14,7 +14,7 @@ import { siteOf } from './rules.js'
 import { SiteSessions } from './site-sessions.js'
 import { SiteTab } from './site-tab.js'
 import type { Stage } from './stage.js'
-import { boxOf, coverOf, isAgentTabId, marksOf, siteAgent, siteMayUse, toForget } from './tab-rules.js'
+import { boxOf, coverOf, isAgentTabId, marksOf, siteMayUse, toForget } from './tab-rules.js'
 import type { Texts } from './texts.js'
 
 /** Live tabs the person opened, of all the chats; past it the longest hidden one is closed, and the page opens it again by its address. */
@@ -24,7 +24,7 @@ const PROJECT = /^[\w-]{1,64}$/
 export interface SiteTabsDeps {
   hub(): string | null
   texts(): Texts
-  /** The app's own name of itself to the sites, before `siteAgent`. */
+  /** The app's own name of itself to the sites (`appAgent`). */
   agent(): string
   /** The stage of the window this hub's page is in. */
   stageOf(contents: WebContents): Stage | null
@@ -98,7 +98,7 @@ export class SiteTabs {
   context(place: AgentPlace, downloads: string) {
     return agentContext(
       {
-        agent: () => siteAgent(this.deps.agent()),
+        agent: () => this.deps.agent(),
         ready: (project) => this.sessions.ready(project),
         make: (browser) => this.make({ webPreferences: this.preferences(place.project) }, browser).tab,
       },

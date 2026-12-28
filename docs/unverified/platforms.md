@@ -324,3 +324,14 @@ For the time of an agent's picture the app lays a still over the tab on view ([h
 **Check:** in the installed app open a long page in a session's tab, have the agent take an element, the whole page and a `tab_motion` while you type into a field of it, with a screen recording to look through frame by frame.
 
 If it is wrong: the tab goes dark, jumps or freezes for a moment at the agent's picture, or a key or a press is lost; the agent's picture is as before.
+
+## "Continue with Google" in a tab of the installed desktop app (BTN-2651)
+
+The app's tabs now show the sites `EvenKeel/<version>` in their user agent ([why](../desktop/tabs.md#what-a-site-may-do)). Windows of the real Electron with clean profiles let the Google sign-in through under such a name and refused the bare one ([verified](../verified/platforms.md)). Assumed:
+
+- in the installed app "Continue with Google" of a third-party site passes on a clean profile, in a person's tab and in a session's;
+- no site in use refuses the app because of its name.
+
+**Check** (BTN-2366): in the installed app, in a project that has not signed in to Google (or after "Sign out of every site"), press "Continue with Google" on a third-party site.
+
+If it is wrong: Google says "Couldn't sign you in", or a site calls the browser unsupported. Signing in to Google itself in that tab first (through Gmail) lets the sign-in of other sites pass.

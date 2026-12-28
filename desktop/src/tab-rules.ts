@@ -85,9 +85,6 @@ const SAME = /^(?:crosshair|text|wait|help|move|vertical-text|cell|context-menu|
 /** The CSS cursor for a `cursor-changed` of Electron, whose `pointer` is the plain arrow. */
 export const cssCursor = (type: string): string => RENAMED[type] ?? (SAME.test(type) ? type : 'default')
 
-/** What a site sees of the app: a plain Chromium. */
-export const siteAgent = (agent: string): string => agent.replace(/ (?:EvenKeel|Electron)\/\S+/g, '')
-
 /** The tab of a session, as `agentTabId` makes it. */
 export const isAgentTabId = (value: unknown): value is string => typeof value === 'string' && value.length < 300 && /^agent:[^/]+\/[^/]+\/[^/]+$/.test(value)
 

@@ -46,7 +46,7 @@ The page is loaded from the hub, so an update of the hub changes it in the app a
 - **Who gets the bridge.** Only the hub's origin, in the main frame: the preload checks `location.origin`, and `main.ts` checks the sender of every message again (`fromHub`). A sign-in of another site in front of the hub gets nothing, a popup (`even-keel-oauth`) has no preload.
 - **Permissions** (`mayUse`): notifications, microphone and camera, clipboard and full screen, for the hub's origin alone. Everything else, geolocation too, is refused.
 - **Links** (`opensIn`, `staysInWindow`): the hub's own `_blank` links open a second window of the app, a foreign site goes to the person's browser, `about:blank` is the popup of a tracker's sign-in.
-- **The `User-Agent`** is Chromium's with `EvenKeel/<version>` instead of Electron's marks. The hub names the device by it (`deviceNameOf`, "Even Keel app on Windows").
+- **The `User-Agent`** is Chromium's with `EvenKeel/<version>` instead of Electron's marks (`appAgent`). The hub names the device by it (`deviceNameOf`, "Even Keel app on Windows"); [the sites in the app's tabs](desktop/tabs.md#what-a-site-may-do) get the same.
 - **The strip's colour** is the page's `theme-color`, the app's language the page's `lang`; both are kept for the next start.
 
 The address: `originsOf` tries https, http and port 4747 at once, and the first that answers with the manifest of Even Keel wins. Once any has answered, the others get 1.5 s more: a closed port is often silence, not a refusal. The answers a person sees apart: nothing there, not Even Keel, a name the hub does not take (`allowedHosts`), a certificate not trusted, a sign-in of another site first ("Open anyway").

@@ -22,6 +22,16 @@ export function staysInWindow(to: string, from: string, hub: string): boolean {
   return site === hub || (site !== null && siteOf(from) !== hub)
 }
 
+/**
+ * The `User-Agent` of the hub's page and of every site: Chromium's, without Electron's marks and with the app's own name.
+ * The name stays for the sites too: Google refuses a sign-in to a browser that hides it (docs/desktop/tabs.md).
+ * The hub names the device by it (`deviceNameOf`).
+ */
+export function appAgent(electrons: string, name: string, version: string): string {
+  const own = new RegExp(` ${name.replaceAll(' ', '')}\\S*/\\S+`)
+  return `${electrons.replace(/ Electron\/\S+/, '').replace(own, '')} EvenKeel/${version}`
+}
+
 const PERMISSIONS = new Set(['notifications', 'media', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'])
 
 export const mayUse = (permission: string, from: string, hub: string | null): boolean => hub !== null && siteOf(from) === hub && PERMISSIONS.has(permission)

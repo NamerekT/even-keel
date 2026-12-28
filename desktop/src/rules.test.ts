@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mayUse, opensIn, staysInWindow, stripOf } from './rules.js'
+import { appAgent, mayUse, opensIn, staysInWindow, stripOf } from './rules.js'
 
 const HUB = 'https://hub.example.com'
 
@@ -39,6 +39,14 @@ describe('mayUse', () => {
       expect(mayUse(permission, `${HUB}/`, null)).toBe(false)
     }
     expect(mayUse('geolocation', HUB, HUB)).toBe(false)
+  })
+})
+
+describe('appAgent', () => {
+  const electrons = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) EvenKeel/0.2.0 Chrome/150.0.0.0 Electron/45.8.2 Safari/537.36'
+
+  it('names the app once, under its own name and not Electron’s', () => {
+    expect(appAgent(electrons, 'Even Keel', '0.2.0')).toBe('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 EvenKeel/0.2.0')
   })
 })
 
