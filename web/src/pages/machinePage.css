@@ -38,15 +38,18 @@
   margin-inline-end: var(--space-4);
 }
 
+/* The head's online chip and a note with a dot. No wrapping: a long text wraps beside the dot, whose bottom stands on
+   the first line's baseline, at the middle of its capitals. */
 .machine-page__state {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-6);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
   color: var(--fg-muted);
 }
 
 .machine-page__state::before {
   content: '';
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);
@@ -194,15 +197,6 @@
 
 a.machine-page__name:hover {
   text-decoration: underline;
-}
-
-.machine-page__state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8);
-  color: var(--fg-muted);
-  font-size: var(--text-12);
 }
 
 .machine-page__off {
