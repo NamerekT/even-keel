@@ -117,7 +117,7 @@ BTN-2686. A program encodes what it sends: `curl -v -u login:{{secret:…}}` pri
 
 - **Base64 is masked by the run**: the parts of the value's characters that a neighbouring byte shares cannot be told apart, so the whole run of base64 characters around a found part goes, with its `=`.
 - **A value under 6 bytes** (`BASE64_FROM`) is not looked for in base64: it leaves 2–5 characters there, which other text would match by chance.
-- **Held back in the wrapper**: what could start a writing of a value, and a base64 run that has not ended, both until more comes or the command ends. So a finished line goes out at once, a last word without a line break after the next one. A run longer than 64 KB is let go as it comes: a value found in it masks from the last few characters still held to the run's end, not what already went out.
+- **Held back in the wrapper**: what could start a writing of a value, and a base64 run that has not ended, both until more comes or the command ends. So a finished line goes out at once; a last word without a line break waits for what follows it. A run longer than 64 KB is let go as it comes: a value found in it masks from the last few characters still held to the run's end, not what already went out.
 
 **Not masked**: base64 broken into lines (`base64` and `openssl` wrap a long input), hex, UTF-16, gzip, a hash, a value encoded twice (a JSON string inside another), HTML entities, a value changed in letter case or cut into parts.
 
