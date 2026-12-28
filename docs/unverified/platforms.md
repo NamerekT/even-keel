@@ -303,9 +303,9 @@ If it is wrong: the site goes on as if the key were held; press and release the 
 
 ## A pick in the app's tab without a flash, in the whole app (BTN-2643)
 
-The picture of a picked element or area in a tab on view is taken by the app from the view itself ([how](../desktop/tabs.md#the-marks)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view during a pick ([verified](../verified/platforms.md)). Assumed:
+The picture of a picked element or area in a tab on view is taken by the app from the view itself ([how](../desktop/tabs.md#the-marks)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view during a pick, and a person who picked an element and an area on an ordinary site in the installed app found it in order by eye ([verified](../verified/platforms.md)). Assumed:
 
-- in the installed app, over a hub, the frame follows the pointer in Element and no pick flashes, on a local file and on an ordinary site, a heavy one too;
+- in the installed app, over a hub, the frame follows the pointer in Element and no pick flashes, on a local file and on a heavy site, and frame by frame on an ordinary one;
 - the same while the tab is also watched from a browser;
 - on Linux and macOS the same holds.
 
