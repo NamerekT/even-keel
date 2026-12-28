@@ -2,6 +2,7 @@ import type { CliCopyDownloads } from '../agent/cli-state.js'
 import type { CliInstallView } from '../agent/cli-installer.js'
 import type { ActiveChain } from '../chain/dispatcher.js'
 import type { RateLimits } from '../limits/model.js'
+import type { SpentWindow } from '../changelog/limit.js'
 import type { UsageHealth } from '../limits/usage.js'
 import { screenText } from '../terminal-screen.js'
 import { fail, notice, type Notice } from '../notice/notice.js'
@@ -15,6 +16,14 @@ import type { Transport } from './transport.js'
 import type { AwsProfiles, AzureCredentials, CloudSummary, GcloudCredentials } from './cloud.js'
 import type { AccountLevel } from './header-levels.js'
 import type { ReadKeyLimit } from './keycheck.js'
+
+/** A check turn refused on a spent limit: the window and the reset in the CLI's own words, each where told. */
+export interface CheckSpent {
+  window?: SpentWindow
+  reset?: string
+}
+
+export type TokenSpent = CheckSpent & { at: string }
 
 /**
  * A Claude folder on a long token of `claude setup-token` (BTN-1005, `docs/accounts.md`): `until` — the day it runs out,
@@ -136,6 +145,8 @@ export interface AccountEntry {
   heldKey?: HeldKey
   /** The long token of `claude setup-token` a subscription folder runs on instead of a full sign-in (BTN-1005). */
   longToken?: LongToken
+  /** The token just kept in this folder was checked while the account's limit was spent; while the service runs. */
+  tokenSpent?: TokenSpent
   /** A claude.ai sign-in whose folder does not start Remote Control with its sessions (EKR-148). */
   remoteOff?: true
   /** The cloud a Claude folder runs on (BTN-822), read from its `settings.json`; `apiKey` is false for it. */

@@ -53,6 +53,7 @@ const categories = {
   'eventLog.limitStopped': 'limits',
   'eventLog.usageUnread': 'limits',
   'eventLog.usageOff': 'limits',
+  'eventLog.tokenSpent': 'limits',
   'eventLog.limitMoved': 'limits',
   'eventLog.packages': 'packages',
   'eventLog.settings': 'settings',

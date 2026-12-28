@@ -47,6 +47,7 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
     const loggedOut: string[] = []
     const turns: string[] = []
     const refused = new Set<string>()
+    const spent = new Set<string>()
     const expired: string[] = []
     const fake = {
       authStatus: async (home: AccountHome) => {
@@ -117,6 +118,10 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
         await gate
         const token = heldLongToken(home.dir)!.token
         if (refused.has(token)) throw new Error('401 authentication_failed')
+        if (spent.has(token)) {
+          const stdout = JSON.stringify({ is_error: true, api_error_status: 429, result: "You've hit your weekly limit · resets Dec 31, 4pm" })
+          throw Object.assign(new Error(`exited with 1: ${stdout}`), { stdout })
+        }
         return { model: null }
       },
       expire: async (home: AccountHome) => void expired.push(home.key),
@@ -192,7 +197,7 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
       return release
     }
 
-    return { accounts, homes, add, renew, signedIn, signedOut, signedOutShared, keys, folders, loggedOut, removing, global, names, moved, held, turns, refused, expired, issued, logged, holdTurns }
+    return { accounts, homes, add, renew, signedIn, signedOut, signedOutShared, keys, folders, loggedOut, removing, global, names, moved, held, turns, refused, spent, expired, issued, logged, holdTurns }
   }
 
   it.each(['claude', 'codex'])('signs %s in again in the folder of the account that stands signed out', async (agent) => {
@@ -514,6 +519,20 @@ describe('AccountWatcher.add of an account that already has a folder (BTN-2567)'
         expect(accounts.view.login).toMatchObject({ error: { code }, token: asked })
         expect(folders()).toEqual([])
         expect(turns).toEqual([])
+      })
+
+      it('adds the account and tells its limit is spent, until another token passes (BTN-2677)', async () => {
+        const { accounts, issued, folders, spent } = await watcher()
+        spent.add(TOKEN)
+
+        accounts.issueToken(ask)
+        issued[0]!.events.end({ token: TOKEN })
+        await done(accounts)
+
+        expect(accounts.view.login).toBeNull()
+        expect(accounts.view.accounts).toMatchObject([{ key: folders()[0], tokenSpent: { window: 'sevenDay', reset: 'Dec 31, 4pm' } }])
+        await accounts.replaceApiKey(folders()[0]!, `${TOKEN}-next`)
+        expect(accounts.view.accounts[0]).not.toHaveProperty('tokenSpent')
       })
 
       it('adds nothing when the check turn refuses the token', async () => {

@@ -582,6 +582,9 @@ export const en = {
   'account.tokenInvalid': () => 'claude: a long token is one word starting with sk-ant-oat01-, as claude setup-token prints it',
   'account.tokenRejected': (p: { reason: string }) => `claude: the check turn on the token failed, nothing was changed: ${p.reason}`,
   'account.cloudCheckFailed': (p: { reason: string }) => `claude: the check turn on the cloud failed, nothing was added: ${p.reason}`,
+  // `key` — the account's name, shown as the entry's subject; `reset` — the CLI's own words; `machine` — elsewhere (BTN-2677).
+  'eventLog.tokenSpent': (p: { key: string; window?: SpentWindow; reset?: string; machine?: string }) =>
+    `the token${p.machine === undefined ? '' : ` on "${p.machine}"`} is kept, but the account's ${p.window === undefined ? 'usage' : SPENT_WINDOWS[p.window]} limit is spent${p.reset === undefined ? '' : `: it resets ${p.reset}`}`,
   'cloud.bedrockModelDenied': () =>
     "Amazon Bedrock refuses Anthropic's models to this AWS account: request access in the Bedrock console in its region. A new account with no payment history only AWS Support opens",
   'cloud.bedrockPayment': () =>

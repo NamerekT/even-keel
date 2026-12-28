@@ -352,6 +352,19 @@ describe('observe', () => {
     ])
   })
 
+  it('warns once of a token just kept on a spent limit, in a folder of the hub or of a machine (BTN-2677)', () => {
+    const tokenSpent = { at: at(0).toISOString(), window: 'sevenDay', reset: 'Dec 31, 4pm' }
+    const accounts = [{ key: 'a', agent: 'claude', name: 'Work', needsLogin: false, loginExpiresAt: null, usage: { state: 'ok' }, tokenSpent }]
+    const machineSignIns = [{ machine: 'm1', name: 'Build box', accounts: [{ key: 'mail', agent: 'claude', email: 'mail@example.com', signedIn: true, tokenSpent: { at: at(0).toISOString() } }] }]
+    const state = { ...none, account: { accounts, pool: [] }, machineSignIns } as unknown as WatchInput
+    expect([...watchedOf(state, () => null, at(1)).conditions.values()]).toEqual([
+      { level: 'warning', place: { view: 'accounts' }, notice: notice('eventLog.tokenSpent', { key: 'Work', window: 'sevenDay', reset: 'Dec 31, 4pm' }) },
+      { level: 'warning', place: { view: 'accounts' }, notice: notice('eventLog.tokenSpent', { key: 'mail@example.com', machine: 'Build box' }) },
+    ])
+    // A machine back after a long while still holds it: no news by then.
+    expect([...watchedOf(state, () => null, at(90)).conditions]).toEqual([])
+  })
+
   it('writes the accounts of a pool whose limits are not read, as the usage banner tones them', () => {
     const entry = (key: string, state: string, fields: object = {}) => ({ key, agent: 'claude', needsLogin: false, usage: { state, reason: null, since: '2026-11-05T11:00:00Z' }, ...fields })
     const accounts = (list: object[], pool = ['a', 'b', 'c', 'd', 'e']) => ({ ...none, account: { accounts: list, pool: pool.map((account) => ({ account })) } }) as unknown as WatchInput

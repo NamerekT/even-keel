@@ -228,6 +228,12 @@ describe("a machine's account as the hub names it (machineAccountOf)", () => {
   const flags = (list: Entry[], flag: keyof MachineAccount, polls?: PollsOf) =>
     Object.fromEntries(list.map((entry) => [entry.key, machineAccountOf(entry, polls)[flag] === true]))
 
+  it('passes on that a token was kept while its limit was spent (BTN-2677)', () => {
+    const tokenSpent = { at: '2026-12-28T07:00:00.000Z', window: 'sevenDay', reset: 'Dec 31, 4pm' }
+    const [entry] = entries([{ key: 'token', agent: 'claude', status: { loggedIn: true, email: null }, needsLogin: false, longToken: { until: null }, tokenSpent }])
+    expect(machineAccountOf(entry!).tokenSpent).toEqual(tokenSpent)
+  })
+
   it("tells when a folder's sign-in ends and a long token's last day, only the dates (BTN-2602)", () => {
     const list = entries([
       { key: 'full', agent: 'claude', status: { loggedIn: true, email: null }, needsLogin: false, loginExpiresAt: '2027-01-09T00:00:00.000Z' },

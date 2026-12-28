@@ -32,6 +32,9 @@ export const SIGN_IN_NOTICE_MS = 3 * 24 * 3600_000
  */
 export const PUSH_FRESH_MS = 10 * 60_000
 
+/** As `PUSH_FRESH_MS`, for a token kept on a spent limit (BTN-2677): a machine back after long must not tell of it again. */
+export const TOKEN_SPENT_FRESH_MS = 60 * 60_000
+
 /** A chain as the log tells its changes: its pause, and the error it is held on unless another entry says it. */
 interface ChainMark {
   paused: boolean
@@ -136,6 +139,7 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     })
   }
   for (const [key, draft] of signInDrafts(state, now)) conditions.set(key, draft)
+  for (const [key, draft] of tokenSpentDrafts(state, now)) conditions.set(key, draft)
   for (const [key, draft] of resetConditions(state, now)) conditions.set(key, draft)
   const release = state.updates?.available
   if (release != null) conditions.set(`update|${release.version}`, { level: 'info', notice: notice('eventLog.update', { version: release.version }), place: { view: 'settings', project: null } })
@@ -183,6 +187,21 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
     else chains[chain.project] = { paused: chain.paused, error: chain.paused ? chain.error : null }
   }
   return { conditions, quiet, standing: stops.standing, chains, resets: resetsNow(state.account.accounts), due: stops.due }
+}
+
+/** A token just kept while its account's limit was spent (BTN-2677): said as a warning, since nothing failed. */
+function tokenSpentDrafts(state: WatchInput, now: Date): [string, EventDraft][] {
+  const found = [
+    ...state.account.accounts.map((entry) => ({ folder: entry.key, name: entry.name ?? entry.key, spent: entry.tokenSpent, machine: undefined })),
+    ...(state.machineSignIns ?? []).flatMap((each) =>
+      each.accounts.map((account) => ({ folder: `${each.machine}|${account.key}`, name: account.name ?? account.email ?? account.key, spent: account.tokenSpent, machine: each.name }))),
+  ]
+  return found.flatMap(({ folder, name, spent, machine }): [string, EventDraft][] => {
+    if (spent === undefined || !(now.getTime() - Date.parse(spent.at) < TOKEN_SPENT_FRESH_MS)) return []
+    const { at, ...told } = spent
+    const params = { key: name, ...told, ...(machine !== undefined && { machine }) }
+    return [[`tokenSpent|${folder}|${at}`, { level: 'warning', notice: notice('eventLog.tokenSpent', params), place: { view: 'accounts' } }]]
+  })
 }
 
 /** The sign-ins about to end, the hub's and those of the machines elsewhere (BTN-2602), each by its folder and end. */

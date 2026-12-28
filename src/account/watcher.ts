@@ -32,9 +32,11 @@ import {
   withIdentity,
   type AccountEntry,
   type AccountView,
+  type CheckSpent,
   type GlobalSignIn,
   type TokenAccountOf,
   type TokenRequest,
+  type TokenSpent,
 } from './model.js'
 
 /**
@@ -70,6 +72,8 @@ export class AccountWatcher {
   private azure: AzureCredentials | undefined
   /** The model each cloud account's check turn answered with, by folder key (BTN-822). */
   private readonly checkedModels = new Map<string, string | null>()
+  /** Tokens kept while their account's limit was spent, by folder key (BTN-2677). */
+  private readonly spentTokens = new Map<string, TokenSpent>()
   private batching = false
   private batched: AccountView | undefined
 
@@ -78,7 +82,7 @@ export class AccountWatcher {
   }
 
   private get tokens(): TokenAccounts {
-    return { ...this.folders, check: this.options.checkCloud, now: this.options.now }
+    return { ...this.folders, check: this.options.checkCloud, now: this.options.now, ...(this.options.log !== undefined && { log: this.options.log }) }
   }
 
   constructor(private readonly options: AccountWatcherOptions) {
@@ -198,6 +202,7 @@ export class AccountWatcher {
         ...(signInMethod !== undefined && { signInMethod }),
         ...(remote === false && longToken === null && fullSignIn(home, status) && { remoteOff: true }),
         ...(this.checkedModels.has(home.key) && { checkedModel: this.checkedModels.get(home.key) ?? null }),
+        ...(this.spentTokens.has(home.key) && { tokenSpent: this.spentTokens.get(home.key)! }),
         ...(transport !== null && { transport }),
         limits: this.options.limits(home.key),
         usage: this.options.usage(home.key),
@@ -532,15 +537,25 @@ export class AccountWatcher {
     const into = replaced?.key ?? intoFolder(this.tokens, sameAs, account)
     const scratch = this.options.homes.pending(this.options.now(), CLAUDE)
     this.signIn.beginToken(scratch, replaced?.key ?? null, into, asked, async (token, wanted) => {
-      if (replaced !== undefined) await replaceToken(this.tokens, replaced, token, wanted)
+      if (replaced !== undefined) await this.takeReplacement(replaced, token, wanted)
       else await this.takeToken(name, token, sameAs, account, wanted)
     })
+  }
+
+  private async takeReplacement(home: AccountHome, token: string, wanted?: () => boolean): Promise<void> {
+    this.noteSpent(home.key, await replaceToken(this.tokens, home, token, wanted))
+  }
+
+  private noteSpent(key: string, spent: CheckSpent | null): void {
+    if (spent === null) this.spentTokens.delete(key)
+    else this.spentTokens.set(key, { ...spent, at: this.options.now().toISOString() })
   }
 
   private async takeToken(name: string, token: string, sameAs?: string | null, account?: TokenAccountOf | null, wanted?: () => boolean): Promise<void> {
     const kept = await addTokenAccount(this.tokens, name, token, sameAs, account, wanted)
     if (kept === null) return
-    const { home, made } = kept
+    const { home, made, spent } = kept
+    this.noteSpent(home.key, spent)
     if (made) {
       this.options.name(home.key, name)
       this.claimShared(home)
@@ -568,7 +583,7 @@ export class AccountWatcher {
     const home = this.options.homes.find(key)
     if (home === undefined) throw fail('account.unknown', { key })
     if (this.options.homes.longTokenOf(home) !== null) {
-      await replaceToken(this.tokens, home, value)
+      await this.takeReplacement(home, value)
       return this.refresh()
     }
     const next = this.options.homes.replacement(home, value)
@@ -703,6 +718,7 @@ export class AccountWatcher {
     await this.options.homes.remove(home)
     this.options.forget(key)
     this.checkedModels.delete(key)
+    this.spentTokens.delete(key)
     this.money.forget(key)
   }
 

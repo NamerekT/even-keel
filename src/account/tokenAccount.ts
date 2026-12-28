@@ -1,7 +1,9 @@
+import { stdoutOf } from '../agent/oneturn.js'
+import { limitRefusalIn } from '../changelog/limit.js'
 import { CLAUDE } from '../claude/name.js'
 import { fail } from '../notice/notice.js'
 import type { AccountHome, AccountHomes } from './homes.js'
-import type { TokenAccountOf } from './model.js'
+import type { CheckSpent, TokenAccountOf } from './model.js'
 import { assertLongToken, writeLongToken, type TokenTie } from './longToken.js'
 import { tokenFolder, type OwnFolders } from './own-folder.js'
 
@@ -9,9 +11,26 @@ export interface TokenAccounts extends OwnFolders {
   /** One short turn on the folder (`Agent.write`): `auth status` takes any token, so only a request tells a working one. */
   check: (home: AccountHome) => Promise<unknown>
   now: () => Date
+  log?: (line: string) => void
 }
 
-const reasonOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).slice(0, 500)
+/** The CLI's own words in the answer it printed (`--output-format json`). */
+function saidIn(printed: string): string | undefined {
+  try {
+    const { result } = JSON.parse(printed) as { result?: unknown }
+    return typeof result === 'string' && result.trim() !== '' ? result.trim() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The error's text less the tail of a printed JSON answer, which `runWithInput` puts there. */
+function withoutAnswer(message: string, printed: string): string {
+  const tail = printed.slice(-500)
+  return printed.startsWith('{') && message.endsWith(tail) ? message.slice(0, -tail.length).replace(/:\s*$/, '') : message
+}
+
+const hidden = (text: string, token: string) => text.replaceAll(token, '<token>').replace(/sk-ant-[\w-]+/g, '<token>')
 
 /** The folder the token is said to be of: a Claude folder on a full sign-in or on a token. */
 function picked(homes: AccountHomes, key: string | null | undefined): AccountHome | undefined {
@@ -21,14 +40,25 @@ function picked(homes: AccountHomes, key: string | null | undefined): AccountHom
   return home
 }
 
-/** One check turn on a folder of its own holding the token, so a refusal touches no account's folder. */
-async function proven(accounts: TokenAccounts, token: string): Promise<void> {
+/**
+ * One check turn on a folder of its own holding the token, so a refusal touches no account's folder. A turn refused on a
+ * spent limit passes, since the token was taken (BTN-2677): what it told of the limit; `null` — the turn went through.
+ */
+async function proven(accounts: TokenAccounts, token: string): Promise<CheckSpent | null> {
   const scratch = accounts.homes.pending(accounts.now(), CLAUDE)
   try {
     writeLongToken(scratch.dir, token, accounts.now())
     await accounts.check(scratch)
+    return null
   } catch (reason) {
-    throw fail('account.tokenRejected', { reason: reasonOf(reason) })
+    const message = reason instanceof Error ? reason.message : String(reason)
+    const printed = stdoutOf(reason)?.trim() ?? ''
+    const spent = limitRefusalIn(`${message}\n${printed}`)
+    accounts.log?.(`accounts: the check turn on a long token failed${spent === null ? '' : ' on a spent limit, the token is kept'}: ${hidden(`${message}\n${printed}`, token)}`)
+    const said = saidIn(printed)
+    if (spent === null) throw fail('account.tokenRejected', { reason: hidden(said ?? withoutAnswer(message, printed), token).slice(0, 500) })
+    const reset = /\bresets\s+([^"·\r\n]+)/i.exec(said ?? message)?.[1]?.trim()
+    return { ...(spent.window !== undefined && { window: spent.window }), ...(reset !== undefined && { reset }) }
   } finally {
     await accounts.homes.remove(scratch)
   }
@@ -56,7 +86,8 @@ export function intoFolder(accounts: OwnFolders, sameAs?: string | null, account
  * A subscription account on a long token (BTN-1005), after one short turn has run on the token: in the account's own
  * folder when it has one here (`tokenFolder`, BTN-2564), its sign-in left on disk under the token, else in a new folder
  * named `name` (`made`). `account` — the hub's account a machine's token is of (BTN-1002); `sameAs` may come as null
- * through the link. `wanted` is asked after the turn (BTN-2562): no — nothing is written, `null`.
+ * through the link. `wanted` is asked after the turn (BTN-2562): no — nothing is written, `null`. `spent` — the turn
+ * was refused on a spent limit (`proven`).
  */
 export async function addTokenAccount(
   accounts: TokenAccounts,
@@ -65,24 +96,26 @@ export async function addTokenAccount(
   sameAs?: string | null,
   account?: TokenAccountOf | null,
   wanted: () => boolean = () => true,
-): Promise<{ home: AccountHome; made: boolean } | null> {
+): Promise<{ home: AccountHome; made: boolean; spent: CheckSpent | null } | null> {
   const value = assertLongToken(token)
   const same = picked(accounts.homes, sameAs)
   const own = tokenFolder(accounts, value, same, account ?? undefined)
-  await proven(accounts, value)
+  const spent = await proven(accounts, value)
   if (!wanted()) return null
   const tie = { ...(same !== undefined && same.key !== own?.key && { sameAs: same.key }), ...(account != null && { account }) }
-  if (own === undefined) return { home: accounts.homes.addLongToken(name, value, accounts.now(), tie), made: true }
+  if (own === undefined) return { home: accounts.homes.addLongToken(name, value, accounts.now(), tie), made: true, spent }
   keep(accounts, own, value, tie)
-  return { home: own, made: false }
+  return { home: own, made: false, spent }
 }
 
 /** A new token in the folder of a long-token account, its name, roles and pools kept, checked as a first one is. */
-export async function replaceToken(accounts: TokenAccounts, home: AccountHome, token: string, wanted: () => boolean = () => true): Promise<void> {
+export async function replaceToken(accounts: TokenAccounts, home: AccountHome, token: string, wanted: () => boolean = () => true): Promise<CheckSpent | null> {
   const value = assertLongToken(token)
   assertOnToken(accounts.homes, home)
-  await proven(accounts, value)
-  if (wanted()) keep(accounts, home, value, {})
+  const spent = await proven(accounts, value)
+  if (!wanted()) return null
+  keep(accounts, home, value, {})
+  return spent
 }
 
 /** Only a folder of its own on a long token takes a new one in its place. */

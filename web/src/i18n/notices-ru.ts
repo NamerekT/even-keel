@@ -571,6 +571,8 @@ export const noticesRu: NoticeTexts = {
   'account.tokenInvalid': () => 'долгий токен — одно слово, начинается с sk-ant-oat01-, как его печатает claude setup-token',
   'account.tokenRejected': (p) => `проверочный ход на токене не прошёл, ничего не изменено: ${p.reason}`,
   'account.cloudCheckFailed': (p) => `проверочный ход в облаке не прошёл, ничего не добавлено: ${p.reason}`,
+  'eventLog.tokenSpent': (p) =>
+    `токен${p.machine === undefined ? '' : ` на «${p.machine}»`} сохранён, но ${p.window === undefined ? 'лимит' : `${{ fiveHour: 'пятичасовой', sevenDay: 'недельный', month: 'месячный' }[p.window]} лимит`} аккаунта исчерпан${p.reset === undefined ? '' : `: сбросится ${p.reset}`}`,
   'cloud.bedrockModelDenied': () =>
     'Amazon Bedrock не даёт этому аккаунту AWS модели Anthropic: запросите доступ в консоли Bedrock в его регионе. Новому аккаунту без истории оплат доступ открывает только поддержка AWS',
   'cloud.bedrockPayment': () =>

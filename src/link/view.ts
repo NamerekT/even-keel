@@ -307,6 +307,8 @@ export interface MachineAccount {
   worksIn?: string
   /** Signed in with a long token (BTN-1002): no Remote Control there. */
   longToken?: true
+  /** The token just kept there was checked while its account's limit was spent (`AccountEntry.tokenSpent`). */
+  tokenSpent?: import('../account/model.js').TokenSpent
   /** When its sign-in ends there, the late end (`AccountEntry.loginExpiresAt`); absent — no end known. */
   loginExpiresAt?: string
   /** A long token's last day; absent — no token there, or one set up by hand. */

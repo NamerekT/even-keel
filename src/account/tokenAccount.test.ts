@@ -116,4 +116,64 @@ describe('long-token accounts (BTN-1005)', () => {
     mkdirSync(join(root, 'claude', 'main'), { recursive: true })
     await expect(replaceToken(accounts, homes.find('main')!, NEXT)).rejects.toThrow(refusal('account.keyNotHeld'))
   })
+
+  describe('the check turn on a spent limit (BTN-2677)', () => {
+    const answer = (result: string, fields: object = {}) => ({ type: 'result', subtype: 'success', is_error: true, api_error_status: 429, api_error: 'usage_limit_reached', result, ...fields })
+    /** A failed one-turn run as `runWithInput` reports it: the printed answer on the error, its last 500 characters in the text. */
+    const exited = (printed: string) => Object.assign(new Error(`exited with 1: ${printed.slice(-500)}`), { stdout: printed })
+    const failing = (error: Error) => {
+      accounts.check = async () => {
+        throw error
+      }
+    }
+    const reasonOfRefusal = async () => (await addTokenAccount(accounts, 'Spare', TOKEN).then(() => null, (error: unknown) => error) as { notice: { params: { reason: string } } }).notice.params.reason
+
+    it.each([
+      ["You've hit your weekly limit · resets Dec 31, 4pm (Europe/Kiev)", 'sevenDay', 'Dec 31, 4pm (Europe/Kiev)'],
+      ["You've hit your 5-hour limit · resets 4pm", 'fiveHour', '4pm'],
+    ])('keeps the token and tells the limit: %s', async (result, window, reset) => {
+      failing(exited(JSON.stringify(answer(result))))
+      const kept = await addTokenAccount(accounts, 'Spare', TOKEN)
+      expect(kept?.spent).toEqual({ window, reset })
+      expect(tokenIn(kept!.home)).toBe(TOKEN)
+    })
+
+    it('keeps a new token in place of the old one', async () => {
+      const home = await add('Spare', TOKEN)
+      failing(exited(JSON.stringify(answer("You've hit your weekly limit · resets Dec 31, 4pm"))))
+      expect(await replaceToken(accounts, home, NEXT)).toEqual({ window: 'sevenDay', reset: 'Dec 31, 4pm' })
+      expect(tokenIn(home)).toBe(NEXT)
+    })
+
+    it('reads the limit where it stands before the last 500 characters of the answer', async () => {
+      const printed = JSON.stringify({ api_error_status: 429, padding: 'x'.repeat(2000) })
+      failing(exited(printed))
+      const kept = await addTokenAccount(accounts, 'Spare', TOKEN)
+      expect(kept?.spent).toEqual({})
+    })
+
+    it.each([
+      ['a timeout', new Error('timed out after 60000 ms')],
+      ['a server error', exited(JSON.stringify({ is_error: true, api_error_status: 500, result: 'API Error: 500 Internal server error' }))],
+      ['no network', exited(JSON.stringify({ is_error: true, result: 'API Error: Connection error.' }))],
+    ])('refuses the token on %s', async (_, error) => {
+      failing(error)
+      await expect(addTokenAccount(accounts, 'Spare', TOKEN)).rejects.toThrow(refusal('account.tokenRejected'))
+      expect(existsSync(join(root, 'claude', 'spare'))).toBe(false)
+    })
+
+    it("gives the answer's own words as the reason, and the whole answer to the log without the token", async () => {
+      const lines: string[] = []
+      accounts.log = (line) => lines.push(line)
+      failing(exited(JSON.stringify({ is_error: true, api_error_status: 401, result: 'Invalid bearer token', echoed: TOKEN, padding: 'x'.repeat(2000) })))
+      expect(await reasonOfRefusal()).toBe('Invalid bearer token')
+      expect(lines.join('\n')).toContain('"api_error_status":401')
+      expect(lines.join('\n')).not.toContain(TOKEN)
+    })
+
+    it('shows no piece of an answer that has no words of its own', async () => {
+      failing(exited(JSON.stringify({ is_error: true, padding: 'x'.repeat(2000) })))
+      expect(await reasonOfRefusal()).toBe('exited with 1')
+    })
+  })
 })
