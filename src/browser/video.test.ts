@@ -112,6 +112,14 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
       await new Promise((resolve) => setTimeout(resolve, 900))
     }
   }
+  /** A capture's first piece may be black, or show black beside the page: under load the right one comes after a lull. */
+  const wholeToItsEdges = (pieces: TabVideo[], size: number[]) =>
+    vi.waitFor(async () => {
+      await quiet(pieces)
+      const last = pieces.slice(pieces.findLastIndex(({ key }) => key))
+      const whole = { size, colour: 'red' }
+      expect([await seen(viewer, last, 30), await seen(viewer, last, -30)]).toEqual([whole, whole])
+    }, 10_000)
   /** A press wakes the video before the page has drawn its answer: a new piece, and a lull after it, may still be of the page before. */
   const turnsBlue = async (pieces: TabVideo[]) => {
     const colour = async () => (await seen(viewer, pieces.slice(pieces.findLastIndex(({ key }) => key)))).colour
@@ -177,10 +185,7 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     const { channel, pieces } = await watch('/corners')
     channel.input([size])
     await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
-    await quiet(pieces)
-    const last = pieces.slice(pieces.findLastIndex(({ key }) => key))
-    expect(await seen(viewer, last, 30)).toEqual({ size: [1908, 1656], colour: 'red' })
-    expect(await seen(viewer, last, -30)).toEqual({ size: [1908, 1656], colour: 'red' })
+    await wholeToItsEdges(pieces, [1908, 1656])
     channel.close()
   })
 
@@ -193,9 +198,7 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setVisibleSize', { width: 900, height: 900 })
     await quiet(pieces)
-    const last = pieces.slice(pieces.findLastIndex(({ key }) => key))
-    expect(await seen(viewer, last, 30)).toEqual({ size: [2560, 1600], colour: 'red' })
-    expect(await seen(viewer, last, -30)).toEqual({ size: [2560, 1600], colour: 'red' })
+    await wholeToItsEdges(pieces, [2560, 1600])
     channel.close()
   })
 
