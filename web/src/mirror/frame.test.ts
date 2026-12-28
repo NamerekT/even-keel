@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { type Browser, type Frame, type Locator, type Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { probeLog } from '../../../scripts/tmp-probe/log.js'
 import { ALL_FREE, launchEngine, site, testEngine, type Site } from '../../../src/browser/engine.fixture.js'
 import { Browsers, type Caller } from '../../../src/browser/host.js'
 import type { PageState, TabChannel, TabFrame, TabInput } from '../../../src/browser/live.js'
@@ -252,6 +253,13 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     expect(shaded).toBe(field)
 
     run(`document.documentElement.style.scrollbarGutter = 'auto'; document.querySelector('#text').cols = 40; document.querySelector('#room').append(document.querySelector('#boxed').parentElement)`)
+    for (let turn = 0; turn < 3; turn++) {
+      await page.waitForTimeout(700)
+      probeLog(`gutter ${await inner().evaluate(`{ const e = document.documentElement; const s = getComputedStyle(e); [e.getAttribute('style'), [...e.attributes].map((a) => a.name).join(), 'gutter=' + s.scrollbarGutter, 'width=' + s.scrollbarWidth, 'client=' + e.clientWidth, 'inner=' + innerWidth, 'line=' + document.querySelector('#line').getBoundingClientRect().width].join(' | ') }`)}`)
+      run(`fetch('/seen?' + document.querySelector('#line').getBoundingClientRect().width + 'x' + document.documentElement.clientWidth)`)
+      await page.waitForTimeout(100)
+      probeLog(`the real page ${seen.at(-1)}`)
+    }
     await vi.waitFor(async () => expect(await widths()).toMatchObject({ line: 1280, pinned: 1280, boxed: 285, 'shaded p': 285 }), 5_000)
     // Its new width comes by the size observer, a batch after the markup that is enough for the rest.
     await vi.waitFor(async () => expect((await widths() as Record<string, number>).text).toBeGreaterThan(field! + 50), 5_000)
@@ -265,6 +273,10 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
 
     // No sheet changes here: with one the browser would build the bar anew by itself.
     run(`document.documentElement.style.scrollbarWidth = 'thin'`)
+    await page.waitForTimeout(700)
+    run(`fetch('/seen?' + document.querySelector('#line').getBoundingClientRect().width)`)
+    await page.waitForTimeout(200)
+    probeLog(`thin: real ${seen.at(-1)} here ${await line()}`)
     await vi.waitFor(async () => expect(await line()).toBe(1270), 5_000)
   })
 
@@ -672,7 +684,12 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     }
     await vi.waitFor(async () => expect(await here()).toBe(0), 5_000)
     await goes(300, 100)
+    probeLog(`before joined: here ${await here()} there ${await there()}`)
     await joined()
+    for (let turn = 0; turn < 4; turn++) {
+      probeLog(`joined: here ${await here()} there ${await there()}`)
+      await page.waitForTimeout(500)
+    }
     await vi.waitFor(async () => expect(await here()).toBe(100), 5_000)
     await goes(400, 200)
   })

@@ -1,11 +1,15 @@
 // TEMPORARY (BTN-2690): facts about the Mac runners, printed as annotations. Removed before the merge.
-import type { Page } from 'playwright-core'
-import { launchEngine, testEngine } from '../../src/browser/engine.fixture.js'
-import { CLOSE_LIST, openField } from '../../src/browser/person-page.js'
-import { functionOf } from '../../src/browser/in-page.js'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium, type BrowserContext, type CDPSession, type Page } from 'playwright-core'
+import { boundsOf, testEngine } from '../../src/browser/engine.fixture.js'
+import { settleOsPassword } from '../../src/browser/local-state.js'
 import { notice } from './notice.js'
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const COLOURS = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0]] as const
+const QUARTERS = `<body style="margin:0;display:grid;grid:50vh 50vh/50vw 50vw">${['#f00', '#0f0', '#00f', '#ff0'].map((color) => `<div style="background:${color}"></div>`).join('')}`
 
 function jpegSize(data: Buffer): string {
   for (let at = 2; at < data.length - 8; ) {
@@ -16,107 +20,60 @@ function jpegSize(data: Buffer): string {
   return '?'
 }
 
-const browser = await launchEngine(testEngine()!)
-
-async function bars(): Promise<void> {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
-  const page = await context.newPage()
-  await page.setContent('<style>html{scrollbar-gutter:stable}body{margin:0}</style><p id="line" style="margin:0">a</p>')
-  const read = (label: string) => page.evaluate(`'${label}: line=' + line.getBoundingClientRect().width + ' client=' + document.documentElement.clientWidth + ' inner=' + innerWidth`)
-  const said = [await read('stable')]
-  await page.evaluate(`document.documentElement.style.scrollbarWidth = 'thin'`)
-  said.push(await read('thin'))
-  await page.evaluate(`document.documentElement.style.scrollbarWidth = ''; document.documentElement.style.scrollbarGutter = 'auto'`)
-  said.push(await read('auto at once'))
-  await pause(500)
-  said.push(await read('auto later'))
-  notice('bars', said.join('\n'))
-  await context.close()
+async function launch(args: string[] = []): Promise<BrowserContext> {
+  const dir = mkdtempSync(join(tmpdir(), 'probe-'))
+  settleOsPassword(dir)
+  return chromium.launchPersistentContext(dir, { executablePath: testEngine()!, chromiumSandbox: false, args, viewport: { width: 1280, height: 800 } })
 }
 
-async function shots(): Promise<void> {
-  const said: string[] = []
-  for (const deviceScaleFactor of [1, 1.25, 2]) {
-    const context = await browser.newContext({ viewport: { width: 200, height: 160 }, deviceScaleFactor })
-    const page = await context.newPage()
-    const quarter = (color: string) => `<div style="background:${color}"></div>`
-    await page.setContent(`<body style="margin:0;display:grid;grid:80px 80px/100px 100px">${['#f00', '#0f0', '#00f', '#ff0'].map(quarter).join('')}`)
-    const view = await page.evaluate(`innerWidth + 'x' + innerHeight + ' dpr=' + devicePixelRatio + ' outer=' + outerWidth + 'x' + outerHeight`)
-    const first = await page.screenshot({ type: 'jpeg', quality: 90 })
-    await pause(500)
-    const later = await page.screenshot({ type: 'jpeg', quality: 90 })
-    const png = await page.screenshot()
-    said.push(`scale ${deviceScaleFactor}: view ${view}; jpeg ${jpegSize(first)} later ${jpegSize(later)} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`)
-    await context.close()
-  }
-  notice('shots', said.join('\n'))
-}
-
-async function screencast(): Promise<void> {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
-  const page = await context.newPage()
-  await page.setContent('<body style="margin:0;background:#08f">still')
-  const cdp = await context.newCDPSession(page)
-  const said: string[] = []
-  let since = Date.now()
-  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+/** One picture of the screencast, and whether it holds the whole page. */
+async function cast(context: BrowserContext, page: Page, cdp: CDPSession): Promise<string> {
+  let said = 'no frame'
+  let got: Buffer | undefined
+  const take = ({ data, metadata, sessionId }: { data: string; metadata: { deviceWidth: number; deviceHeight: number }; sessionId: number }) => {
     void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
-    const dt = Math.round(metadata.timestamp! * 1000 - since)
-    said.push(`  frame +${Date.now() - since}ms ts+${dt} dev=${metadata.deviceWidth}x${metadata.deviceHeight} jpeg=${jpegSize(Buffer.from(data, 'base64'))}`)
-  })
-  const start = async (width: number, height: number) => {
-    since = Date.now()
-    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, everyNthFrame: 1, maxWidth: width, maxHeight: height })
+    got = Buffer.from(data, 'base64')
+    said = `dev=${metadata.deviceWidth}x${metadata.deviceHeight} jpeg=${jpegSize(got)}`
   }
-  said.push('first start')
-  await start(1280, 800)
-  await pause(1500)
-  for (const [width, height] of [[700, 600], [900, 700], [1280, 800], [954, 828], [700, 1100]] as const) {
-    said.push(`resize ${width}x${height}, stream goes on`)
-    since = Date.now()
-    await page.setViewportSize({ width, height })
-    await pause(1000)
-    said.push('  restart')
-    await cdp.send('Page.stopScreencast')
-    await start(width, height)
-    await pause(1500)
-  }
-  notice('screencast', said.join('\n'))
-  await context.close()
+  cdp.on('Page.screencastFrame', take)
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80 })
+  await pause(400)
+  await cdp.send('Page.stopScreencast')
+  cdp.off('Page.screencastFrame', take)
+  const whole = async (picture: Buffer) => (await boundsOf(context.browser()!, picture, COLOURS).catch(() => [])).map((each) => (each ? `${each.right - each.left}x${each.bottom - each.top}` : '-')).join(' ')
+  const shot = await page.screenshot({ type: 'jpeg', quality: 90 })
+  return `cast ${said} [${got ? await whole(got) : ''}] shot ${jpegSize(shot)} [${await whole(shot)}]`
 }
 
-async function lists(): Promise<void> {
+async function sizes(name: string, args: string[], fix?: (page: Page, cdp: CDPSession, width: number, height: number) => Promise<unknown>): Promise<void> {
+  const context = await launch(args)
   const said: string[] = []
-  const open = async (page: Page, label: string) => {
-    const from = Date.now()
-    await page.mouse.click(40, 30)
-    said.push(`${label}: click took ${Date.now() - from}ms`)
-    let last = ''
-    let slowest = 0
-    for (let turn = 0; turn < 80; turn++) {
-      const asked = Date.now()
-      const now = String(await page.evaluate(`colour.matches(':open') + ' focus=' + document.hasFocus() + ' active=' + document.activeElement.id + ' vis=' + document.visibilityState`))
-      slowest = Math.max(slowest, Date.now() - asked)
-      if (now !== last) said.push(`  +${Date.now() - from}ms open=${(last = now)}`)
-      await pause(25)
+  try {
+    for (const which of ['first tab', 'second tab']) {
+      const page = which === 'first tab' ? (context.pages()[0] ?? (await context.newPage())) : await context.newPage()
+      const cdp = await context.newCDPSession(page)
+      await page.setContent(QUARTERS)
+      const window = async () => `window ${JSON.stringify((await cdp.send('Browser.getWindowForTarget')).bounds)} outer/inner ${await page.evaluate(`outerWidth + 'x' + outerHeight + '/' + innerWidth + 'x' + innerHeight`)}`
+      said.push(`${which}: ${await cast(context, page, cdp)} ${await window()}`)
+      for (const [width, height] of [[700, 600], [390, 844], [200, 160], [900, 700]] as const) {
+        await page.setViewportSize({ width, height })
+        await fix?.(page, cdp, width, height)
+        await pause(300)
+        said.push(`${width}x${height}: ${await cast(context, page, cdp)} ${await window()}`)
+      }
     }
-    said.push(`  slowest evaluate ${slowest}ms; box ${await page.evaluate('JSON.stringify(colour.getBoundingClientRect())')}`)
-    const found = await page.evaluateHandle(openField(false))
-    said.push(`  openField ${found.asElement() === null ? 'null' : 'element'}`)
+  } catch (error) {
+    said.push(`failed: ${(error as Error).message.slice(0, 300)}`)
   }
-  const make = async () => {
-    const page = await browser.newPage()
-    await page.setContent('<select id="colour" style="margin:20px"><option>White<option>Black</select>')
-    return page
-  }
-  const one = await make()
-  await open(one, 'first page')
-  await one.locator('#colour').evaluate(functionOf<boolean>(CLOSE_LIST))
-  await open(one, 'after CLOSE_LIST')
-  await one.close()
-  await open(await make(), 'second page')
-  notice('lists', said.join('\n'))
+  notice(name, said.join('\n'))
+  await context.close().catch(() => {})
 }
 
-for (const probe of [bars, shots, screencast, lists]) await probe().catch((error: Error) => notice(probe.name, `failed: ${error.stack}`))
-await browser.close()
+await sizes('plain', [])
+await sizes('visible', [], (_, cdp, width, height) => cdp.send('Emulation.setVisibleSize', { width, height }))
+await sizes('bounds', [], async (_, cdp, width, height) => {
+  const { windowId } = await cdp.send('Browser.getWindowForTarget')
+  await cdp.send('Browser.setWindowBounds', { windowId, bounds: { width, height: height + 87 } })
+})
+await sizes('kiosk', ['--kiosk'])
+await sizes('app', ['--app=about:blank'])
