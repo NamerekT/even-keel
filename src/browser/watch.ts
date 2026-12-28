@@ -1,4 +1,5 @@
 import type { CDPSession, Page } from 'playwright-core'
+import { probeLog } from '../../scripts/tmp-probe/log.js'
 import { notice, type Notice } from '../notice/notice.js'
 import type { Capture } from './capture.js'
 import type { Hidden } from './hidden.js'
@@ -159,6 +160,7 @@ class WatchedPage implements PageChannel {
       const { deviceWidth: width, deviceHeight: height, pageScaleFactor: scale } = metadata
       // A picture taken past `shoot` is a frame too, of its part's size: left as the last one it would stay in view.
       const view = this.viewed
+      probeLog(`frame ${width}x${height} view=${view?.width}x${view?.height} ts+${Math.round(metadata.timestamp! * 1000 - this.since)}`)
       if (view !== undefined && (Math.abs(width - view.width) > ROUNDED || Math.abs(height - view.height) > ROUNDED)) return
       this.pace()
       void this.framed({ info: { width, height, scale }, jpeg: Buffer.from(data, 'base64') })
@@ -351,7 +353,9 @@ class WatchedPage implements PageChannel {
     this.shot = isShot(this.page)
     // A headless window on macOS has a frame of its own that the library does not count: a page given a size, or a tab
     // that has gone nowhere yet, shows that much less of itself until its view is given the size too (BTN-2690).
+    probeLog(`frames each=${each} view=${JSON.stringify(this.page.viewportSize())} shot=${this.shot} inner=${await this.page.evaluate('innerWidth + "x" + innerHeight').catch(String)}`)
     if (each !== 'watchman' && this.page.viewportSize() !== null) await this.laid()
+    probeLog(`laid inner=${await this.page.evaluate('innerWidth + "x" + innerHeight').catch(String)}`)
     if (each === 0 || this.closed) return
     // The browser draws at twice the density for the video: a picture is the page's own size.
     const size = this.viewed
