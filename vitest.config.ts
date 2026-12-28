@@ -1,9 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { LastRunReporter } from './scripts/vitest-last-run.js'
+import { recycledForks } from './scripts/vitest-recycled-forks.js'
 import { excludedEndToEnd, isolatedFiles } from './scripts/vitest-scope.js'
 import { setupFilesByUrl } from './scripts/vitest-setup-files.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
+
+const FILES_PER_WORKER = 50
 
 const include = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'desktop/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
 
@@ -37,7 +40,7 @@ export default defineConfig(({ mode }) => {
       // share workers, which saves a worker's start a file (docs/tests.md, "The unit suite's speed").
       projects: [
         { resolve, test: { ...project, name: 'isolated', include: isolated } },
-        { resolve, plugins: [setupFilesByUrl(sharedSetup)], test: { ...project, name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: sharedSetup } },
+        { resolve, plugins: [setupFilesByUrl(sharedSetup)], test: { ...project, pool: recycledForks(FILES_PER_WORKER), name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: sharedSetup } },
       ],
     },
   }
