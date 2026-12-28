@@ -7,7 +7,7 @@ import { chromium, type Browser } from 'playwright-core'
 import { engineIn } from './engine.js'
 import { settleOsPassword } from './local-state.js'
 
-function browsersDir(): string {
+export function browsersDir(): string {
   const named = process.env.PLAYWRIGHT_BROWSERS_PATH
   if (named !== undefined && named !== '') return named
   if (process.platform === 'win32') return join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'ms-playwright')
@@ -16,7 +16,7 @@ function browsersDir(): string {
 
 /**
  * The real Chromium the browser's tests run on: `npx playwright-core install chromium --no-shell`. CI has to
- * have it, a workstation without it skips them.
+ * have it (`test/browser-engine.ts` brings it to a GitHub runner that lacks it), a workstation without it skips them.
  */
 export function testEngine(): string | undefined {
   const found = engineIn(browsersDir())

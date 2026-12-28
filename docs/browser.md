@@ -109,6 +109,6 @@ Playwright has no public way to its pipe, so `guardPipe` reaches it through the 
 
 ## Tests
 
-`src/browser/*.test.ts` run on the real Chromium and a local page (`engine.fixture.ts`): `npx playwright-core install chromium --no-shell` once. `npm run shot` stays on the headless shell. A workstation without it skips them, CI has to have it: in the job `test (browser)`, which takes the files that import `testEngine` or `launchEngine` ([ci/workflows.md](ci/workflows.md#this-repositorys-workflows)). Do not raise `playwright-core` alone: it and `playwright` drive one build of the engine.
+`src/browser/*.test.ts` run on the real Chromium and a local page (`engine.fixture.ts`): `npx playwright-core install chromium --no-shell` once. `npm run shot` stays on the headless shell. A workstation without it skips them, CI has to have it (a run with such tests installs it on a GitHub runner that lacks it, `test/browser-engine.ts`): in the job `test (browser)`, which takes the files that import `testEngine` or `launchEngine` ([ci/workflows.md](ci/workflows.md#this-repositorys-workflows)). Do not raise `playwright-core` alone: it and `playwright` drive one build of the engine.
 
 They run on GitHub's Macs too, which draw slowly and without a GPU (BTN-2292). Do not expect a number of missed frames or a movement's start unless the test itself holds the frame; to see a slow page here, send `Emulation.setCPUThrottlingRate` (20–60) to the tab. A shortcut is `ControlOrMeta+…`: Chromium on a Mac takes Cmd, and `Control+Enter` on a link opens it in the same tab.
