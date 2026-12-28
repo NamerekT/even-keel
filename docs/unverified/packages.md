@@ -148,3 +148,11 @@ Passwords are read and covered in an isolated world over a CDP session of the pa
 If wrong, a list of a tab in the app hides the value of every text field (the reading is taken for blind), or a password the page reveals is told or pictured.
 
 To check, in an app of a build with BTN-2575: open in a session's tab a page with a password field, its "show password" button and a frame of another site with the same; type, reveal, `tab_look` and `tab_shot`. Both values are `•••` and drawn as dots, the other fields keep their values.
+
+## A session's tab watched from a hub on a real Mac (BTN-2690)
+
+A headless Chromium on macOS cancels the list of a `<select>` and keeps a window frame of its own around the view. Both are answered in code (`NO_MENUS` in `picker.ts`, `WatchedPage.frames` in `watch.ts`) and seen only by the browser tests on GitHub's Mac runners, Intel above all. Not seen: a person watching such a tab on their own Mac, a window of a date or colour field that stays open there.
+
+If wrong, the live tab of a session on a Mac freezes or stays blank after a new size, or a pressed list shows nothing to pick from; the session itself goes on.
+
+To check, with the `browser` package on in a project whose sessions run on a Mac: open in a session's tab a page with a `<select>`, a date field and a colour field; watch it from a computer and from a phone, change the panel's size, pick from each list and go to another site. The picture follows every size, each list shows and closes on its pick.

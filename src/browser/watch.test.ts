@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
+import { ALL_FREE, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, IDLE_MS, type Caller } from './host.js'
 import { pagePoint, type TabFrame, type TabInput, type TabSink } from './live.js'
 import { watchPage } from './watch.js'
@@ -104,6 +104,31 @@ describe.skipIf(engine === undefined)('a watched tab', { timeout: 20_000 }, () =
     expect(frames[0]!.info).toEqual({ width: 1280, height: 800, scale: 1 })
     expect([...frames[0]!.jpeg.subarray(0, 2)]).toEqual([0xff, 0xd8])
     channel.close()
+  })
+
+  it('gives the view the size of the page where the window has a frame of its own, as on macOS (BTN-2690)', async () => {
+    const browser = await launchEngine(engine!)
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
+      await page.goto(`${local.origin}/`)
+      const cdp = await page.context().newCDPSession(page)
+      // What a headless Chromium on macOS does: its library does not count the frame, and the view comes short by it.
+      const short = (size: { width: number; height: number }) => cdp.send('Emulation.setVisibleSize', { width: size.width, height: size.height - 87 })
+      const given = page.setViewportSize.bind(page)
+      page.setViewportSize = async (size) => {
+        await given(size)
+        await short(size)
+      }
+      await short({ width: 1280, height: 800 })
+      const { sink, frames } = fast()
+      const channel = await watchPage(page, 'main', sink, () => {})
+      await vi.waitFor(() => expect(frames.at(-1)?.info).toMatchObject({ width: 1280, height: 800 }), 5_000)
+      channel.input([{ kind: 'size', width: 900, height: 700 }])
+      await vi.waitFor(() => expect(frames.at(-1)!.info).toMatchObject({ width: 900, height: 700 }), 5_000)
+      channel.close()
+    } finally {
+      await browser.close()
+    }
   })
 
   it('keeps only the newest frame for a slow taker, and none without one', async () => {

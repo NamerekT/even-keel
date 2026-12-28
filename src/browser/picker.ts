@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import type { ElementHandle, Frame, Page } from 'playwright-core'
-import { probeLog } from '../../scripts/tmp-probe/log.js'
 import { functionOf } from './in-page.js'
 import type { PagePicker, TabInput } from './live.js'
 import { CLOSE_LIST, OFFERS, openField, PICK } from './person-page.js'
@@ -70,7 +69,6 @@ export class Picker {
 
   /** The person did something that may open or close it. */
   look(): void {
-    probeLog('look')
     this.looks = [...LOOKS_MS]
     this.more = MORE_LOOKS
     this.next()
@@ -101,8 +99,6 @@ export class Picker {
     const { asked } = this
     const found = await Promise.all(this.page.frames().map((frame) => this.openIn(frame, asked !== null)))
     const field = found.find((each) => each != null)
-    const state = await within(this.page.evaluate("(() => { const e = document.activeElement; return e ? e.localName + '#' + e.id + ' open=' + (e.matches(':open')) + ' focus=' + document.hasFocus() : 'none' })()").catch((error) => String(error)), 1_000)
-    probeLog(`read found=${found.map((each) => (each === undefined ? 'late' : each === null ? 'null' : 'field'))} ${state} more=${this.more}`)
     if (field == null) {
       if (found.includes(undefined)) return this.again()
       if (this.now !== null) this.tell(null, undefined)
