@@ -317,7 +317,7 @@ If it is wrong: the tab goes dark for a moment at a pick, or the pick has no fra
 
 For the time of an agent's picture the app lays a still over the tab on view ([how](../desktop/tabs.md#the-agents-pictures)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view and no jump, at `tab_shot` of an element, of one taller than the tab and of the whole page, and at `tab_motion` ([verified](../verified/platforms.md)). Assumed:
 
-- in the installed app, over a hub, the person watching a tab sees nothing of these pictures, on an ordinary site and a heavy one too, with a menu of Even Keel over the tab and without. On a heavy site at a scale of 125 % a person saw no dark tab and no jump, but a frame for a moment, which nothing of ours draws: what it is, a recording has to show;
+- in the installed app, over a hub, the person watching a tab sees nothing of these pictures, on an ordinary site and a heavy one too, with a menu of Even Keel over the tab and without. It does not hold on a dark site: a person saw the page turn grey for a moment, then a pale frame with a broken image's icon at each picture (BTN-2662); on a white one they saw nothing. Every kind of picture, in the app and in a browser, is for BTN-2663;
 - typing into the site goes on through them, and the keyboard stays where it was;
 - on Linux and macOS the same holds.
 
