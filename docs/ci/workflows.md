@@ -17,6 +17,8 @@ The nightly workflows below are read as "The nights" and "The release gate" say.
 
 GitHub fires a schedule only from the default branch, `main`, and starts it only once the workflow is there: a new nightly workflow runs from the first release that has it. So a night checks out `dev`, and its run is listed under `main`, which no project's watch reads: a red night files no fix, stops no session and holds no release. It is an early warning about the next version; GitHub mails its failure to whoever last changed the schedule. A run by hand checks the branch it is started on and counts in that branch's verdict like any run of its head: a red one on `dev` is a red `dev` and files the fix.
 
+**The night runs `main`'s steps on `dev`'s code.** A preparation step added to a nightly workflow on `dev` — like its flags and `timeout-minutes` — does nothing at night until a release brings the file to `main`. So what `dev`'s tests newly need, its code brings itself: `test/browser-engine.ts` installs Chromium on a GitHub runner that lacks it (BTN-2685).
+
 ### The release gate
 
 `npm run release-checks` (`scripts/release-checks.ts`, EKR-252) lets a release out only when "Real CLIs", "Tracker contract", "macOS" and "Huly contract" are green **on the released commit itself**, from whichever branch it comes. `publish.yml` runs it on the tag's commit before `npm publish`; by hand it takes a commit, `HEAD` by default. Before it the last runs on `dev` decided: a test of the next version's code held a patch that did not have it, and a green `dev` said nothing about a release branch.
