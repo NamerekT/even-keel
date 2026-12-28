@@ -318,6 +318,26 @@ describe('folders', () => {
     expect(card()).toBeNull()
   })
 
+  it.each([
+    { where: 'far from the top', folderTop: 450, cardHeight: 200, top: 392, from: 35 },
+    { where: 'at the rail’s foot', folderTop: 750, cardHeight: 200, top: 542, from: 185 },
+    { where: 'with no room for the card', folderTop: 450, cardHeight: 900, top: 8, from: 419 },
+  ])('stands its card beside a folder $where', async ({ folderTop, cardHeight, top, from }) => {
+    await foldered()
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('.rail-card') ? cardHeight : ROW
+    })
+    // As in a browser, the wrapper the card sits in (`display: contents`) and all else unnamed here have no box.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('nav.rail')) return new DOMRect(0, 50, 240, 750)
+      if (this.matches('[data-folder-key]')) return new DOMRect(0, folderTop, 240, ROW)
+      return new DOMRect()
+    })
+    await act(async () => folderKey().click())
+    expect(card()!.style.top).toBe(`${top}px`)
+    expect(card()!.style.getPropertyValue('--from')).toBe(`${from}px`)
+  })
+
   it('takes a name, and gives it up on Escape', async () => {
     await foldered()
     await act(async () => folderKey().click())
