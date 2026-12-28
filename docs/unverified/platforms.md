@@ -327,11 +327,11 @@ If it is wrong: the tab goes dark, jumps or freezes for a moment at the agent's 
 
 ## "Continue with Google" in a tab of the installed desktop app (BTN-2651)
 
-The app's tabs now show the sites `EvenKeel/<version>` in their user agent ([why](../desktop/tabs.md#what-a-site-may-do)). Windows of the real Electron with clean profiles let the Google sign-in through under such a name and refused the bare one ([verified](../verified/platforms.md)). Assumed:
+The app's tabs now show the sites `EvenKeel/<version>` in their user agent ([why](../desktop/tabs.md#what-a-site-may-do)). Windows of the real Electron with clean profiles let the Google sign-in through under such a name and refused the bare one, and in the installed app the sign-in passed on Cloudflare after "Sign out of every site", in a tab the agent had opened ([verified](../verified/platforms.md)). Assumed:
 
-- in the installed app "Continue with Google" of a third-party site passes on a clean profile, in a person's tab and in a session's;
+- the same in a tab the person opens with the `+`, and on other sites;
 - no site in use refuses the app because of its name.
 
-**Check** (BTN-2366): in the installed app, in a project that has not signed in to Google (or after "Sign out of every site"), press "Continue with Google" on a third-party site.
+**Check** (BTN-2366): in the installed app, after "Sign out of every site", open a tab with the `+` and press "Continue with Google" on a third-party site other than Cloudflare.
 
 If it is wrong: Google says "Couldn't sign you in", or a site calls the browser unsupported. Signing in to Google itself in that tab first (through Gmail) lets the sign-in of other sites pass.
