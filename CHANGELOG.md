@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **A browser for the sessions (preview)**: with the `browser` package on, a session opens, presses and reads web pages in a browser of its own, and you watch and drive them in a tab beside the chat. It is off until you turn it on.
 - **A long token without a terminal**: **Get a token** in the sign-in window gives the link and takes the code, on this computer or a machine of the hub, from a phone too. Pasting a token of `claude setup-token` still works.
 
 ### Changed

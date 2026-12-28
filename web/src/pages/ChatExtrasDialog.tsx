@@ -8,6 +8,7 @@ import { SectionLabel } from '../ui/blocks.js'
 import { useBackdropClose } from '../ui/backdrop.js'
 import { CloseIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
+import { BrowserPreviewTag } from './browserOffer.js'
 import { chatPackageGroups, goneChoices, ownCount, withChoice, type ChatPackageRow, type OwnChoice, type OwnPackages } from './chatPackages.js'
 import './chatExtras.css'
 
@@ -116,7 +117,9 @@ function PackageRow({ row, onPick }: { row: ChatPackageRow; onPick: (choice: Own
   return (
     <div className="chat-extras__row">
       <span className="chat-extras__name">
-        <span className="chat-extras__label">{row.label}</span>
+        <span className="chat-extras__label">
+          {row.label} <BrowserPreviewTag name={row.name} />
+        </span>
         {row.source === 'chat' ? (
           <Tipped inline tip={text.above(row.above.enabled, row.above.source)}>
             <span className="chat-extras__state chat-extras__state--own">{state}</span>

@@ -9,6 +9,7 @@ import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { useOptimistic } from '../live/useOptimistic.js'
 import { RefreshIcon } from '../ui/icons.js'
+import { BrowserPreviewTag } from './browserOffer.js'
 import { chatSwitches, heldOrder, inOrder, ownCount, toggled, type ChatSwitchRow, type OwnPackages } from './chatPackages.js'
 import { packagesPrice } from './coldReply.js'
 import { Switch } from './settingsParts.js'
@@ -138,6 +139,7 @@ function PackageSwitch({ row, busy, failed, onToggle }: { row: ChatSwitchRow; bu
       <span className="chat-packages__title">
         <span className="chat-packages__label">{row.label}</span>
         {row.origin !== null && <span className="chat-packages__origin">{row.origin}</span>}
+        <BrowserPreviewTag name={row.name} />
       </span>
       {(own || failed) && (
         <span className="chat-packages__state">

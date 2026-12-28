@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { PackagesView } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
+import { useLive } from '../live/context.js'
 import { useCommand, useLanding } from '../live/useCommand.js'
+import './browserOffer.css'
 
 /** Even Keel's own plugin that gives the sessions a browser (`docs/browser.md`). */
 const BROWSER_PLUGIN = 'browser'
@@ -16,6 +18,12 @@ export function browserPackage(view: PackagesView | undefined, project: string |
   const cell = view.projects[project]?.cells[name]
   if (cell === undefined || view.packages.find((each) => each.name === name)?.removed !== false) return null
   return { name, enabled: cell.enabled }
+}
+
+/** The browser is new and may still change: every place that turns its package on says so. Nothing for another package. */
+export function BrowserPreviewTag({ name }: { name: string }) {
+  const { state } = useLive()
+  return name === `${BROWSER_PLUGIN}@${state?.packages?.marketplace?.name}` ? <span className="tag cap-mid">{t.packages.preview}</span> : null
 }
 
 /** Why the machine has no browser that starts; the notices themselves are worded for the list of packages. */
@@ -50,9 +58,12 @@ export function useBrowserSwitch(project: string, shown: string, onTaken?: () =>
   return {
     failure,
     button: (name) => (
-      <button type="button" className="button button--small" disabled={landing.on} aria-busy={landing.on || undefined} onClick={() => void turnOn(name)}>
-        {t.session.browserOffer.turnOn}
-      </button>
+      <span className="browser-switch">
+        <button type="button" className="button button--small" disabled={landing.on} aria-busy={landing.on || undefined} onClick={() => void turnOn(name)}>
+          {t.session.browserOffer.turnOn}
+        </button>
+        <BrowserPreviewTag name={name} />
+      </span>
     ),
   }
 }

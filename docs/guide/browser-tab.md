@@ -1,5 +1,7 @@
 # The browser tab beside the chat
 
+The browser is a **preview** for now: it is new and may still change.
+
 With the [`browser` package](packages.md#the-browser-package) on, you see the pages a session works on, live, in a panel beside its chat, and can click and type in them yourself: sign in, get past a step the session is stuck on, show it what you mean.
 
 ![A task's chat with the panel open beside it: in the chat a line about the session's steps in the browser and a card per page it opened; in the panel a tab "Cart" with its address, the page itself, the session's pointer labelled "Typing into Promo code", and a foot saying the agent drives the tab](images/browser-tab.webp)

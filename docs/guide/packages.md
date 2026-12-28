@@ -98,6 +98,8 @@ The `secrets` package lets a session ask you for an API key, a password or a cod
 
 ## The `browser` package
 
+The browser is a **preview** for now: it is new and may still change.
+
 The `browser` package gives a session a browser with no window on the machine it runs on: the session opens the page it works on, presses, types, reads what changed and takes a picture of it ([how it works](../browser.md)). It can also check an animation frame by frame and take one page in several sizes, themes and languages as one picture. It is off until you turn it on for a project or a chat; an HTML file of a session, opened where there is no browser, [offers it](browser-tab.md#html-files) too.
 
 - **You see the pages live** in a panel beside the chat and can click and type in them yourself: [the browser tab](browser-tab.md). Ask the session to open a page, and it opens there, not in your system browser. To have it use another browser, say so in the chat or in the project's instructions.

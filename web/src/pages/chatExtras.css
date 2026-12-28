@@ -47,6 +47,7 @@
 }
 
 .chat-extras__label {
+  --line-cap: 1cap;
   overflow: hidden;
   font-size: var(--text-14);
   text-overflow: ellipsis;

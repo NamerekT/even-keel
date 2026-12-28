@@ -198,6 +198,7 @@ describe('the site of the start screen', () => {
     await toggle()
     expect(address()).toBeNull()
     expect(host.textContent).toContain(words.noBrowser)
+    expect(find('.panel-start .tag')?.textContent).toBe(t.packages.preview)
     await does(() => button(t.session.browserOffer.turnOn)!.click())
     expect(command).toHaveBeenCalledWith('packages/project', { project: 'p-1', name: 'browser@even-keel', choice: 'on' })
     expect(button(words.fromComputer)).toBeDefined()
