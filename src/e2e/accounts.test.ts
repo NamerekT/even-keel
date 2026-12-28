@@ -68,7 +68,9 @@ describe('accounts and limits end to end', { timeout: scaled(60_000) }, () => {
   })
 
   it('waits out a limit that names no reset until the reset a later poll gives, the next task behind it', { timeout: scaled(120_000) }, async () => {
-    const reset = '2026-10-01T11:00:00.000Z'
+    // Just past the hour the session's cache stays warm, so it ends in a new session; no later: the service runs git
+    // through every fake minute, and two hours of them did not fit the timeout on a Mac runner.
+    const reset = '2026-10-01T10:10:00.000Z'
     let hit = false
     run.agent.windows = (_account, at) => (hit && at < reset ? { fiveHour: { usedPercentage: 100, resetsAt: reset }, sevenDay: week(40) } : { fiveHour: { usedPercentage: 60, resetsAt: reset }, sevenDay: week(40) })
     run.board.add('ABC-1')
