@@ -152,6 +152,7 @@ describe('accountRefused', () => {
     expect(accountRefused(login({ agent: 'codex', error: notice('account.secondFree', { account: 'john@example.com' }) }))).toBe(true)
     expect(accountRefused(login({ agent: 'codex', error: notice('account.sameFree', { account: 'john@example.com' }) }))).toBe(true)
     expect(accountRefused(login({ error: notice('account.alreadyAdded', { account: 'john@example.com' }) }))).toBe(true)
+    expect(accountRefused(login({ error: notice('account.tokenOtherAccount', { expected: 'john' }) }))).toBe(true)
     expect(accountRefused(login({ error: notice('login.timeout', { minutes: 5 }) }))).toBe(false)
     expect(accountRefused(login())).toBe(false)
   })

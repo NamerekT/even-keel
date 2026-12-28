@@ -176,6 +176,11 @@ export interface OneTurn {
   /** As `SessionStart.model`. */
   model: string | null
   timeoutMs: number
+  /**
+   * Given, it is called with the provider's organization the turn's answers named, a failed turn's too (BTN-2679). Only
+   * Claude tells it; no call — unknown.
+   */
+  organization?: (id: string) => void
 }
 
 /** The answer of `Agent.write` and what its turn cost. */

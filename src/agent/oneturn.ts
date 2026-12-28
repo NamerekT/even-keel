@@ -4,6 +4,8 @@ export interface InputRun {
   cwd: string
   env: NodeJS.ProcessEnv
   timeoutMs: number
+  /** What of the stdout is the answer: a log printed beside it is neither given back nor quoted in an error. */
+  answerOf?: (stdout: string) => string
 }
 
 /**
@@ -11,7 +13,7 @@ export interface InputRun {
  * a milestone's tasks can be longer than a Windows command line (32 767 characters). Past `timeoutMs` the process tree
  * is killed and the call fails. A non-zero exit fails with the whole stdout on the error (`stdoutOf`).
  */
-export function runWithInput(bin: string, args: string[], input: string, { cwd, env, timeoutMs }: InputRun): Promise<string> {
+export function runWithInput(bin: string, args: string[], input: string, { cwd, env, timeoutMs, answerOf }: InputRun): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     const out: Buffer[] = []
@@ -29,7 +31,8 @@ export function runWithInput(bin: string, args: string[], input: string, { cwd, 
     })
     child.on('close', (code) => {
       clearTimeout(timer)
-      const stdout = Buffer.concat(out).toString('utf8')
+      const printed = Buffer.concat(out).toString('utf8')
+      const stdout = answerOf === undefined ? printed : answerOf(printed)
       if (code === 0 && !timedOut) return resolve(stdout)
       const tail = (Buffer.concat(err).toString('utf8').trim() || stdout.trim()).slice(-500)
       const error = new Error(timedOut ? `timed out after ${timeoutMs} ms` : `exited with ${code}${tail === '' ? '' : `: ${tail}`}`)

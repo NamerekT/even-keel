@@ -581,6 +581,8 @@ export const en = {
   'account.cloudFieldInvalid': (p: { field: string }) => `claude: ${p.field} is one word, without spaces`,
   'account.tokenInvalid': () => 'claude: a long token is one word starting with sk-ant-oat01-, as claude setup-token prints it',
   'account.tokenRejected': (p: { reason: string }) => `claude: the check turn on the token failed, nothing was changed: ${p.reason}`,
+  'account.tokenOtherAccount': (p: { expected: string }) =>
+    `claude: the token was issued by another account than ${p.expected}, so it was not kept and nothing was changed. Get a new one signed in to claude.ai as ${p.expected}, in a private browser window or after signing out on the site`,
   'account.cloudCheckFailed': (p: { reason: string }) => `claude: the check turn on the cloud failed, nothing was added: ${p.reason}`,
   // `key` — the account's name, shown as the entry's subject; `reset` — the CLI's own words; `machine` — elsewhere (BTN-2677).
   'eventLog.tokenSpent': (p: { key: string; window?: SpentWindow; reset?: string; machine?: string }) =>

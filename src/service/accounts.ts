@@ -558,10 +558,11 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
     usage: (key) => ctx.limits.usage(key),
     limitsOutdated: (key) => ctx.limits.outdated(key),
     lastLimit: (key) => ctx.limitRetries.lastAt(key),
-    checkCloud: async (home) => {
+    checkCloud: async (home, organization) => {
       const write = ctx.agentOf(home).write
       if (write === undefined) throw new Error(`${home.agent} runs no one-off turn`)
-      const answer = await write.call(ctx.agentOf(home), home, { cwd: home.dir, prompt: CLOUD_CHECK_PROMPT, model: null, timeoutMs: CLOUD_CHECK_TIMEOUT_MS })
+      const turn = { cwd: home.dir, prompt: CLOUD_CHECK_PROMPT, model: null, timeoutMs: CLOUD_CHECK_TIMEOUT_MS, ...(organization !== undefined && { organization }) }
+      const answer = await write.call(ctx.agentOf(home), home, turn)
       return { model: answer.spend.model }
     },
     // The cloud form reads what a session gets, not what Even Keel's `.env` put into the service (BTN-1120).

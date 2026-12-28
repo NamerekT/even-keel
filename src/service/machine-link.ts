@@ -624,7 +624,10 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     differs: (account) => polls.differs(account),
     hubAccount: (key) => {
       const tie = remote.facts()?.identities?.[key]
-      return tie === undefined ? undefined : { account: tie.account, email: tie.email }
+      if (tie === undefined) return undefined
+      const home = machine.homes.find(key)
+      const org = home === undefined ? undefined : machine.homes.accountMark(home).org
+      return { account: tie.account, email: tie.email, ...(org !== undefined && { org }) }
     },
     hubLongToken: (key) => {
       const home = machine.homes.find(key)

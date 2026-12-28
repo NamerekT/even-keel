@@ -570,6 +570,8 @@ export const noticesRu: NoticeTexts = {
   'account.cloudFieldInvalid': (p) => `${p.field} — одно слово, без пробелов`,
   'account.tokenInvalid': () => 'долгий токен — одно слово, начинается с sk-ant-oat01-, как его печатает claude setup-token',
   'account.tokenRejected': (p) => `проверочный ход на токене не прошёл, ничего не изменено: ${p.reason}`,
+  'account.tokenOtherAccount': (p) =>
+    `токен выпущен не тем аккаунтом, что ${p.expected}: он не сохранён, ничего не изменено. Получите новый, войдя на claude.ai как ${p.expected} — в приватном окне браузера или выйдя из другого аккаунта на сайте`,
   'account.cloudCheckFailed': (p) => `проверочный ход в облаке не прошёл, ничего не добавлено: ${p.reason}`,
   'eventLog.tokenSpent': (p) =>
     `токен${p.machine === undefined ? '' : ` на «${p.machine}»`} сохранён, но ${p.window === undefined ? 'лимит' : `${{ fiveHour: 'пятичасовой', sevenDay: 'недельный', month: 'месячный' }[p.window]} лимит`} аккаунта исчерпан${p.reset === undefined ? '' : `: сбросится ${p.reset}`}`,

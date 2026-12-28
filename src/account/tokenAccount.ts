@@ -5,11 +5,14 @@ import { fail } from '../notice/notice.js'
 import type { AccountHome, AccountHomes } from './homes.js'
 import type { CheckSpent, TokenAccountOf } from './model.js'
 import { assertLongToken, writeLongToken, type TokenTie } from './longToken.js'
-import { tokenFolder, type OwnFolders } from './own-folder.js'
+import { folderOrg, tokenFolder, type OwnFolders } from './own-folder.js'
 
 export interface TokenAccounts extends OwnFolders {
-  /** One short turn on the folder (`Agent.write`): `auth status` takes any token, so only a request tells a working one. */
-  check: (home: AccountHome) => Promise<unknown>
+  /**
+   * One short turn on the folder (`Agent.write`): `auth status` takes any token, so only a request tells a working one.
+   * `organization` is called with the token's when the turn names it (`OneTurn.organization`).
+   */
+  check: (home: AccountHome, organization: (id: string) => void) => Promise<unknown>
   now: () => Date
   log?: (line: string) => void
 }
@@ -40,15 +43,41 @@ function picked(homes: AccountHomes, key: string | null | undefined): AccountHom
   return home
 }
 
+/** The account a token is said to be of, as far as its organization is known, named as a person knows it. */
+interface Expected {
+  org: string
+  name: string
+}
+
+function folderExpected(accounts: TokenAccounts, home: AccountHome | undefined): Expected | undefined {
+  if (home === undefined) return undefined
+  const org = folderOrg(accounts.homes, home)
+  if (org === undefined) return undefined
+  const token = accounts.homes.longTokenOf(home)
+  const same = token?.sameAs === undefined ? null : accounts.lastEmail(token.sameAs)
+  return { org, name: accounts.lastEmail(home.key) ?? token?.account?.email ?? same ?? home.key }
+}
+
 /**
  * One check turn on a folder of its own holding the token, so a refusal touches no account's folder. A turn refused on a
  * spent limit passes, since the token was taken (BTN-2677): what it told of the limit; `null` — the turn went through.
+ * A token whose turn names another organization than `expected`'s is refused (BTN-2679); either unknown — it passes.
  */
-async function proven(accounts: TokenAccounts, token: string): Promise<CheckSpent | null> {
+async function proven(accounts: TokenAccounts, token: string, expected: Expected | undefined): Promise<CheckSpent | null> {
+  let told: string | undefined
+  const spent = await tried(accounts, token, (id) => (told = id))
+  if (expected !== undefined && told !== undefined && told.toLowerCase() !== expected.org.toLowerCase()) {
+    accounts.log?.(`accounts: a long token is of another organization than the account of ${expected.name}, it is not kept`)
+    throw fail('account.tokenOtherAccount', { expected: expected.name })
+  }
+  return spent
+}
+
+async function tried(accounts: TokenAccounts, token: string, organization: (id: string) => void): Promise<CheckSpent | null> {
   const scratch = accounts.homes.pending(accounts.now(), CLAUDE)
   try {
     writeLongToken(scratch.dir, token, accounts.now())
-    await accounts.check(scratch)
+    await accounts.check(scratch, organization)
     return null
   } catch (reason) {
     const message = reason instanceof Error ? reason.message : String(reason)
@@ -100,7 +129,8 @@ export async function addTokenAccount(
   const value = assertLongToken(token)
   const same = picked(accounts.homes, sameAs)
   const own = tokenFolder(accounts, value, same, account ?? undefined)
-  const spent = await proven(accounts, value)
+  const hub = account?.org === undefined ? undefined : { org: account.org, name: account.email ?? account.account }
+  const spent = await proven(accounts, value, folderExpected(accounts, same) ?? hub ?? folderExpected(accounts, own))
   if (!wanted()) return null
   const tie = { ...(same !== undefined && same.key !== own?.key && { sameAs: same.key }), ...(account != null && { account }) }
   if (own === undefined) return { home: accounts.homes.addLongToken(name, value, accounts.now(), tie), made: true, spent }
@@ -112,7 +142,7 @@ export async function addTokenAccount(
 export async function replaceToken(accounts: TokenAccounts, home: AccountHome, token: string, wanted: () => boolean = () => true): Promise<CheckSpent | null> {
   const value = assertLongToken(token)
   assertOnToken(accounts.homes, home)
-  const spent = await proven(accounts, value)
+  const spent = await proven(accounts, value, folderExpected(accounts, home))
   if (!wanted()) return null
   keep(accounts, home, value, {})
   return spent

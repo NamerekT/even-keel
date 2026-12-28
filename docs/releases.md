@@ -107,7 +107,7 @@ Whenever an adapter's `checked` version is raised, in this order:
 4. **The tests**: the parser tests replay every saved capture.
 5. **The pin**: raise `checked` in a task of its own (step 4 of "A release"), and add the check's row to [`verified/platforms.md`](verified/platforms.md).
 
-Before raising Claude's `checked`, check the screen of `claude setup-token` the page reads (`docs/accounts/claude-kinds.md`, "Long-token accounts"): with the new version press "Get a token", see that the link appears, paste a made-up code and see the refusal. The token's line needs a real sign-in and a token that lives a year: look at it when one is due anyway.
+Before raising Claude's `checked`, check the screen of `claude setup-token` the page reads (`docs/accounts/claude-kinds.md`, "Long-token accounts"): with the new version press "Get a token", see that the link appears, paste a made-up code and see the refusal. The token's line needs a real sign-in and a token that lives a year: look at it when one is due anyway. Look also that a turn under `ANTHROPIC_LOG=debug` in a signed-in folder still prints `anthropic-organization-id`: without it a token of another account is no longer refused, and nothing else shows it.
 
 A version need not wait for a release of Even Keel: the CLI is released every day or two, and a new model may need a newer one (an old version does not know its alias, Codex lists models by the client's version). `checked` lives in the adapters' code, so a raise reaches only what runs that code: the service on `dev` downloads the copy at its first call after the restart, installed packages and clones keep their own `checked` until they update to the release that carries it.
 
