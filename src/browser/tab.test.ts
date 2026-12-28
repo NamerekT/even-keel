@@ -38,6 +38,12 @@ const PAGES = {
   '/dialog': `<title>Dialog</title><button onclick="document.title = String(confirm('Sure?'))">Ask</button><a href="/file.zip" download>Take</a>`,
   '/covered': `<title>Covered</title><div style="position:relative"><button>Under</button><div class="over" style="position:absolute;inset:0;width:400px;background:#eee">veil</div></div>`,
   '/hangs': '<title>Hangs</title><button onclick="for (;;) {}">Hang</button>',
+  '/whole': `<title>Whole</title><input type="password" value="hunter2-old" aria-label="Password">
+    <label>Letter <textarea>${'A long letter. '.repeat(40)}hunter2-old The end.</textarea></label>
+    <label>Country <select>${Array.from({ length: 30 }, (_, index) => `<option>Land ${index}`).join('')}<option>Old hunter2-old</select></label>
+    <label>Request <select>${Array.from({ length: 5 }, (_, index) => `<option>Request number ${index} ${'for more papers '.repeat(5)}`).join('')}</select></label>`,
+  '/redrawn': `<title>Redrawn</title><button onclick="foot.innerHTML = foot.innerHTML">Redraw</button><button onclick="rows.innerHTML = '<button>Delete</button>'">Remove one</button>
+    <div id="rows"><button>Delete</button><button>Delete</button></div><nav id="foot">${Array.from({ length: 10 }, (_, index) => `<a href="#${index}">Link ${index}</a>`).join('')}</nav>`,
 }
 
 describe('addressOf', () => {
@@ -155,6 +161,44 @@ describe.skipIf(engine === undefined)('Tab', { timeout: 30_000 }, () => {
     expect(text.length).toBeLessThan(CHANGES_CHARS + 300)
     expect(text).toMatch(/^\+ .*New item number 0$/m)
     expect(text).toMatch(/… \d+ more lines not shown/)
+  })
+
+  /** The ref the line of the field or dropdown named `name` carries. */
+  const refIn = (list: string, name: string) => new RegExp(`^(e\\d+) \\w+ "${name}"`, 'm').exec(list)![1]!
+
+  it('gives a cut field whole by the ref its line names, with the password in it hidden', async () => {
+    const opened = await tab.open(`${local.origin}/whole`)
+    const ref = refIn(opened, 'Letter')
+    expect(opened).toMatch(new RegExp(`textbox "Letter" = .*… \\(\\d+ characters, tab_look in: ${ref} gives all\\)$`, 'm'))
+    const whole = await tab.look({ in: ref })
+    expect(whole).toContain('••• The end."')
+    expect(whole).not.toContain('hunter2')
+  })
+
+  it('gives every option of a long dropdown, and finds one the list hides', async () => {
+    const opened = await tab.open(`${local.origin}/whole`)
+    const [country, request] = [refIn(opened, 'Country'), refIn(opened, 'Request')]
+    expect(opened).toContain(`and 19 more (tab_look in: ${country} gives all)`)
+    expect(opened).toMatch(new RegExp(`combobox "Request".*characters, tab_look in: ${request} gives all\\)$`, 'm'))
+    const all = await tab.look({ in: country })
+    expect(all).toContain(`option "Land 29" in ${country}`)
+    expect(all).toContain(`option "Old •••" in ${country}`)
+    expect((await tab.look({ in: request })).match(/^option "Request number \d/gm)).toHaveLength(5)
+    expect(await tab.look({ find: 'land 25' })).toContain(`\noption "Land 25" in ${country}`)
+    expect(`${all}\n${await tab.look({ find: 'old' })}`).not.toContain('hunter2')
+  })
+
+  it('says in one line that a part drawn anew has new refs, not the lines again', async () => {
+    await tab.open(`${local.origin}/redrawn`)
+    const before = await refOf('Link 3')
+    const { text } = await act({ do: 'click', on: 'text=Redraw' })
+    expect(text).toBe('redrawn: 10 lines read as before under new refs, the old refs are gone (tab_look with find gives the new)')
+    expect(await refOf('Link 3')).not.toBe(before)
+  })
+
+  it('still tells that one of two equal buttons is gone', async () => {
+    await tab.open(`${local.origin}/redrawn`)
+    expect((await act({ do: 'click', on: 'text=Remove one' })).text).toMatch(/^- e\d+ button "Delete"$/m)
   })
 
   it('dismisses a dialog, does not save a download, and says so', async () => {

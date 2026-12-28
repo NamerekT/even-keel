@@ -62,7 +62,7 @@ export const BROWSER_TOOLS: ToolSpec[] = [
       type: 'object',
       properties: {
         find: { type: 'string', description: 'only the lines with all these words' },
-        in: { type: 'string', description: 'only what is inside this ref' },
+        in: { type: 'string', description: 'only what is inside this ref, its lines whole; a dropdown gives all its options' },
         tab: tabField,
       },
       additionalProperties: false,

@@ -77,6 +77,40 @@ describe('the short list of a page', () => {
   })
 })
 
+describe('a line that is cut', () => {
+  const long = 'Dear John Doe. '.repeat(20)
+  const select = (names: string[]) => `- combobox "Country" [ref=e1]:\n${names.map((name) => `  - option "${name}"`).join('\n')}`
+  const countries = Array.from({ length: 30 }, (_, index) => `Country ${index}`)
+
+  it('says how to read it whole, when it has a ref', () => {
+    expect(texts(`- textbox "Letter" [ref=e1]: ${long}`)[0]).toMatch(/… \(\d+ characters, tab_look in: e1 gives all\)$/)
+    expect(texts(`- paragraph [ref=e2]: ${long}`)[0]).toMatch(/tab_look in: e2 gives all\)$/)
+    expect(texts(`- text: ${long}`)[0]).toMatch(/… \(\d+ characters\)$/)
+  })
+
+  it('says so for a dropdown cut by the number of its options and by its length', () => {
+    expect(texts(select(countries))[0]).toMatch(/Country 11 and 18 more \(tab_look in: e1 gives all\)$/)
+    expect(texts(select(countries.slice(0, 5).map((name) => `${name} ${long.slice(0, 80)}`)))[0]).toMatch(/… \(\d+ characters, tab_look in: e1 gives all\)$/)
+  })
+
+  it('gives every option a line of its own when the dropdown is asked for, or only those the list hides', () => {
+    const nodes = parseSnapshot(select(countries))
+    const all = linesOf(nodes, { whole: true, options: 'all' }).map((line) => line.text)
+    expect(all).toHaveLength(31)
+    expect(all.slice(0, 2)).toEqual(['e1 combobox "Country", 30 options:', 'option "Country 0" in e1'])
+    const hidden = linesOf(nodes, { whole: true, options: 'hidden' }).map((line) => line.text)
+    expect(hidden).toHaveLength(19)
+    expect(hidden[1]).toBe('option "Country 12" in e1')
+  })
+
+  it('keeps the options of a dropdown in a table row on lines of their own', () => {
+    const raw = `- row [ref=e1]:\n  - cell "Ann" [ref=e2]\n${select(countries).replace('e1', 'e3').replace(/^/gm, '  ')}`
+    const lines = linesOf(parseSnapshot(raw), { whole: true, options: 'hidden' }).map((line) => line.text)
+    expect(lines[0]).not.toContain('Country 12')
+    expect(lines).toContain('option "Country 29" in e3')
+  })
+})
+
 describe('what changed between two lists', () => {
   const page = (body: string) => linesOf(parseSnapshot(body))
 
@@ -87,6 +121,25 @@ describe('what changed between two lists', () => {
     expect(changes.added.map((line) => line.text)).toEqual(['e4 alert: Saved'])
     expect(changes.gone.map((line) => line.text)).toEqual(['e1 button "Send"'])
     expect(changes.changed.map((line) => line.text)).toEqual(['e2 textbox "Name" = "Ann"', 'Count 2'])
+  })
+
+  it('does not count a line drawn anew under another ref, but counts how many there were', () => {
+    const footer = (at: number) => `- link "Imprint" [ref=e${at}]\n- link "Help" [ref=e${at + 1}]\n- row [ref=e${at + 2}]:\n  - cell [ref=e${at + 3}]:\n    - button "Edit" [ref=e${at + 4}]`
+    expect(changesOf(page(footer(1)), page(footer(11)))).toEqual({ added: [], changed: [], gone: [], redrawn: 3 })
+    expect(changesOf(page('- row [ref=e1]:\n  - button "Edit" [ref=e2]'), page('- row [ref=e1]:\n  - button "Edit" [ref=e9]'))).toMatchObject({ changed: [], redrawn: 1 })
+    expect(changesOf(page('- paragraph [ref=e1]: Saved'), page('- paragraph [ref=e2]: Saved'))).toEqual({ added: [], changed: [], gone: [], redrawn: 0 })
+  })
+
+  it('still tells that one of two equal buttons is gone', () => {
+    const changes = changesOf(page('- button "Delete" [ref=e1]\n- button "Delete" [ref=e2]'), page('- button "Delete" [ref=e3]'))
+    expect(changes.gone.map((line) => line.text)).toEqual(['e2 button "Delete"'])
+    expect(changes).toMatchObject({ added: [], changed: [], redrawn: 1 })
+  })
+
+  it('tells a text that names something like a ref as changed', () => {
+    const changes = changesOf(page('- button "Model e1" [ref=e5]'), page('- button "Model e2" [ref=e6]'))
+    expect(changes.added).toHaveLength(1)
+    expect(changes.gone).toHaveLength(1)
   })
 
   it('counts equal texts without refs', () => {
