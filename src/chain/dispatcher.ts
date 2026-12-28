@@ -1,5 +1,6 @@
 import { taskMoves, type TaskMoves } from '../machine/tasks.js'
 import { englishOf, fail, notice, NoticeError, type Notice } from '../notice/notice.js'
+import type { ProjectFolder } from '../projects/folders.js'
 import { byProjectOrder } from '../projects/order.js'
 import type { SilentRestart } from '../sessions/silence.js'
 import { type Task } from '../tracker/model.js'
@@ -538,8 +539,8 @@ export class Dispatcher {
     this.arrange.rename(project, names)
   }
 
-  requeue(order: string[]): void {
-    this.arrange.requeue(order)
+  requeue(order: string[], folders?: ProjectFolder[]): void {
+    this.arrange.requeue(order, folders)
   }
 
   /** Puts a stop block into the project's chain (BTN-980); its id. */

@@ -1,4 +1,5 @@
 import { fail } from '../notice/notice.js'
+import { entriesOf, idsOf, keptFolders, type ProjectFolder } from '../projects/folders.js'
 import { byProjectOrder, mergeOrder } from '../projects/order.js'
 import type { Task } from '../tracker/model.js'
 import type { MainCarry } from './carry.js'
@@ -77,11 +78,17 @@ export class Arrangement {
     this.host.changed()
   }
 
-  /** A new order of the projects, whole or of some of them: these take the places they held (BTN-2528). The queue keeps to it. */
-  requeue(order: string[]): void {
+  /**
+   * A new order of the projects, whole or of some of them: these take the places they held (BTN-2528). With `folders` —
+   * the folders from now on (BTN-2660). Each folder's projects stand together, and the queue keeps to the order.
+   */
+  requeue(order: string[], folders?: ProjectFolder[]): void {
     if (new Set(order).size !== order.length) throw fail('request.projectList', {})
-    for (const project of order) this.host.requireProject(project)
-    this.deps.saveProjectOrder?.(mergeOrder(this.deps.projects(), order))
+    for (const project of [...order, ...(folders?.flatMap((folder) => folder.projects) ?? [])]) this.host.requireProject(project)
+    const merged = mergeOrder(this.deps.projects(), order)
+    const kept = keptFolders(folders ?? this.deps.projectFolders?.() ?? [], merged)
+    if (folders !== undefined) this.deps.saveProjectFolders?.(kept)
+    this.deps.saveProjectOrder?.(idsOf(entriesOf(merged, kept)))
     this.state.queue = byProjectOrder(this.state.queue, this.deps.projects())
     this.host.changed()
   }

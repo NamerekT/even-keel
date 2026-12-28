@@ -424,6 +424,8 @@ export interface EvenKeelState {
   platform: string
   /** The projects by their ids, as every map of a project here names them: two projects may share a key (BTN-271). */
   projects: string[]
+  /** The person's folders of projects (BTN-2660), their projects in a row in `projects`; none — left out. */
+  folders?: import('./projects/folders.js').ProjectFolder[]
   /** The key of each project; an old link of the page names a project by it. */
   projectKeys: Record<string, string>
   /** What the page shows each project by (`projectLabel`): its key, with its name where another project has the key. */

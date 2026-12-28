@@ -34,4 +34,9 @@ export const railEn: typeof railRu = {
   lockedTip: 'The list always stands here. Press to let it slide away while the pointer is elsewhere',
   looseTip: 'The list slides away while the pointer is elsewhere. Press to keep it here',
   lamp: { ready: 'ready to start', none: 'not started', queued: 'in the queue' },
+  folderProjects: (count: number) => `${count} ${plural('en', count, { one: 'project', other: 'projects' })}`,
+  folderBusy: (busy: number, count: number) => `${busy} in work, ${count} ${plural('en', count, { one: 'project', other: 'projects' })}`,
+  folderName: 'Folder name',
+  nameFolder: 'Name the folder',
+  renameFolder: (name: string) => `Rename: ${name}`,
 }

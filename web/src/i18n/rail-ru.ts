@@ -28,4 +28,9 @@ export const railRu = {
   lockedTip: 'Список всегда на месте. Нажмите, чтобы он уезжал, пока указатель в другом месте',
   looseTip: 'Список уезжает, пока указатель в другом месте. Нажмите, чтобы он стоял всегда',
   lamp: { ready: 'готов к запуску', none: 'не запущен', queued: 'в очереди' },
+  folderProjects: (count: number) => `${count} ${plural('ru', count, { one: 'проект', few: 'проекта', many: 'проектов', other: 'проекта' })}`,
+  folderBusy: (busy: number, count: number) => `${busy} в работе, ${count} ${plural('ru', count, { one: 'проект', few: 'проекта', many: 'проектов', other: 'проекта' })}`,
+  folderName: 'Название папки',
+  nameFolder: 'Назвать папку',
+  renameFolder: (name: string) => `Переименовать: ${name}`,
 }

@@ -40,6 +40,7 @@ import { loadEnv, root, stateDirOf } from './locations.js'
 import { englishOf, noticeOf, withLabels, type Notice } from './notice/notice.js'
 import { profileKinds } from './profiles/model.js'
 import { Profiles } from './profiles/service.js'
+import type { ProjectFolder } from './projects/folders.js'
 import { ProjectRemotes } from './projects/remotes.js'
 import { type RemovalFacts } from './projects/removal.js'
 import { pullReadiness } from './review/open.js'
@@ -180,6 +181,8 @@ const context = {
   set dismissedNotices(value: typeof dismissedNotices) { dismissedNotices = value },
   get projectOrder() { return projectOrder },
   set projectOrder(value: typeof projectOrder) { projectOrder = value },
+  get projectFolders() { return projectFolders },
+  set projectFolders(value: typeof projectFolders) { projectFolders = value },
   get browserHotkeys() { return browserHotkeys },
   set browserHotkeys(value: typeof browserHotkeys) { browserHotkeys = value },
   get dispatcher() { return dispatcher },
@@ -404,8 +407,9 @@ for (const method of ['log', 'warn', 'error'] as const) {
 let dismissedUpdate = (await stateValue(db, 'updates.dismissed')) as string | null | undefined
 /** The page's "Got it" marks (BTN-759): state, not a setting. */
 let dismissedNotices = ((await stateValue(db, 'notices.dismissed')) as Record<string, string> | undefined) ?? {}
-/** The person's order of the projects (BTN-2528), by id: read through `orderProjects`. */
+/** The person's order of the projects (BTN-2528), by id, and their folders of them (BTN-2660): read through `railOrder`. */
 let projectOrder = ((await stateValue(db, 'projects.order')) as string[] | undefined) ?? []
+let projectFolders = ((await stateValue(db, 'projects.folders')) as ProjectFolder[] | undefined) ?? []
 /** The page's hotkeys of each browser (BTN-880), held in memory and written behind. */
 let browserHotkeys = await loadBrowserHotkeys(db)
 const intakeEntries = ((await stateValue(db, 'intake')) as IntakeEntry[] | undefined) ?? []
