@@ -36,6 +36,8 @@ export interface SetupOptions {
   live?: Record<string, string>
   projects?: string[]
   parallel?: number
+  /** The projects' priorities (BTN-2665); a project not named has the default. The test may change them. */
+  priority?: Record<string, number>
   blocked?: string | Notice | DispatcherDeps['blocked']
   modelRefusal?: MachinePort['modelRefusal']
   modelBlock?: MachinePort['modelBlock']
@@ -319,6 +321,7 @@ export function setup(options: SetupOptions = {}) {
     projectFolders: () => folders,
     saveProjectFolders: (next) => { folders = next },
     parallel: () => capacity.parallel,
+    priority: (project) => options.priority?.[project] ?? 1000,
     fillsMilestone: () => options.fillMilestone ?? false,
     landingHold: () => options.landingHold ?? true,
     quiet: () => options.quiet ?? DEFAULT_QUIET,

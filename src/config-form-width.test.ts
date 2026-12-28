@@ -29,6 +29,21 @@ describe('saving the project width from the form', () => {
   })
 })
 
+describe('saving the project priority from the form (BTN-2665)', () => {
+  it('is 1000 by default, writes another number and drops the key once it is 1000 again', () => {
+    const raw = { projects: [entry] }
+    const base = formOf(raw)
+    expect(base.priority).toBe(1000)
+    const next = withProjectForm(raw, entry.id, { ...base, priority: 0 }, base)
+    expect(next.projects).toEqual([{ ...entry, priority: 0 }])
+    expect(withProjectForm(next, entry.id, { ...formOf(next), priority: 1000 }, formOf(next)).projects).toEqual([entry])
+  })
+
+  it('takes no negative number', () => {
+    expect(() => parseConfig({ projects: [{ ...entry, priority: -1 }] })).toThrow(expect.objectContaining({ code: 'config.priority' }))
+  })
+})
+
 describe('saving "Lanes by component" from the form (BTN-1273)', () => {
   it('is off by default, writes the switch on and drops the key once it is off again', () => {
     const raw = { projects: [entry] }

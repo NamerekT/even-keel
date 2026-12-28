@@ -109,6 +109,7 @@ const PROJECT: Omit<ProjectForm, 'ownRules'> = {
   mergeInto: 'DEF',
   carryAgent: true,
   git: false,
+  priority: 500,
   width: 3,
   componentLanes: true,
   componentRequired: true,

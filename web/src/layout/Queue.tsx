@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { byPriority, DEFAULT_PRIORITY } from '../../../src/projects/order.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
@@ -72,12 +73,15 @@ function QueuePanel({ state, leaving }: { state: EvenKeelState; leaving: boolean
   const [pending, setPending] = useState<string[] | null>(null)
   const served = state.chain.queue
   const active = queueRows(state)
+  const priorityOf = priorityIn(state)
+  const ranked = new Set(served.map(priorityOf)).size > 1
   const panelRef = usePopoverRoom<HTMLDivElement>()
 
   useEffect(() => setPending(null), [served.join(',')])
 
   const move = async (order: string[]) => {
-    setPending(order)
+    // The service keeps the higher priority first whatever the drag (BTN-2665): the row lands where it will stay.
+    setPending(byPriority(order, priorityOf))
     if (!(await send('chain/queue', { order }))) setPending(null)
   }
 
@@ -100,11 +104,12 @@ function QueuePanel({ state, leaving }: { state: EvenKeelState; leaving: boolean
         <section className="queue__section">
           <h2 className="queue__heading">
             {t.queue.heading}
-            {served.length > 1 && <HelpTip text={t.queue.dragHint} align="start" />}
+            {served.length > 1 && <HelpTip text={ranked ? `${t.queue.dragHint} ${t.queue.priorityHint}` : t.queue.dragHint} align="start" />}
           </h2>
           <QueueList
             state={state}
             queue={pending ?? served}
+            ranked={ranked}
             disabled={sending}
             onMove={(order) => void move(order)}
             onRemove={(project) => void send('chain/dequeue', { project })}
@@ -120,13 +125,16 @@ function QueuePanel({ state, leaving }: { state: EvenKeelState; leaving: boolean
 interface ListProps {
   state: EvenKeelState
   queue: string[]
+  /** Projects of different priorities are queued: each row says its own. */
+  ranked: boolean
   disabled: boolean
   onMove: (order: string[]) => void
   onRemove: (project: string) => void
 }
 
-function QueueList({ state, queue, disabled, onMove, onRemove }: ListProps) {
+function QueueList({ state, queue, ranked, disabled, onMove, onRemove }: ListProps) {
   const list = useDragList<HTMLOListElement>(queue, disabled, onMove)
+  const priorityOf = priorityIn(state)
 
   return (
     <ol ref={list.listRef} className={listClass(list.dragging, list.landing)}>
@@ -146,7 +154,7 @@ function QueueList({ state, queue, disabled, onMove, onRemove }: ListProps) {
               type="button"
               className="queue__handle"
               aria-label={t.queue.move(projectLabel(state, project))}
-              disabled={queue.length < 2}
+              disabled={queue.filter((other) => priorityOf(other) === priorityOf(project)).length < 2}
               {...list.handle(index)}
             >
               ⠿
@@ -165,12 +173,15 @@ function QueueList({ state, queue, disabled, onMove, onRemove }: ListProps) {
               <CloseIcon />
             </button>
             <TaskLine state={state} project={project} />
+            {ranked && <span className="tag queue__priority">{t.queue.priority(priorityOf(project))}</span>}
           </li>
         )
       })}
     </ol>
   )
 }
+
+const priorityIn = (state: EvenKeelState) => (project: string): number => state.config.projects[project]?.priority ?? DEFAULT_PRIORITY
 
 function listClass(dragging: boolean, landing: boolean): string {
   if (dragging) return 'queue__list queue__list--dragging'

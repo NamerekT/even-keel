@@ -19,6 +19,7 @@ import { DEFAULT_NOTIFY } from '../notify/model.js'
 import { notifySettingsOf } from '../notify/settings.js'
 import { isColor } from '../projects/colors.js'
 import { ruleOfKey, ruleSwitchesOf } from '../projects/ruleFiles.js'
+import { DEFAULT_PRIORITY } from '../projects/order.js'
 import { standardsOf } from '../projects/standards.js'
 import { DEFAULT_REPORTS } from '../reports/model.js'
 import { reportSettingsOf } from '../reports/settings.js'
@@ -535,6 +536,11 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   // The two waits of unattended mode (BTN-2462): of a quiet session, and of one that set itself a turn ahead.
   minutes('quietMinutes', DEFAULT_QUIET.quiet, 1),
   minutes('wakeMinutes', DEFAULT_QUIET.wake, 0),
+  // Which project takes a free place on a machine first (BTN-2665): the higher one.
+  { key: 'priority', kind: 'integer', scopes: ['project'], lands: ['settings'], default: DEFAULT_PRIORITY, check: (value, place) => {
+    if (!Number.isSafeInteger(value) || (value as number) < 0) throw fail('config.priority', { where: at(place, 'priority') })
+    return value
+  } },
   // How many of the project's tasks run at once, each on a machine with a free place (BTN-993).
   { key: 'width', kind: 'integer', scopes: ['project'], lands: ['settings'], default: 1, check: (value, place) => {
     if (!Number.isInteger(value) || (value as number) < 1) throw fail('config.width', { where: at(place, 'width') })

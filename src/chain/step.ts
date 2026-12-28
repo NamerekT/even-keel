@@ -3,6 +3,7 @@ import { notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { Task } from '../tracker/model.js'
 import type { MainCarry } from './carry.js'
 import { isCarryName, isFixName } from './fix.js'
+import { givesWay } from './give-way.js'
 import { doubledLane, laneOff, lanesOf, leaveLane, unbindIdle } from './lanes.js'
 import { moveOffLimit } from './limit-moves.js'
 import type { TaskLists } from './lists.js'
@@ -235,6 +236,8 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
     endLane(host, chain, tasks)
     return 'end'
   }
+  // A fix and a carry are work under way: their lane gives its place to no one.
+  if (own === undefined && givesWay(host, chain, task, tasks)) return 'end'
   // `nextOf` gave no task another machine holds: from here on its facts and launch are the lane's machine's. One the lane
   // took before and never launched goes (BTN-1974): a machine holds one task of a project.
   if (machine !== undefined && own === undefined) {

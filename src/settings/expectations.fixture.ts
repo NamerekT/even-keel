@@ -34,6 +34,7 @@ const project: ProjectSettings = {
   carryAgent: false,
   git: true,
   milestoneOrder: [],
+  priority: 1000,
   width: 1,
   componentLanes: false,
   componentRequired: false,

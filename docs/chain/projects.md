@@ -2,7 +2,7 @@
 
 ## Several chains (`parallel`, BTN-67)
 
-- `parallel` in the config is how many chains of different projects run at once, 1 by default; applied on the fly. Active chains are `active` in the chain state (the table `chains`), an array in launch order (the old form — a single object or `null` — is still read, `src/chain/store.ts`); the other projects are in `queue`, in the person's order of the projects, not that of the starts (BTN-2528, `docs/web/rail.md`, "The order").
+- `parallel` in the config is how many chains of different projects run at once, 1 by default; applied on the fly. Active chains are `active` in the chain state (the table `chains`), an array in launch order (the old form — a single object or `null` — is still read, `src/chain/store.ts`); the other projects are in `queue`, by priority ("Priority" below) and then in the person's order of the projects, not that of the starts (BTN-2528, `docs/web/rail.md`, "The order").
 - A paused chain also holds a place. When a chain ends or is stopped, the next project is taken from the queue at once, and the other chains go on. Lowering `parallel` stops nobody, and no new ones are taken until there are fewer active ones.
 - Each chain has its own current task, pause, error, handoff and `closing`. "Resume" and "Stop" (`chain/resume|stop` with `{ project }`) act on their own project. There is no manual pause: only the dispatcher pauses a chain, on an error; it keeps its place and queue, and "Resume" retries. The first button says "Resume" only on a paused chain; a running one keeps "Start", greyed with "already running" (`firstControl`, BTN-1312; the look is in `docs/web/project-page/head.md`).
 - "Stop" on a paused chain sends `chain/stop`: the task is released (its session keeps working, the cleanup is as for a released task) and the place is freed. On a running chain it sends `chain/stopAfter` (below), and its tip says the session is not stopped.
@@ -16,6 +16,16 @@
 - The account limit is shared and is not split between chains: all take tasks until the window is used up; once it is used up, all wait for the reset (`limitUntil` on each), and the continuation after the reset is per chain.
 - A model's own week (BTN-816) holds only the tasks on that model: the next task whose model it is waits for the week to open (`modelWeek` on the chain), while a task on another model of the same plan goes on.
 - Renewing the active account's sign-in is blocked by any chain that is not paused (`LoginBlock.chains`, `src/account/model.ts`). Switching the account is not: the session working now stays on its folder, the next launches go to the new one, as the roles menu says under "Even Keel" (`docs/accounts.md`).
+
+## Priority (BTN-2665)
+
+`priority` of a project (`docs/settings.md`): a whole number from 0, 1000 by default, the higher the more important; applied on the fly. The order of the list does not serve for this: with folders the person arranges it for the eye.
+
+- **A free place** goes to the highest priority that `placeFor` gives it (a queued project, or a running one's next lane), equal ones as before: the running projects, then the queue by the order. `chain.queue` is sorted by priority first (`byProjectOrder`), so it reads in the order the places will go; the queue's panel names each queued project's priority where they differ, since a drag orders only equal ones.
+- **Giving a place up** (`givesWay`, `src/chain/give-way.ts`): a lane about to start a task ends instead, when a project of a higher priority would start on its machine at once. A project left with no lane goes to the queue; a task it was about to launch and never did leaves the machine. A working session is never touched (invariant 1), and a session found live or a finished task to close is no start.
+- **A place is not given up** by a fix of a red main or a carry, by the lane of a task a fix interrupted, nor while the project's own main is unsettled — a push awaiting its verdict, the check without a CI, the commands after green, the fix task next: in the queue it would wait for another place.
+- **Nor to a project that would not start**: nothing ready for the machine (a stop block on top included), a paused lane or the width reached, a launch block (account, tracker, packages), a limit spent, or a red main another project of its remote is fixing. A push awaiting its verdict does not count — it is minutes.
+- Equal priorities change nothing: a place is held until the project has no task for the machine.
 
 ## One folder, one project
 

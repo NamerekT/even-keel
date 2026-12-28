@@ -99,6 +99,15 @@ One task at a time holds per folder, not per repository: different projects, or 
 
 Sequential within a project, not across them: **Chains at once** (Settings → **Chain**) lets that many chains on different projects run at once (one by default). Other projects wait in a queue and start as soon as a chain ends, in the order of [the project list](page.md#the-project-list). The usage limit stays shared: every running chain takes tasks until the window is used up, then they all wait for the reset.
 
+**Priority** (the project's settings) puts one project ahead of another: a whole number from 0, 1000 by default, so a number below 1000 makes one project unimportant without raising the rest.
+
+- A free place goes to the project with the higher priority that has a task for it, on any machine of a hub.
+- A project with a lower priority gives its place up once its current task is over, if a higher one has a task it can start there right away; it goes back to the queue. A working session is never stopped for this.
+- The place is kept while the project still has work on its own `main` (a check awaited, a fix of a red `main`), and from a project that could not start anyway: paused, stopped by a stop block, or with its limit spent.
+- With equal priorities a project keeps its place until it has no tasks left.
+
+The queue lists higher priorities first and shows each one's number where they differ; dragging reorders only equal ones.
+
 ## What happens to a task
 
 Each task gets a session of its agent in its own git worktree `.claude/worktrees/<key>-<number>` on a branch `<key>-<number>/task`, made from `main` (the project's main branch).

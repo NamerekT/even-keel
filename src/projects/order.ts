@@ -18,11 +18,19 @@ export function mergeOrder(full: readonly string[], part: readonly string[]): st
   return full.map((project) => (named.has(project) ? part[next++]! : project))
 }
 
-/** The queue as the projects' order has it. */
-export function byProjectOrder(queue: readonly string[], order: readonly string[]): string[] {
+/** A project's priority with none set (BTN-2665): the higher one takes a free place first. */
+export const DEFAULT_PRIORITY = 1000
+
+/** The higher priority first, equal ones as they come. */
+export function byPriority(projects: readonly string[], priorityOf: (project: string) => number): string[] {
+  return [...projects].sort((a, b) => priorityOf(b) - priorityOf(a))
+}
+
+/** The queue as the projects' priority and then their order have it. */
+export function byProjectOrder(queue: readonly string[], order: readonly string[], priorityOf: (project: string) => number = () => DEFAULT_PRIORITY): string[] {
   const place = (project: string): number => {
     const at = order.indexOf(project)
     return at < 0 ? order.length : at
   }
-  return [...queue].sort((a, b) => place(a) - place(b))
+  return byPriority([...queue].sort((a, b) => place(a) - place(b)), priorityOf)
 }

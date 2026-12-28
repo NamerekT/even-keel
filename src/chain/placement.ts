@@ -1,4 +1,4 @@
-import { byProjectOrder } from '../projects/order.js'
+import { byPriority, byProjectOrder, DEFAULT_PRIORITY } from '../projects/order.js'
 import type { Task } from '../tracker/model.js'
 import { heldFrom, laneMachine, lanesOf, projectOn, widens } from './lanes.js'
 import type { TaskLists } from './lists.js'
@@ -7,6 +7,11 @@ import { newChain, type ActiveChain, type ChainMachines, type ChainState, type D
 import { chainOrder, nextTask } from './order.js'
 import type { Reviews } from './reviews.js'
 import type { ChainStops } from './stops.js'
+
+/** Each project's priority for a free place (BTN-2665). */
+export function priorityOf(deps: DispatcherDeps): (project: string) => number {
+  return (project) => deps.priority?.(project) ?? DEFAULT_PRIORITY
+}
 
 // Which task a lane takes next and on which machine a new lane goes (BTN-993): the dispatcher's fill of the queue.
 export class LanePlacement {
@@ -56,16 +61,17 @@ export class LanePlacement {
    * The machine a new lane of the project goes to (BTN-993): the first listed one with a free place that serves the
    * project, runs no lane of it yet (BTN-1569: a machine holds one task of a project) and has a task of it to run — a
    * project with lanes already only while they all go plainly and fewer than its width. A project whose tasks no
-   * machine can take now goes to none; `undefined` — no machine takes it now.
+   * machine can take now goes to none; `undefined` — no machine takes it now. `leaving` — a lane about to end, whose
+   * place counts as free.
    */
-  placeFor(project: string, only?: string): string | undefined {
+  placeFor(project: string, only?: string, leaving?: ActiveChain): string | undefined {
     const machines = this.deps.machines!
     const lanes = lanesOf(this.state, project)
     if (lanes.length > 0 && (lanes.length >= machines.width(project) || !widens(lanes))) return undefined
     for (const { id, capacity } of machines.list()) {
       if (only !== undefined && id !== only) continue
       if (projectOn(this.state, machines, project, id)) continue
-      if (this.state.active.filter((chain) => this.machineOf(chain) === id).length >= capacity || !machines.serves(project, id)) continue
+      if (this.state.active.filter((chain) => chain !== leaving && this.machineOf(chain) === id).length >= capacity || !machines.serves(project, id)) continue
       if (this.readyOn(project, id, lanes.length === 0)) return id
     }
     return undefined
@@ -84,12 +90,13 @@ export class LanePlacement {
   }
 
   /**
-   * Takes queued projects, in the projects' order (BTN-2528), while fewer chains than `parallel` are active; a lowered `parallel` stops nothing that runs.
-   * With machines (BTN-993) each machine with a free place pulls: the first project by the chain's order — the active
-   * ones, then the queue — that `placeFor` gives it gets a lane there.
+   * Takes queued projects, by priority and then in the projects' order (BTN-2528, BTN-2665), while fewer chains than
+   * `parallel` are active; a lowered `parallel` stops nothing that runs. With machines (BTN-993) each machine with a free
+   * place pulls: the first project that `placeFor` gives it — by priority, equal ones by the chain's order, the active
+   * ones and then the queue — gets a lane there.
    */
   fill(): void {
-    this.state.queue = byProjectOrder(this.state.queue, this.deps.projects())
+    this.state.queue = byProjectOrder(this.state.queue, this.deps.projects(), priorityOf(this.deps))
     if (this.deps.machines !== undefined) {
       this.pull(this.deps.machines)
       return
@@ -108,7 +115,7 @@ export class LanePlacement {
     let taken = false
     for (const { id } of machines.list()) {
       for (;;) {
-        const projects = [...new Set([...this.state.active.map((chain) => chain.project), ...this.state.queue])]
+        const projects = byPriority([...new Set([...this.state.active.map((chain) => chain.project), ...this.state.queue])], priorityOf(this.deps))
         const project = projects.find((each) => this.placeFor(each, id) === id)
         if (project === undefined) break
         const queued = this.state.queue.indexOf(project)

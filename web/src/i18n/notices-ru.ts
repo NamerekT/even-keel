@@ -1013,6 +1013,7 @@ export const noticesRu: NoticeTexts = {
   'config.statusMoves': (p) => `${p.where} должен быть объектом имён статусов: start и review — имя или null, done — имя`,
   'config.milestoneOrder': (p) => `${p.where} должен быть списком названий вех`,
   'config.width': (p) => `${p.where} должен быть целым числом задач, не меньше 1`,
+  'config.priority': (p) => `${p.where} должен быть целым числом, не меньше 0`,
   'config.widthOverMachines': (p) =>
     `«Задач проекта одновременно» — не больше ${p.max}, по числу машин проекта: каждая задача идёт на своей машине. Чтобы поставить больше, подключите ещё машину на вкладке «Машины»`,
   'config.badge': (p) =>

@@ -1,6 +1,7 @@
 import { fail } from '../notice/notice.js'
 import { entriesOf, idsOf, keptFolders, type ProjectFolder } from '../projects/folders.js'
 import { byProjectOrder, mergeOrder } from '../projects/order.js'
+import { priorityOf } from './placement.js'
 import type { Task } from '../tracker/model.js'
 import type { MainCarry } from './carry.js'
 import { isCarryName, isFixName } from './fix.js'
@@ -89,7 +90,7 @@ export class Arrangement {
     const kept = keptFolders(folders ?? this.deps.projectFolders?.() ?? [], merged)
     if (folders !== undefined) this.deps.saveProjectFolders?.(kept)
     this.deps.saveProjectOrder?.(idsOf(entriesOf(merged, kept)))
-    this.state.queue = byProjectOrder(this.state.queue, this.deps.projects())
+    this.state.queue = byProjectOrder(this.state.queue, this.deps.projects(), priorityOf(this.deps))
     this.host.changed()
   }
 

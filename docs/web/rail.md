@@ -16,7 +16,7 @@ The list of every project at the left of the page (BTN-2528): `web/src/rail/`, `
 
 `src/projects/order.ts`, shared by the service and the page. One order for the rail and the queue: `service_state` keeps it as `projects.order`, and `state.projects` comes in it. A new project goes to the end.
 
-- `chain/queue` is its only writer. It takes any part of the projects, and they change places among themselves (`mergeOrder`): the rail sends its main part, the phone's queue panel the queued ones. The queue is sorted by the order at every change and before a start (`byProjectOrder`). With `folders` it also writes the folders, as a whole list; without it they stay as they are.
+- `chain/queue` is its only writer. It takes any part of the projects, and they change places among themselves (`mergeOrder`): the rail sends its main part, the phone's queue panel the queued ones. The queue is sorted by the projects' priority (`docs/chain/projects.md`, "Priority") and then by the order at every change and before a start (`byProjectOrder`), so a drag in the queue's panel moves only projects of one priority. With `folders` it also writes the folders, as a whole list; without it they stay as they are.
 - The rail never sorts itself by state.
 - `useRailOrder` shows a move at once. Of two moves in a row, the answer to the first does not take back the second; a refusal puts the rows back and is told at the foot of the list.
 - The hub's main-branch work (`hubMainDeps`, `src/service/chain.ts`) goes through the projects in the config's order on purpose.

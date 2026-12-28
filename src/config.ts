@@ -9,6 +9,7 @@ import type { Language } from './language.js'
 import { fail } from './notice/notice.js'
 import type { NotifySettings } from './notify/model.js'
 import { colorsOf } from './projects/colors.js'
+import { DEFAULT_PRIORITY } from './projects/order.js'
 import type { RuleFileMap } from './projects/ruleFiles.js'
 import type { ReportSettings } from './reports/model.js'
 import type { PoolEntry } from './account/model.js'
@@ -484,6 +485,7 @@ function settingsOf(record: ProjectRecord, values: Values, own: Values): Omit<Pr
     quietMinutes: values.quietMinutes as number,
     wakeMinutes: values.wakeMinutes as number,
     milestoneOrder: values.milestoneOrder as string[],
+    priority: values.priority as number,
     width: values.width as number,
     componentLanes: values.componentLanes as boolean,
     sessionLabels: values.sessionLabels as boolean,
@@ -787,6 +789,7 @@ export function projectSettingValues(settings: ProjectSettings, written: Record<
     value('intakeLabel', 'intakeLabel', settings.intakeLabel?.trim() || undefined),
     value('mergeInto', 'mergeInto', settings.mergeInto?.trim() || undefined),
     value('carryAgent', 'carryAgent', settings.carryAgent, false),
+    value('priority', 'priority', settings.priority, DEFAULT_PRIORITY),
     value('width', 'width', settings.width, 1),
     value('componentLanes', 'componentLanes', settings.componentLanes, false),
     value('sessionLabels', 'sessionLabels', settings.sessionLabels, true),

@@ -63,6 +63,7 @@ export function ProjectRepoTab({
           {drift !== undefined && <BranchDriftBand project={project} drift={drift} />}
         </Field>
         {input('changelog', t.settings.changelog, t.settings.changelogHint, 'CHANGELOG.md')}
+        <PriorityField fields={fields} />
         <SwitchField
           className={marks.box('testProject')}
           label={t.settings.testProject}
@@ -156,6 +157,7 @@ function PlainRepoTab({ fields, project, form, state }: { fields: PanelFields; p
           <FieldHead label={text.folder} hint={text.folderHint} />
           <CommandBlock command={form.repo} copyLabel={t.common.copyPath} />
         </div>
+        <PriorityField fields={fields} />
         <SwitchField
           className={marks.box('testProject')}
           label={t.settings.testProject}
@@ -174,6 +176,22 @@ function PlainRepoTab({ fields, project, form, state }: { fields: PanelFields; p
       <BadgeButton project={project} badge={form.badge} />
       <ProjectRemove project={project} />
     </>
+  )
+}
+
+function PriorityField({ fields }: { fields: PanelFields }) {
+  const { text, edit, marks, errorOf, number } = fields
+  return (
+    <Field
+      className={marks.box('priority')}
+      label={t.settings.priority}
+      hint={t.settings.priorityHint}
+      htmlFor={fieldId('priority')}
+      mark={marks.note('priority')}
+      width="number"
+      control={number('priority', text('priority'), wholeOf(text('priority'), 0) === undefined || errorOf('priority') !== null, (value) => edit('priority', value))}
+      error={errorOf('priority')}
+    />
   )
 }
 

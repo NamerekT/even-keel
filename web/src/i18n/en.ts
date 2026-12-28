@@ -373,6 +373,8 @@ export const en: Messages = {
     idle: 'No chain is running.',
     heading: 'Queue',
     dragHint: 'Reorder by dragging ⠿ or with the arrow keys on it.',
+    priority: (priority: number) => `priority ${priority}`,
+    priorityHint: 'A project of a higher priority stands first whatever the drag: it orders only equal ones. The priority is in the project’s settings.',
     move: (project: string) => `Move ${project}: arrow keys up and down`,
     remove: (project: string) => `Remove ${project} from the queue`,
     removeTitle: 'Remove from the queue',

@@ -24,6 +24,7 @@ import { isInside } from '../paths.js'
 import { profileFor } from '../profiles/model.js'
 import { BranchControl } from '../projects/branch-control.js'
 import { railOrder } from '../projects/folders.js'
+import { DEFAULT_PRIORITY } from '../projects/order.js'
 import { checkoutRemotes, remotePeers, repositoryIds, sameRepository, sharedRemote } from '../projects/remotes.js'
 import { type RemovalFacts } from '../projects/removal.js'
 import { reviewDeps } from '../review/wiring.js'
@@ -203,6 +204,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
     },
     parallel: () => ctx.configStore.current.parallel,
     machines: ctx.machineLink.machines,
+    priority: (project) => ctx.configStore.current.settings[project]?.priority ?? DEFAULT_PRIORITY,
     rules: ctx.rulesOf,
     fillsMilestone: (project) => ctx.configStore.current.settings[project]?.fillMilestone ?? false,
     landingHold: (project) => ctx.configStore.current.settings[project]?.landingHold ?? true,

@@ -6,7 +6,7 @@ import { USER_MESSAGE_HEAD } from '../../../src/chain/user-message.js'
 import { launchDays } from '../../../src/chain/launches.js'
 import { checkOrder, jumpsAhead } from '../../../src/chain/order.js'
 import { folderedProjects, type ProjectFolder } from '../../../src/projects/folders.js'
-import { byProjectOrder, mergeOrder } from '../../../src/projects/order.js'
+import { byProjectOrder, DEFAULT_PRIORITY, mergeOrder } from '../../../src/projects/order.js'
 import type { EvenKeelState, ProjectTask, SessionView } from '../../../src/state.js'
 import { accountCommand, withAccount } from './fakeAccounts.js'
 import { fakeUpdatesCommand } from './fakeUpdates.js'
@@ -201,7 +201,8 @@ export function startChain(state: EvenKeelState, project: string, launches: Laun
 function requeue(state: EvenKeelState, order: string[], folders = state.folders ?? []): EvenKeelState {
   const { folders: _, ...rest } = state
   const next = folderedProjects(mergeOrder(state.projects, order), folders, state.projects)
-  return { ...rest, ...next, chain: { ...state.chain, queue: byProjectOrder(state.chain.queue, next.projects) } }
+  const priority = (project: string): number => state.config.projects[project]?.priority ?? DEFAULT_PRIORITY
+  return { ...rest, ...next, chain: { ...state.chain, queue: byProjectOrder(state.chain.queue, next.projects, priority) } }
 }
 
 function reorder(state: EvenKeelState, project: string, order: string[]): EvenKeelState {

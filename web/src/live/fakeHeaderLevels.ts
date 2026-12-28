@@ -35,11 +35,19 @@ export function prepareHeaderLevels(state: EvenKeelState, mode: string | null): 
   return { ...state, account, runs, sessions, config: { ...state.config, shared, projects: { ...state.config.projects, ABC: project } } }
 }
 
+/** OPS stands above DEMO in the queue by its priority, not by the list. */
+function withPriorities(state: EvenKeelState): EvenKeelState {
+  const projects = { ...state.config.projects, OPS: { ...state.config.projects.OPS!, priority: 2000 } }
+  return { ...state, config: { ...state.config, projects }, chain: { ...state.chain, queue: ['OPS', 'DEMO'] } }
+}
+
 /**
  * `?chain=accounts|accountsOut` (BTN-1805): ABC's two lanes on two machines and two accounts — ABC-5 on the workstation
  * as the global account, ABC-6 on the home server as jane.roe; `accountsOut` also signs the global account out there.
+ * `?chain=priority` (BTN-2665): the queued projects differ in priority.
  */
 export function withDivergedAccounts(state: EvenKeelState, mode: string | null): EvenKeelState {
+  if (mode === 'priority') return withPriorities(state)
   if (mode !== 'accounts' && mode !== 'accountsOut') return state
   const active = state.chain.active.find((lane) => lane.project === 'ABC')
   if (active?.current == null) return state

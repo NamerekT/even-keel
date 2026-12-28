@@ -664,3 +664,11 @@ Assumed: the machine takes the named folder, since the hub has none of that name
 
 To check, on the benches: a machine with an account the hub lacks — pick it in the project's settings, run a task, watch the session's account, the project's header and the pauses; pick it on one task's card too. A row in `docs/verified/machines.md`.
 
+## A lower project gives its place up to a higher one, live (BTN-2665)
+
+`priority` of a project decides who takes a free place, and a lower one gives its place up between tasks ([chain: projects](../chain/projects.md), "Priority"). Covered by unit tests (`priority.test.ts`, with fake machines), with no real chain.
+
+Assumed: the machine's own facts (the live session of the next task, the limits of the higher project's account there) are as the tests' fakes give them, so a lane ends only when the higher project's session then starts. If not: a place stands idle or paused under the higher project, or the lower one never gives it up.
+
+To check, on the benches: two projects on one place, the lower one running; give the other a priority above 1000 and a task, watch the running session finish untouched and the next launch go to the higher project; then equal priorities. A row in `docs/verified/machines.md`.
+

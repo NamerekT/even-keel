@@ -501,6 +501,8 @@ export interface DispatcherDeps {
   parallel: () => number
   /** The machines tasks go to (BTN-993); absent — the own machine alone, `parallel` its capacity, every project one lane. */
   machines?: ChainMachines
+  /** A project's priority for a free place (`priority`, BTN-2665); absent — every project has the default. */
+  priority?: (project: string) => number
   /** How long a step waits for a landing before it goes on in the background (`LANDING_WAIT_MS`); for tests. */
   landingWaitMs?: number
   /** The project's chain rules; with a task, the rules of the feed it comes from (BTN-66), whose tracker has statuses of its own. */

@@ -31,7 +31,7 @@ import {
 import { goneLanes, laneMachine, laneOf, lanesOf, laneTasks, leaveLane, unbindIdle } from './lanes.js'
 import { byNumber } from './order.js'
 import { LaunchPauses } from './pauses.js'
-import { LanePlacement } from './placement.js'
+import { LanePlacement, priorityOf } from './placement.js'
 import type { HandoffSession } from './relay.js'
 import { quietTooLong } from './quiet.js'
 import type { LandingFacts } from './landing-hold.js'
@@ -317,7 +317,7 @@ export class Dispatcher {
       const chain: ActiveChain = machine === undefined ? newChain(project) : { ...newChain(project), machine }
       this.pauses.admit(chain)
       active.push(chain)
-    } else this.state.queue = byProjectOrder([...queue, project], this.deps.projects())
+    } else this.state.queue = byProjectOrder([...queue, project], this.deps.projects(), priorityOf(this.deps))
     this.changed()
   }
 

@@ -519,6 +519,8 @@ export const settingsEN: Messages['settings'] = {
       'A release project: its main branch goes into the main branch of the project chosen here, in that project’s folder, once its chain is quiet (stopped, empty or paused). A conflict is aborted and waits for a merge by hand or "Resolve with the agent" on this project’s page: its session resolves it in the chain of the project chosen here.',
     mergeIntoNone: 'Nothing — a main project',
     carryAgent: 'Resolve a conflict with the agent by itself',
+    priority: 'Priority',
+    priorityHint: 'A free place on a machine goes to the project with the higher priority, and a lower one gives its place up once its current task is over. From 0, by default 1000; equal ones keep their places and the order of the list.',
     testProject: 'Test project',
     testProjectHint: 'Hidden from Stats by default. Launches and session statistics are still collected, including the full history.',
     carryAgentHint:

@@ -1,6 +1,7 @@
 import { CI_KINDS, type CiKind } from '../../../src/ci/model.js'
 import { DEFAULT_PROTECTION } from '../../../src/sessions/protection.js'
 import { protectionOf, protectionText } from './protectionDraft.js'
+import { DEFAULT_PRIORITY } from '../../../src/projects/order.js'
 import type { ChainRules } from '../../../src/chain/rules.js'
 import type { EvenKeelState, OwnKey, OwnValues, ProjectForm, SharedForm, Standard } from '../../../src/state.js'
 import { linkedProfile } from './ProjectTracker.js'
@@ -26,6 +27,7 @@ export const valuesOf = (form: ProjectForm, profileRules: Partial<ChainRules>): 
   tracker: form.tracker,
   trackerProject: form.trackerProject ?? '',
   slot: String(form.slot),
+  priority: String(form.priority ?? DEFAULT_PRIORITY),
   width: String(form.width ?? 1),
   componentLanes: form.componentLanes === true,
   sessionLabels: form.sessionLabels !== false,
@@ -149,9 +151,10 @@ export function formOf(values: Values, name: string | null, shared: SharedForm, 
   if (text('protection') !== '' && protectionOf(text('protection')) === undefined) return undefined
   const on = (key: string) => values[key] as boolean
   const slot = wholeOf(text('slot'), 0)
+  const priority = wholeOf(text('priority'), 0)
   const width = wholeOf(text('width'), 1)
   const own = ownOf(values)
-  if (own === undefined || slot === undefined || width === undefined) return undefined
+  if (own === undefined || slot === undefined || priority === undefined || width === undefined) return undefined
   const trackerProject = text('trackerProject').trim()
   return {
     name,
@@ -161,6 +164,7 @@ export function formOf(values: Values, name: string | null, shared: SharedForm, 
     tracker: text('tracker'),
     trackerProject: trackerProject === '' ? null : trackerProject,
     slot,
+    priority,
     width,
     componentLanes: on('componentLanes'),
     sessionLabels: on('sessionLabels'),

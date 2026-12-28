@@ -606,6 +606,12 @@
   grid-column: 2 / -1;
 }
 
+/* A line of its own under the task: beside the name it would cut the name on a phone. */
+.queue__priority {
+  grid-column: 4 / -1;
+  justify-self: start;
+}
+
 .queue__task-held,
 .queue__task-id {
   flex: none;

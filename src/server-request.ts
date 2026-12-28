@@ -27,6 +27,7 @@ import { BROWSER_ID, hotkeyBindingsOf, type HotkeyBindings } from './hotkeys.js'
 import type { JoinRequest } from './jobs/model.js'
 import type { RecordingDetails } from './dictation/transcribe.js'
 import { FOLDER_NAME_LENGTH, type ProjectFolder } from './projects/folders.js'
+import { DEFAULT_PRIORITY } from './projects/order.js'
 
 export function browserOf(body: Record<string, unknown>): string {
   if (typeof body.browser !== 'string' || !BROWSER_ID.test(body.browser)) throw fail('request.required', { field: 'browser' })
@@ -171,6 +172,9 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
   if (trackerProject !== null && typeof trackerProject !== 'string') throw fail('request.required', { field: 'trackerProject' })
   if (!Number.isInteger(slot) || (slot as number) < 0) throw fail('request.required', { field: 'slot' })
   if (color !== null && !Number.isInteger(color)) throw fail('request.required', { field: 'color' })
+  // A page open since before the priority field (BTN-2665) sends none.
+  const priority = body.priority ?? DEFAULT_PRIORITY
+  if (!Number.isSafeInteger(priority) || (priority as number) < 0) throw fail('request.required', { field: 'priority' })
   // A page open since before the width field (BTN-1271) sends none.
   const width = body.width ?? 1
   if (!Number.isInteger(width) || (width as number) < 1) throw fail('request.required', { field: 'width' })
@@ -207,6 +211,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     tracker: textOf(tracker, 'tracker'),
     trackerProject,
     slot: slot as number,
+    priority: priority as number,
     width: width as number,
     componentLanes: body.componentLanes === true,
     componentRequired: body.componentRequired === true,

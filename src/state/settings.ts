@@ -70,6 +70,8 @@ export interface ProjectSettings {
   wakeMinutes: number
   /** The project's own milestone order by label (BTN-792), read only: `project/milestone-order` writes it; empty — automatic. */
   milestoneOrder?: string[]
+  /** Which project takes a free place first (BTN-2665): the higher, from 0; absent — 1000. */
+  priority?: number
   /** How many of the project's tasks run at once, each on a machine with a free place (BTN-993); the form leaves it alone. */
   width?: number
   /** "Lanes by component" (BTN-1273): a lane takes no task of the tracker component a sibling lane runs; absent — off. */
