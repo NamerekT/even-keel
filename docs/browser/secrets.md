@@ -40,7 +40,7 @@ The card is of the kind `secret` ([consent.md](consent.md)): "The session wants 
 
 ## Where it is hidden
 
-- **In every text of an answer** (the list, titles, addresses, console errors, reasons), and in a card's button and address: `Hidden.keep`, the same scrubbing as for passwords. The field is marked, so its value is covered whatever its type.
+- **In every text of an answer** (the list, titles, addresses, console errors, reasons), and in a card's button and address: `Hidden.keep`, the same scrubbing as for passwords. The field is marked, so its value is covered whatever its type. The value is found encoded too, by the code `ek-secret` masks with ([what is masked](../sessions/secrets.md#what-is-masked)).
 - **In a picture**: text can be scrubbed, pixels cannot. `tab_shot` and `tab_motion` look at the page's text and open fields before and after, and refuse the picture when they show the secret (`Tab.unseen`). The field it was typed into is drawn as dots.
 - **In the logs**: the hub's line names the secret, the session and the origin. The event log has the card and the decision with the same.
 
@@ -48,7 +48,7 @@ The card is of the kind `secret` ([consent.md](consent.md)): "The session wants 
 
 - The allowed page itself gets the value and may do with it what it likes.
 - After the browser closes nothing remembers the value: a page that shows it later shows it in plain text.
-- A value the page changed or split (upper case, a space in the middle, one letter an element) is not recognized.
+- A value the page changed or split (upper case, a space in the middle, one letter an element, an encoding outside [the masked ones](../sessions/secrets.md#what-is-masked)) is not recognized.
 - A value drawn on a canvas, or shown only between the two looks of a `tab_motion`, is in the picture.
 - A site that listens to real key presses does not take the value; the session is told when the field did not keep it.
 

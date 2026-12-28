@@ -1,3 +1,5 @@
+import { formsOf, replaced, spansOf, type Form } from '../secret-requests/forms.js'
+
 /** What stands for a password in every text a session gets. */
 export const MASK = '•••'
 
@@ -12,12 +14,12 @@ export class Hidden {
   private readonly values = new Set<string>()
   /** Those the person keeps with Even Keel and a session typed by their names (BTN-2210). */
   private readonly kept = new Set<string>()
-  private patterns: RegExp[] | undefined
+  private forms: Form[] | undefined
 
   add(value: string): void {
     if (value.trim() === '' || this.values.has(value)) return
     this.values.add(value)
-    this.patterns = undefined
+    this.forms = undefined
   }
 
   keep(value: string): void {
@@ -31,37 +33,16 @@ export class Hidden {
 
   /** Whether the text shows a kept secret: a picture of it cannot be scrubbed. */
   shows(text: string): boolean {
-    return patternsOf(this.kept).some((pattern) => pattern.test(text))
+    return spansOf(text, formsFor(this.kept)).length > 0
   }
 
   scrub(text: string): string {
-    this.patterns ??= patternsOf(this.values)
-    return this.patterns.reduce((found, pattern) => found.replace(pattern, MASK), text)
+    this.forms ??= formsFor(this.values)
+    return replaced(text, spansOf(text, this.forms))
   }
 }
 
-function patternsOf(values: ReadonlySet<string>): RegExp[] {
-  const forms = new Set<string>()
-  for (const value of values) {
-    const tidy = value.replace(/\s+/g, ' ').trim()
-    for (const each of [value, tidy]) {
-      const encoded = percentOf(each)
-      for (const form of [each, JSON.stringify(each).slice(1, -1), encoded, encoded.replaceAll('%20', '+'), new URLSearchParams({ v: each }).toString().slice(2)]) forms.add(form)
-    }
-  }
-  return [...forms]
-    .sort((a, b) => b.length - a.length)
-    .map((form) => {
-      const literal = form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      return new RegExp(form.length >= ANYWHERE_FROM ? literal : `(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{N}])`, 'gu')
-    })
-}
-
-/** A lone surrogate has no percent form. */
-function percentOf(value: string): string {
-  try {
-    return encodeURIComponent(value)
-  } catch {
-    return value
-  }
+/** Of each value as it is and with the whitespace the tree collapses. */
+function formsFor(values: ReadonlySet<string>): Form[] {
+  return [...values].flatMap((value) => [...new Set([value, value.replace(/\s+/g, ' ').trim()])].flatMap((each) => formsOf(each, MASK, { whole: each.length < ANYWHERE_FROM })))
 }
