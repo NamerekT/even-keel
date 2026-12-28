@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AccountHomes, type AccountHome } from './homes.js'
-import { LONG_TOKEN_FILE, noteTokenRefused } from './longToken.js'
+import { LONG_TOKEN_FILE, noteTokenRefused, writeLongToken } from './longToken.js'
 import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
 
 const TOKEN = 'sk-ant-oat01-FAKE0000000000000000000000000000-example'
@@ -115,6 +115,114 @@ describe('long-token accounts (BTN-1005)', () => {
   it('refuses a new token for a folder that holds none', async () => {
     mkdirSync(join(root, 'claude', 'main'), { recursive: true })
     await expect(replaceToken(accounts, homes.find('main')!, NEXT)).rejects.toThrow(refusal('account.keyNotHeld'))
+  })
+
+  describe("the token's organization (BTN-2679)", () => {
+    const ORG = 'aaaaaaaa-1111-4222-8333-444444444444'
+    const OTHER = 'bbbbbbbb-1111-4222-8333-444444444444'
+    const other = (expected: string) => expect.objectContaining({ notice: expect.objectContaining({ code: 'account.tokenOtherAccount', params: { expected } }) })
+    /** A folder on a full sign-in, as `oauthAccount` of its `.claude.json` names it. */
+    const signedIn = (key: string, org?: string) => {
+      mkdirSync(join(root, 'claude', key), { recursive: true })
+      writeFileSync(join(root, 'claude', key, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: `uuid-${key}`, ...(org !== undefined && { organizationUuid: org }) } }))
+      return homes.find(key)!
+    }
+    /** The organization the check turn tells of the token; `undefined` — the CLI named none. */
+    const tells = (org: string | undefined, failure?: Error) => {
+      accounts.check = async (_home, organization) => {
+        if (org !== undefined) organization(org)
+        if (failure !== undefined) throw failure
+      }
+    }
+
+    beforeEach(() => {
+      accounts.lastEmail = (key) => (key === 'main' ? 'john.doe@example.com' : null)
+    })
+
+    it('keeps a token of the same organization', async () => {
+      signedIn('main', ORG)
+      tells(ORG.toUpperCase())
+      expect((await add('Spare', TOKEN, 'main')).key).toBe('main')
+      expect(tokenIn(homes.find('main')!)).toBe(TOKEN)
+    })
+
+    it('refuses a token of another one, names the account to sign in with and leaves the folder alone', async () => {
+      const main = signedIn('main', ORG)
+      tells(OTHER)
+      await expect(add('Spare', TOKEN, 'main')).rejects.toThrow(other('john.doe@example.com'))
+      expect(homes.longTokenOf(main)).toBeNull()
+      expect(readdirSync(join(root, 'claude'))).toEqual(['main'])
+    })
+
+    it('names a folder with no e-mail known by its key', async () => {
+      signedIn('work', ORG)
+      tells(OTHER)
+      await expect(add('Spare', TOKEN, 'work')).rejects.toThrow(other('work'))
+    })
+
+    it.each([
+      ['the folder names none', undefined, OTHER],
+      ['the CLI names none', ORG, undefined],
+      ['neither names one', undefined, undefined],
+    ])('takes the token when %s', async (_, folder, told) => {
+      signedIn('main', folder)
+      tells(told)
+      expect((await add('Spare', TOKEN, 'main')).key).toBe('main')
+      expect(tokenIn(homes.find('main')!)).toBe(TOKEN)
+    })
+
+    it('compares on a spent limit too', async () => {
+      signedIn('main', ORG)
+      const spent = Object.assign(new Error('exited with 1'), { stdout: JSON.stringify({ is_error: true, api_error_status: 429, result: "You've hit your weekly limit · resets 4pm" }) })
+      tells(OTHER, spent)
+      await expect(add('Spare', TOKEN, 'main')).rejects.toThrow(other('john.doe@example.com'))
+      tells(ORG, spent)
+      expect((await addTokenAccount(accounts, 'Spare', TOKEN, 'main'))?.spent).toEqual({ window: 'sevenDay', reset: '4pm' })
+    })
+
+    it('refuses on a network error as before, whatever organization was told', async () => {
+      signedIn('main', ORG)
+      tells(undefined, new Error('API Error: Connection error.'))
+      await expect(add('Spare', TOKEN, 'main')).rejects.toThrow(refusal('account.tokenRejected'))
+    })
+
+    it("compares a new token with the organization of the folder's sign-in, and keeps the old one", async () => {
+      const main = signedIn('main', ORG)
+      tells(undefined)
+      await add('Spare', TOKEN, 'main')
+      tells(OTHER)
+      await expect(replaceToken(accounts, main, NEXT)).rejects.toThrow(other('john.doe@example.com'))
+      expect(tokenIn(main)).toBe(TOKEN)
+    })
+
+    it("compares a machine's token with the organization of the hub's account, kept for the next one", async () => {
+      const of = { account: 'uuid-hub', email: 'jane.doe@example.com', org: ORG }
+      tells(OTHER)
+      await expect(add('Spare', TOKEN, null, of)).rejects.toThrow(other('jane.doe@example.com'))
+      expect(existsSync(join(root, 'claude', 'spare'))).toBe(false)
+      tells(ORG)
+      const home = await add('Spare', TOKEN, null, of)
+      expect(homes.longTokenOf(home)?.account).toEqual(of)
+      tells(OTHER)
+      await expect(replaceToken(accounts, home, NEXT)).rejects.toThrow(other('jane.doe@example.com'))
+      expect(tokenIn(home)).toBe(TOKEN)
+    })
+
+    it('compares a token folder with no sign-in of its own with the folder its token was said to be of', async () => {
+      // Before `signedIn`, which reads the list of folders.
+      mkdirSync(join(root, 'claude', 'spare'), { recursive: true })
+      writeLongToken(join(root, 'claude', 'spare'), TOKEN, NOW, { sameAs: 'main' })
+      signedIn('main', ORG)
+      tells(OTHER)
+      await expect(replaceToken(accounts, homes.find('spare')!, NEXT)).rejects.toThrow(other('john.doe@example.com'))
+    })
+
+    it('gives a new folder to an account of another organization than the hub’s folder here', async () => {
+      signedIn('main', ORG)
+      tells(OTHER)
+      const home = await add('Spare', TOKEN, null, { account: 'uuid-main', email: null, org: OTHER })
+      expect(home.key).toBe('spare')
+    })
   })
 
   describe('the check turn on a spent limit (BTN-2677)', () => {

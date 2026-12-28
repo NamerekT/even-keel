@@ -12,6 +12,16 @@ describe('runWithInput', () => {
     expect(stdoutOf(error)).toBe(printed)
   })
 
+  it('gives and quotes only what `answerOf` keeps of the stdout (BTN-2679)', async () => {
+    const script = (code: number) => `process.stdout.write('log line\\nanswer'); process.exitCode = ${code}`
+    const kept = (code: number) =>
+      runWithInput(process.execPath, ['-e', script(code)], '', { cwd: tmpdir(), env: process.env, timeoutMs: 10_000, answerOf: (stdout) => stdout.split('\n').at(-1)! })
+    expect(await kept(0)).toBe('answer')
+    const error = await kept(1).catch((failure: unknown) => failure)
+    expect((error as Error).message).toBe('exited with 1: answer')
+    expect(stdoutOf(error)).toBe('answer')
+  })
+
   it('knows no stdout of another failure', () => {
     expect(stdoutOf(new Error('spawn ENOENT'))).toBeNull()
     expect(stdoutOf(undefined)).toBeNull()

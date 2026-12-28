@@ -60,9 +60,9 @@ export function heldLongToken(dir: string): HubLongToken | null {
 
 function accountOf(value: unknown): TokenAccountOf | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { account, email } = value as Record<string, unknown>
+  const { account, email, org } = value as Record<string, unknown>
   if (typeof account !== 'string' || account === '') return undefined
-  return { account, email: typeof email === 'string' && email !== '' ? email : null }
+  return { account, email: typeof email === 'string' && email !== '' ? email : null, ...(typeof org === 'string' && org !== '' && { org }) }
 }
 
 /** Whose the token is, beside the token: the folder of the same account here, the hub's account it was said to be of. */

@@ -27,6 +27,18 @@ export function folderMark(folders: OwnFolders, home: AccountHome): AccountMark 
 }
 
 /**
+ * The organization a folder's account is of (BTN-2679): by the full sign-in on disk there, else by what its token was
+ * said to be of — the hub's account, or the folder picked; `undefined` — unknown.
+ */
+export function folderOrg(homes: AccountHomes, home: AccountHome): string | undefined {
+  const own = homes.accountMark(home).org
+  if (own !== undefined) return own
+  const token = homes.longTokenOf(home)
+  const same = token?.sameAs === undefined ? undefined : homes.find(token.sameAs)
+  return token?.account?.org ?? (same === undefined ? undefined : homes.accountMark(same).org)
+}
+
+/**
  * The folder here a long token belongs in, so that one account keeps one folder (BTN-2564): the one picked, else the one
  * holding this very token, else the folder of the account the token is said to be of — a signed-out one first, then one
  * on a token, then a working one. `sameAs` — the folder picked; the shared `~/.claude` holds no token (the apps share
@@ -38,7 +50,7 @@ export function tokenFolder(folders: OwnFolders, token: string, sameAs: AccountH
   const open = homes.list().filter((home) => home.agent === CLAUDE && !home.global && homes.apiKeyOf(home) === null && homes.cloudOf(home) === null)
   const held = open.find((home) => heldLongToken(home.dir)?.token === token)
   if (held !== undefined) return held
-  const signed = sameAs !== undefined ? folderMark(folders, sameAs) : account === undefined ? undefined : { email: account.email, id: account.account }
+  const signed = sameAs !== undefined ? folderMark(folders, sameAs) : account === undefined ? undefined : { email: account.email, id: account.account, ...(account.org !== undefined && { org: account.org }) }
   if (signed === undefined) return undefined
   const found = open.filter((home) => (sameAs !== undefined && homes.longTokenOf(home)?.sameAs === sameAs.key) || sameAccountMark(folderMark(folders, home), signed))
   // Two organizations of one person are two accounts, and nothing tells whose the token is: neither takes it.

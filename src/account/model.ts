@@ -56,6 +56,8 @@ export interface HeldKey {
 export interface TokenAccountOf {
   account: string
   email: string | null
+  /** Its organization, when the hub's folder names one: a token of another is refused (BTN-2679). */
+  org?: string
 }
 
 export const GLOBAL_ACCOUNT = 'global'

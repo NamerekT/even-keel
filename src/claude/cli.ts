@@ -25,6 +25,7 @@ import type { TurnSpend } from '../state.js'
 import { CallTimeout, FolderCalls, QueueWait, type Launch } from './calls.js'
 import { contextArgs } from './context.js'
 import { daemonReply } from './daemon-reply.js'
+import { answerLine, organizationIn } from './debug-log.js'
 import { keptResume } from './kept-job.js'
 import { FolderListings } from './listing.js'
 import { openLoginBrowser } from './login-browser.js'
@@ -173,8 +174,15 @@ export class ClaudeCli {
     return this.calls.run(home.dir, this.bin(), args, { cwd, env, timeoutMs, maxBuffer, priority, around })
   }
 
-  async write(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
-    return parseWriteAnswer(await runWithInput(this.bin(), writeArgs(model), prompt, { cwd, env: this.envOf(home), timeoutMs }))
+  async write(home: AccountHome, { cwd, prompt, model, timeoutMs, organization }: OneTurn): Promise<OneTurnAnswer> {
+    const run = { cwd, env: this.envOf(home), timeoutMs }
+    if (organization === undefined) return parseWriteAnswer(await runWithInput(this.bin(), writeArgs(model), prompt, run))
+    const answerOf = (printed: string) => {
+      const named = organizationIn(printed)
+      if (named !== undefined) organization(named)
+      return answerLine(printed)
+    }
+    return parseWriteAnswer(await runWithInput(this.bin(), writeArgs(model), prompt, { ...run, env: { ...run.env, ANTHROPIC_LOG: 'debug' }, answerOf }))
   }
 
   /**

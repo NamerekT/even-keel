@@ -78,8 +78,11 @@ export interface AccountWatcherOptions {
   limitsOutdated?: (key: string) => boolean
   /** Optional. When an account whose limit nothing tells last hit it (`LimitRetries`). */
   lastLimit?: (key: string) => string | null
-  /** One short turn on a new cloud account, answering with the model that answered (`Agent.write`). */
-  checkCloud: (home: AccountHome) => Promise<{ model: string | null }>
+  /**
+   * One short turn on a new cloud account or a long token, answering with the model that answered (`Agent.write`);
+   * `organization` as `OneTurn.organization`.
+   */
+  checkCloud: (home: AccountHome, organization?: (id: string) => void) => Promise<{ model: string | null }>
   /** The AWS profiles of the user the service runs as (`readAwsProfiles`). */
   awsProfiles: () => AwsProfiles
   /** The Google Cloud credentials of the user the service runs as (`readGcloud`). */

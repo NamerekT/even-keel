@@ -149,5 +149,5 @@ export function cliShown(held: { agent: string; account: CliSignIn } | null, che
  */
 export function accountRefused(login: AccountLogin): boolean {
   const code = login.error?.code
-  return code === 'account.secondFree' || code === 'account.sameFree' || code === 'account.alreadyAdded'
+  return code === 'account.secondFree' || code === 'account.sameFree' || code === 'account.alreadyAdded' || code === 'account.tokenOtherAccount'
 }
