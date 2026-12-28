@@ -1,6 +1,6 @@
 import type { AccessControl } from './access/routes.js'
 import type { CloudConnection } from './account/cloud.js'
-import type { TokenAccountOf } from './account/model.js'
+import type { TokenAccountOf, TokenRequest } from './account/model.js'
 import type { EditChoice } from './account/settingsLayer.js'
 import type { ModelList } from './agent/contract.js'
 import type { BadgeCheck } from './badge/check.js'
@@ -135,6 +135,8 @@ export interface AccountControl {
    * `account` — the hub's account a machine's token is of (BTN-1002). Through the link a left-out argument is null.
    */
   addLongToken(name: string, token: string, sameAs?: string | null, account?: TokenAccountOf | null): Promise<void>
+  /** The same token issued by the CLI here, as a sign-in under way: `code` and `cancel` are its too (BTN-2562). */
+  issueToken(request: TokenRequest): Done
   /** The AWS profiles of the service's user into `AccountView.aws`, for the cloud form. */
   readAws(): Done
   /** The Google Cloud credentials of the service's user into `AccountView.gcloud`, for the Vertex form (BTN-823). */
@@ -409,6 +411,8 @@ export interface ServerDeps {
     token(machine: string, token: string, owner: MachineTokenOwner): Promise<void>
     /** The long token the hub's folder `from` runs on, on a machine elsewhere (BTN-1501): the page never holds it. */
     sharedToken(machine: string, from: string): Promise<void>
+    /** A long token the machine's CLI issues (BTN-2562), for `owner` as `token`'s; `replace` — its `folder`'s own. */
+    setupToken(machine: string, owner: MachineTokenOwner & { replace?: boolean }): Promise<void>
   }
   /** A machine elsewhere's accounts from its view (BTN-1584): remove, keep, VS Code, the name, Even Keel's account. */
   machineAccounts?: import('./service/machine-account-commands.js').MachineAccountCommands

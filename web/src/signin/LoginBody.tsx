@@ -28,7 +28,7 @@ export function LoginBody({ state, machine, login, sending, send }: { state: Eve
           {facts.used !== null && <p className="add-package__lead">{facts.used ? t.account.machineLoginUsed(machine.name) : t.account.machineLoginUnused(machine.name)}</p>}
         </>
       )}
-      {machine !== undefined && <p className="login-rows__aside">{t.account.machineLoginNote}</p>}
+      {machine !== undefined && <p className="login-rows__aside">{login.token === undefined ? t.account.machineLoginNote : t.account.machineIssueNote}</p>}
       <LoginSteps login={login} device={login.agent === CODEX || login.agent === OPENCODE} sending={sending} send={send} />
     </div>
   )

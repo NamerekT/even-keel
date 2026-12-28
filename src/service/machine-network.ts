@@ -387,6 +387,10 @@ export class MachineNetwork {
     return accounts.sharedToken(this.host, machine, from)
   }
 
+  setupToken(machine: string, owner: MachineTokenOwner & { replace?: boolean }) {
+    return accounts.setupToken(this.host, machine, owner)
+  }
+
   code(machine: string, code: string) {
     return accounts.code(this.host, machine, code)
   }

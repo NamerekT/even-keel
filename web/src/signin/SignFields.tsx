@@ -72,13 +72,15 @@ interface Props {
   hint?: string
   /** The token is being checked while its own folder is picked: there is no name field to say so under. */
   checking?: boolean
+  /** Even Keel issues the token itself. */
+  issues?: boolean
 }
 
 /**
  * How a new Claude subscription signs in (BTN-1005): the CLI's full sign-in with what it gives, or a long token with only
  * what it lacks; for the token — the command that issues it, the field to paste it and the account it is of.
  */
-export function SignFields({ draft, onDraft, choices, accounts, failure, hint, checking = false }: Props) {
+export function SignFields({ draft, onDraft, choices, accounts, failure, hint, checking = false, issues = false }: Props) {
   const words = t.addAccount.sign
   const sign: Sign = draft.sign ?? 'full'
   const same = choices.find((entry) => entry.key === draft.sameAs)
@@ -91,7 +93,14 @@ export function SignFields({ draft, onDraft, choices, accounts, failure, hint, c
       {sign === 'token' && (
         <>
           {!tied && <p className="notice notice--warn">{words.resets}</p>}
-          <TokenFields label={words.token.field} note={words.commandNote} value={draft.token ?? ''} error={failure} onChange={(token) => onDraft({ ...draft, token })} />
+          <TokenFields
+            {...(issues && { issue: { lead: same === undefined ? words.issueLead : words.issueAs(accountName(same, accounts)) } })}
+            label={words.token.field}
+            note={words.commandNote}
+            value={draft.token ?? ''}
+            error={failure}
+            onChange={(token) => onDraft({ ...draft, token })}
+          />
           {choices.length > 0 && (
             <div className="add-package__field">
               <span className="add-package__label-row">

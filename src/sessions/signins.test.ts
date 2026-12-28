@@ -87,6 +87,19 @@ describe('SignIns', () => {
     expect(goOn).toHaveBeenCalledWith(session, false)
   })
 
+  it('continues once a token issued in the place of a refused one is kept, not on a cancelled run (BTN-2562)', () => {
+    const { waits, goOn, folder, session, signIn } = bench()
+    folder.way = 'token'
+    waits.arm('s1')
+    folder.signingIn = true
+    waits.check()
+    folder.signingIn = false
+    waits.check()
+    expect(goOn).not.toHaveBeenCalled()
+    signIn()
+    expect(goOn).toHaveBeenCalledWith(session, false)
+  })
+
   it('keeps waiting after a cancelled sign-in, and "Don\'t continue" ends the wait', () => {
     const { waits, goOn, folder } = bench()
     waits.arm('s1')

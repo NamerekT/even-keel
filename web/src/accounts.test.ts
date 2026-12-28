@@ -181,6 +181,7 @@ describe('loginStage', () => {
       { ...login, deviceCode: 'ABCD' },
       { ...login, error: { code: 'login.failed', params: {} } as unknown as NonNullable<AccountLogin['error']> },
       { ...login, startedAt: '10:05' },
+      { ...login, checking: true as const },
     ].map(loginStage)
     expect(new Set(stages).size).toBe(stages.length)
   })

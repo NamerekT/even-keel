@@ -640,6 +640,9 @@ export const noticesRu: NoticeTexts = {
   'login.method': (p) => `способа входа «${p.method}» нет, есть: ${list(p.known)}`,
   'login.exited': () => 'вход не удался',
   'login.setupFailed': (p) => `вход выполнен, но папку ${p.dir} не удалось подготовить`,
+  'login.noTerminal': () => 'здесь `claude setup-token` запустить нельзя — вставьте готовый токен',
+  'login.noToken': () => '`claude setup-token` завершился без токена: запустите его в терминале и вставьте токен',
+  'login.tokenRefused': () => '`claude setup-token` не принял код',
 
   'app.unknown': (p) => `приложения ${p.app} нет`,
   'app.alreadyUses': (p) => `${p.app} уже использует ${p.account}`,

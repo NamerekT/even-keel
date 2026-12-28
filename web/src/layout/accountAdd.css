@@ -167,7 +167,8 @@
 }
 
 /* The optional models of a cloud account (BTN-822), folded under the cloud's fields. */
-.account-add__models-body {
+.account-add__models-body,
+.account-add__paste-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-12);

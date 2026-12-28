@@ -11,7 +11,7 @@ const MAX_LINES = 1000
 
 /**
  * The text a terminal would show after a CLI's output: `\r` returns to the line's start, cursor moves and erases
- * (`ESC[…A/B/C/D/E/F/G/K/J`, save and restore) redraw what is already there, so a spinner stays one line; colours and
+ * (`ESC[…A/B/C/D/E/F/G/H/K/J`, save and restore) redraw what is already there, so a spinner stays one line; colours and
  * other escapes are dropped. Fed chunk by chunk, it keeps an escape cut between two chunks until the rest comes.
  */
 export class TerminalScreen {
@@ -98,6 +98,11 @@ export class TerminalScreen {
       case 'E': return this.moveTo(this.row + count, 0)
       case 'F': return this.moveTo(this.row - count, 0)
       case 'G': return this.moveTo(this.row, count - 1)
+      case 'H':
+      case 'f': {
+        const column = Number.parseInt(params?.split(';')[1] ?? '', 10)
+        return this.moveTo(count - 1, Number.isNaN(column) || column === 0 ? 0 : column - 1)
+      }
       case 's': this.saved = { row: this.row, col: this.col }; return
       case 'u': return this.moveTo(this.saved.row, this.saved.col)
       case 'K':

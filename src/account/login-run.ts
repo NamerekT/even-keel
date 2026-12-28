@@ -13,6 +13,20 @@ export interface LoginChild {
   once: (event: 'exit', listener: () => void) => unknown
 }
 
+/** How a run that issues a long token ends: the token, else why there is none — the CLI's refusal, or nothing told (`null`). */
+export type TokenOutcome = { token: string } | { refusal: string | null }
+
+export interface TokenEvents {
+  /** The sign-in page's link, once. */
+  url(url: string): void
+  end(outcome: TokenOutcome): void
+}
+
+/** A token run as a sign-in's process: what stopping it and passing its code need (`Agent.issueToken`). */
+export interface TokenProcess extends LoginChild {
+  stdin: { write(text: string): unknown }
+}
+
 /** Ends a sign-in CLI with its tree: SIGTERM, then SIGKILL to the tree still standing after `graceMs`. */
 export function stopLogin(child: LoginChild, graceMs = LOGIN_KILL_GRACE_MS): void {
   const pid = child.pid

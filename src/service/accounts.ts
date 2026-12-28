@@ -544,6 +544,7 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
       ctx.machineChanged()
     },
     missing: () => [...ctx.runtimes].flatMap(([name, agent]) => (agent.installed?.() === false ? [name] : [])),
+    issuesToken: () => ctx.runtimes.get(CLAUDE)?.issueToken !== undefined,
     clis: () => cliReport(ctx.runtimes, (name) => ctx.cliVersions.installedOf(name)),
     installer: assembleCliInstaller(ctx),
     copyAgain: (agent) => ctx.cliCopies.again(agent, ctx.brief.configStore.current.cli[agent]),

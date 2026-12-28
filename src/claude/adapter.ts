@@ -27,6 +27,7 @@ import { hasOAuthTokens, oauthTransition, otherOAuthFolders, readOAuthShape, typ
 import { claudeBinaryIn, claudeLatest, fetchClaude } from './release.js'
 import { ClaudeResets } from './resets.js'
 import { SdkSessions } from './sdk/host.js'
+import { ptyAvailable } from './setup-token.js'
 import { SDK_KIND } from './sdk/registry.js'
 import { fetchSdk, sdkModuleIn, sdkVersionOf } from './sdk/release.js'
 import { trustFolder } from './trust.js'
@@ -166,6 +167,7 @@ export const claude: AgentAdapter = {
         return cli.authStatus(home)
       },
       login: (home, _method, onLocalLink) => cli.authLogin(home, onLocalLink),
+      ...(ptyAvailable() && { issueToken: (home, events, onLocalLink) => cli.setupToken(home, events, onLocalLink) }),
       logout: (home) => cli.authLogout(home),
       installed: () => findBinary(bin(), env()),
       version: () => cli.version(env()),

@@ -655,6 +655,9 @@ export const en = {
   // The exit code is only in the log (`logEnd`): the person gets what the CLI said last.
   'login.exited': (_: { code: string }) => 'claude: sign-in did not finish',
   'login.setupFailed': (p: { dir: string }) => `claude: signed in, but could not set up the folder ${p.dir}`,
+  'login.noTerminal': () => 'claude: claude setup-token cannot run here, paste a token instead',
+  'login.noToken': () => 'claude: claude setup-token ended without a token; run it in a terminal and paste the token',
+  'login.tokenRefused': () => 'claude: claude setup-token refused the code',
 
   'app.unknown': (p: { app: string }) => `claude: there is no app ${p.app}`,
   'app.alreadyUses': (p: { app: string; account: string }) => `claude: ${p.app} already uses ${p.account}`,

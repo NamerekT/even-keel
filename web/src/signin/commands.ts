@@ -25,8 +25,17 @@ export function tokenCommand({ machine }: Plan, step: { folder?: string; hubKey?
   return ['machines/token', { machine: machine.machine, ...(hubKey !== undefined ? { account: hubKey } : { folder }), token }]
 }
 
+/** The same token as `tokenCommand`'s, issued by the CLI where it goes and driven from the page (BTN-2562). */
+export function issueCommand({ machine }: Plan, step: { folder?: string; hubKey?: string; replace?: true }): Command {
+  const { folder, hubKey, replace } = step
+  const place = replace === true ? { folder, replace } : undefined
+  if (machine === undefined) return ['account/setupToken', place ?? { sameAs: hubKey }]
+  return ['machines/setupToken', { machine: machine.machine, ...(place ?? (hubKey !== undefined ? { account: hubKey } : { folder })) }]
+}
+
 /** The command that starts a failed sign-in again: the same way for a new account, the renewal for an existing one. */
 export function retryBody(login: AccountLogin): Command {
+  if (login.token !== undefined) return ['account/setupToken', { ...login.token }]
   if (login.target !== null) return ['account/renew', { account: login.target, ...told(login.method) }]
   return ['account/add', { agent: login.agent, ...told(login.method) }]
 }
@@ -41,6 +50,7 @@ export function machineSend(machine: string, send: Send): Send {
     if (name === 'account/cancel') return send('machines/cancel', { machine })
     if (name === 'account/renew') return send('machines/login', { machine, account: body.account, ...(body.agent !== undefined && { agent: body.agent }), ...(body.method !== undefined && { method: body.method }) })
     if (name === 'account/add') return send('machines/login', { machine, ...body })
+    if (name === 'account/setupToken') return send('machines/setupToken', { machine, ...body })
     return send(name, body)
   }
 }

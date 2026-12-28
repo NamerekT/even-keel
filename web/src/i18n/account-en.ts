@@ -129,6 +129,7 @@ export const accountEn = {
     machineLoginUsed: (machine: string) => `The chain's tasks on ${machine} take this account.`,
     machineLoginUnused: (machine: string) => `No chain task on ${machine} takes this account yet.`,
     machineLoginNote: 'The sign-in runs on that machine: its CLI keeps the account, the hub only passes the link and the code.',
+    machineIssueNote: 'The token is issued on that machine and stays there, the hub only passes the link and the code.',
     machineToken: 'Long token',
     machineTokenTip: 'Sign the machine in with a token of claude setup-token instead: no browser there, but no Remote Control either.',
     machineTokenTitle: (machine: string) => `A long token on ${machine}`,

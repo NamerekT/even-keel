@@ -185,6 +185,32 @@ export interface AccountLogin {
   output: string
   error: Notice | null
   codeSent: boolean
+  /** Set on a run that issues a long token (`Agent.issueToken`, BTN-2562): what it was asked for. */
+  token?: TokenAsk
+  /** The token is out and its check turn runs. */
+  checking?: true
+}
+
+/** A long token issued here, as the page asked for it, so "Try again" asks the same. */
+export interface TokenAsk {
+  name?: string
+  /** The hub folder the token is said to be of (`account/token`'s `sameAs`). */
+  sameAs?: string
+  /** For a machine: the hub's account the token is of, else the machine's folder (`machines/token`). */
+  account?: string
+  folder?: string
+  /** The folder's own token is replaced. */
+  replace?: true
+}
+
+/** Where a token to be issued goes, as `addLongToken` takes it; through the link a left-out field may be null. */
+export interface TokenRequest {
+  name: string
+  sameAs?: string | null
+  account?: TokenAccountOf | null
+  /** The folder whose own token is replaced. */
+  replace?: string | null
+  asked: TokenAsk
 }
 
 /** A global CLI folder signed in but not added as an account: its key (`global`, `codex`), its agent and its e-mail. */
@@ -221,6 +247,8 @@ export interface AccountView {
   pool: PoolEntry[]
   /** The agents whose CLI is not found (`Agent.installed`): no account of theirs is added from the page. */
   missing: string[]
+  /** A Claude long token can be issued here (`Agent.issueToken`); absent — it is only pasted. */
+  issuesToken?: true
   /** By agent, the version of the CLI its sessions run on, `null` — none found (`cliReport`, BTN-1502). */
   clis?: Record<string, string | null>
   /** By agent, the official installer's command for each CLI the service's user can install here (`CliInstaller.commands`). */

@@ -244,6 +244,13 @@ export const COMMANDS: Record<string, Command> = {
       ...(typeof body.folder === 'string' && body.folder !== '' && { folder: body.folder }),
       ...(typeof body.name === 'string' && { name: body.name }),
     }),
+  'machines/setupToken': ({ machines }, body) =>
+    machines?.setupToken(textOf(body.machine, 'machine'), {
+      ...(typeof body.account === 'string' && body.account !== '' && { account: body.account }),
+      ...(typeof body.folder === 'string' && body.folder !== '' && { folder: body.folder }),
+      ...(typeof body.name === 'string' && { name: body.name }),
+      ...(body.replace === true && { replace: true }),
+    }),
   'machines/sharedToken': ({ machines }, body) => machines?.sharedToken(textOf(body.machine, 'machine'), textOf(body.from, 'from')),
   'machines/cancel': ({ machines }, body) => machines?.cancel(textOf(body.machine, 'machine')),
   'machines/installCli': ({ machines }, body) => machines?.installCli(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),
@@ -299,6 +306,18 @@ export const COMMANDS: Record<string, Command> = {
     await account.addLongToken(typeof body.name === 'string' ? body.name : '', textOf(body.token, 'token'), ...(sameAs === undefined ? [] : [sameAs]))
     // The account's folder may have been on a token already: the new one shows in nothing the cards read.
     if (sameAs !== undefined) sessions.secretReplaced(sameAs)
+  },
+  'account/setupToken': ({ account }, body) => {
+    const given = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined)
+    const replaced = body.replace === true ? textOf(body.folder, 'folder') : undefined
+    const sameAs = given(body.sameAs)
+    const name = typeof body.name === 'string' ? body.name : ''
+    return account.issueToken({
+      name,
+      ...(sameAs !== undefined && { sameAs }),
+      ...(replaced !== undefined && { replace: replaced }),
+      asked: { name, ...(sameAs !== undefined && { sameAs }), ...(replaced !== undefined && { folder: replaced, replace: true as const }) },
+    })
   },
   'account/aws': ({ account }) => account.readAws(),
   'account/gcloud': ({ account }) => account.readGcloud(),

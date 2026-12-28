@@ -1,5 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import type { AccountHome } from '../account/homes.js'
+import type { TokenEvents, TokenProcess } from '../account/login-run.js'
 import type { AccountStatus } from '../account/model.js'
 import type { Language } from '../language.js'
 import type { SessionLimits } from '../limits/model.js'
@@ -314,6 +315,11 @@ export interface Agent {
    * `localhost` callback, BTN-1292); an agent without one never calls it.
    */
   login(home: AccountHome, method?: string, onLocalLink?: (url: string) => void): ChildProcessWithoutNullStreams
+  /**
+   * Optional. A long token the agent's CLI issues, driven by Even Keel (BTN-2562): the link and the code as a sign-in's,
+   * the token to `events` alone. Absent — the CLI has no such command, or nothing here can drive it.
+   */
+  issueToken?(home: AccountHome, events: TokenEvents, onLocalLink?: (url: string) => void): TokenProcess
   /**
    * Optional. The way the folder's own sign-in was made, for an agent with several (`SIGN_INS`): a sign-in again goes
    * the same one. `undefined` — none or several, so the caller has to say which.

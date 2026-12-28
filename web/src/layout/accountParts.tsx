@@ -601,7 +601,8 @@ function SignInRows({ login, device, sending, send }: StepsProps) {
   // A focus alone is no step: the dialog puts it on the code field by itself.
   const row = loginRow(login, { opened, coding: copied || sent || code.trim() !== '' })
   const at = (each: LoginRow) => ({ className: `login-rows__row${each === row ? ' login-rows__row--on' : ''}`, 'aria-current': each === row ? ('step' as const) : undefined })
-  const hint = device ? t.addAccount.picksUp : login.codeSent ? t.account.codeSent : local !== undefined ? t.account.localHint : null
+  const checking = login.checking === true
+  const hint = checking ? t.addAccount.sign.checking : device ? t.addAccount.picksUp : login.codeSent ? t.account.codeSent : local !== undefined ? t.account.localHint : null
   return (
     <>
       <ol className="login-rows">
@@ -660,8 +661,9 @@ function SignInRows({ login, device, sending, send }: StepsProps) {
                 aria-label={t.account.code}
                 autoComplete="off"
                 spellCheck={false}
+                disabled={checking}
               />
-              <button type="submit" className="button" disabled={sending || code.trim() === ''}>
+              <button type="submit" className="button" disabled={sending || checking || code.trim() === ''}>
                 {t.account.send}
               </button>
             </form>

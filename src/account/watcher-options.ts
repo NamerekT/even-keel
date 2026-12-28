@@ -1,6 +1,6 @@
-import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import type { CliInstaller } from '../agent/cli-installer.js'
 import type { Agent } from '../agent/contract.js'
+import type { TokenProcess } from './login-run.js'
 import type { RateLimits } from '../limits/model.js'
 import type { UsageHealth } from '../limits/usage.js'
 import type { Notice } from '../notice/notice.js'
@@ -17,7 +17,7 @@ import type { Transport } from './transport.js'
 import type { AccountStatus, HeldKey, LoginBlock, PoolEntry } from './model.js'
 import type { SignInCopy, SignInIdentity } from './sign-in-check.js'
 
-export type AccountAgent = Pick<Agent, 'authStatus' | 'login' | 'signInMethod' | 'logout' | 'terminalLogin' | 'undoLogin' | 'replaceKey'>
+export type AccountAgent = Pick<Agent, 'authStatus' | 'login' | 'issueToken' |'signInMethod' | 'logout' | 'terminalLogin' | 'undoLogin' | 'replaceKey'>
 
 export interface AppControl {
   list: () => AppAccount[]
@@ -56,6 +56,8 @@ export interface AccountWatcherOptions {
   makeShared: (agent: string, key: string) => void
   /** The agents whose CLI is not found, asked at each refresh. */
   missing: () => string[]
+  /** Optional. Whether Claude's agent issues a long token itself (`Agent.issueToken`, BTN-2562). */
+  issuesToken?: () => boolean
   /** Optional. By agent, the version of the CLI its sessions run on (`cliReport`, BTN-1502), read at each view. */
   clis?: () => Record<string, string | null>
   /** Optional. Installs an agent's CLI with its official installer from the page (BTN-1502). */
@@ -140,7 +142,8 @@ export interface Known {
 }
 
 export interface Running {
-  child: ChildProcessWithoutNullStreams
+  /** A sign-in's CLI, or a token run (`Agent.issueToken`). */
+  child: TokenProcess
   home: AccountHome
   adding: boolean
   /** A sign-in again of a folder whose account is known: only that account is let in, the copy brings back any other (EKR-183). */

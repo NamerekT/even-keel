@@ -116,7 +116,7 @@ export function deviceLogin({ login }: AccountView): boolean {
 
 /** What a sign-in's dialog shows now: a change of it is a new step, whose height the dialog glides to; more output is not. */
 export function loginStage(login: Omit<AccountLogin, 'target'>): string {
-  return [login.startedAt, login.error?.code, login.urls.length, login.localUrl !== undefined, login.deviceCode].join(' ')
+  return [login.startedAt, login.error?.code, login.urls.length, login.localUrl !== undefined, login.deviceCode, login.checking].join(' ')
 }
 
 /** Whether the service does not find the provider's CLI: no account of it is added, the page says where to get it. */

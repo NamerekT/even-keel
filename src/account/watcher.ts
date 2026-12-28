@@ -17,7 +17,7 @@ import { identityOf, sameAccountMark, type AccountMark } from './sign-in-check.j
 import { folderMark, type OwnFolders } from './own-folder.js'
 import { fullFolder, fullSignIn, SignInRun } from './sign-in-run.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
-import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
+import { addTokenAccount, assertOnToken, replaceToken, type TokenAccounts } from './tokenAccount.js'
 import {
   isApiKey,
   loginBlockNotice,
@@ -34,6 +34,7 @@ import {
   type AccountView,
   type GlobalSignIn,
   type TokenAccountOf,
+  type TokenRequest,
 } from './model.js'
 
 /**
@@ -223,6 +224,7 @@ export class AccountWatcher {
       apps: this.options.apps.list(),
       pool: this.options.pool().filter((entry) => accounts.some((account) => account.key === entry.account && account.agent === entry.provider)),
       missing: this.absent,
+      ...(this.options.issuesToken?.() === true && { issuesToken: true as const }),
       ...(this.options.clis !== undefined && { clis: this.options.clis() }),
       ...(this.options.installer !== undefined && { installs: this.options.installer.commands(), install: this.options.installer.view() }),
     }
@@ -511,12 +513,37 @@ export class AccountWatcher {
 
   /** A long token of `claude setup-token`, into the account's own folder or a new one (`addTokenAccount`). */
   async addLongToken(name: string, token: string, sameAs?: string | null, account?: TokenAccountOf | null): Promise<void> {
-    const { home, made } = await addTokenAccount(this.tokens, name, token, sameAs, account)
+    await this.takeToken(name, token, sameAs, account)
+    await this.refresh()
+  }
+
+  /**
+   * A Claude long token the CLI issues, driven from the page (BTN-2562): a sign-in under way, its token kept as
+   * `addLongToken` keeps a pasted one, or with `replace` in the place of that folder's own.
+   */
+  issueToken({ name, sameAs, account, replace, asked }: TokenRequest): void {
+    this.signIn.requireIdle()
+    if (this.options.missing().includes(CLAUDE)) throw new NoticeError(missingNotice(CLAUDE))
+    const replaced = replace == null ? undefined : this.options.homes.find(replace)
+    if (replace != null) {
+      if (replaced === undefined) throw fail('account.unknown', { key: replace })
+      assertOnToken(this.options.homes, replaced)
+    }
+    const scratch = this.options.homes.pending(this.options.now(), CLAUDE)
+    this.signIn.beginToken(scratch, replaced?.key ?? null, asked, async (token, wanted) => {
+      if (replaced !== undefined) await replaceToken(this.tokens, replaced, token, wanted)
+      else await this.takeToken(name, token, sameAs, account, wanted)
+    })
+  }
+
+  private async takeToken(name: string, token: string, sameAs?: string | null, account?: TokenAccountOf | null, wanted?: () => boolean): Promise<void> {
+    const kept = await addTokenAccount(this.tokens, name, token, sameAs, account, wanted)
+    if (kept === null) return
+    const { home, made } = kept
     if (made) {
       this.options.name(home.key, name)
       this.claimShared(home)
     } else if (this.options.removing(home.key)) this.options.markRemoving(home.key, false)
-    await this.refresh()
   }
 
   /**

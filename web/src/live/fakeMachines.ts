@@ -7,6 +7,7 @@ import { FakeMachineAccounts } from './fakeMachineAccounts.js'
 import { MACHINE_PALETTE, machineColors } from '../../../src/link/colors.js'
 import { JOIN_KIND, type JoinRequest } from '../../../src/jobs/model.js'
 import { taskRun } from '../../../src/sessions/runs.js'
+import type { TokenAsk } from '../../../src/account/model.js'
 import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineAccount, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
 import { goKeyExpired, signInBroken } from '../../../src/limits/usage.js'
@@ -717,7 +718,7 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
   const active = state.account.accounts.find((entry) => entry.key === state.account.active)
   const activeEmail = active?.status?.email ?? null
   const laptop: MachineSignIn = {
-    machine: 'machine-1', name: 'Example laptop', online: mode !== 'offline', login: null, missing: mode === 'nocli' || mode === 'nocliBox' ? ['claude'] : [],
+    machine: 'machine-1', name: 'Example laptop', online: mode !== 'offline', login: null, missing: mode === 'nocli' || mode === 'nocliBox' ? ['claude'] : [], issuesToken: true,
     ...(mode === 'nocli' && { installs: { claude: installCommand('claude', 'linux') } }),
     ...(mode === 'global' && activeEmail !== null && { globals: [{ key: 'global', agent: active?.agent ?? 'claude', email: activeEmail }] }),
     accounts: mode === 'folders' ? FOLDERS : mode === 'twin' ? twinFolders(active?.key ?? 'work', activeEmail) : [],
@@ -866,8 +867,19 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
       accounts: withToken(each.accounts, undefined, { key: String(body.from), agent: 'claude', email: same?.status?.email ?? null, signedIn: true, longToken: true }),
     }))
   }
+  if (name === 'machines/setupToken') {
+    const { machine: _, ...asked } = body as unknown as TokenAsk & { machine: string }
+    const target = asked.replace === true ? (asked.folder ?? null) : null
+    return change(machine, (each) => ({ ...each, login: { ...loginOf('claude', target)!, output: '', token: asked } }))
+  }
   if (name === 'machines/code') {
     const active = state.account.accounts.find((entry) => entry.key === state.account.active)
+    const login = state.machineSignIns!.find((each) => each.machine === machine)?.login
+    if (login?.token !== undefined) {
+      if (String(body.code).trim() === 'check') return change(machine, (each) => ({ ...each, login: { ...login, codeSent: true, checking: true } }))
+      const issued = fakeMachineCommand(state, 'machines/token', { machine, ...login.token, token: 'sk-ant-oat01-issued-here' })!
+      return { ...issued, machineSignIns: issued.machineSignIns!.map((each) => (each.machine === machine ? { ...each, login: null } : each)) }
+    }
     return change(machine, (each) => ({
       ...each, login: null,
       accounts: [...each.accounts, { key: active?.status?.email ?? 'john.doe@example.com', agent: 'claude', email: active?.status?.email ?? null, signedIn: true }],
