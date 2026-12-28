@@ -261,6 +261,7 @@ describe('finishWorktree', () => {
     expect(calls.filter((call) => !call.startsWith('worktree list') && call !== 'worktree prune')).toEqual([
       `-C ${place} status --porcelain -z --ignored`,
       `worktree remove ${place}`,
+      'branch --unset-upstream abc-7/task',
       'branch -d abc-7/task',
       'remote',
       'ls-remote --exit-code --heads origin refs/heads/abc-7/task',
