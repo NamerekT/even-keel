@@ -526,7 +526,7 @@ describe('Even Keel HTTP server', () => {
       ['stopAfter', 'ABC', true],
       ['dequeue', 'XYZ'],
       ['reorder', 'ABC', ['ABC-2', 'ABC-1']],
-      ['requeue', ['XYZ', 'OPS']],
+      ['requeue', ['XYZ', 'OPS'], undefined],
       ['reorder', 'ABC', ['ABC-1', 'ABC-2'], [{ id: 'stop-1', before: 'ABC-2', milestone: null }]],
       ['addStop', 'ABC', { before: 'ABC-2', milestone: null }],
       ['addStop', 'ABC', { before: null, milestone: 'v1', until: '2026-12-19T09:00:00.000Z' }],
@@ -657,6 +657,11 @@ describe('Even Keel HTTP server', () => {
     ])
   })
 
+  it("passes the rail's folders with the queue, a blank name as none", async () => {
+    await post('/api/chain/queue', { order: ['XYZ', 'OPS'], folders: [{ id: 'f1', name: '  ', projects: ['XYZ', 'OPS'] }] })
+    expect(calls).toEqual([['requeue', ['XYZ', 'OPS'], [{ id: 'f1', name: null, projects: ['XYZ', 'OPS'] }]]])
+  })
+
   it('answers 400 with the reason for a refused or malformed command', async () => {
     const refused = await post('/api/chain/start', { project: 'QQQ' })
     expect(refused.status).toBe(400)
@@ -665,6 +670,7 @@ describe('Even Keel HTTP server', () => {
     expect((await post('/api/chain/start', {})).status).toBe(400)
     expect((await post('/api/chain/order', { project: 'ABC', order: [1] })).status).toBe(400)
     expect((await post('/api/chain/queue', { order: 'XYZ' })).status).toBe(400)
+    expect((await post('/api/chain/queue', { order: ['XYZ'], folders: [{ id: 'f1', projects: 'XYZ' }] })).status).toBe(400)
     expect((await post('/api/chain/skip', { project: 'ABC' })).status).toBe(400)
     expect((await post('/api/chain/unattended', { on: 'yes' })).status).toBe(400)
     expect((await fetch(base + '/api/chain/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' })).status).toBe(400)
