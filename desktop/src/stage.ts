@@ -2,6 +2,7 @@ import type { BaseWindow, WebContentsView } from 'electron'
 import type { Box } from '../../src/browser/place.js'
 import type { AppTabCover } from '../../web/src/desktop/bridge.js'
 import type { SiteTab } from './site-tab.js'
+import { Still, stillView, type StillView } from './still.js'
 import { MouseRoute, scaled } from './tab-rules.js'
 
 const CLEAR = '#00000000'
@@ -24,13 +25,16 @@ export class Stage {
   private color = '#141413'
   /** Who had the keyboard last: it comes back there with the window. */
   private tabHasKeys = false
+  private readonly still: Still
 
   constructor(
     private readonly window: BaseWindow,
     /** The strip's height now. */
     private readonly top: () => number,
     private readonly setFullScreen: (on: boolean) => void,
+    makeStill: () => StillView = stillView,
   ) {
+    this.still = new Still(window, makeStill)
     window.on('focus', () => {
       this.focus()
       this.tab?.looked()
@@ -44,6 +48,7 @@ export class Stage {
       this.hub = null
       this.tab = null
       this.full = false
+      this.still.forget()
     })
   }
 
@@ -93,7 +98,10 @@ export class Stage {
   private rest(on: boolean): void {
     const { tab } = this
     if (tab === null || tab.isClosed || on === tab.rests) return
-    if (on) this.window.contentView.removeChildView(tab.view)
+    if (on) {
+      this.still.drop()
+      this.window.contentView.removeChildView(tab.view)
+    }
     tab.rest(on)
     this.lay()
   }
@@ -101,6 +109,7 @@ export class Stage {
   /** The tab goes off view, if it is the one here. */
   take(tab: SiteTab): void {
     if (this.tab !== tab) return
+    this.still.drop()
     const had = this.tabHasKeys
     this.tab = null
     this.box = null
@@ -160,7 +169,18 @@ export class Stage {
       tab.bounds(this.full ? { x: 0, y: 0, width, height } : { ...place, y: place.y + top })
     }
     const order = tab === null ? 'hub' : this.covered === null || this.full ? `hub ${tab.id}` : `${tab.id} hub`
-    if (order === this.order) return
+    if (order !== this.order) this.arrange(order, hub, tab)
+    this.still.lay()
+  }
+
+  /** The library takes a picture of the tab: until the answer is called the person sees it as it stands now. */
+  hold(tab: SiteTab): Promise<() => void> {
+    if (tab !== this.tab || tab.isClosed || tab.rests || this.unseen) return Promise.resolve(() => {})
+    return this.still.hold(tab)
+  }
+
+  private arrange(order: string, hub: WebContentsView, tab: SiteTab | null): void {
+    const { window } = this
     this.order = order
     hub.setBackgroundColor(tab === null ? this.color : CLEAR)
     // Added again a view goes on top, and only what changes its place is moved: the other one is not drawn anew.

@@ -312,3 +312,15 @@ The picture of a picked element or area in a tab on view is taken by the app fro
 **Check:** in the installed app open a local page and a site, pick an element and an area in each, with a screen recording to look through frame by frame; repeat with the same tab open in a browser.
 
 If it is wrong: the tab goes dark for a moment at a pick, or the pick has no frame or a wrong picture; the pick itself still reaches the chat.
+
+## An agent's picture of the app's tab unseen by the person, in the whole app (BTN-2655)
+
+For the time of an agent's picture the app lays a still over the tab on view ([how](../desktop/tabs.md#the-agents-pictures)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view and no jump, at `tab_shot` of an element, of one taller than the tab and of the whole page, and at `tab_motion` ([verified](../verified/platforms.md)). Assumed:
+
+- in the installed app, over a hub, the person watching a tab sees nothing of these pictures, on an ordinary site and a heavy one too, with a menu of Even Keel over the tab and without;
+- typing into the site goes on through them, and the keyboard stays where it was;
+- on Linux and macOS the same holds.
+
+**Check:** in the installed app open a long page in a session's tab, have the agent take an element, the whole page and a `tab_motion` while you type into a field of it, with a screen recording to look through frame by frame.
+
+If it is wrong: the tab goes dark, jumps or freezes for a moment at the agent's picture, or a key or a press is lost; the agent's picture is as before.

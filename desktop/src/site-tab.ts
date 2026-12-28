@@ -1,4 +1,4 @@
-import { WebContentsView, type BaseWindow, type ContextMenuParams, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
+import { WebContentsView, type BaseWindow, type ContextMenuParams, type HandlerDetails, type NativeImage, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
 import { Hidden } from '../../src/browser/hidden.js'
 import { COLLECT, coverGrab, UNCOVER_GRAB, type Collected } from '../../src/browser/in-page.js'
 import { reachesCode } from '../../src/browser/pick-page.js'
@@ -8,6 +8,7 @@ import type { Grab } from '../../src/browser/tab.js'
 import type { TabInput } from '../../src/browser/tab-input.js'
 import { VIEWPORT } from '../../src/browser/launch.js'
 import { glideMs } from '../../src/browser/live.js'
+import { pause, within } from '../../src/browser/wait.js'
 import type { AppTabMark, AppTabNews, AppTabNotice } from '../../web/src/desktop/bridge.js'
 import { AgentSide } from './agent-side.js'
 import type { AgentTab } from './agent-tabs.js'
@@ -22,6 +23,9 @@ const WORLD = 77
 /** How often the marks of a tab on view are looked for again: the site tells of no scroll. */
 const MARKS_MS = 100
 const JPEG_QUALITY = 80
+const SNAP_MS = 500
+const SETTLE_MS = 60
+const FRAMES = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))'
 /** A panel narrower than this is on its way to its size, or closing. */
 const MIN_SIDE = 200
 
@@ -36,6 +40,8 @@ export interface SiteTabDeps {
   focused(on: boolean): void
   fullScreen(on: boolean): void
   menu(params: ContextMenuParams): void
+  /** `Stage.hold` of the window it is on view in; a no-op when nobody sees it. */
+  hold(): Promise<() => void>
   /** The agent closes it. */
   close(): void
   gone(why: 'closed' | 'crashed'): void
@@ -110,6 +116,7 @@ export class SiteTab {
       layer: (on) => (this.layered ? this.evaluate(showLayer(on)) : Promise.resolve()),
       close: () => deps.close(),
       handedOver: () => this.closeLists(),
+      hold: () => deps.hold(),
     })
     this.park()
   }
@@ -506,6 +513,18 @@ export class SiteTab {
     } finally {
       void this.evaluate(UNCOVER_GRAB).catch(() => {})
     }
+  }
+
+  /** The view as it stands, our marks and the agent's pointer too: what `Still` shows the person. */
+  async snap(): Promise<NativeImage | undefined> {
+    const picture = await within(this.contents.capturePage().catch(() => undefined), SNAP_MS)
+    return picture === undefined || picture.isEmpty() ? undefined : picture
+  }
+
+  /** Resolves once the site is drawn as it is after a picture of the library's: its scroll comes back a frame or two late. */
+  async redrawn(): Promise<void> {
+    await within(this.evaluate(FRAMES).catch(() => {}), SNAP_MS)
+    await pause(SETTLE_MS)
   }
 
   /** How to picture the view as it stands; `undefined` — nobody sees it here, and nobody is disturbed by another way. */
