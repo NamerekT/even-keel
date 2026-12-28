@@ -13,9 +13,12 @@ const RENDER_MS = 10_000
 export interface Cell {
   /** The lines above the picture; a longer one is cut by the cell's width. */
   caption: string[]
-  /** A JPEG; `undefined` — there is none, and `caption` says why. */
-  picture: Buffer | undefined
-  /** The part of the picture that is shown, in its own pixels. */
+  /**
+   * A JPEG and the size of what is on it in CSS pixels: on a scaled screen it has more pixels of its own.
+   * `undefined` — there is none, and `caption` says why.
+   */
+  picture: { data: Buffer; width: number; height: number } | undefined
+  /** The part of the picture that is shown, in those CSS pixels. */
   part: { x: number; y: number; width: number; height: number }
 }
 
@@ -76,7 +79,7 @@ const escaped = (text: string) => text.replace(/[&<>"]/g, (each) => `&#${each.ch
 function htmlOf(sheet: Sheet): string {
   const cells = sheet.cells.map(({ cell, x, y, width, scale }) => {
     const { part, picture, caption } = cell
-    const image = picture === undefined ? '' : `<img src="data:image/jpeg;base64,${picture.toString('base64')}" style="transform:scale(${scale}) translate(${-part.x}px,${-part.y}px)">`
+    const image = picture === undefined ? '' : `<img src="data:image/jpeg;base64,${picture.data.toString('base64')}" style="width:${picture.width}px;height:${picture.height}px;transform:scale(${scale}) translate(${-part.x}px,${-part.y}px)">`
     const lines = caption.map((line, index) => `<div class="${index === 0 ? 'first' : ''}">${escaped(line)}</div>`).join('')
     return `<section style="left:${x}px;top:${y}px;width:${width}px"><header>${lines}</header><figure style="width:${Math.ceil(part.width * scale)}px;height:${Math.ceil(part.height * scale)}px">${image}</figure></section>`
   })
