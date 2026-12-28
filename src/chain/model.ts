@@ -5,6 +5,7 @@ import type { Language } from '../language.js'
 import type { MachineChoice, MachineSystems } from '../machine/choice.js'
 import type { MachinePort } from '../machine/port.js'
 import type { Notice } from '../notice/notice.js'
+import type { ProjectFolder } from '../projects/folders.js'
 import type { Opened, PullRequest, ReviewCheck } from '../review/model.js'
 import type { ConflictFile, PackagesHeld } from '../state.js'
 import type { Task, TaskMilestone } from '../tracker/model.js'
@@ -493,6 +494,9 @@ export interface DispatcherDeps {
   projects: () => string[]
   /** Keeps a new order of the projects; `projects` answers in it at once. */
   saveProjectOrder?: (order: string[]) => void
+  /** The person's folders of projects (`src/projects/folders.ts`): their projects stand together in the order. */
+  projectFolders?: () => ProjectFolder[]
+  saveProjectFolders?: (folders: ProjectFolder[]) => void
   /** How many chains run at once; the rest wait in the queue. With `machines` — the own machine's capacity. */
   parallel: () => number
   /** The machines tasks go to (BTN-993); absent — the own machine alone, `parallel` its capacity, every project one lane. */

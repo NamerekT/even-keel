@@ -55,6 +55,7 @@ export const machinesEn: Messages['machines'] = {
   gitNoName: 'no name',
   gitNoEmail: 'no e-mail',
   gitNoUserEffect: "sessions' commits will fail there",
+  gitOfflineTip: (name) => `${name} is off the link: set the name and e-mail when it is back`,
   gitMissing: 'git not found',
   gitMissingEffect: 'no tasks will go to it',
   agent: (agent, version) => (version === null ? agent : `${agent} ${version}`),

@@ -2,6 +2,7 @@ import type { EventDraft } from '../event-log/model.js'
 import type { FinishOutcome } from '../git/types.js'
 import type { MachineMainPort, MachinePort } from '../machine/port.js'
 import { textNotice, type Notice } from '../notice/notice.js'
+import type { ProjectFolder } from '../projects/folders.js'
 import type { PackagesHeld } from '../state.js'
 import { fakeTask } from '../tracker/fixture.js'
 import type { Task, TaskStatus } from '../tracker/model.js'
@@ -174,6 +175,7 @@ export function fakeMachines(
 
 export function setup(options: SetupOptions = {}) {
   let projects = options.projects ?? ['ABC', 'XYZ', 'DEF']
+  let folders: ProjectFolder[] = []
   const busy = options.busy ?? new Set<string>()
   const shell = options.shell ?? new Set<string>()
   const waiting = options.waiting ?? new Set<string>()
@@ -314,6 +316,8 @@ export function setup(options: SetupOptions = {}) {
     },
     projects: () => projects,
     saveProjectOrder: (order) => { projects = order },
+    projectFolders: () => folders,
+    saveProjectFolders: (next) => { folders = next },
     parallel: () => capacity.parallel,
     fillsMilestone: () => options.fillMilestone ?? false,
     landingHold: () => options.landingHold ?? true,
@@ -358,6 +362,7 @@ export function setup(options: SetupOptions = {}) {
   return {
     dispatcher,
     projectOrder: () => projects,
+    projectFolders: () => folders,
     launched,
     fixes,
     carries,

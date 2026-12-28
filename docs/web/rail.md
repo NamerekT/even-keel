@@ -16,14 +16,23 @@ The list of every project at the left of the page (BTN-2528): `web/src/rail/`, `
 
 `src/projects/order.ts`, shared by the service and the page. One order for the rail and the queue: `service_state` keeps it as `projects.order`, and `state.projects` comes in it. A new project goes to the end.
 
-- `chain/queue` is its only writer. It takes any part of the projects, and they change places among themselves (`mergeOrder`): the rail sends its main part, the phone's queue panel the queued ones. The queue is sorted by the order at every change and before a start (`byProjectOrder`).
+- `chain/queue` is its only writer. It takes any part of the projects, and they change places among themselves (`mergeOrder`): the rail sends its main part, the phone's queue panel the queued ones. The queue is sorted by the order at every change and before a start (`byProjectOrder`). With `folders` it also writes the folders, as a whole list; without it they stay as they are.
 - The rail never sorts itself by state.
 - `useRailOrder` shows a move at once. Of two moves in a row, the answer to the first does not take back the second; a refusal puts the rows back and is told at the foot of the list.
 - The hub's main-branch work (`hubMainDeps`, `src/service/chain.ts`) goes through the projects in the config's order on purpose.
 
+## Folders
+
+Projects dropped on one another stand in one place of the list, like apps in a folder on a phone (BTN-2660). A folder only changes how the list looks: no settings and no start of its own.
+
+- **State and storage**: `service_state` keeps `projects.folders` (`{id, name, projects}`), `state.folders` is left out while there is none. `src/projects/folders.ts`, shared by the service and the page, holds the rules: a project is in one folder at most, a folder of one project is that project (also after its removal from Even Keel), and a folder's projects stand together in the order, so in the queue too.
+- **Look**: a grey tile of up to four squares in the projects' colours, the name under it; an open rail and a phone have a row with the number of projects (and how many are at work, or the question) and a chevron. The lamp is the worst of its projects' (`folderSummary`), the chats their sum. All quiet: the squares are grey. A folder holds its quiet and test projects, which stand in no fold then.
+- **Card** (`FolderCard`, a `BottomSheet` on a phone): to the right of the folder, shown by the pointer and pinned by a press; `useFolderCard` closes it by the pointer (unpinned), Escape, a press outside, the pick of a project; `keepBeside` closes it on a scroll of the list. It keeps an unlocked rail out. The name is edited at its top like a project's name; a folder without one is called by the keys of its projects.
+- **Alt**: `Alt+N` on a folder opens its card, the numbers move to its rows, the next digit opens the project; letting the modifiers go closes the card. A folder is one place among `Alt+1`…`Alt+9`.
+
 ## Quiet and Test
 
-Two folded lines at the end of the list, each with a count, amber when a project inside calls.
+Two folded lines at the end of the list, each with its icon (an anchor, a flask) and a count, amber when a project inside calls. The folded rail drops the words, so the icon is what tells them apart: it stands on the tiles' axis, between equal sides for the chevron and the count, and the shut body between the lines gives its gaps back.
 
 - **Quiet**: nothing has moved for 14 days (`QUIET_DAYS`), the chain is idle, no chat waits or is unread. Having no tasks does not make a project quiet, and one that never moved stays in the list. The fold is the browser's (`even-keel.rail.quiet`).
 - **Test**: the projects marked `testProject`, but not the demo's. Its fold is the setting `homeShowTests`, kept by the service, so it outlives a reload and is the same on every device; unfolded, it also lets the boat's lines tell about them.
@@ -59,7 +68,7 @@ It stands, with no lock, where it could not be called back or would hide the onl
 | the keyboard's visible focus comes into it | 0.8 s after the focus left |
 | Alt is held till the numbers show | at once on letting go |
 
-Each of these, and a project being dragged, keeps it out. The pointer is told by what it comes over (`pointerover` on the document), for a window closed inside the list gives no leave. A button already down brings nothing, so a selection swept to the edge does not. A combination pressed with Alt (`Alt+2`, `Alt+0`) shows nothing (`RailKeys`).
+Each of these, a project being dragged and an open folder's card keep it out. The pointer is told by what it comes over (`pointerover` on the document), for a window closed inside the list gives no leave. A button already down brings nothing, so a selection swept to the edge does not. A combination pressed with Alt (`Alt+2`, `Alt+0`) shows nothing (`RailKeys`).
 
 - **The mark**: while the list is away and a row `calls`, a 4×56 px amber bar at the edge. Without it a session's question would not be seen.
 - **Windows** lie over it (a modal dialog, so the strip gets no press and Alt shows nothing), and one opened from the list stays when the list goes: the browser draws a modal dialog apart from its place in the page.
@@ -68,7 +77,8 @@ Each of these, and a project being dragged, keeps it out. The pointer is told by
 
 ## Dragging, edges, keys
 
-- **A drag** (`useRailDrag`) starts after 5 px, at any point of a row but its own controls; not by touch, which scrolls. The row follows a CSS variable; React draws only a new place. The list scrolls at its edges, Escape puts the row back, the click that ends a drag opens nothing. `setPointerCapture` would take the click from the link. `Alt+↑` and `Alt+↓` move the row in focus.
+- **A drag** (`useRailDrag`) starts after 5 px of a mouse, or a finger held for 350 ms (a vibration), at any point of a row but its own controls; a finger that moves first scrolls. What is carried is a ghost in the top layer (over a phone's sheet too), the neighbours move by their own `translate`, so React draws only at the start and the end. The edge of a neighbour makes room for it; its middle half held 220 ms outlines it and drops into a folder (`railAim.ts`). A row of a folder's card is dragged within the card (the launch order) or out into the list, where over a folded rail it is a tile at once; on a phone the sheet goes down once the finger is over its top and the touch element stays in the page. A project from under Quiet or Test goes into a folder alone. The list, the card and a phone's page scroll at their edges, Escape puts all back, the click that ends a drag opens nothing. `setPointerCapture` would take the click from the link. `Alt+↑` and `Alt+↓` move the row in focus, in a card too.
+- On a phone the queue's panel moves projects one by one: a project of a folder dragged out of it there comes back to stand beside its folder.
 - **The edges** (`RailEdges`): "↓ 2 wait for you" while rows that call are out of sight; a press scrolls to the nearest.
 - **The keys** (`RailKeys`, [`hotkeys.md`](hotkeys.md)): `Alt+1`…`Alt+9` by the place in the main part, `Alt+0` the start screen. Alt held for 0.2 s shows the numbers on the rows.
 - **A machine's view** dims the projects that are not on it; they keep their places, and one that calls stays bright.

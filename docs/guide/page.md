@@ -25,12 +25,20 @@ The list at the left of every page has all your projects. Press one to open it. 
 - **What goes on**: the task at work, with `+2` when two more run beside it; **Question** or **Paused**; until when the usage limit holds it; its place in the queue; how many tasks are ready to start; or when its last chat was. When something went wrong the word is red: point at it to read the whole error, and open the project for the button that fixes it.
 - **Chats** at the right: a yellow number for the ones waiting for your answer, a blue one for answers you have not read. Press it to open the project's chats.
 
-The list never sorts itself. Drag a row to where you want it, or press Alt+↑ and Alt+↓ on the row in focus. The queue keeps the same order: of the projects waiting for a free place, the higher one starts first. Even Keel keeps the order, so every computer shows the same one. To take a project out of the queue, open it and press **Stop**.
+The list never sorts itself. Drag a row to where you want it, or press Alt+↑ and Alt+↓ on the row in focus. On a phone hold a row for a moment until it lifts, then drag it; moving at once scrolls. The queue keeps the same order: of the projects waiting for a free place, the higher one starts first. Even Keel keeps the order, so every computer shows the same one. To take a project out of the queue, open it and press **Stop**.
+
+**Folders** put projects that belong together, or that you have set aside, into one place, like apps on a phone. Drop a project on the middle of another one and hold it there a moment: the two become a folder. Drop more on it the same way. A folder changes only how the list looks and where its projects stand in the queue (together, in its order); it has no settings of its own. Point at a folder to see its projects in a card beside it, press it to keep the card open; on a phone it opens from the bottom of the screen. In the card:
+
+- press the name at the top to rename the folder (empty removes the name);
+- drag the rows to change their order;
+- drag a project out into the list, to any place or another folder. A folder left with one project disappears.
+
+A folder's projects stay in it: they do not move to **Quiet** or **Test**. Alt and a folder's number open it, and the next number opens one of its projects.
 
 Two folded lines stand at the end of the list:
 
-- **Quiet** — projects where nothing has run and nobody has written for 14 days. A project comes back by itself once something happens there.
-- **Test** — your [test projects](stats.md#test-projects).
+- **Quiet**, marked by an anchor — projects where nothing has run and nobody has written for 14 days. A project comes back by itself once something happens there.
+- **Test**, marked by a flask — your [test projects](stats.md#test-projects).
 
 When a project that needs you is out of sight, a mark such as "↓ 2 wait for you" stands at the edge of the list; press it to scroll there.
 
@@ -228,7 +236,7 @@ The magnifier button in the header, or Ctrl+. (Cmd+. on a Mac) anywhere — even
 
 - Ctrl+. (Cmd+. on a Mac) opens the search bar on any page, even while you type in a field or with a window open.
 - On a project page Ctrl+Enter (Cmd+Enter on a Mac) starts the chain, or resumes it from a pause; a running chain is left as it is.
-- Alt+1 to Alt+9 (Option on a Mac) open the first nine projects of [the list](#the-project-list), Alt+0 [the start screen](#the-start-screen), also while you type in a field. Hold Alt to see the numbers on the rows.
+- Alt+1 to Alt+9 (Option on a Mac) open the first nine places of [the list](#the-project-list), Alt+0 [the start screen](#the-start-screen), also while you type in a field. Hold Alt to see the numbers on the rows. On a folder, keep Alt held and press the number of a project in it.
 - A double click on a chain task opens its card.
 - Other keys do nothing while you type in a field or a window is open, except the chat's own, which work while you type a reply: Ctrl+B (Cmd+B) opens and closes the task panel, Ctrl+Alt+B (Cmd+Option+B) [the panel beside the chat](chat-panel.md), and Ctrl+M (Control+M on a Mac too) turns the [microphone](dictation.md) on and off. None of them can be set to Enter, which the reply box keeps.
 - In the settings and in a tracker's window Ctrl+S (Cmd+S) saves, like the save button, even while you type in a field; with a tracker's window open over the project settings it saves the window.

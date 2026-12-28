@@ -141,6 +141,7 @@ export type HostingContext = Pick<ServiceContext,
   | 'demo'
   | 'dismissedUpdate'
   | 'dismissedNotices'
+  | 'projectFolders'
   | 'projectOrder'
   | 'browserHotkeys'
   | 'dispatcher'

@@ -10,6 +10,7 @@ import type { TabInput } from '../../src/browser/tab-input.js'
 import { AgentTabs } from './agent-tabs.js'
 import { SiteTabs } from './site-tabs.js'
 import { Stage } from './stage.js'
+import { stillView } from './still-view.js'
 import { textsOf } from './texts.js'
 
 const [site, said] = process.argv.slice(-2) as [string, string]
@@ -59,7 +60,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
   const window = new BaseWindow({ width: 1_100, height: 800, useContentSize: true })
   const page = new WebContentsView()
   await page.webContents.loadURL('data:text/html,<p>the page of the hub</p>')
-  const stage = new Stage(window, () => 0, () => {})
+  const stage = new Stage(window, () => 0, () => {}, stillView)
   stage.setHub(page)
   const heard: AppUp[] = []
   const siteTabs = new SiteTabs({

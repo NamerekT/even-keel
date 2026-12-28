@@ -192,6 +192,11 @@ export function useSheetMotion(
     const onMove = (event: TouchEvent) => {
       const finger = event.touches[0]
       if (leaving.current || pull === null || finger === undefined) return
+      // What the sheet holds is being carried by the finger (`data-holding`): the sheet stays.
+      if (sheet.dataset.holding !== undefined) {
+        pull = null
+        return
+      }
       const by = finger.clientY - pull.y
       pull.path.push({ place: finger.clientY, at: event.timeStamp })
       if (pull.moves === null) {

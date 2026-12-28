@@ -37,7 +37,7 @@ Every tab is one of a session (BTN-2473): the agent of its chat sees it in `tab_
 | `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
 | `site.cts` | the preload of every page and frame of a site: the answers about passkeys |
 | `mark-layer.ts` | what draws the marks inside the site |
-| `still.ts` | what the person sees of a tab while [the agent's picture](#the-agents-pictures) is taken |
+| `still.ts`, `still-view.ts` | what the person sees of a tab while [the agent's picture](#the-agents-pictures) is taken; the Electron view that shows it |
 | `list-layer.ts` | what draws [the suggestions of a field](#a-fields-suggestions) inside the site |
 | `downloads.ts`, `downloads-here.ts` | [the person's downloads](#the-persons-downloads) |
 | `tab-rules.ts` | the rules that need no Electron, with their tests |
@@ -93,6 +93,8 @@ The picture of a place in a tab on view is taken by the app from the view itself
 
 - **It lies right over its tab**, under the hub's page when that one is on top, and goes away once the site has drawn itself again. Pictures that follow each other, as the frames of `tab_motion`, keep one still.
 - **It is cleared before it is taken away**: added again, a view shows its last frame until it draws the next one, and the person would see an old picture of the site.
+- **Empty, it draws nothing** (BTN-2662): its `<img>` is shown only with a decoded picture in it. Chromium frames one that is still loading, and one whose `src` was taken off it draws with a broken image's icon; on a dark site both are plain to see.
+- **The picture is handed over lossless**, a PNG. A JPEG moves saturated colours by a shade and takes the coloured edges off the letters, and the whole tab turns a little grey. A large tab full of photos costs the app's main process about 0.15 s a picture.
 - **The site is not told**: its `visibilityState` stays `visible`, and it is pictured under the still as in the open. The person's press in those 100 ms or so meets the still and is lost.
 
 ## What a site may do
@@ -140,4 +142,4 @@ What the person downloads in the app lies in one folder of this computer (BTN-26
 
 ## Seeing it
 
-A tab needs a running hub with a session: `npm run desktop -- <the hub's address>`, a chat with its side panel and `+`. Over `npm run dev:fake` the app shows the made-up tab, as a browser does. `desktop/src/person-tabs.test.ts`, `agent-seen.test.ts` and `site-list.test.ts` run the tabs in the real Electron with a script in the place of the hub, on Linux under `xvfb-run`. `npm run shot` does not see such a tab: a browser has no app. What has been seen live is in [`verified/platforms.md`](../verified/platforms.md), what has not in [`unverified/platforms.md`](../unverified/platforms.md#the-app-tabs-under-a-real-hand-btn-2364).
+A tab needs a running hub with a session: `npm run desktop -- <the hub's address>`, a chat with its side panel and `+`. Over `npm run dev:fake` the app shows the made-up tab, as a browser does. `desktop/src/person-tabs.test.ts`, `agent-seen.test.ts`, `agent-still.test.ts` and `site-list.test.ts` run the tabs in the real Electron with a script in the place of the hub, on Linux under `xvfb-run`. `agent-still.test.ts` captures its window frame by frame and keeps a frame that differed in `desktop/.temp/`. `npm run shot` does not see such a tab: a browser has no app. What has been seen live is in [`verified/platforms.md`](../verified/platforms.md), what has not in [`unverified/platforms.md`](../unverified/platforms.md#the-app-tabs-under-a-real-hand-btn-2364).

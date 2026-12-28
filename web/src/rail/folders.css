@@ -1,0 +1,382 @@
+/* The rail's folders (`docs/web/rail.md`, "Folders"): their place, the card to the right, what is carried. */
+
+/* A tile of up to four of the folder's projects, its name under it. */
+.rail-folder-box {
+  display: grid;
+  justify-items: center;
+}
+
+.rail-folder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  color: var(--fg);
+  cursor: pointer;
+  transition: border-color var(--motion-fast);
+}
+
+.rail-folder:hover,
+.rail-folder[aria-expanded='true'] {
+  border-color: var(--fg-muted);
+}
+
+.rail-folder:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.rail-folder--here::before {
+  position: absolute;
+  left: -15px;
+  width: 4px;
+  height: 24px;
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  background: var(--fg);
+  content: '';
+}
+
+.rail-folder .rail-chats {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.rail-folder__name {
+  max-width: 66px;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--text-11);
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-squares {
+  display: grid;
+  grid-template-columns: 14px 14px;
+  gap: var(--space-4);
+  place-content: center;
+}
+
+.rail-squares i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid color-mix(in srgb, var(--series) 70%, var(--surface));
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--series) 42%, var(--surface));
+}
+
+.rail-squares--row {
+  grid-template-columns: 9px 9px;
+  gap: var(--space-2);
+}
+
+.rail-squares--row i {
+  width: 9px;
+  height: 9px;
+}
+
+/* All its projects quiet. */
+.rail-folder--still .rail-squares i {
+  filter: saturate(0.15);
+}
+
+button.rail-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.rail-row:hover,
+button.rail-row.rail-row--held {
+  background: var(--surface-muted);
+}
+
+button.rail-row.rail-row--open {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+button.rail-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rail-row__title--folder {
+  color: var(--fg);
+}
+
+.rail-row__end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.rail-row__end .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--fg-muted);
+  rotate: -90deg;
+}
+
+.rail__opened {
+  display: contents;
+}
+
+/* Beside its folder, over the page. */
+.rail-card {
+  position: absolute;
+  left: 238px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: 258px;
+  max-height: calc(100% - 16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  transform-origin: left var(--from, 24px);
+  animation: rail-card-in var(--motion-fast) ease-out;
+}
+
+.rail--folded .rail-card {
+  left: 64px;
+}
+
+@keyframes rail-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.96);
+  }
+}
+
+.rail-card__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-8) var(--space-12) var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+}
+
+.rail-card__count {
+  flex: none;
+}
+
+.rail-card__name,
+.rail-card__input {
+  min-width: 0;
+  margin: 0 calc(-1 * var(--space-6));
+  padding: var(--space-2) var(--space-6);
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: 600 var(--text-13) var(--font);
+  text-align: left;
+}
+
+.rail-card__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.rail-card__name:hover {
+  background: var(--surface-muted);
+}
+
+.rail-card__name:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.rail-card__name--empty {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+.rail-card__input {
+  flex: 1;
+  width: 100%;
+  border-color: var(--accent);
+  outline: 0;
+  background: var(--bg);
+}
+
+.rail-card__rows {
+  position: relative;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: var(--space-4);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.rail-card__row {
+  position: relative;
+}
+
+.rail--folded .rail-card .rail__digit {
+  top: 14px;
+  left: 4px;
+}
+
+/* A phone's sheet: the sheet scrolls, the rows are only its content. A long name is cut, the close button stays. */
+.rail-sheet .bottom-sheet__title {
+  min-width: 0;
+}
+
+.rail-sheet .rail-card__head {
+  padding: 0;
+  font-size: var(--text-13);
+}
+
+.rail-sheet .rail-card__name,
+.rail-sheet .rail-card__input {
+  min-height: 40px;
+  font-size: var(--text-16);
+}
+
+.rail-card--sheet {
+  position: static;
+  width: auto;
+  max-height: none;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.rail-card--sheet .rail-card__rows {
+  overflow: visible;
+  padding: 0;
+}
+
+/* A project carried out of the sheet: the sheet goes down and stays in the page till the finger is off. */
+.bottom-sheet.rail-sheet {
+  transition: translate var(--motion-fast) ease-in;
+}
+
+.bottom-sheet.rail-sheet[data-away] {
+  translate: 0 100%;
+}
+
+.bottom-sheet.rail-sheet[data-away]::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+/* The drag. */
+.rail [data-press],
+.rail [data-folder-key] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+:root[data-rail-drag],
+:root[data-rail-drag] * {
+  cursor: grabbing !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.rail__list--dragging > li {
+  transition: translate var(--motion-fast) ease-out;
+}
+
+.rail__list {
+  transition: padding-bottom var(--motion-fast) ease-out;
+}
+
+.rail-card__row {
+  transition: translate var(--motion-fast) ease-out;
+}
+
+/* What is carried stands aside and keeps its room. */
+[data-lifted] > * {
+  visibility: hidden;
+}
+
+.rail-card__row[data-lifted] {
+  transition: none;
+}
+
+/* The project under it is ready to become a folder, or to take it in. */
+[data-into] .rail-tile,
+[data-into] .rail-folder,
+[data-into] .rail-row {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-into] .rail-tile,
+[data-into] .rail-folder {
+  scale: 1.08;
+}
+
+.rail .rail-tile,
+.rail-folder {
+  transition:
+    scale var(--motion-fast) ease-out,
+    border-color var(--motion-fast);
+}
+
+.rail-ghost {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  color: var(--fg);
+  box-shadow: var(--shadow-popover);
+  pointer-events: none;
+  transition: scale var(--motion-fast) ease-out;
+}
+
+.rail-ghost--tile {
+  background: none;
+  box-shadow: none;
+}
+
+.rail-ghost--tile > .rail-tile,
+.rail-ghost--tile .rail-folder {
+  box-shadow: var(--shadow-popover);
+}
+
+.rail-ghost[data-in-ready] {
+  scale: 0.72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-card,
+  .rail-card__row,
+  .rail__list,
+  .rail__list--dragging > li,
+  .rail-ghost,
+  .rail-folder,
+  .bottom-sheet.rail-sheet {
+    animation: none;
+    transition: none;
+  }
+}

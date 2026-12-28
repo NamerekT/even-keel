@@ -303,9 +303,9 @@ If it is wrong: the site goes on as if the key were held; press and release the 
 
 ## A pick in the app's tab without a flash, in the whole app (BTN-2643)
 
-The picture of a picked element or area in a tab on view is taken by the app from the view itself ([how](../desktop/tabs.md#the-marks)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view during a pick ([verified](../verified/platforms.md)). Assumed:
+The picture of a picked element or area in a tab on view is taken by the app from the view itself ([how](../desktop/tabs.md#the-marks)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view during a pick, and a person who picked an element and an area on an ordinary site in the installed app found it in order by eye ([verified](../verified/platforms.md)). Assumed:
 
-- in the installed app, over a hub, the frame follows the pointer in Element and no pick flashes, on a local file and on an ordinary site, a heavy one too;
+- in the installed app, over a hub, the frame follows the pointer in Element and no pick flashes, on a local file and on a heavy site, and frame by frame on an ordinary one;
 - the same while the tab is also watched from a browser;
 - on Linux and macOS the same holds.
 
@@ -315,9 +315,9 @@ If it is wrong: the tab goes dark for a moment at a pick, or the pick has no fra
 
 ## An agent's picture of the app's tab unseen by the person, in the whole app (BTN-2655)
 
-For the time of an agent's picture the app lays a still over the tab on view ([how](../desktop/tabs.md#the-agents-pictures)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view and no jump, at `tab_shot` of an element, of one taller than the tab and of the whole page, and at `tab_motion` ([verified](../verified/platforms.md)). Assumed:
+For the time of an agent's picture the app lays a still over the tab on view ([how](../desktop/tabs.md#the-agents-pictures)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view and no jump, at `tab_shot` of an element, of one taller than the tab and of the whole page, and at `tab_motion`; on a dark page no frame of the window differed from the page at `tab_shot` of an element, of the view and of the whole page ([verified](../verified/platforms.md)). Assumed:
 
-- in the installed app, over a hub, the person watching a tab sees nothing of these pictures, on an ordinary site and a heavy one too, with a menu of Even Keel over the tab and without;
+- in the installed app, over a hub, the person watching a tab sees nothing of these pictures, on an ordinary site and a heavy one too, dark or white, with a menu of Even Keel over the tab and without. The grey turn and the frame with a broken image's icon a person saw on a dark site are gone on the stand (BTN-2662), not yet looked at in the installed app. Every kind of picture, in the app and in a browser, is for BTN-2663;
 - typing into the site goes on through them, and the keyboard stays where it was;
 - on Linux and macOS the same holds.
 
@@ -325,13 +325,21 @@ For the time of an agent's picture the app lays a still over the tab on view ([h
 
 If it is wrong: the tab goes dark, jumps or freezes for a moment at the agent's picture, or a key or a press is lost; the agent's picture is as before.
 
+## `tab_motion`'s frames of the app's tab on a scaled screen (BTN-2661)
+
+The sheet sizes each frame in CSS pixels ([how](../browser/motion.md#the-pictures)). Tests on a headless Chromium with a forced screen scale of 125 % showed the far corner of the tab in both kinds of frames. Assumed: the desktop app's tab on such a screen gives the same, the whole tab without `on` and that element with it.
+
+**Check:** on a screen scaled to 125 % or more, in a session's tab of the app scrolled to nothing special, have the agent run `tab_motion` without `on` and with `on` on an element near the right bottom corner, once on a CSS transition and once on a script's movement, and compare the frames with `tab_shot`.
+
+If it is wrong: the frames are cut at the right and bottom, or show another place than `on`; `tab_shot` still shows the tab as it is.
+
 ## "Continue with Google" in a tab of the installed desktop app (BTN-2651)
 
-The app's tabs now show the sites `EvenKeel/<version>` in their user agent ([why](../desktop/tabs.md#what-a-site-may-do)). Windows of the real Electron with clean profiles let the Google sign-in through under such a name and refused the bare one ([verified](../verified/platforms.md)). Assumed:
+The app's tabs now show the sites `EvenKeel/<version>` in their user agent ([why](../desktop/tabs.md#what-a-site-may-do)). Windows of the real Electron with clean profiles let the Google sign-in through under such a name and refused the bare one, and in the installed app the sign-in passed on Cloudflare after "Sign out of every site", in a tab the agent had opened ([verified](../verified/platforms.md)). Assumed:
 
-- in the installed app "Continue with Google" of a third-party site passes on a clean profile, in a person's tab and in a session's;
+- the same in a tab the person opens with the `+`, and on other sites;
 - no site in use refuses the app because of its name.
 
-**Check** (BTN-2366): in the installed app, in a project that has not signed in to Google (or after "Sign out of every site"), press "Continue with Google" on a third-party site.
+**Check** (BTN-2366): in the installed app, after "Sign out of every site", open a tab with the `+` and press "Continue with Google" on a third-party site other than Cloudflare.
 
 If it is wrong: Google says "Couldn't sign you in", or a site calls the browser unsupported. Signing in to Google itself in that tab first (through Gmail) lets the sign-in of other sites pass.

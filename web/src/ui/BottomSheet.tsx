@@ -22,7 +22,7 @@ export function BottomSheet({
   peek,
   children,
 }: {
-  title: string
+  title: ReactNode
   onClose: () => void
   className?: string
   peek?: (sheet: HTMLElement) => number | null

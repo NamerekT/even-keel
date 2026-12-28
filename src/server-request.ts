@@ -26,6 +26,7 @@ import { PASSABLE_STEPS, type PassableStep } from './setup.js'
 import { BROWSER_ID, hotkeyBindingsOf, type HotkeyBindings } from './hotkeys.js'
 import type { JoinRequest } from './jobs/model.js'
 import type { RecordingDetails } from './dictation/transcribe.js'
+import { FOLDER_NAME_LENGTH, type ProjectFolder } from './projects/folders.js'
 
 export function browserOf(body: Record<string, unknown>): string {
   if (typeof body.browser !== 'string' || !BROWSER_ID.test(body.browser)) throw fail('request.required', { field: 'browser' })
@@ -533,6 +534,20 @@ export function listOf(body: Record<string, unknown>, code: Extract<NoticeCode, 
   if (!Array.isArray(order) || !order.every((item) => typeof item === 'string')) throw fail(code, {})
   return order
 }
+
+/** The rail's folders of `chain/queue`; `undefined` — the order alone, the folders stay. */
+export function foldersOf({ folders }: Record<string, unknown>): ProjectFolder[] | undefined {
+  if (folders === undefined) return undefined
+  if (!Array.isArray(folders)) throw fail('request.projectList', {})
+  return folders.map((each) => {
+    const { id, name, projects } = (typeof each === 'object' && each !== null ? each : {}) as Record<string, unknown>
+    if (typeof id !== 'string' || id === '' || id.length > FOLDER_ID_LENGTH || !Array.isArray(projects) || !projects.every((project) => typeof project === 'string')) throw fail('request.projectList', {})
+    const named = typeof name === 'string' ? name.trim().slice(0, FOLDER_NAME_LENGTH) : ''
+    return { id, name: named === '' ? null : named, projects }
+  })
+}
+
+const FOLDER_ID_LENGTH = 64
 
 /** What the page tells of a recording besides its sound (BTN-1905); a malformed field is left out, an older page sends none. */
 export function recordingDetailsOf(body: Record<string, unknown>): RecordingDetails {

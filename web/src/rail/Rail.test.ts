@@ -223,9 +223,10 @@ describe('the order', () => {
   it('follows a drag at once and sends the main part alone', async () => {
     const [first, second, third] = order()
     await pointer('pointerdown', row(first!), 10)
-    await pointer('pointermove', window, 10 + 2 * ROW)
-    expect(row(first!).className).toContain('rail__item--held')
-    await pointer('pointerup', window, 10 + 2 * ROW)
+    // Past the neighbour's middle: its middle means "into a folder".
+    await pointer('pointermove', window, 10 + 2 * ROW + 40)
+    expect(row(first!).hasAttribute('data-lifted')).toBe(true)
+    await pointer('pointerup', window, 10 + 2 * ROW + 40)
     expect(order().slice(0, 3)).toEqual([second, third, first])
     expect(command).toHaveBeenCalledExactlyOnceWith('chain/queue', { order: order() })
   })
@@ -276,6 +277,96 @@ describe('the order', () => {
     await press('ArrowDown', row(before[0]!).querySelector('[data-press-key]')!, true)
     expect(order()).toEqual(before)
     expect(document.querySelector('.rail__failure')).not.toBeNull()
+  })
+})
+
+describe('folders', () => {
+  const folderKey = () => document.querySelector<HTMLElement>('[data-folder-key]')!
+  const card = () => document.querySelector<HTMLElement>('[data-folder-card]')
+  const inCard = () => [...document.querySelectorAll<HTMLElement>('[data-folder-card] [data-in]')].map((each) => each.dataset.project)
+  const sent = () => command.mock.calls.at(-1)![1] as { order: string[]; folders?: { name: string | null; projects: string[] }[] }
+  const key = (type: string, code: string, altKey: boolean) => act(async () => void window.dispatchEvent(new KeyboardEvent(type, { key: code.replace('Digit', ''), code, altKey, bubbles: true, cancelable: true })))
+
+  /** A folder of the first two projects of the list. */
+  async function foldered(): Promise<string[]> {
+    const [first, second] = order()
+    await act(async () => push({ ...state!, folders: [{ id: 'f1', name: null, projects: [first!, second!] }] }))
+    return [first!, second!]
+  }
+
+  it('is made of a project dropped on another one and held there', async () => {
+    const [first, second] = order()
+    // A list with no box is all edge to a drag, and it would scroll the aim away.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 1000))
+    vi.useFakeTimers()
+    await pointer('pointerdown', row(first!), 10)
+    await pointer('pointermove', window, ROW + ROW / 2)
+    await pass(220)
+    await pointer('pointerup', window, ROW + ROW / 2)
+    expect(sent().folders).toEqual([expect.objectContaining({ name: null, projects: [second, first] })])
+    expect(document.querySelector('[data-folder-key]')).not.toBeNull()
+  })
+
+  it('opens by a press, and closes by Escape or a press outside', async () => {
+    const members = await foldered()
+    await act(async () => folderKey().click())
+    expect(inCard()).toEqual(members)
+    await press('Escape', document.body)
+    expect(card()).toBeNull()
+    await act(async () => folderKey().click())
+    await pointer('pointerdown', document.body, 0)
+    expect(card()).toBeNull()
+  })
+
+  it('takes a name, and gives it up on Escape', async () => {
+    await foldered()
+    await act(async () => folderKey().click())
+    const rename = async (text: string, how: string) => {
+      await act(async () => card()!.querySelector<HTMLElement>('.rail-card__name')!.click())
+      const input = card()!.querySelector('input')!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await press(how, input)
+    }
+    await rename('Web', 'Escape')
+    expect(command).not.toHaveBeenCalled()
+    expect(card()).not.toBeNull()
+    await rename('Web', 'Enter')
+    expect(sent().folders).toEqual([expect.objectContaining({ name: 'Web' })])
+    expect(card()!.querySelector('.rail-card__name')!.textContent).toBe('Web')
+  })
+
+  it('is gone once one project is carried out of it, leaving both in the list', async () => {
+    const [first, second] = await foldered()
+    await act(async () => folderKey().click())
+    const carried = card()!.querySelector<HTMLElement>(`[data-project="${first}"]`)!
+    await pointer('pointerdown', carried, 10)
+    await pointer('pointermove', window, 10 * ROW)
+    await pointer('pointerup', window, 10 * ROW)
+    expect(sent()).not.toHaveProperty('folders', expect.arrayContaining([expect.anything()]))
+    expect(document.querySelector('[data-folder-key]')).toBeNull()
+    expect(card()).toBeNull()
+    expect(order().slice(-1)).toEqual([first])
+    expect(order()).toContain(second)
+  })
+
+  it('opens by Alt with its digit, then the project by a second digit', async () => {
+    const [, second] = await foldered()
+    await key('keydown', 'Digit1', true)
+    expect(card()).not.toBeNull()
+    expect(address).toBe('/')
+    await key('keydown', 'Digit2', true)
+    expect(address).toBe(`/p/${second}`)
+    expect(card()).toBeNull()
+  })
+
+  it('closes once Alt is let go', async () => {
+    await foldered()
+    await key('keydown', 'Digit1', true)
+    await key('keyup', 'Alt', false)
+    expect(card()).toBeNull()
   })
 })
 

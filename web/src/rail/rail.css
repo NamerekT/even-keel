@@ -104,27 +104,6 @@
   opacity: 0.45;
 }
 
-.rail__list--dragging {
-  cursor: grabbing;
-}
-
-.rail__list--dragging > .rail__item {
-  transition: translate var(--motion-fast) ease-out;
-}
-
-.rail__list--dragging > .rail__item--held {
-  z-index: 3;
-  border-radius: var(--radius-control);
-  background: var(--surface-muted);
-  box-shadow: var(--shadow-popover);
-  translate: 0 var(--drag);
-  transition: none;
-}
-
-.rail__list--dragging [data-press] {
-  cursor: grabbing;
-}
-
 .rail-row {
   --press-offset: -2px;
   display: grid;
@@ -305,6 +284,17 @@
 
 .rail__fold:focus-visible {
   outline-offset: -2px;
+}
+
+/* A group's own icon, which tells the two lines apart when the words are gone. */
+.rail__kind {
+  display: inline-flex;
+  flex: none;
+}
+
+.rail__kind .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .rail__digit {
@@ -492,10 +482,6 @@
   box-shadow: 0 0 0 2px var(--surface);
 }
 
-.rail--folded .rail__item--held {
-  border-radius: var(--radius);
-}
-
 .rail--folded .rail__digit {
   top: 10px;
   left: 10px;
@@ -505,11 +491,43 @@
   display: none;
 }
 
+/* The sides are equal, so the icon stays on the tiles' axis whatever stands beside it. */
 .rail--folded .rail__fold {
-  width: 44px;
+  display: grid;
+  grid-template-columns: 1fr 16px 1fr;
   gap: var(--space-2);
-  justify-content: center;
+  width: 68px;
+  min-height: 32px;
   padding: 0;
+}
+
+.rail--folded .rail__fold .ui-fold__caret {
+  justify-self: end;
+}
+
+.rail--folded .rail__fold .ui-fold__caret .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.rail--folded .rail__fold .count-badge {
+  justify-self: start;
+}
+
+.rail--folded .rail__fold .count-badge:not(.chats-badge--waiting) {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--fg-muted);
+}
+
+/* A shut group's body is in the list too, with a gap of the list on each side. */
+.rail--folded .rail__group + .ui-fold__body {
+  margin-top: calc(-1 * var(--space-12));
+}
+
+.rail--folded .ui-fold__body + .rail__group {
+  margin-top: calc(-1 * var(--space-6));
 }
 
 .rail--folded .rail__past--down {
@@ -564,8 +582,7 @@
 @media (prefers-reduced-motion: reduce) {
   .rail--loose,
   .rail__item,
-  .rail-tile,
-  .rail__list--dragging > .rail__item {
+  .rail-tile {
     transition: none;
   }
 

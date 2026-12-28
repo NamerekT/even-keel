@@ -5,6 +5,7 @@ import { isOwnName } from '../../../src/chain/fix.js'
 import { USER_MESSAGE_HEAD } from '../../../src/chain/user-message.js'
 import { launchDays } from '../../../src/chain/launches.js'
 import { checkOrder, jumpsAhead } from '../../../src/chain/order.js'
+import { folderedProjects, type ProjectFolder } from '../../../src/projects/folders.js'
 import { byProjectOrder, mergeOrder } from '../../../src/projects/order.js'
 import type { EvenKeelState, ProjectTask, SessionView } from '../../../src/state.js'
 import { accountCommand, withAccount } from './fakeAccounts.js'
@@ -197,9 +198,10 @@ export function startChain(state: EvenKeelState, project: string, launches: Laun
   }
 }
 
-function requeue(state: EvenKeelState, order: string[]): EvenKeelState {
-  const projects = mergeOrder(state.projects, order)
-  return { ...state, projects, chain: { ...state.chain, queue: byProjectOrder(state.chain.queue, projects) } }
+function requeue(state: EvenKeelState, order: string[], folders = state.folders ?? []): EvenKeelState {
+  const { folders: _, ...rest } = state
+  const next = folderedProjects(mergeOrder(state.projects, order), folders, state.projects)
+  return { ...rest, ...next, chain: { ...state.chain, queue: byProjectOrder(state.chain.queue, next.projects) } }
 }
 
 function reorder(state: EvenKeelState, project: string, order: string[]): EvenKeelState {
@@ -316,7 +318,7 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
   if (name === 'machines/takeOver') return state
   if (name === 'chain/stop') return stopChain(state, String(body.project), launches)
   if (name === 'chain/stopAfter') return setStopAfter(state, String(body.project), body.on === true)
-  if (name === 'chain/queue') return requeue(state, body.order as string[])
+  if (name === 'chain/queue') return requeue(state, body.order as string[], body.folders as ProjectFolder[] | undefined)
   if (name === 'chain/dequeue') return dequeue(state, String(body.project))
   if (name === 'chain/order') {
     const moved = reorder(state, String(body.project), body.order as string[])

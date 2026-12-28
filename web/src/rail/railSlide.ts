@@ -5,8 +5,8 @@ export const EDGE_MS = 120
 /** How long after the last thing that held it the list goes. */
 export const LEAVE_MS = 800
 
-/** What keeps an unlocked list out: the pointer on it, the keyboard's focus in it, a drag of a project, the held keys. */
-export type Hold = 'pointer' | 'focus' | 'drag' | 'keys'
+/** What keeps an unlocked list out: the pointer on it, the keyboard's focus in it, a drag of a project, the held keys, an open folder. */
+export type Hold = 'pointer' | 'focus' | 'drag' | 'keys' | 'card'
 
 /** Whether the list is out past the window's left edge. A locked one always is; `tell` — `out` has changed. */
 export class RailSlide {

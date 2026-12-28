@@ -1,4 +1,5 @@
 import type { Notice } from '../../../src/notice/notice.js'
+import { entriesOf, type ProjectFolder } from '../../../src/projects/folders.js'
 import type { ActiveChainView, EvenKeelState } from '../../../src/state.js'
 import { completionNotices } from '../completion.js'
 import { say } from '../i18n/index.js'
@@ -51,6 +52,7 @@ export interface RailView {
   rows: RailRow[]
   /** The projects where nothing has moved for `QUIET_DAYS`. Kept apart from the rows: a move that changes no row draws none. */
   quiet: string[]
+  folders: ProjectFolder[]
 }
 
 const QUIET_DAYS = 14
@@ -63,7 +65,7 @@ export function railView(state: EvenKeelState, now: Date): RailView {
     const movedAt = state.pulse?.[row.project]?.movedAt
     return movedAt !== undefined && !row.busy && !row.calls && row.chats === null && now.getTime() - Date.parse(movedAt) > QUIET_DAYS * DAY
   })
-  return { rows, quiet: quiet.map((row) => row.project) }
+  return { rows, quiet: quiet.map((row) => row.project), folders: state.folders ?? [] }
 }
 
 function rowOf(state: EvenKeelState, project: string): RailRow {
@@ -162,18 +164,68 @@ function idleWork(state: EvenKeelState, project: string): Work {
   return { lamp: 'none', line: at !== undefined ? { kind: 'chat', at } : { kind: order === undefined ? 'reading' : 'none' }, calls: false }
 }
 
+/** A folder in its one place of the list, with the rows of its projects. */
+export interface RailFolderItem {
+  folder: ProjectFolder
+  rows: RailRow[]
+}
+
+export type RailItem = RailRow | RailFolderItem
+
+export const isFolder = (item: RailItem): item is RailFolderItem => 'folder' in item
+
 export interface RailGroups {
-  main: RailRow[]
+  main: RailItem[]
   quiet: RailRow[]
   test: RailRow[]
 }
 
-/** The rows by the parts of the list; `lifted` — the projects that stand in the main part though they belong under a fold. */
-export function railGroups(rows: readonly RailRow[], quiet: readonly string[], lifted: readonly string[]): RailGroups {
+/**
+ * The rows by the parts of the list; `lifted` — the projects that stand in the main part though they belong under a fold.
+ * A folder is in the main part with all its projects, quiet and test ones too.
+ */
+export function railGroups(rows: readonly RailRow[], quiet: readonly string[], lifted: readonly string[], folders: readonly ProjectFolder[] = []): RailGroups {
   const groups: RailGroups = { main: [], quiet: [], test: [] }
-  for (const row of rows) {
-    const fold = row.test ? 'test' : quiet.includes(row.project) ? 'quiet' : 'main'
-    groups[lifted.includes(row.project) ? 'main' : fold].push(row)
+  const byProject = new Map(rows.map((row) => [row.project, row]))
+  for (const entry of entriesOf([...byProject.keys()], folders)) {
+    if (typeof entry !== 'string') {
+      groups.main.push({ folder: entry, rows: entry.projects.map((project) => byProject.get(project)!) })
+      continue
+    }
+    const row = byProject.get(entry)!
+    const fold = row.test ? 'test' : quiet.includes(entry) ? 'quiet' : 'main'
+    if (lifted.includes(entry) || fold === 'main') groups.main.push(row)
+    else groups[fold].push(row)
   }
   return groups
+}
+
+/** The folder's lamps by what comes first: an error, then work, then ready to start. */
+const LAMPS: readonly RailLamp[] = ['error', 'waiting', 'working', 'handoff', 'limit', 'ready', 'stopped']
+
+export interface FolderSummary {
+  lamp: RailLamp
+  chats: RailRow['chats']
+  /** How many of its projects have a task at work. */
+  busy: number
+  /** The first task that asks the person. */
+  ask: { project: string; task: string } | null
+  calls: boolean
+  /** All its projects are quiet. */
+  still: boolean
+}
+
+export function folderSummary(rows: readonly RailRow[], quiet: readonly string[]): FolderSummary {
+  const count = (tone: 'waiting' | 'unread') => rows.reduce((sum, { chats }) => sum + (chats?.tone === tone ? chats.count : 0), 0)
+  const waiting = count('waiting')
+  const unread = count('unread')
+  const asking = rows.find((row) => row.line.kind === 'task' && row.line.note?.kind === 'question')
+  return {
+    lamp: LAMPS.find((lamp) => rows.some((row) => row.lamp === lamp)) ?? 'none',
+    chats: waiting > 0 ? { count: waiting, tone: 'waiting' } : unread > 0 ? { count: unread, tone: 'unread' } : null,
+    busy: rows.filter((row) => row.line.kind === 'task' && (row.lamp === 'working' || row.lamp === 'waiting')).length,
+    ask: asking?.line.kind === 'task' ? { project: asking.project, task: asking.line.task } : null,
+    calls: rows.some((row) => row.calls),
+    still: rows.every((row) => quiet.includes(row.project)),
+  }
 }

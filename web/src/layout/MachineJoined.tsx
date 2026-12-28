@@ -6,6 +6,7 @@ import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { joinRequests, machineAccounts, machineChecks, osLabel, signInOf, type MachineCheck } from '../machineAdd.js'
 import { useOpenSignIn } from '../signin/open.js'
+import { IdentityButton } from '../pages/IdentityDialog.js'
 import { JobWindow } from '../pages/JobWindow.js'
 import { MachineFolderField, useFolderAnswers } from '../pages/MachineFolderField.js'
 import { folderBlocked, lastFolder, machineFolder, NEW_FOLDER, type FolderPick, type FolderPlace } from '../pages/machinePicks.js'
@@ -130,14 +131,40 @@ export function MachineJoined({ state, machine, onClose }: MachineJoinedProps) {
             <ul className="add-machine__list">
               {machineChecks(about, hubAgents).map((check) => {
                 const { text, tip, effect } = checkText(check)
-                return (
-                  <li key={check.id} className="add-machine__row">
-                    <span className={`add-machine__mark add-machine__mark--${check.ok ? 'ok' : 'warn'}`}>{check.ok ? <CheckIcon /> : <BangIcon />}</span>
+                // Without a git there is nowhere to write a name, so only a found one offers it (BTN-2645).
+                const unnamed = check.id === 'git' && !check.ok && about.git !== null
+                const lines = (
+                  <>
                     <span className="add-machine__fact">
                       {text}
                       {tip !== undefined && <HelpTip text={tip} align="start" />}
                     </span>
                     {effect !== undefined && <span className="add-machine__effect">{effect}</span>}
+                  </>
+                )
+                return (
+                  <li key={check.id} className={`add-machine__row${unnamed ? ' add-machine__row--lines' : ''}`}>
+                    <span className={`add-machine__mark add-machine__mark--${check.ok ? 'ok' : 'warn'}`}>{check.ok ? <CheckIcon /> : <BangIcon />}</span>
+                    {unnamed ? (
+                      <div className="add-machine__lines">
+                        {lines}
+                        {signIn.online ? (
+                          <IdentityButton
+                            className="button button--small"
+                            label={t.machinePage.gitSet}
+                            machine={{ id: machine.id, name: machine.name, gitName: about.gitName, gitEmail: about.gitEmail }}
+                          />
+                        ) : (
+                          <Tipped tip={t.machines.gitOfflineTip(machine.name)} align="start">
+                            <button type="button" className="button button--small" aria-disabled="true">
+                              {t.machinePage.gitSet}
+                            </button>
+                          </Tipped>
+                        )}
+                      </div>
+                    ) : (
+                      lines
+                    )}
                   </li>
                 )
               })}

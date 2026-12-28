@@ -87,7 +87,7 @@ export interface ChainControl {
   moveStop(project: string, id: string, place: Omit<StopPlace, 'until'>): void
   timeStop(project: string, id: string, until: string | null): void
   removeStop(project: string, id: string): void
-  requeue(order: string[]): void
+  requeue(order: string[], folders?: import('./projects/folders.js').ProjectFolder[]): void
   skip(project: string, task: string): void
   unskip(project: string, task: string): void
   restart(project: string, task: string, confirmed?: import('./sessions/silence.js').SilentRestart): void

@@ -865,6 +865,32 @@ describe('Dispatcher', () => {
     expect(dispatcher.state.queue).toEqual(['OPS', 'XYZ'])
   })
 
+  it('keeps a folder’s projects together in the order and the queue', () => {
+    const { dispatcher, projectOrder, projectFolders } = setup({ projects: ['ABC', 'XYZ', 'OPS'] })
+    for (const project of ['ABC', 'XYZ', 'OPS']) {
+      dispatcher.setTasks(project, [task(`${project}-1`)])
+      dispatcher.start(project)
+    }
+    const folder = { id: 'f', name: 'Shop', projects: ['ABC', 'OPS'] }
+    dispatcher.requeue([], [folder])
+    expect(projectOrder()).toEqual(['ABC', 'OPS', 'XYZ'])
+    expect(projectFolders()).toEqual([folder])
+    expect(dispatcher.state.queue).toEqual(['OPS', 'XYZ'])
+
+    // An order that says nothing of folders, as the queue panel's, leaves them.
+    dispatcher.requeue(['XYZ', 'OPS'])
+    expect(projectOrder()).toEqual(['ABC', 'OPS', 'XYZ'])
+    expect(projectFolders()).toEqual([folder])
+  })
+
+  it('refuses a folder of an unknown project and keeps none of one', () => {
+    const { dispatcher, projectOrder, projectFolders } = setup({ projects: ['ABC', 'XYZ'] })
+    expect(() => dispatcher.requeue([], [{ id: 'f', name: null, projects: ['ABC', 'QQQ'] }])).toThrow('QQQ is not a configured project')
+    dispatcher.requeue([], [{ id: 'f', name: null, projects: ['ABC'] }])
+    expect(projectFolders()).toEqual([])
+    expect(projectOrder()).toEqual(['ABC', 'XYZ'])
+  })
+
   it('refuses an order with a project twice or an unknown one', () => {
     const { dispatcher, saved, projectOrder } = setup({ projects: ['ABC', 'XYZ', 'OPS'] })
     for (const project of ['ABC', 'XYZ', 'OPS']) {

@@ -28,7 +28,8 @@ import type { Queryable } from './database.js'
  * (`SettingRow[]`, BTN-2104, `movePendingProfiles`);
  * `profiles.seeded` — when a new install got its first launch profiles, one per agent found (BTN-2104, `starterProfiles`);
  * `reports.alive` — when the hub last looked at the reports and when it was off lately (`Alive`, BTN-2430);
- * `projects.order` — the projects as the person dragged them, by id (`string[]`, BTN-2528, `orderProjects`).
+ * `projects.order` — the projects as the person dragged them, by id (`string[]`, BTN-2528, `orderProjects`);
+ * `projects.folders` — the person's folders of them (`ProjectFolder[]`, BTN-2660, `keptFolders`).
  */
 export type StateName =
   | 'updates.dismissed'
@@ -58,6 +59,7 @@ export type StateName =
   | 'notify.pushed'
   | 'reports.alive'
   | 'projects.order'
+  | 'projects.folders'
   /** A random id of the process that last opened the database in a Postgres: a reconnection finds out whether another one wrote (BTN-2161). */
   | 'storage.owner'
   /** In the folder's database: the server (`host:port/name`) the page asked to move the state into at the next start (BTN-2163). */

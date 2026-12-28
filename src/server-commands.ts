@@ -11,7 +11,7 @@ import { isNotifyEventKind, type NotifyEventKind } from './notify/model.js'
 import { notifySettingsOf } from './notify/settings.js'
 import type { PushSubscriptionJson } from './notify/webpush/devices.js'
 import type { ServerDeps } from './server-control.js'
-import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, givenValuesOf, projectOf, rulePatchOf, ruleRefOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
+import { accountOf, answerOf, appOf, baseOf, browserOf, choiceOf, cloneOf, codeOf, draftOf, editChoiceOf, feedDraftOf, flagOf, foldersOf, hotkeysOf, joinRequestsOf, labelList, leakNormValuesOf, memoryFoldersOf, listOf, mapOf, nameOf, noticeKindOf, numberOf, optionalProjectOf, optionalText, profileRulesOf, projectFormOf, givenValuesOf, projectOf, rulePatchOf, ruleRefOf, secretValuesOf, serverOf, sharedFormOf, switchOf, tallyDraftOf, tallyModeOf, taskOf, textOf } from './server-request.js'
 import { cleanMachineSettings } from './service/machine-settings.js'
 import { formOf } from './storage/move.js'
 import { restartConfirmation } from './sessions/silence.js'
@@ -99,7 +99,7 @@ export const COMMANDS: Record<string, Command> = {
   'chain/stopAfter': ({ control }, body) => control.stopAfter(projectOf(body), flagOf(body)),
   'chain/dequeue': ({ control }, body) => control.dequeue(projectOf(body)),
   'chain/order': ({ control }, body) => control.reorder(projectOf(body), listOf(body, 'request.taskList'), ...stopMovesOf(body)),
-  'chain/queue': ({ control }, body) => control.requeue(listOf(body, 'request.projectList')),
+  'chain/queue': ({ control }, body) => control.requeue(listOf(body, 'request.projectList'), foldersOf(body)),
   'chain/stop/add': ({ control }, body) => void control.addStop(projectOf(body), { ...stopPlaceOf(body), ...untilOf(body) }),
   'chain/stop/move': ({ control }, body) => control.moveStop(projectOf(body), textOf(body.id, 'id'), stopPlaceOf(body)),
   'chain/stop/time': ({ control }, body) => control.timeStop(projectOf(body), textOf(body.id, 'id'), optionalText(body.until, 'until')),

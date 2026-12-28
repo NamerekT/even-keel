@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { notice, textNotice } from '../../../src/notice/notice.js'
 import type { ActiveChainView, EvenKeelState, ProjectPulse, SessionView } from '../../../src/state.js'
 import { fakeState } from '../live/fakeState.js'
-import { railGroups, railView, type RailRow } from './railRows.js'
+import { folderSummary, isFolder, railGroups, railView, type RailFolderItem, type RailRow } from './railRows.js'
 
 const NOW = new Date('2026-12-26T12:00:00.000Z')
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString()
@@ -161,7 +161,7 @@ describe('railView', () => {
 describe('railGroups', () => {
   const row = (project: string, part: Partial<RailRow> = {}) => ({ project, test: false, calls: false, ...part }) as RailRow
   const rows = [row('A'), row('B'), row('T', { test: true }), row('C')]
-  const ids = (each: RailRow[]) => each.map(({ project }) => project)
+  const ids = (each: (RailRow | RailFolderItem)[]) => each.map((item) => (isFolder(item) ? `[${item.rows.map(({ project }) => project).join(' ')}]` : item.project))
 
   it('puts the quiet and the test projects under their folds', () => {
     const groups = railGroups(rows, ['B'], [])
@@ -171,5 +171,40 @@ describe('railGroups', () => {
   it('keeps a lifted project in its place of the list', () => {
     const groups = railGroups(rows, ['B'], ['B', 'T'])
     expect([ids(groups.main), ids(groups.quiet), ids(groups.test)]).toEqual([['A', 'B', 'T', 'C'], [], []])
+  })
+
+  it('keeps a folder in the list with its quiet and test projects, which stand in no fold', () => {
+    const groups = railGroups(rows, ['B'], [], [{ id: 'f', name: null, projects: ['B', 'T'] }])
+    expect([ids(groups.main), ids(groups.quiet), ids(groups.test)]).toEqual([['A', '[B T]', 'C'], [], []])
+  })
+})
+
+describe('folderSummary', () => {
+  const row = (project: string, part: Partial<RailRow> = {}) => ({ project, lamp: 'none', chats: null, calls: false, line: { kind: 'none' }, ...part }) as RailRow
+
+  it('shows the worst of its lamps: an error, else work, else ready', () => {
+    const lamp = (...lamps: RailRow['lamp'][]) => folderSummary(lamps.map((each, at) => row(`P${at}`, { lamp: each })), []).lamp
+    expect(lamp('none', 'ready', 'working', 'error')).toBe('error')
+    expect(lamp('ready', 'working', 'queued')).toBe('working')
+    expect(lamp('none', 'ready')).toBe('ready')
+    expect(lamp('none', 'queued')).toBe('none')
+  })
+
+  it('sums the chats that wait, else the unread ones', () => {
+    const chats = (...each: RailRow['chats'][]) => folderSummary(each.map((own, at) => row(`P${at}`, { chats: own })), []).chats
+    expect(chats({ count: 1, tone: 'waiting' }, { count: 5, tone: 'unread' }, { count: 2, tone: 'waiting' })).toEqual({ count: 3, tone: 'waiting' })
+    expect(chats({ count: 3, tone: 'unread' }, null, { count: 1, tone: 'unread' })).toEqual({ count: 4, tone: 'unread' })
+    expect(chats(null, null)).toBeNull()
+  })
+
+  it('counts the projects at work, names the question and calls', () => {
+    const task = (id: string, lamp: RailRow['lamp'], question: boolean): Partial<RailRow> => ({ lamp, calls: question, line: { kind: 'task', task: id, title: null, rest: [], note: question ? { kind: 'question' } : null } })
+    const summary = folderSummary([row('A', task('A-1', 'working', false)), row('B', task('B-7', 'waiting', true)), row('C')], [])
+    expect(summary).toMatchObject({ busy: 2, ask: { project: 'B', task: 'B-7' }, calls: true, still: false })
+  })
+
+  it('is grey only with all its projects quiet', () => {
+    expect(folderSummary([row('A'), row('B')], ['A', 'B']).still).toBe(true)
+    expect(folderSummary([row('A'), row('B')], ['A']).still).toBe(false)
   })
 })

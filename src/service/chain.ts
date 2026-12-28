@@ -23,7 +23,7 @@ import { fail, notice } from '../notice/notice.js'
 import { isInside } from '../paths.js'
 import { profileFor } from '../profiles/model.js'
 import { BranchControl } from '../projects/branch-control.js'
-import { orderProjects } from '../projects/order.js'
+import { railOrder } from '../projects/folders.js'
 import { checkoutRemotes, remotePeers, repositoryIds, sameRepository, sharedRemote } from '../projects/remotes.js'
 import { type RemovalFacts } from '../projects/removal.js'
 import { reviewDeps } from '../review/wiring.js'
@@ -106,6 +106,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'profileBlock'
   | 'profiles'
   | 'projectOf'
+  | 'projectFolders'
   | 'projectOrder'
   | 'promptLanguage'
   | 'pullBlock'
@@ -190,10 +191,15 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
       ctx.tempSweep.soon()
     },
     event: (draft) => ctx.eventLog.add(draft),
-    projects: () => orderProjects(ctx.projectOrder, Object.keys(ctx.configStore.current.projects)),
+    projects: () => railOrder(ctx.projectOrder, ctx.projectFolders, Object.keys(ctx.configStore.current.projects)),
     saveProjectOrder: (order) => {
       ctx.projectOrder = order
       ctx.writes.add('the order of the projects', setStateValue(ctx.db, 'projects.order', order))
+    },
+    projectFolders: () => ctx.projectFolders,
+    saveProjectFolders: (folders) => {
+      ctx.projectFolders = folders
+      ctx.writes.add('the folders of the projects', setStateValue(ctx.db, 'projects.folders', folders))
     },
     parallel: () => ctx.configStore.current.parallel,
     machines: ctx.machineLink.machines,

@@ -23,7 +23,7 @@ import { lostNotice } from '../storage/postgres-read.js'
 import { isOpen, type Task } from '../tracker/model.js'
 import { RAN_SHOWN_MS } from '../tracker/start.js'
 import { runOf } from './demo.js'
-import { orderProjects } from '../projects/order.js'
+import { folderedProjects } from '../projects/folders.js'
 import type { SessionReads } from '../machine/page.js'
 import { placeOf } from '../machine/choice.js'
 import { pinnable, pinWaits, projectMachines } from '../machine/pins.js'
@@ -70,7 +70,7 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     startedAt: ctx.startedAt,
     ...(ctx.machineLink.hubCommit !== null && { hubCommit: ctx.machineLink.hubCommit }),
     platform: process.platform,
-    projects: orderProjects(ctx.projectOrder, Object.keys(ctx.configStore.current.projects)),
+    ...folderedProjects(ctx.projectOrder, ctx.projectFolders, Object.keys(ctx.configStore.current.projects)),
     projectKeys: ctx.configStore.current.keys,
     projectLabels: projectLabels(ctx.configStore.current),
     taskPrefixes: Object.fromEntries(Object.keys(ctx.configStore.current.keys).map((project) => [project, idPrefixOf(ctx.configStore.current, project)])),

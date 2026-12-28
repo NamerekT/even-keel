@@ -1,4 +1,5 @@
 import { notice } from '../../../src/notice/notice.js'
+import { folderedProjects } from '../../../src/projects/folders.js'
 import type { EvenKeelState, ProjectTask } from '../../../src/state.js'
 import { ago, session, task } from './fakeSessions.js'
 
@@ -107,6 +108,17 @@ export function withManyProjects(state: EvenKeelState): EvenKeelState {
       },
     },
   }
+}
+
+const FOLDERS = [
+  { id: 'fake-web', name: null, projects: ['WEB', 'API', 'MOB'] },
+  { id: 'fake-long', name: 'Отложенные проекты прошлого квартала', projects: ['BOT', 'DOC', 'LAB', 'CRM'] },
+  { id: 'fake-own', name: 'Own', projects: ['XYZ', 'OPS'] },
+]
+
+/** `?folders=1` — folders of the rail: an unnamed one and a long-named one of the `projects=many` ones, one of the fake's own. */
+export function withFakeFolders(state: EvenKeelState): EvenKeelState {
+  return { ...state, ...folderedProjects(state.projects, FOLDERS, state.projects) }
 }
 
 /** The first tracker with these projects too, read when its own were: an unread one shows "Reading tasks…" instead of its tasks. */
