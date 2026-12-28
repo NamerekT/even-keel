@@ -61,6 +61,7 @@
     "test:all": "vitest run --mode all --exclude \"src/e2e-cli/**\" --exclude \"src/e2e-trackers/**\"",
     "tally": "tsx tally/src/main.ts",
     "shot": "tsx scripts/shot.ts",
+    "mock": "tsx scripts/mock.ts",
     "guide-shots": "tsx scripts/guide-shots.ts",
     "mirror-check": "tsx scripts/mirror-check.ts",
     "storage": "tsx scripts/storage.ts",
