@@ -6,6 +6,18 @@ A backup holds the settings and projects, the trackers' profiles with their secr
 
 For a move also keep `state/machine/` with the service stopped, and the agent account folders: the hub's backup has the machine's rows only as they were when the machine's database took them over ([`steps.md`](steps.md#the-machine-databases-steps)).
 
+## Who can read a copy (BTN-2687, `src/storage/private.ts`)
+
+On Linux and macOS every copy is its owner's only from the first byte: its folder is made with mode 700, or an empty one is closed, before anything is written into it, and that closes all inside, whatever the modes of the files. PGlite writes its own as 666.
+
+- **What is closed.** Every copy (`backup`, `backup-rows`, the automatic ones), the trial restore's temporary folder, and the working folders: `state/even-keel/` and `state/machine/` at each open.
+- **`export`** closes a new or empty folder; in one that holds other things only what it writes is the owner's, and the folder stays.
+- **Copies from before** named `even-keel-auto-*` are closed when the service starts and after each copy. `backup.dir` itself, which the user chose, hand copies and other folders in it are left as they are.
+- **No permissions there** (a network disk, exFAT, a folder of another user): the copy is made all the same, and the log, or the command, says in one line that it stays readable by others.
+- **Restore** by moving the folder keeps the mode; the service closes `state/even-keel/` again at its start anyway.
+- **Windows** has no such modes and nothing is set: a copy has the access its parent folder hands down. Outside the user's profile that can include other users; not checked live.
+- **Not covered:** while the service runs, the database answers on a loopback port without a password (BTN-2692).
+
 ## The commands
 
 `npm run storage -- <command>` reads the database of `EVEN_KEEL_STATE_DIR` (the checkout's `state/` by default; `.env` is loaded), or the Postgres of `EVEN_KEEL_DB_*` when they are set, through `readStateDatabase`.

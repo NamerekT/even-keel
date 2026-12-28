@@ -53,3 +53,23 @@ If it is wrong: the page keeps the general text with `even-keel update`, which b
 A rebuild over a changed `package-lock.json` installs by `npm ci` in `.update-install/` and swaps `node_modules` in by rename ("The update process" in `docs/service/updates.md`), so it leaves the checkout clean. The automated scenarios run the updater with real git and npm on a temporary checkout, and a simulated service answer. Not checked: such a rebuild of this repository under a real service manager (systemd, launchd, Windows), the packages' install scripts running in the staged folder included. Check at the next green push that changes the lock: the hub comes back, `logs/update.log` shows `ci` and no failure, `git status` of the hub's checkout is clean and the push after it rebuilds too.
 
 If it is wrong: the rebuild fails at `install` and the hub runs the commit before, or the next rebuild is refused for tracked changes. See `logs/update.log`, restore the changed files with git, run `npm ci`, the build and a restart by hand.
+
+## Copies and working folders closed to other users, on the working hub (BTN-2687)
+
+The state's copies and working folders are closed to their owner ("Who can read a copy" in `docs/storage/backup.md`). Tests on Linux covered every kind of copy, the working folders, a copy's restore and a folder that refuses `chmod` (simulated); the hand `backup` and `export` were run on a scratch state. Not checked: the working hub, whose copies and folders an earlier version left open. Assumed:
+
+- after its restart `state/even-keel/`, `state/machine/` and the `even-keel-auto-*` copies already there are `drwx------`, and `backup.dir` itself keeps its mode;
+- the next copy is made, checked and closed the same way;
+- on a real network disk or exFAT the copy is made and the log has one line.
+
+**Check:** on the hub after the update, `stat -c '%A %n' state/even-keel state/machine <copies folder> <copies folder>/even-keel-auto-*`, then **Make a copy now** and the same for the new one; `sudo -u nobody ls <a copy>` is refused.
+
+If it is wrong: another user of the computer can still read the keys, or a copy or the start fails on permissions; `chmod 700` on the folder and the log say which.
+
+## Who can read a copy outside the profile on Windows (BTN-2687a)
+
+Nothing sets access on Windows: a copy has what its parent folder hands down. Assumed: in a folder outside the user's profile other users of the computer may read it, and inside the profile they cannot. Neither was looked at.
+
+**Check** (BTN-2693): `npm run storage -- backup <a folder at a disk's root>` on a scratch state, then `icacls` on the copy and a read as another user.
+
+If it is wrong either way: the sentence about Windows in `docs/storage/backup.md` misleads; keep the copies' folder inside the profile.

@@ -11,6 +11,7 @@ import { databaseDirOf, databaseExists, DatabaseHeldError, dataDirOf, type State
 import { serverName, ServerWaitError, type ServerSettings } from './postgres-client.js'
 import { serverVersion } from './postgres-read.js'
 import { ConnectionLostError, LockHeldError, PostgresDatabase, type PostgresOptions } from './postgres.js'
+import { keepPrivate } from './private.js'
 import { dropStateValue, setStateValue, stateValue, type StateName } from './service-state.js'
 
 // The state database in a Postgres, opened by its one owner, and the move of a PGlite folder into it (BTN-2161).
@@ -65,6 +66,7 @@ export async function openServerDatabase(options: ServerOpenOptions): Promise<St
       }
       throw new ServerWaitError(notice('storage.notTransferred', { server: db.server, file: onDisk }))
     }
+    keepPrivate(dir)
     const held = await holdFolder(dir)
     if (!('release' in held)) throw new DatabaseHeldError(dir, held)
     release = () => held.release()

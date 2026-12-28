@@ -12,6 +12,7 @@ import { checkVersion, DATABASE_DIR, openDatabase, type BeforeSteps, type Databa
 import { stateDbSettings } from './postgres-client.js'
 import { readServerDatabase } from './postgres-read.js'
 import type { ServerLink } from './postgres.js'
+import { keepPrivate } from './private.js'
 
 export { type Owner, readOwner, removeOwner, writeOwner } from './claim.js'
 
@@ -52,6 +53,7 @@ export interface StateDatabase {
  * while another live process owns it. `before` — as `openDatabase` takes it.
  */
 export async function openStateDatabase(dir: string, steps?: readonly string[], before?: BeforeSteps): Promise<StateDatabase> {
+  keepPrivate(dir)
   const claimant = await claim(dir)
   if (claimant !== null) throw new DatabaseHeldError(dir, claimant)
   return served(dir, () => openDatabase(dataDirOf(dir), steps, before))

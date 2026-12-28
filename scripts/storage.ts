@@ -24,6 +24,7 @@ import { backupDatabase } from '../src/storage/copy.js'
 import { databaseDirOf, filesDirOf, memoryDirOf, readStateDatabase } from '../src/storage/owner.js'
 import { serverName, stateDbSettings, type ServerSettings } from '../src/storage/postgres-client.js'
 import { transferToServer } from '../src/storage/postgres-open.js'
+import { closeToOwner } from '../src/storage/private.js'
 import { copyOfSaved } from '../src/storage/saved-rows.js'
 import { exportState, STATE_FILES } from '../src/storage/state-files.js'
 
@@ -53,9 +54,11 @@ async function main(): Promise<void> {
     if (command === 'backup') {
       await backupDatabase(reader.db, path, filesDirOf(dir), memoryDirOf(dir))
       console.log(`storage: copied ${source} to ${path}`)
+      warnOpen(path, closeToOwner(path))
     } else if (command === 'export') {
-      await exportState(reader.db, path)
+      const open = await exportState(reader.db, path)
       console.log(`storage: exported ${source} to ${path}`)
+      warnOpen(path, open)
     } else if (command === 'config-export') {
       writeAtomic(path, await exportConfig(reader.db))
       console.log(`storage: wrote the settings of ${source} to ${path}`)
@@ -72,11 +75,17 @@ async function main(): Promise<void> {
 /** A path of the command line, from the folder the command was typed in. */
 const given = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path)
 
+/** A copy holds the keys in the clear: said when it could not be closed to its owner. */
+function warnOpen(path: string, open: string | null): void {
+  if (open !== null) console.log(`storage: ${path} stays readable by other users: ${open}`)
+}
+
 /** Opens no database: the new version may not start, or its Postgres may be away. */
 async function backupRows(file: string, dir: string): Promise<void> {
   const check = await copyOfSaved(file, dir, stateDirOf())
   const lost = check.removed === undefined ? '' : `; no file for the attachments ${check.removed.join(', ')}`
   console.log(`storage: made a checked copy of ${file} in ${dir}: schema ${check.version}, ${Object.keys(check.tables).length} tables, ${check.files} files${lost}`)
+  warnOpen(dir, closeToOwner(dir))
 }
 
 async function toPostgres(settings: ServerSettings | null): Promise<void> {

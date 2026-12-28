@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { fail, notice, type Notice } from '../notice/notice.js'
-import { BackupError, checkOf, lastChecked, ownName, rotate, type CopyCheck, type CopyJob } from './backup.js'
+import { BackupError, checkOf, closeCopies, lastChecked, ownName, rotate, type CopyCheck, type CopyJob } from './backup.js'
 import type { BackupView } from './backup-model.js'
 import { rowsTextOf } from './copy.js'
 import { databaseVersion, type Database } from './database.js'
@@ -59,6 +59,7 @@ export class Backups {
   constructor(private readonly options: BackupsOptions) {}
 
   start(): void {
+    this.closeOld()
     void this.copySaved()
     this.timer = setTimeout(() => this.tick(), BACKUP_FIRST_LOOK_MS)
     this.timer.unref()
@@ -131,9 +132,17 @@ export class Backups {
     this.running = work().finally(() => {
       this.running = null
       this.last = null
+      this.closeOld()
       this.options.changed()
     })
     this.options.changed()
+  }
+
+  /** At the start and after each copy: a copy that stays open to others has only the log to tell of it. */
+  private closeOld(): void {
+    const { dir } = this.options.settings()
+    const open = closeCopies(dir)
+    if (open !== null) this.options.log(`storage: the copies in ${dir} stay readable by other users: ${open}`)
   }
 
   /** A copy of each file of saved rows, named by the time they were read; the file goes only once its copy is checked. */

@@ -1,17 +1,18 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { LaunchEntry } from '../chain/model.js'
 import { readSnapshots, saveSnapshot, type HandoffSnapshot } from '../chain/snapshots.js'
 import { appendLaunch, chainStateOf, loadChainState, loadQuestions, readLaunches, saveQuestions, writeChainRecord } from '../chain/store.js'
 import { fail } from '../notice/notice.js'
 import type { PostedQuestion } from '../tracker/questions.js'
-import { renameOver, writeAtomic } from './atomic.js'
+import { renameOver } from './atomic.js'
 import { insertRows, sqliteRows, type Rows } from './copy.js'
 import { mirrorDefinitions, putSettings } from '../settings/store.js'
 import { inTransaction, openDatabase, SQLITE_FILE, STEPS, type BeforeSteps, type Db, type Queryable, type Tx } from './database.js'
 import { databaseDirOf, databaseExists, dataDirOf, openStateDatabase, type StateDatabase } from './owner.js'
 import type { ServerSettings } from './postgres-client.js'
 import { openServerDatabase } from './postgres-open.js'
+import { keepPrivate, makePrivateDir, writePrivate } from './private.js'
 import { isRecord } from './projects.js'
 import { isVersionLine, refuseNewer, SCHEMA_VERSION, versionOf } from './schema.js'
 
@@ -81,6 +82,7 @@ async function importInto(dir: string, fill: (tx: Tx) => Promise<void>, options:
   const temp = `${dir}.import`
   rmSync(temp, { recursive: true, force: true })
   try {
+    keepPrivate(temp)
     const db = await openDatabase(dataDirOf(temp), steps)
     try {
       await db.transaction(async (tx) => {
@@ -207,14 +209,19 @@ function readHandoffDir(dir: string, log: (line: string) => void): HandoffSnapsh
 /**
  * Writes the database's state into `dir` as v0.1 files — what a v0.1 Even Keel reads, and what the import reads back.
  * The closed tasks have no such file; a copy of the database (`backupDatabase`) keeps everything.
+ *
+ * Only the owner reads what is written: a new or empty `dir` is closed whole, in a folder with other things in it the
+ * files are. Returns why they stay open to others (`closeToOwner`).
  */
-export async function exportState(db: Queryable, dir: string): Promise<void> {
-  writeAtomic(join(dir, STATE_FILES.chain), `${JSON.stringify({ version: SCHEMA_VERSION, ...(await loadChainState(db)) }, null, 2)}\n`)
-  writeAtomic(join(dir, STATE_FILES.questions), `${JSON.stringify({ version: SCHEMA_VERSION, questions: await loadQuestions(db) }, null, 2)}\n`)
-  writeAtomic(join(dir, STATE_FILES.launches), [{ version: SCHEMA_VERSION }, ...(await readLaunches(db))].map((line) => `${JSON.stringify(line)}\n`).join(''))
+export async function exportState(db: Queryable, dir: string): Promise<string | null> {
+  if (!existsSync(dir) || readdirSync(dir).length === 0) makePrivateDir(dir)
   const handoffs = join(dir, STATE_FILES.handoffs)
-  mkdirSync(handoffs, { recursive: true })
-  for (const snapshot of await readSnapshots(db)) writeFileSync(join(handoffs, `${snapshot.sessionId}.json`), `${JSON.stringify(snapshot, null, 2)}\n`)
+  const open = makePrivateDir(handoffs)
+  writePrivate(join(dir, STATE_FILES.chain), `${JSON.stringify({ version: SCHEMA_VERSION, ...(await loadChainState(db)) }, null, 2)}\n`)
+  writePrivate(join(dir, STATE_FILES.questions), `${JSON.stringify({ version: SCHEMA_VERSION, questions: await loadQuestions(db) }, null, 2)}\n`)
+  writePrivate(join(dir, STATE_FILES.launches), [{ version: SCHEMA_VERSION }, ...(await readLaunches(db))].map((line) => `${JSON.stringify(line)}\n`).join(''))
+  for (const snapshot of await readSnapshots(db)) writePrivate(join(handoffs, `${snapshot.sessionId}.json`), `${JSON.stringify(snapshot, null, 2)}\n`)
+  return open
 }
 
 function readJson(file: string): unknown {

@@ -137,7 +137,7 @@ This copies the hub database and the built-in tracker's attachments, also while 
 npm run storage -- backup <new folder>
 ```
 
-For a move, keep `.env`, `state/machine/` and the agent account folders as well. To restore, stop Even Keel and put the folder in place of `state/even-keel`. A copy holds the trackers' tokens and keys in plain text: keep its folder as private as `.env`.
+For a move, keep `.env`, `state/machine/` and the agent account folders as well. To restore, stop Even Keel and put the folder in place of `state/even-keel`. A copy holds the trackers' tokens and keys in plain text: keep its folder as private as `.env`. On Linux and macOS only the user Even Keel runs as can read a copy: a backup program running as another user needs access of its own.
 
 Even Keel also makes such a copy itself, once a day and after an update that changes the database. For the second one it saves the old data into `state/before-steps/` before the change and makes the copy from it in the background once it is up:
 

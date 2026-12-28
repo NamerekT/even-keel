@@ -8,6 +8,7 @@ import { fail } from '../notice/notice.js'
 import { tablesOf, writeRows, type Rows } from './copy.js'
 import { databaseVersion, SQLITE_VERSIONS, STEPS } from './database.js'
 import { dataDirOf, filesDirOf } from './owner.js'
+import { closeToOwner, makePrivateDir } from './private.js'
 
 // The automatic copies of the state database (BTN-1083): each written, opened back in a temporary folder and checked
 // before it counts. `docs/storage/backup.md`.
@@ -116,8 +117,11 @@ function rowsOfFile(file: string, version: number): Rows {
 export async function checkCopy(dir: string, version: number, tables: Record<string, number>, temp?: string, recorded?: string[]): Promise<CopyCheck> {
   const trial = temp ?? mkdtempSync(join(tmpdir(), 'even-keel-check-'))
   try {
-    cpSync(dir, trial, { recursive: true })
-    const db = await PGlite.create({ dataDir: dataDirOf(trial) })
+    if (temp !== undefined) makePrivateDir(temp)
+    // Into a folder of the trial: copying takes the source's mode, which on a disk without permissions is open to all.
+    const restored = join(trial, 'copy')
+    cpSync(dir, restored, { recursive: true })
+    const db = await PGlite.create({ dataDir: dataDirOf(restored) })
     try {
       const found = await databaseVersion(db)
       if (found !== version) throw new Error(`the copy is at schema ${found}, not ${version}`)
@@ -130,7 +134,7 @@ export async function checkCopy(dir: string, version: number, tables: Record<str
       if (differ.length > 0) {
         throw new Error(`rows differ: ${differ.map((name) => `${name} has ${counted[name] ?? 'no table'} of ${tables[name] ?? 'none'}`).join(', ')}`)
       }
-      const { files, removed } = Object.hasOwn(counted, 'builtin_files') ? await checkFiles(db, filesDirOf(trial), recorded) : { files: 0, removed: [] }
+      const { files, removed } = Object.hasOwn(counted, 'builtin_files') ? await checkFiles(db, filesDirOf(restored), recorded) : { files: 0, removed: [] }
       return { at: new Date().toISOString(), version, tables: counted, files, ...(removed.length > 0 ? { removed } : {}) }
     } finally {
       await db.close()
@@ -183,6 +187,14 @@ export function ownCopies(dir: string): OwnCopy[] {
     .filter((entry) => entry.isDirectory() && OWN_NAME.test(entry.name))
     .map((entry) => ({ name: entry.name, path: join(dir, entry.name), check: checkOf(join(dir, entry.name)) }))
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
+ * Closes the automatic copies of the folder to their owner alone, the ones earlier versions left open too; the folder
+ * itself, which the user chose, and whatever else is in it stay. Returns why a copy stays open (`closeToOwner`).
+ */
+export function closeCopies(dir: string): string | null {
+  return ownCopies(dir).reduce<string | null>((open, { path }) => closeToOwner(path) ?? open, null)
 }
 
 /** The check of the copy in the folder `path`; `null` — no checked copy is there. */

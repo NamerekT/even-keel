@@ -2,6 +2,7 @@ import { cpSync, existsSync, readdirSync } from 'node:fs'
 import type { PGlite } from '@electric-sql/pglite'
 import { insertList, inTransaction, openDatabase, refuseNewer, SQLITE_VERSIONS, STEPS, type Db, type Queryable } from './database.js'
 import { dataDirOf, filesDirOf, memoryDirOf } from './owner.js'
+import { makePrivateDir } from './private.js'
 
 /** The rows of a database, by table: what a copy carries over. */
 export type Rows = Record<string, Record<string, unknown>[]>
@@ -51,9 +52,10 @@ export async function rowsTextOf(db: Db): Promise<string> {
 /**
  * Writes the rows into a new database in `dataDir` of the schema `steps` bring it to, then the attachments' bytes
  * `files` (the source's folder) into `filesDir`, without half-written uploads, and the memory repositories `memory`
- * into `memoryDir`, without git's lock files.
+ * into `memoryDir`, without git's lock files. `dir` is closed to other users before the first byte.
  */
 export async function writeRows(rows: Rows, dir: string, files: string | undefined, steps: readonly string[] = STEPS, memory?: string): Promise<void> {
+  makePrivateDir(dir)
   const copy = await openDatabase(dataDirOf(dir), steps)
   try {
     await insertRows(copy, rows)

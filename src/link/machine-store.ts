@@ -1,6 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { memoryStats } from '../diagnostics/memory-stats.js'
 import { inTransaction, openDatabase, type Queryable, type Writes } from '../storage/database.js'
+import { keepPrivate } from '../storage/private.js'
 import { compactDatabase, databaseBytes, VACUUM_EVERY_MS, vacuumDatabase } from '../storage/vacuum.js'
 import type { MachineEvent } from './protocol.js'
 
@@ -197,6 +198,7 @@ export const MACHINE_DIR = 'machine'
 
 /** The machine's database in `dataDir` (in memory without one), brought to its current schema. */
 export async function openMachineDatabase(dataDir: string | undefined): Promise<PGlite> {
+  if (dataDir !== undefined) keepPrivate(dataDir)
   const db = await openDatabase(dataDir, MACHINE_STEPS)
   memoryStats.watch('machine', db)
   return db
