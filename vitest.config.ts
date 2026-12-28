@@ -6,7 +6,8 @@ import { excludedEndToEnd, isolatedFiles } from './scripts/vitest-scope.js'
 import { setupFilesByUrl } from './scripts/vitest-setup-files.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
 
-const FILES_PER_WORKER = 50
+// Of 10, 40 and 150 measured in GitHub Actions; a worker that lives through a run gets slower (docs/tests.md).
+const FILES_PER_WORKER = 40
 
 const include = ['src/**/*.test.ts', 'web/src/**/*.test.ts', 'desktop/src/**/*.test.ts', 'tally/src/**/*.test.ts', 'plugins/**/*.test.mjs', 'scripts/**/*.test.ts', 'deploy/*/src/**/*.test.ts', 'test/**/*.test.ts']
 
