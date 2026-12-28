@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { parseConfig } from '../config.js'
-import { StatsReader } from './reader.js'
+import type { ReaderSettings } from './model.js'
+import { EMBEDDED_READ_MS, StatsReader } from './reader.js'
 
 const proxy = vi.hoisted(() => ({ query: null as null | ((sql: string, params?: unknown[]) => Promise<unknown>) }))
 vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
@@ -49,6 +50,59 @@ it('answers a read that ran out of time with a code of its own and no text, kept
   proxy.query = rows
   vi.setSystemTime(Date.now() + 10_000)
   expect(await stats.spend('UTC')).toMatchObject({ state: 'ok' })
+})
+
+/** The database answers the statistics query only when `answer` is called. */
+function held() {
+  const rows = proxy.query!
+  let answer!: () => void
+  const released = new Promise<void>((done) => { answer = done })
+  proxy.query = async (sql) => {
+    if (sql.includes('to_regclass')) return rows(sql)
+    await released
+    return rows(sql)
+  }
+  return answer
+}
+
+const embedded = () => new StatsReader({ ...settings, embedded: true }, () => ({ ABC: 'C:/example' }), () => config)
+
+it('stops waiting for the embedded database, which cuts nothing off, and reads the same thing no second time (BTN-2680)', async () => {
+  vi.useFakeTimers()
+  const answer = held()
+  const stats = embedded()
+  const first = stats.spend('UTC')
+  await vi.advanceTimersByTimeAsync(EMBEDDED_READ_MS)
+  expect(await first).toEqual({ state: 'timeout' })
+  // Long after the answer: the statement is still running, so no copy of it joins the queue.
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(await stats.spend('UTC')).toEqual({ state: 'timeout' })
+  answer()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(await stats.spend('UTC')).toMatchObject({ state: 'ok' })
+  expect(spends).toBe(1)
+})
+
+it('leaves the limit of a server database to the server (BTN-2680)', async () => {
+  vi.useFakeTimers()
+  const answer = held()
+  const done = vi.fn()
+  const read = reader().spend('UTC').then(done)
+  await vi.advanceTimersByTimeAsync(10 * EMBEDDED_READ_MS)
+  expect(done).not.toHaveBeenCalled()
+  answer()
+  await read
+  expect(done).toHaveBeenCalledWith(expect.objectContaining({ state: 'ok' }))
+})
+
+it('does not count the time the embedded database takes to open (BTN-2680)', async () => {
+  vi.useFakeTimers()
+  let open!: (value: ReaderSettings) => void
+  const stats = new StatsReader(new Promise<ReaderSettings>((done) => { open = done }), () => ({ ABC: 'C:/example' }), () => config)
+  const read = stats.spend('UTC')
+  await vi.advanceTimersByTimeAsync(2 * EMBEDDED_READ_MS)
+  open({ ...settings, embedded: true })
+  expect(await read).toMatchObject({ state: 'ok' })
 })
 
 it('does not keep an error for the minute a good answer stays', async () => {

@@ -280,6 +280,15 @@ The `/stats` page, its server and rule changes. The collector and the database t
   - both, or "All time" without its history (the history's first day) — one notice on the page, with the button.
   A failure of the previous period or filter is not shown for the new one: the place reads as loading
   (`useStatsAnswer`).
+- **On the embedded database the reader stops waiting** (BTN-2680). PGlite runs a statement with no timers of its own
+  and its socket ignores a cancel request, so nothing cuts a statement off: a read not answered in 30 s
+  (`EMBEDDED_READ_MS`) answers `timeout` while it runs on. The settings say which database it is (`embedded`, set by
+  `localSettings`).
+  - The 30 s are of the whole read, not of one statement, and count the wait behind other reads and the collector's
+    transactions; the database's opening does not count.
+  - Until the database is done the same key sends no second copy and answers `timeout` at once; the data that came
+    late is cached as any answer.
+  - Other reads queue behind the abandoned one in PGlite, so they may run out of time with it.
 - **A tab in the background does not read** (BTN-2151). `useStatsAnswer` reads again every 5 minutes only while the
   tab is in view, on a computer too (the title's question count and the rest of the polls go on as they were): a read
   due in the background runs at once on the return when 5 minutes have passed since the last one, otherwise in its own
@@ -287,7 +296,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
   shown. A window another window covers may count as visible to the browser; that is left as it is.
 - **The reader's pool** (`readerPool` in `src/stats/reader.ts`, BTN-1178): 8 clients, 5 s to open a connection, 20 s
   `statement_timeout`, 30 s for a query to wait for a free client. The embedded Tally (PGlite) does not apply
-  `statement_timeout`, so a read there never answers `timeout`.
+  `statement_timeout`: its limit is the reader's own wait, above.
   - `pg-pool` has one `connectionTimeoutMillis` for both the connect and the queue wait, so the pool's value is the
     queue wait and each client gets its own connect timeout; with one 5 s for both, a burst of `period` (then ten queries
     of ~2 s each) beside `history` failed the queue's tail with "timeout exceeded when trying to connect" while Tally

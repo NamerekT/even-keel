@@ -214,6 +214,8 @@ export interface ReaderSettings {
   user: string
   password: string
   options?: string
+  /** The embedded database (PGlite): it applies no `statement_timeout`, so the reader limits the wait itself. */
+  embedded?: boolean
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/

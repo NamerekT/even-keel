@@ -20,7 +20,7 @@ export interface LocalTally {
 export const tallyDir = (stateDir: string) => join(stateDir, 'tally')
 
 export function localSettings(port: number, password: string): DbSettings {
-  return { host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password }
+  return { host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password, embedded: true }
 }
 
 export async function openLocalTally(dir: string, log: (message: string) => void): Promise<LocalTally> {

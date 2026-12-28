@@ -50,6 +50,8 @@ export interface DbSettings {
   database: string
   user: string
   password: string
+  /** The local PGlite database, for the page's reader (`ReaderSettings.embedded`). */
+  embedded?: boolean
 }
 
 const PRICE_KEYS = ['input', 'output', 'cacheRead', 'cacheWrite5m', 'cacheWrite1h'] as const

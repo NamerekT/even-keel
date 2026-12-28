@@ -29,6 +29,11 @@ const ERROR_CACHE_MS = 5_000
 /** The time to open one connection to Tally. */
 export const CONNECT_MS = 5_000
 const STATEMENT_MS = 20_000
+/**
+ * How long a read of the embedded database is waited for. It covers the whole read, not one statement: the statements
+ * of all reads run one by one there, so the wait behind the others counts too.
+ */
+export const EMBEDDED_READ_MS = 30_000
 /** The time a query waits for a free client of the pool: a burst of `period` queues behind slow statements. */
 const QUEUE_MS = 30_000
 const POOL_SIZE = 8
@@ -189,6 +194,7 @@ export class StatsReader {
   // A string is why the stats are off (`TALLY_DISABLED`, `TALLY_UNCHOSEN` or the missing variables); the local database
   // comes as a promise that settles once it is open.
   private pool!: Promise<pg.Pool | string>
+  private readonly embedded = new WeakSet<pg.Pool>()
   private readonly cache = new Map<string, { until: number; answer: StatsAnswer<unknown> }>()
   /** Reads in flight by key: the badge and the page asking the same `period` share one burst of queries. */
   private readonly flying = new Map<string, Promise<StatsAnswer<unknown>>>()
@@ -262,6 +268,7 @@ export class StatsReader {
       if (typeof each === 'string') return each
       const pool = readerPool(each)
       pool.on('error', () => {})
+      if (each.embedded) this.embedded.add(pool)
       return pool
     })
     this.pool.catch(() => {})
@@ -517,14 +524,33 @@ export class StatsReader {
     const flying = this.flying.get(key)
     if (flying !== undefined) return flying as Promise<StatsAnswer<T>>
     const answer = this.answer(read)
-    this.flying.set(key, answer)
+    const waited = this.waited(answer)
+    this.flying.set(key, waited)
+    // The read itself, not the wait for it: until the database is done with it, the same key sends no second copy.
     void answer.then((done) => {
       // A reader moved meanwhile (`setReader`) dropped this read: its answer is of the old database.
-      if (this.flying.get(key) !== answer) return
+      if (this.flying.get(key) !== waited) return
       this.flying.delete(key)
       if (done.state !== 'off') this.cache.set(key, { until: Date.now() + (done.state === 'error' || done.state === 'timeout' ? ERROR_CACHE_MS : CACHE_MS), answer: done })
     })
-    return answer
+    return waited
+  }
+
+  /**
+   * `answer` as the callers get it. PGlite runs a statement with no timers of its own and nothing can cancel it, so
+   * on the embedded database a read that takes too long is answered as timed out while it runs on (BTN-2680).
+   */
+  private async waited<T>(answer: Promise<StatsAnswer<T>>): Promise<StatsAnswer<T>> {
+    // The opening of the database is not the read's time.
+    const pool = await this.pool.catch(() => null)
+    if (pool === null || typeof pool === 'string' || !this.embedded.has(pool)) return answer
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise<StatsAnswer<T>>((done) => (timer = setTimeout(() => done({ state: 'timeout' }), EMBEDDED_READ_MS)))
+    try {
+      return await Promise.race([answer, late])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   private async answer<T>(read: (pool: pg.Pool) => Promise<T>): Promise<StatsAnswer<T>> {
