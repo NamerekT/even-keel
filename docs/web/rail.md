@@ -23,7 +23,7 @@ The list of every project at the left of the page (BTN-2528): `web/src/rail/`, `
 
 ## Quiet and Test
 
-Two folded lines at the end of the list, each with a count, amber when a project inside calls.
+Two folded lines at the end of the list, each with its icon (an anchor, a flask) and a count, amber when a project inside calls. The folded rail drops the words, so the icon is what tells them apart: it stands on the tiles' axis, between equal sides for the chevron and the count, and the shut body between the lines gives its gaps back.
 
 - **Quiet**: nothing has moved for 14 days (`QUIET_DAYS`), the chain is idle, no chat waits or is unread. Having no tasks does not make a project quiet, and one that never moved stays in the list. The fold is the browser's (`even-keel.rail.quiet`).
 - **Test**: the projects marked `testProject`, but not the demo's. Its fold is the setting `homeShowTests`, kept by the service, so it outlives a reload and is the same on every device; unfolded, it also lets the boat's lines tell about them.

@@ -1,5 +1,26 @@
 /** Icons of how a list is grouped or sorted and of where a panel stands. `icons.tsx` re-exports them. */
 
+/** The rail's group of quiet projects: an anchor. */
+export function AnchorIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="3.25" r="1.5" />
+      <path d="M8 4.75V14M5.5 7.25h5" />
+      <path d="M2.25 9.25C2.6 12 4.9 14 8 14s5.4-2 5.75-4.75" />
+    </svg>
+  )
+}
+
+/** The rail's group of test projects: a flask. */
+export function FlaskIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M5.75 2h4.5M6.5 2v4.25L2.9 12.4A1.1 1.1 0 0 0 3.85 14h8.3a1.1 1.1 0 0 0 .95-1.6L9.5 6.25V2" />
+      <path d="M4.75 10h6.5" />
+    </svg>
+  )
+}
+
 /** Home without groups: one plain grid of cards. */
 export function GridIcon() {
   return (

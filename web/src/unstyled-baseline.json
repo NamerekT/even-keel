@@ -57,7 +57,6 @@
   "pages/settingsParts.tsx": 1,
   "pages/settingsTable.tsx": 2,
   "pages/statusLink.tsx": 1,
-  "rail/Rail.tsx": 1,
   "signin/HubAdd.tsx": 1,
   "signin/SignInDialog.tsx": 1,
   "stats/Calendar.tsx": 2,

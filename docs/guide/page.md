@@ -29,8 +29,8 @@ The list never sorts itself. Drag a row to where you want it, or press Alt+↑ a
 
 Two folded lines stand at the end of the list:
 
-- **Quiet** — projects where nothing has run and nobody has written for 14 days. A project comes back by itself once something happens there.
-- **Test** — your [test projects](stats.md#test-projects).
+- **Quiet**, marked by an anchor — projects where nothing has run and nobody has written for 14 days. A project comes back by itself once something happens there.
+- **Test**, marked by a flask — your [test projects](stats.md#test-projects).
 
 When a project that needs you is out of sight, a mark such as "↓ 2 wait for you" stands at the edge of the list; press it to scroll there.
 

@@ -9,7 +9,7 @@ import { AddProjectLink } from '../pages/SetupAsk.js'
 import { SETUP } from '../pages/setupSteps.js'
 import { dragShift, moveItem } from '../ui/drag.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
-import { LockIcon, LockOpenIcon, PlusIcon, SidebarIcon } from '../ui/icons.js'
+import { AnchorIcon, FlaskIcon, LockIcon, LockOpenIcon, PlusIcon, SidebarIcon } from '../ui/icons.js'
 import { stillMotion } from '../ui/landing.js'
 import { OrderGlide } from '../ui/OrderGlide.js'
 import { RailEdges } from './RailEdges.js'
@@ -259,8 +259,8 @@ function RailList({ view, folded, over, send, onHold }: ListProps) {
         onBlur={flyAway}
       >
         {groups.main.map((row, index) => item(row, index))}
-        <Group name="quiet" label={t.rail.quiet} tip={t.rail.quietTip} rows={groups.quiet} open={quietOpen} onToggle={setQuietOpen} item={item} />
-        <Group name="tests" label={t.rail.tests} rows={groups.test} open={testsOpen} onToggle={setTestsOpen} item={item} />
+        <Group name="quiet" icon={<AnchorIcon />} label={t.rail.quiet} tip={t.rail.quietTip} rows={groups.quiet} open={quietOpen} onToggle={setQuietOpen} item={item} />
+        <Group name="tests" icon={<FlaskIcon />} label={t.rail.tests} tip={t.rail.testsTip} rows={groups.test} open={testsOpen} onToggle={setTestsOpen} item={item} />
       </ul>
       <OrderGlide list={list} order={`${main.join(' ')} ${drag === null}`} />
       <RailEdges list={list} folded={folded} watch={`${order.join(' ')} ${main.length} ${quietOpen} ${testsOpen} ${rows.map((row) => (row.calls ? 1 : 0)).join('')}`} />
@@ -284,8 +284,9 @@ const rowIn = (list: HTMLElement | null, project: string) => [...(list?.querySel
 
 interface GroupProps {
   name: string
+  icon: ReactNode
   label: string
-  tip?: string
+  tip: string
   rows: Row[]
   open: boolean
   onToggle: (open: boolean) => void
@@ -293,14 +294,15 @@ interface GroupProps {
 }
 
 /** A folded line at the end of the list with the projects under it; none — no line. */
-function Group({ name, label, tip, rows, open, onToggle, item }: GroupProps) {
+function Group({ name, icon, label, tip, rows, open, onToggle, item }: GroupProps) {
   if (rows.length === 0) return null
   const id = `rail-${name}`
   const calls = rows.some((row) => row.calls)
   return (
     <>
       <li className="rail__group">
-        <FoldToggle className="rail__fold" aria-expanded={open} aria-controls={id} aria-label={`${label}, ${rows.length}`} title={tip ?? label} onClick={() => onToggle(!open)}>
+        <FoldToggle className="rail__fold" aria-expanded={open} aria-controls={id} aria-label={`${label}, ${rows.length}`} title={tip} onClick={() => onToggle(!open)}>
+          <span className="rail__kind">{icon}</span>
           <span className="rail__word">{label}</span>
           <span className={calls ? 'count-badge chats-badge--waiting' : 'count-badge'}>{rows.length}</span>
         </FoldToggle>
