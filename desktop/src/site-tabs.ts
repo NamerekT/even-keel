@@ -208,6 +208,7 @@ export class SiteTabs {
           focused: (on) => live.stage?.keys(live.tab, on),
           fullScreen: (on) => live.stage?.tabFullScreen(live.tab, on),
           menu: (params) => this.menu(live, params),
+          hold: async () => (await live.stage?.hold(live.tab)) ?? (() => {}),
           close: () => this.close(live),
           seen: (on) => live.named?.told(on ? 'shown in the app window itself' : 'no longer on view in the app window'),
           log: (event) => (live.named === null ? console.log(event) : live.named.told(event)),

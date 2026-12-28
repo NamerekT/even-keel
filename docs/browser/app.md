@@ -84,7 +84,7 @@ Playwright drives the tab through `BrowserBridge` (`src/browser/bridge.ts`), han
 
 Who drives the tab is decided as on the machine ([live.md](live.md#who-drives-the-tab)). The person's presses here are the system's own, so `AgentSide` (`desktop/src/agent-side.ts`) tells them from the agent's and reports them to the same `Drive`.
 
-- The agent's pointer is drawn in the site while it works, and is taken out for its pictures. It has no label of the step, unlike the one on the page.
+- The agent's pointer is drawn in the site while it works, and is taken out for its pictures, which the person [does not see](../desktop/tabs.md#the-agents-pictures). It has no label of the step, unlike the one on the page.
 - The agent's clicks and typing leave the keyboard where the person has it, in the chat.
 - A file field pressed by the person opens the system's dialog, not the card of the panel.
 - What a site may use ([`tabs.md`](../desktop/tabs.md#what-a-site-may-do)) is answered once a project, for all its tabs. A `mailto:` or `tel:` link opens only on the person's own press.

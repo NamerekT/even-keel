@@ -8,6 +8,7 @@ In the desktop app a tab in the chat's side panel is a real browser view and not
 - [The mouse and the keyboard](#the-mouse-and-the-keyboard)
 - [A field's suggestions](#a-fields-suggestions)
 - [The marks](#the-marks)
+- [The agent's pictures](#the-agents-pictures)
 - [What a site may do](#what-a-site-may-do)
 - [The person's downloads](#the-persons-downloads)
 - [Traps](#traps)
@@ -36,6 +37,7 @@ Every tab is one of a session (BTN-2473): the agent of its chat sees it in `tab_
 | `site-permissions.ts` | `SitePermissions`: what the person let each site use, in `site-permissions.json` of the app's `userData`, and the queue of the questions |
 | `site.cts` | the preload of every page and frame of a site: the answers about passkeys |
 | `mark-layer.ts` | what draws the marks inside the site |
+| `still.ts` | what the person sees of a tab while [the agent's picture](#the-agents-pictures) is taken |
 | `list-layer.ts` | what draws [the suggestions of a field](#a-fields-suggestions) inside the site |
 | `downloads.ts`, `downloads-here.ts` | [the person's downloads](#the-persons-downloads) |
 | `tab-rules.ts` | the rules that need no Electron, with their tests |
@@ -83,7 +85,15 @@ The list of a field with a `<datalist>` is the one thing of a site the app draws
 
 "Element" and "Area" work as in a browser: while a mode is on, the page is on top and takes every press. The frames and the numbers are drawn by the app inside the site (`drawLayer`), so they move with its scroll without a delay, and lie in a closed shadow tree of a popover, which stands over the site's own dialogs. Our code runs in a world of its own (77): the site finds nothing but an empty `div`, and only while there is a mark. A press on a number is taken before the site hears of it. A layer that fails says so once in the tab's log. For the picture of a place the layer is hidden and the passwords become dots.
 
-The picture of a place in a tab on view is taken by the app from the view itself (`Tab.grabs`, `SiteTab.grab`), not through the library (BTN-2643): for its time Chromium shrinks a view to the `clip` of a library's picture, and the person sees the dark window around that piece for tens of milliseconds. A tab parked or off view is pictured as a browser's. The session's own picture of one element (`tab_shot` with `on`) still goes through the library.
+The picture of a place in a tab on view is taken by the app from the view itself (`Tab.grabs`, `SiteTab.grab`), not through the library (BTN-2643): for its time Chromium shrinks a view to the `clip` of a library's picture, and the person sees the dark window around that piece for tens of milliseconds. A tab parked or off view is pictured as a browser's.
+
+## The agent's pictures
+
+`tab_shot` and `tab_motion` go through the library, which shrinks the view to what it pictures, or draws the page from its top for a picture of the whole of it. The person sees none of that (BTN-2655): for the time of each `Page.captureScreenshot` of a tab on view the app lays a still over it, the picture the view had just before (`Stage.hold`, `still.ts`). The still is a view of its own, for Electron draws an `ImageView` under every web view.
+
+- **It lies right over its tab**, under the hub's page when that one is on top, and goes away once the site has drawn itself again. Pictures that follow each other, as the frames of `tab_motion`, keep one still.
+- **It is cleared before it is taken away**: added again, a view shows its last frame until it draws the next one, and the person would see an old picture of the site.
+- **The site is not told**: its `visibilityState` stays `visible`, and it is pictured under the still as in the open. The person's press in those 100 ms or so meets the still and is lost.
 
 ## What a site may do
 

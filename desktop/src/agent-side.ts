@@ -27,6 +27,8 @@ export interface AgentSideDeps {
   changed(): void
   /** What we draw in the site is shown, or not: resolves once it is drawn so. */
   layer(on: boolean): Promise<unknown>
+  /** Keeps the tab as it stands before the person's eyes for a picture of the library's, until the answer is called. */
+  hold(): Promise<() => void>
   close(): void
   /** The person is not the last to drive the page any more. */
   handedOver(): void
@@ -43,6 +45,8 @@ export class AgentSide {
   /** What the person's own keyboard and mouse hold down in the site. */
   private readonly held = new Held()
   private shots = 0
+  /** Releases of `hold` for the pictures on their way. */
+  private readonly stills: (() => void)[] = []
   /** The sessions that film the page: the agent's and those of who watches it elsewhere. */
   private readonly filming = new Set<string | symbol | undefined>()
   /** The wheel turns and touches of our own code, on their way to the page. */
@@ -226,17 +230,26 @@ export class AgentSide {
   private before(method: string, params: Record<string, unknown>, session?: string): Promise<void> | void {
     if (method === 'Input.dispatchTouchEvent') return void this.ours.touch++
     if (method === 'Input.dispatchMouseEvent') return params.type === 'mouseWheel' ? void this.ours.wheel++ : this.mouse.sent(params)
-    if (method === 'Page.captureScreenshot') this.shots++
-    else if (method === 'Page.startScreencast') this.filming.add(session)
-    else return
+    if (method === 'Page.captureScreenshot') return this.pictured()
+    if (method !== 'Page.startScreencast') return
+    this.filming.add(session)
     return this.deps.layer(false).then(() => {}, () => {})
+  }
+
+  private async pictured(): Promise<void> {
+    // Before the layer is hidden: the person goes on seeing the marks and the pointer.
+    this.stills.push(await this.deps.hold().catch(() => () => {}))
+    this.shots++
+    await this.deps.layer(false).then(() => {}, () => {})
   }
 
   private after(method: string, params: Record<string, unknown>, session?: string): void {
     if (method === 'Input.dispatchTouchEvent') return void this.ours.touch--
     if (method === 'Input.dispatchMouseEvent') return params.type === 'mouseWheel' ? void this.ours.wheel-- : this.mouse.done(params)
-    if (method === 'Page.captureScreenshot') this.shots--
-    else if (method === 'Page.stopScreencast') this.filming.delete(session)
+    if (method === 'Page.captureScreenshot') {
+      this.shots--
+      this.stills.shift()?.()
+    } else if (method === 'Page.stopScreencast') this.filming.delete(session)
     else return
     if (!this.filmed) void this.deps.layer(true).catch(() => {})
   }
