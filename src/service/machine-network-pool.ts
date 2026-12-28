@@ -183,7 +183,9 @@ export async function target(host: NetworkHost, machine: string): Promise<PoolTa
   const root = record.about?.root ?? null
   if (root === null) throw fail('machines.noRoot', {})
   const cli = record.about?.cli
-  return { id: record.id, name: record.name, root, roots: rootsOf(record.about).map((each) => each.folder), ...(cli !== undefined && { cli }) }
+  const listed = rootsOf(record.about)
+  const real = listed.flatMap((each) => each.real ?? [])
+  return { id: record.id, name: record.name, root, roots: listed.map((each) => each.folder), ...(real.length > 0 && { real }), ...(cli !== undefined && { cli }) }
 }
 
 /** The folders group of a machine connected now. */

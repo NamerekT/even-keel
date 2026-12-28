@@ -6,6 +6,7 @@ import type { MachineAbout } from '../link/view.js'
 import { ABC, fixture } from '../storage/database.fixture.js'
 import { hubHandlers } from './machine-network-briefs.js'
 import { folderUnder, type NetworkHost, type PoolTarget } from './machine-network-options.js'
+import { target } from './machine-network-pool.js'
 import { removeFolder, setMainFolder } from './machine-network-roots.js'
 import { outsideRoots, rootsInside } from './machine-roots.js'
 
@@ -130,6 +131,18 @@ describe("a machine's folders of projects on the hub (BTN-2126)", { timeout: 60_
   it('refuses to make a folder the main one while it is not on the disk', async () => {
     const { host } = await started({ ...ABOUT, roots: [{ folder: WORK }, { folder: DISK, missing: true }] })
     await expect(setMainFolder(host, LAPTOP, DISK)).rejects.toMatchObject(code('machines.folderMissing', { folder: DISK }))
+  })
+
+  it('takes a repository by where a linked folder of projects leads, as the machine said, and refuses one outside (BTN-2684)', async () => {
+    const roots = [{ folder: '/var/example/projects', real: '/private/var/example/projects' }]
+    const { host } = await started({ ...ABOUT, root: roots[0]!.folder, roots })
+    const linked = await target(host, LAPTOP)
+    expect(outsideRoots('/private/var/example/projects/abc', linked)).toBeUndefined()
+    expect(outsideRoots('/var/example/projects/abc', linked)).toBeUndefined()
+    // A link inside that leads out: git on the machine names the folder by where it is.
+    expect(outsideRoots('/private/var/example/else', linked)?.params).toMatchObject({ folder: '/private/var/example/else', root: '/var/example/projects' })
+    expect(rootsInside((await host.options.store.machine(LAPTOP))!.about!, [{ project: ABC, folder: '/private/var/example/projects/abc' }]))
+      .toMatchObject([{ projects: [ABC], holds: [ABC] }])
   })
 })
 

@@ -13,6 +13,8 @@ describe('the folders of projects of a machine', () => {
   it('are read from an event only when every field is of its type', () => {
     expect(isRootsView({ root: '/srv', roots: [{ folder: '/srv' }, { folder: '/mnt', missing: true }] })).toBe(true)
     expect(isRootsView({ root: null, roots: [] })).toBe(true)
+    expect(isRootsView({ root: '/var', roots: [{ folder: '/var', real: '/private/var' }] })).toBe(true)
+    expect(isRootsView({ root: '/srv', roots: [{ folder: '/srv', real: '' }] })).toBe(false)
     expect(isRootsView({ root: '/srv', roots: [{ folder: '' }] })).toBe(false)
     expect(isRootsView({ root: '/srv', roots: [{ folder: '/srv', missing: false }] })).toBe(false)
     expect(isRootsView({ root: '/srv' })).toBe(false)

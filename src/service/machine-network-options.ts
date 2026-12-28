@@ -171,6 +171,8 @@ export interface PoolTarget {
   root: string
   /** Every folder of projects, the main one too: a project may lie in any of them (`outsideRoots`, BTN-2126). */
   roots: string[]
+  /** Where those of them with a link in them lead (`MachineRoot.real`): a folder inside one of these is inside too. */
+  real?: string[]
   /** How Even Keel is run there; none — a machine older than the list. */
   cli?: string
 }

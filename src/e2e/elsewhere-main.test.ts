@@ -9,6 +9,7 @@ import { commitAndMerge } from './agent.fixture.js'
 import { Elsewhere } from './elsewhere.fixture.js'
 import { Harness, PROJECT_ID } from './service.fixture.js'
 import { isTrusted } from '../projects/check.js'
+import { samePath } from '../paths.js'
 import { scaled } from '../../test/slow-runner.js'
 
 const TASKS = 'tasks@even-keel'
@@ -54,7 +55,8 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     })
     let job: StepJob | undefined
     await run.until(() => {
-      job = run.service.getState().jobs?.find((each) => each.kind === 'project' && each.subject === solo)
+      // A folder already there is named as git names it: a Mac's temporary folder is written through a link.
+      job = run.service.getState().jobs?.find((each) => each.kind === 'project' && samePath(each.subject, solo))
       return job !== undefined && (job.done || job.failure !== null)
     }, `the project's job: ${JSON.stringify(job)}`, { step: 500, limitMs: 3 * 60_000 })
     return job!
@@ -75,7 +77,7 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     const projects = () => Object.entries(run.service.configStore.current.keys).filter(([, key]) => key === 'SOLO').map(([project]) => project)
     const [removed] = projects()
     await run.post('project/remove', { project: removed })
-    await run.until(() => !run.service.getState().jobs?.some((each) => each.subject === solo), 'the job gone with its project')
+    await run.until(() => !run.service.getState().jobs?.some((each) => samePath(each.subject, solo)), 'the job gone with its project')
     expect(await addSolo(solo, machine)).toMatchObject({ done: true, failure: null })
     expect(projects()).toEqual([expect.not.stringMatching(removed!)])
   })
