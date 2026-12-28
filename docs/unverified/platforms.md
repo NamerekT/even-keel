@@ -315,9 +315,9 @@ If it is wrong: the tab goes dark for a moment at a pick, or the pick has no fra
 
 ## An agent's picture of the app's tab unseen by the person, in the whole app (BTN-2655)
 
-For the time of an agent's picture the app lays a still over the tab on view ([how](../desktop/tabs.md#the-agents-pictures)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view and no jump, at `tab_shot` of an element, of one taller than the tab and of the whole page, and at `tab_motion` ([verified](../verified/platforms.md)). Assumed:
+For the time of an agent's picture the app lays a still over the tab on view ([how](../desktop/tabs.md#the-agents-pictures)). A stand of the real Electron on Windows, its window off screen, showed no frame of the window behind the view and no jump, at `tab_shot` of an element, of one taller than the tab and of the whole page, and at `tab_motion`; on a dark page no frame of the window differed from the page at `tab_shot` of an element, of the view and of the whole page ([verified](../verified/platforms.md)). Assumed:
 
-- in the installed app, over a hub, the person watching a tab sees nothing of these pictures, on an ordinary site and a heavy one too, with a menu of Even Keel over the tab and without. It does not hold on a dark site: a person saw the page turn grey for a moment, then a pale frame with a broken image's icon at each picture (BTN-2662); on a white one they saw nothing. Every kind of picture, in the app and in a browser, is for BTN-2663;
+- in the installed app, over a hub, the person watching a tab sees nothing of these pictures, on an ordinary site and a heavy one too, dark or white, with a menu of Even Keel over the tab and without. The grey turn and the frame with a broken image's icon a person saw on a dark site are gone on the stand (BTN-2662), not yet looked at in the installed app. Every kind of picture, in the app and in a browser, is for BTN-2663;
 - typing into the site goes on through them, and the keyboard stays where it was;
 - on Linux and macOS the same holds.
 
