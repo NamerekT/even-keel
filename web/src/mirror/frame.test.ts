@@ -203,6 +203,12 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
 
   const inner = (): Frame => page.mainFrame().childFrames()[0]!.childFrames()[0]!
   const run = (js: string) => void drive!.write(`data: ${js}\n\n`)
+  /** The real page goes to another one that is driven: a script sent before its own stream has come would be lost. */
+  const opens = async (path: string) => {
+    const before = drive
+    run(`location.href = '${path}'`)
+    await vi.waitFor(() => expect(drive).not.toBe(before), 10_000)
+  }
   const inputs = () => said.flatMap((each): TabInput[] => (each.t === 'input' ? [each.input] : []))
 
   it('shows the page and runs nothing of it: no script, no handler, no link of code', async () => {
@@ -243,7 +249,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
   })
 
   it('keeps the room the page keeps for a scroll bar, and the width of a text field', async () => {
-    run(`location.href = '/rooms'`)
+    await opens('/rooms')
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Rooms'), 10_000)
     const widths = () => inner().evaluate(`Object.fromEntries([...document.querySelectorAll('[id]'), ...document.querySelector('#host').shadowRoot.querySelectorAll('p, textarea')].map((each) => [each.id || 'shaded ' + each.localName, each.getBoundingClientRect().width]))`)
     const pageWidths = { line: 1265, pinned: 1265, boxed: 285, plain: 300, wide: 206, 'shaded p': 285 }
@@ -258,7 +264,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
   })
 
   it('follows a new width of the root scroll bar', async () => {
-    run(`location.href = '/rooms'`)
+    await opens('/rooms')
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Rooms'), 10_000)
     const line = () => inner().evaluate(`document.querySelector('#line').getBoundingClientRect().width`)
     await vi.waitFor(async () => expect(await line()).toBe(1265), 5_000)
@@ -285,7 +291,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await vi.waitFor(async () => expect(await inner().locator('#room').textContent()).toBe(text), 10_000)
     }
 
-    run(`location.href = '/rooms'`)
+    await opens('/rooms')
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Rooms'), 10_000)
     await told('', 'whole')
     await told(`for (const id of ['boxed', 'both']) { const box = document.getElementById(id).parentElement; box.outerHTML = box.outerHTML } { const host = document.querySelector('#host').shadowRoot; const box = host.querySelector('div'); box.outerHTML = box.outerHTML }`, 'replaced')
@@ -655,7 +661,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
   })
 
   it('scrolls a block in a component in the page too, and here where the page scrolls it, told whole again too', async () => {
-    run(`location.href = '/components'`)
+    await opens('/components')
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Components'), 10_000)
     const BOX = `document.getElementById('room').shadowRoot.querySelector('div')`
     run(`rooted('room', '<div style="width:300px;height:100px;overflow:auto"><p style="height:900px">words</p></div>')`)
@@ -681,7 +687,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
 
   describe('a component with styles of its own', () => {
     beforeEach(async () => {
-      run(`location.href = '/components'`)
+      await opens('/components')
       await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Components'), 10_000)
     })
     const color = (id: string) => inner().evaluate(`(() => { const at = document.getElementById(${JSON.stringify(id)}); return at && getComputedStyle(at.shadowRoot?.querySelector('p') ?? at).color })()`)
@@ -759,7 +765,7 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
   })
 
   it('shows a component the page defines later, in the document, a frame and a shadow root, and one a frame alone knows', async () => {
-    run(`location.href = '/defined'`)
+    await opens('/defined')
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Defined'), 10_000)
     const shown = () => inner().evaluate(`(() => {
       const of = (root, name) => { const at = root?.querySelector(name); return at ? at.checkVisibility() : null }
