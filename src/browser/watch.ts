@@ -334,6 +334,11 @@ class WatchedPage implements PageChannel {
   private async laid(): Promise<void> {
     const size = this.viewed
     if (this.closed || size === undefined || isShot(this.page)) return
+    if (process.platform === 'darwin' && this.page.viewportSize() !== null) {
+      const { windowId } = await this.cdp.send('Browser.getWindowForTarget')
+      await this.cdp.send('Browser.setWindowBounds', { windowId, bounds: { width: size.width, height: size.height + 87 } })
+      probeLog(`window ${JSON.stringify((await this.cdp.send('Browser.getWindowBounds', { windowId })).bounds)}`)
+    }
     await this.cdp.send('Emulation.setVisibleSize', { width: size.width, height: size.height })
   }
 
