@@ -65,8 +65,6 @@ export interface PickerRow {
 }
 
 export interface Picker {
-  /** The systems of the project's machines, and those asked for. */
-  systems: System[]
   machines: PickerRow[]
   /** The systems asked for in words, where no machine of the project fits. */
   missing: string | null
@@ -75,9 +73,7 @@ export interface Picker {
 /** What a picker shows for a choice: `listed` — the machines of the project, `extra` — those of the choice it began with. */
 export function pickerOf(choice: MachineChoice, listed: readonly string[], systems: MachineSystems, extra: MachineChoice = []): Picker {
   const machines = [...new Set([...listed, ...[...extra, ...choice].filter((entry) => !isSystemEntry(entry))])]
-  const asked = SYSTEMS.filter((system) => choice.includes(systemEntry(system)))
   return {
-    systems: SYSTEMS.filter((system) => asked.includes(system) || listed.some((id) => systems[id] === system)),
     machines: machines.map((id) => ({ id, ticked: choice.length > 0 && fits(choice, id, systems) })),
     missing: missingSystems(choice, listed, systems),
   }

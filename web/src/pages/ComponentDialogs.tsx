@@ -208,7 +208,7 @@ export function ComponentEditor({ project, row, onRemove, onDone, onClose }: { p
       <div className="settings__field" role="group" aria-label={t.components.machines}>
         <FieldHead label={t.components.machines} hint={t.components.machinesHint} />
         <div className="component-dialog__machines">
-          <MachinePicker project={project} choice={machines} before={before} disabled={busy} everySystem missing={t.machines.choice.missingAll} onPick={setMachines} />
+          <MachinePicker project={project} choice={machines} before={before} disabled={busy} missing={t.machines.choice.missingAll} onPick={setMachines} />
         </div>
         {row !== null && row.open > 0 && moved && (
           <p className="component-dialog__follow" role="status">

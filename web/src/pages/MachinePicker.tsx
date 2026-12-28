@@ -15,18 +15,16 @@ interface Props {
   /** The choice is not the task's own: its ticks are paler. */
   inherited?: boolean
   disabled?: boolean
-  /** Every system has its button, not only those of the project's machines and those picked. */
-  everySystem?: boolean
   /** The line where no machine of the project has a system asked for. */
   missing: (systems: string) => string
   onPick: (choice: string[]) => void
 }
 
 /**
- * Where a task or the tasks of a component run (BTN-2512): "any" or systems in a row, the project's machines with ticks
- * under it. The first five and every ticked one are shown, the rest behind "N more"; a row once shown stays.
+ * Where a task or the tasks of a component run (BTN-2512): "any" and every system in a row, the project's machines with
+ * ticks under it. The first five and every ticked one are shown, the rest behind "N more"; a row once shown stays.
  */
-export function MachinePicker({ project, choice: asked, before, inherited = false, disabled = false, everySystem = false, missing, onPick }: Props) {
+export function MachinePicker({ project, choice: asked, before, inherited = false, disabled = false, missing, onPick }: Props) {
   const { state } = useLive()
   const [all, setAll] = useState(false)
   const seen = useRef(new Set<string>())
@@ -51,7 +49,7 @@ export function MachinePicker({ project, choice: asked, before, inherited = fals
     <div className={inherited ? 'machine-picker machine-picker--inherited' : 'machine-picker'}>
       <div className="machine-picker__systems" role="group" aria-label={words.systems}>
         {system('any', words.any, choice.length === 0, () => [])}
-        {(everySystem ? SYSTEMS : picker.systems).map((each) =>system(each, SYSTEM_NAMES[each], choice.includes(systemEntry(each)), () => withSystem(choice, each, systems)))}
+        {SYSTEMS.map((each) => system(each, SYSTEM_NAMES[each], choice.includes(systemEntry(each)), () => withSystem(choice, each, systems)))}
       </div>
       {shown.map(({ id, ticked }) => (
         <label key={id} className="machine-picker__machine">

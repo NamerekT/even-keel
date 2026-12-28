@@ -120,10 +120,16 @@ describe('the machines on the card (BTN-2512)', () => {
     expect(ticked()).toEqual([])
   })
 
-  it('offers only the systems the project has and those picked (BTN-2610)', async () => {
-    const { card, free, buttons } = await bench('systemsNoWindows')
-    await card(free('Tracker'))
-    expect(buttons()).toEqual([words.any, 'Linux', 'macOS'])
+  it('offers all three systems, one no machine of the project has too (BTN-2694)', async () => {
+    const { card, free, buttons, press, pass, state, host } = await bench('systemsNoMac')
+    const task = free('Tracker')
+    await card(task)
+    expect(buttons()).toEqual([words.any, 'Windows', 'Linux', 'macOS'])
+
+    await press('macOS')
+    await pass(RUN_SETTLE_MS)
+    expect(state().runs.ABC![task]!.machines).toEqual(['os:macos'])
+    expect(host.querySelector('.machine-picker__missing')!.textContent).toBe(words.missing('macOS'))
   })
 
   it('shows five machines and the ticked ones, and keeps a shown one after it is unticked', async () => {

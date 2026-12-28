@@ -9,12 +9,6 @@ const LISTED = ['pc', 'srv', 'lap']
 const ticked = (choice: string[], listed = LISTED) => pickerOf(choice, listed, SYSTEMS).machines.filter((row) => row.ticked).map((row) => row.id)
 
 describe('a picker of machines (BTN-2512)', () => {
-  it('shows the systems the project has and those asked for', () => {
-    expect(pickerOf([], LISTED, SYSTEMS).systems).toEqual(['windows', 'linux', 'macos'])
-    expect(pickerOf([], ['srv'], SYSTEMS).systems).toEqual(['linux'])
-    expect(pickerOf(['os:windows'], ['srv'], SYSTEMS).systems).toEqual(['windows', 'linux'])
-  })
-
   it('ticks no machine for "any", and all of a system for the system', () => {
     expect(ticked([])).toEqual([])
     expect(ticked(['os:windows', 'lap'], [...LISTED, 'pc2'])).toEqual(['pc', 'lap', 'pc2'])

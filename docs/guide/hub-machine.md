@@ -94,7 +94,7 @@ Creating the project connects each ticked machine in turn in the progress window
 
 **A task only on some machines.** On the task card, **Launch** has **Machines** while the project has more than one machine:
 
-- **Windows**, **Linux** or **macOS** — any machine with that system, one you add later too;
+- **Windows**, **Linux** or **macOS** — any machine with that system, also before you have one;
 - a tick at a machine — that computer, for a check that needs something only it has;
 - **any** — every machine; picking all three systems is the same.
 
