@@ -72,6 +72,7 @@ Before the merge, for every screen the task built or changed:
    - Does every problem on the screen have its action next to it, and every empty state its button?
    - Is there more than one primary button in a card or a dialog?
    - Does a press at every point of a block that opens as a whole open it, with no `dead` line in the report of the shots?
+   - Does what opens at an element (a card, a menu, a tip) stand beside it, also when that element is at the window's foot?
    - Is every colour, size, weight, radius and gap one of the tokens of `docs/design/tokens.md`?
    - Does it look like it belongs next to `/stats` and the project page?
 3. Write each question above with its answer into `.temp/design-check.md`, after the shots, and name the shots and the answers in the closing comment of the task.

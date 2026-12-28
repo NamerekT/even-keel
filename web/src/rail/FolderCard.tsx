@@ -106,7 +106,8 @@ export function FolderCard({ anchor, folded, ...props }: FolderCardProps & { anc
   const place = () => {
     const box = card.current
     const from = anchor()
-    const rail = box?.parentElement
+    // Not the parent: `.rail__opened` has no box, and the card is positioned from the rail.
+    const rail = box?.closest('.rail')
     if (box === null || from === null || rail == null) return
     const at = from.getBoundingClientRect()
     const frame = rail.getBoundingClientRect()

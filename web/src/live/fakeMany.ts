@@ -114,9 +114,10 @@ const FOLDERS = [
   { id: 'fake-web', name: null, projects: ['WEB', 'API', 'MOB'] },
   { id: 'fake-long', name: 'Отложенные проекты прошлого квартала', projects: ['BOT', 'DOC', 'LAB', 'CRM'] },
   { id: 'fake-own', name: 'Own', projects: ['XYZ', 'OPS'] },
+  { id: 'fake-low', name: 'Late', projects: ['P14', 'P17', 'P18'] },
 ]
 
-/** `?folders=1` — folders of the rail: an unnamed one and a long-named one of the `projects=many` ones, one of the fake's own. */
+/** `?folders=1` — folders of the rail: an unnamed one and a long-named one of the `projects=many` ones, one of the fake's own, one low in the `projects=crowd` list. */
 export function withFakeFolders(state: EvenKeelState): EvenKeelState {
   return { ...state, ...folderedProjects(state.projects, FOLDERS, state.projects) }
 }
