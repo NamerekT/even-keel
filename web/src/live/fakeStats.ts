@@ -168,9 +168,13 @@ function rows(filter: StatsFilter, mode: string | null): { day: string; project:
   return list.sort((a, b) => a.day.localeCompare(b.day) || a.project.localeCompare(b.project))
 }
 
+/** `stats=timeout` — the history and the periods over 7 days run out of the reader's time; `historyTimeout`, `periodTimeout` — one of the two. */
+const ranOut = (mode: string | null, one: 'historyTimeout' | 'periodTimeout') => mode === 'timeout' || mode === one
+
 export function fakeHistory(mode: string | null, filter: StatsFilter): StatsAnswer<StatsHistory> {
   const failed = failure<StatsHistory>(mode)
   if (failed !== null) return failed
+  if (ranOut(mode, 'historyTimeout')) return { state: 'timeout' }
   const list = mode === 'empty' ? [] : rows(filter, mode)
   const totals = new Map<string, number>()
   for (const row of list) totals.set(row.project, (totals.get(row.project) ?? 0) + row.cost)
@@ -233,6 +237,7 @@ function stuckSpan(id: number, task: string | null, project: string, at: string,
 export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer<StatsPeriod> {
   const failed = failure<StatsPeriod>(mode)
   if (failed !== null) return failed
+  if (ranOut(mode, 'periodTimeout') && dayCount(query) > 7) return { state: 'timeout' }
   const chosen = query.projects === null ? null : new Set(query.projects)
   const list = (mode === 'empty' ? [] : rows(query, mode)).filter((row) => chosen === null || chosen.has(row.project))
   const range = { from: query.from, to: query.to }

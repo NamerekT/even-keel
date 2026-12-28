@@ -40,6 +40,7 @@ export function useKeptRead<T>(key: string | null, load: () => Promise<T>): { re
 function dataOf<T>(answer: StatsAnswer<T>): T {
   if (answer.state === 'ok') return answer.data
   if (answer.state === 'error') throw new Error(t.stats.dbError(answer.error))
+  if (answer.state === 'timeout') throw new Error(t.stats.timeout)
   throw new Error(answer.state === 'newer' ? t.stats.newer(answer.version, answer.known) : t.stats.disabled)
 }
 

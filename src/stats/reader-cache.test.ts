@@ -37,6 +37,20 @@ it('reads the database once for two calls in flight with the same key', async ()
   expect(spends).toBe(1)
 })
 
+it('answers a read that ran out of time with a code of its own and no text, kept as shortly as an error', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const stats = reader()
+  const rows = proxy.query!
+  proxy.query = async (sql) => {
+    if (sql.includes('to_regclass')) return rows(sql)
+    throw Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' })
+  }
+  expect(await stats.spend('UTC')).toEqual({ state: 'timeout' })
+  proxy.query = rows
+  vi.setSystemTime(Date.now() + 10_000)
+  expect(await stats.spend('UTC')).toMatchObject({ state: 'ok' })
+})
+
 it('does not keep an error for the minute a good answer stays', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   const stats = reader()

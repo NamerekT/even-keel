@@ -484,7 +484,7 @@ export async function readFileReads(db: LeaksDb, query: LeaksQuery, key: string,
 }
 
 /** Postgres's `query_canceled`: the reader pool's `statement_timeout` ran out. */
-const isTimeout = (error: unknown): boolean => (error as { code?: unknown })?.code === '57014' || /statement timeout/.test(String((error as Error)?.message ?? error))
+export const isTimeout = (error: unknown): boolean => (error as { code?: unknown })?.code === '57014' || /statement timeout/.test(String((error as Error)?.message ?? error))
 
 /**
  * Every finding of the period. A finding whose query failed reads as an empty one and is named in `failed`: one slow

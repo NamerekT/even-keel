@@ -75,6 +75,7 @@ type StatsRead = { stats: BadgeStats } | { failed: StatsFailure }
 function failureOf(answer: Exclude<StatsAnswer<StatsPeriod>, { state: 'ok' }>): StatsFailure {
   if (answer.state === 'off') return { kind: 'off', text: `off: ${answer.reason}` }
   if (answer.state === 'error') return { kind: 'error', text: `error: ${answer.error}` }
+  if (answer.state === 'timeout') return { kind: 'timeout', text: 'the read ran out of time' }
   return { kind: 'newer', text: `newer: version ${answer.version}, known ${answer.known}` }
 }
 

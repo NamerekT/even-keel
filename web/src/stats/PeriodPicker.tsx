@@ -12,6 +12,7 @@ export function PeriodPicker({
   firstDay,
   heat,
   onChange,
+  unbounded = false,
 }: {
   choice: PeriodChoice
   range: DayRange
@@ -19,6 +20,8 @@ export function PeriodPicker({
   firstDay: string | null
   heat: Map<string, number>
   onChange: (choice: PeriodChoice) => void
+  /** "All time" without its first day: `range` is a stand-in, so the choice is named and there is nothing to step by. */
+  unbounded?: boolean
 }) {
   const { open, setOpen, rootRef, mounted, leaving } = usePopover()
   const button = useRef<HTMLButtonElement>(null)
@@ -46,11 +49,11 @@ export function PeriodPicker({
   return (
     <div className="period" ref={rootRef}>
       <div className="period__strip turn-strip">
-        <button type="button" className="period__shift" aria-label={t.stats.period.previous} onClick={() => onChange(shiftRange(range, -1, today))}>
+        <button type="button" className="period__shift" aria-label={t.stats.period.previous} disabled={unbounded} onClick={() => onChange(shiftRange(range, -1, today))}>
           ‹
         </button>
         <button ref={button} type="button" className="period__button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
-          {formatRange(range)} <span aria-hidden="true">▾</span>
+          {unbounded ? t.stats.period.presets.all : formatRange(range)} <span aria-hidden="true">▾</span>
         </button>
         <button
           type="button"
