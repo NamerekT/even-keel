@@ -254,6 +254,8 @@ export const addAccount = {
   rows: {
     open: 'Open the sign-in page',
     signIn: 'Sign in with the account you need',
+    signInAs: (email: string) => `Sign in as ${email}`,
+    signInNamed: (name: string) => `Sign in with the account “${name}”`,
     code: 'Paste the code from the page here',
     deviceCode: 'Enter this code there',
   },

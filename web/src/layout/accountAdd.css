@@ -296,7 +296,9 @@
   color: var(--bg);
 }
 
+/* It may name a long e-mail, and two look-alike ones are told apart only whole. */
 .login-rows__label {
+  overflow-wrap: anywhere;
   font-size: var(--text-14);
   font-weight: 600;
 }

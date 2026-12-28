@@ -74,6 +74,18 @@ describe('LoginSteps', () => {
     expect(marked(host)).toBe(0)
   })
 
+  it.each([
+    [null, 'Sign in with the account you need'],
+    [{ name: 'Work', email: 'john.doe@example.com' }, 'Sign in as john.doe@example.com'],
+    [{ name: 'Work', email: null }, 'Sign in with the account “Work”'],
+  ])('names whose account to sign in with: %o', async (who, label) => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => root.render(createElement(LoginSteps, { login: login(), who, device: false, sending: false, send: async () => true })))
+    expect(host.querySelectorAll('.login-rows__label')[1]!.textContent).toBe(label)
+  })
+
   it('falls back to the earlier step when the code was not taken', async () => {
     const host = await render(vi.fn(async () => false), true)
     await sendCode(host)

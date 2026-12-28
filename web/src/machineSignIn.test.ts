@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { AccountEntry } from '../../src/account/model.js'
+import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import type { MachineSignIn } from '../../src/state.js'
-import { askedWays, folderWay, hubSessionsOnly, loginAccess, machineGaps, machineLogin, machineLoginFacts, machineMarks, machineTokens, renewWay, type LoginState } from './machineSignIn.js'
+import { askedWays, folderWay, hubLoginFacts, hubSessionsOnly, loginAccess, machineGaps, machineLogin, machineLoginFacts, machineMarks, machineTokens, renewWay, type LoginState } from './machineSignIn.js'
 
 const hub = (patch: Partial<AccountEntry> = {}): AccountEntry => ({
   key: 'john.doe@example.com', name: null, global: false, agent: 'claude',
@@ -236,14 +236,82 @@ describe('what a sign-in on a machine names (BTN-1585)', () => {
   const used = (hubAccounts: AccountEntry[], patch: Partial<Record<keyof LoginState, unknown>> = {}, at = on) => machineLoginFacts(at, state(hubAccounts, patch))?.used
 
   it("names the folder, its e-mail, and whether the chain's tasks there take it: the machine's own launch account or a hub folder of a project", () => {
-    expect(machineLoginFacts(on, state([hubWork()]))).toEqual({ access: 'chatgpt', folder: 'work', email: 'john.doe@example.com', used: false })
+    expect(machineLoginFacts(on, state([hubWork()]))).toMatchObject({ access: 'chatgpt', folder: 'work', account: { email: 'john.doe@example.com' }, used: false })
     expect(used([hubWork({ projects: ['p1'] })])).toBe(true)
     expect(used([], {}, machine({ login: login({ target: 'spare' }), accounts, active: 'spare' }))).toBe(true)
   })
 
   it('names the folder a token is issued into, which the sign-in has no target for (BTN-2562)', () => {
     const issuing = machine({ login: login({ target: null, token: { folder: 'work' } }), accounts })
-    expect(machineLoginFacts(issuing, state([hubWork()]))).toMatchObject({ folder: 'work', email: 'john.doe@example.com' })
+    expect(machineLoginFacts(issuing, state([hubWork()]))).toMatchObject({ folder: 'work', account: { email: 'john.doe@example.com' } })
+  })
+
+  describe("a long token issued for the hub's account (BTN-2678)", () => {
+    const work = (patch: Partial<AccountEntry> = {}) => hub({ key: 'hub-work', name: 'Work', ...patch })
+    const there = { key: 'john', agent: 'claude', email: 'john.doe@example.com', signedIn: true }
+    const issuing = (into: string | null, accounts = [there]) => machine({ login: login({ agent: 'claude', target: null, token: { account: 'hub-work' }, into }), accounts })
+
+    it("names the account and the machine's folder of it, whose full sign-in the token takes over", () => {
+      expect(machineLoginFacts(issuing('john'), state([work()]))).toMatchObject({
+        folder: 'john', account: { name: 'Work', email: 'John.Doe@example.com' }, toToken: true,
+      })
+    })
+
+    it('says a new folder where the machine has none of the account', () => {
+      expect(machineLoginFacts(issuing(null, []), state([work()]))).toMatchObject({ folder: null, account: { name: 'Work' }, toToken: false })
+    })
+
+    it('names the account alone while its e-mail is not known', () => {
+      const unknown = work({ status: null })
+      expect(machineLoginFacts(issuing(null, []), state([unknown]))).toMatchObject({ account: { name: 'Work', email: null } })
+    })
+
+    it('says nothing of a takeover for a folder already on a token or signed out', () => {
+      expect(machineLoginFacts(issuing('john', [{ ...there, longToken: true } as typeof there]), state([work()]))?.toToken).toBe(false)
+      expect(machineLoginFacts(issuing('john', [{ ...there, signedIn: false }]), state([work()]))?.toToken).toBe(false)
+    })
+
+    it('tells no folder where the machine does not say where the token goes', () => {
+      const older = machine({ login: login({ agent: 'claude', target: null, token: { account: 'hub-work' } }), accounts: [there] })
+      expect(machineLoginFacts(older, state([work()]))?.folder).toBeUndefined()
+    })
+  })
+
+  it('names a renewal by the e-mail it must be of, a folder that tells nothing else included', () => {
+    const renewing = machine({ login: login({ target: 'spare', as: 'jane.roe@example.com' }), accounts })
+    expect(machineLoginFacts(renewing, state([]))?.account).toEqual({ name: 'jane.roe@example.com', email: 'jane.roe@example.com' })
+  })
+
+  it('names the account a new folder is for by what the window was opened with, and none with nothing chosen', () => {
+    const adding = machine({ login: login({ target: null }), accounts: [] })
+    expect(machineLoginFacts(adding, state([hubWork({ name: 'Work' })]), 'hub-work')).toMatchObject({ account: { name: 'Work', email: 'john.doe@example.com' } })
+    expect(machineLoginFacts(adding, state([hubWork()]))?.account).toBeNull()
+  })
+
+  describe('a sign-in on the hub', () => {
+    const work = (patch: Partial<AccountEntry> = {}) => hub({ key: 'hub-work', name: 'Work', ...patch })
+    const under = (patch: Partial<AccountLogin>) => login({ agent: 'claude', target: null, ...patch }) as unknown as AccountLogin
+
+    it('names the account and folder of a renewal, by the e-mail the sign-in must be of', () => {
+      expect(hubLoginFacts(under({ target: 'hub-work', as: 'john.doe@example.com' }), [work()])).toMatchObject({
+        folder: 'hub-work', account: { name: 'Work', email: 'john.doe@example.com' }, toToken: false,
+      })
+    })
+
+    it('names the account a token is said to be of, and the folder it goes into', () => {
+      const facts = hubLoginFacts(under({ token: { sameAs: 'hub-work' }, into: 'hub-work' }), [work()])
+      expect(facts).toMatchObject({ folder: 'hub-work', account: { name: 'Work' }, toToken: true })
+    })
+
+    it("takes a token folder's e-mail from the account its token is of", () => {
+      const onToken = hub({ key: 'spare', name: 'Spare', status: { loggedIn: true, authMethod: 'oauth_token', email: null, orgName: null, subscriptionType: null }, longToken: { until: null, account: { account: 'u1', email: 'jane.roe@example.com' } } })
+      const facts = hubLoginFacts(under({ target: 'spare', token: { folder: 'spare', replace: true }, into: 'spare' }), [onToken])
+      expect(facts).toMatchObject({ account: { email: 'jane.roe@example.com' }, toToken: false })
+    })
+
+    it('knows no account for a new one', () => {
+      expect(hubLoginFacts(under({}), [work()])).toMatchObject({ folder: null, account: null, toToken: false })
+    })
   })
 
   describe("a task's own account (EKR-207)", () => {
@@ -286,7 +354,7 @@ describe('what a sign-in on a machine names (BTN-1585)', () => {
     })
 
     it('tells nothing where it cannot be known: a new account, a folder of no hub account, a session of an unread account', () => {
-      expect(machineLoginFacts(machine({ login: login({ target: null }), accounts }), state([hubWork()]))).toEqual({ access: 'chatgpt', folder: null, email: null, used: null })
+      expect(machineLoginFacts(machine({ login: login({ target: null }), accounts }), state([hubWork()]))).toMatchObject({ folder: null, account: null, used: null })
       expect(used([])).toBeNull()
       expect(used([hubWork()], {
         sessions: [{ task: 'ABC-1', sessionId: 's1', agent: 'codex', account: null, lamp: 'working' }], taskSessions: { 'ABC-1': [{ sessionId: 's1', machine: 'machine-1' }] },

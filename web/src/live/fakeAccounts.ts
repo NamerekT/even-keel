@@ -322,6 +322,14 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
           ],
         },
   }
+  if (mode === 'lookalike') {
+    const named = (entry: AccountEntry, key: string, name: string, email: string): AccountEntry =>
+      ({ ...entry, key, name, status: { ...entry.status!, email }, loginExpiresAt: inDays(20), usage: global.usage })
+    return { ...signedIn, apps: [], loginBlock: null, accounts: [
+      named(global, 'global', 'Claude john', 'john.doe.research-team@department.example.com'),
+      named(work, 'joan.doe', 'Claude joan', 'joan.doe.research-team@department.example.com'),
+    ] }
+  }
   if (mode === 'connections') {
     // Every connection of every agent at once, the windows each plan really has: ChatGPT Pro without five hours, Free
     // with a month, Copilot's allowance; keys with their dollars, Zen and the machine's Copilot with their tokens.
@@ -670,7 +678,9 @@ export function accountCommand(account: AccountView, name: string, body: Record<
   if (name === 'account/setupToken') {
     if (account.login !== null && account.login.error === null) throw fail('login.running', {})
     const target = body.replace === true ? String(body.folder) : null
-    return { ...account, login: { ...FAKE_LOGIN, output: '', target, token: body as TokenAsk, startedAt: ago(0) } }
+    // As the server tells it (`intoFolder`): the shared `~/.claude` takes no token.
+    const into = target ?? (typeof body.sameAs === 'string' && body.sameAs !== 'global' ? body.sameAs : null)
+    return { ...account, login: { ...FAKE_LOGIN, output: '', target, into, token: body as TokenAsk, startedAt: ago(0) } }
   }
   // A management key reads the balance before it is kept (BTN-868): "rejected" and "offline" in it act out the refusals.
   if (name === 'account/management-key') {

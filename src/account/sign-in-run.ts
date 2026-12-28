@@ -137,7 +137,7 @@ export class SignInRun {
    * its output is kept: the page gets the link and the steps, the token goes to `keep` alone, which asks `wanted` before
    * it writes, so a cancel during its check turn adds nothing.
    */
-  beginToken(scratch: AccountHome, target: string | null, token: TokenAsk, keep: (token: string, wanted: () => boolean) => Promise<void>): void {
+  beginToken(scratch: AccountHome, target: string | null, into: string | null, token: TokenAsk, keep: (token: string, wanted: () => boolean) => Promise<void>): void {
     const issue = this.options.agentOf(scratch).issueToken
     if (issue === undefined) {
       this.discard(scratch)
@@ -168,7 +168,7 @@ export class SignInRun {
     }
     running.child = child
     this.running = running
-    this.current = { agent: scratch.agent, token, target, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
+    this.current = { agent: scratch.agent, token, target, into, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
     timeout = setTimeout(() => {
       const minutes = Math.round(this.options.loginTimeoutMs / 60_000)
       if (this.running === running) this.logEnd(`timed out after ${minutes} min`)

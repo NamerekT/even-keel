@@ -32,7 +32,7 @@ import { MachineKeyForm } from './MachineKey.js'
 import { MachineWays } from './MachineWays.js'
 import { markArrival } from './open.js'
 import { PlacePick, type Place } from './PlaceStep.js'
-import { signPlan, type Plan } from './plan.js'
+import { namedAccount, signPlan, type Plan } from './plan.js'
 import { RunningSignIn } from './RunningSignIn.js'
 import { HUB_PLACE, ownsLogin, signInOf, withoutSignIn, withSignIn, type SignTarget } from './target.js'
 import '../tools/addPackage.css'
@@ -211,6 +211,8 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
 
   const hubName = state.machineNames?.[state.ownMachine ?? ''] ?? t.addAccount.place.hubName
   const hubEntry = machine === undefined ? account.accounts.find((each) => each.key === target.folder) : undefined
+  // The hub's account the button named: a new folder's sign-in does not carry it.
+  const chosen = target.account === undefined || agent === undefined ? undefined : namedAccount(account.accounts, agent, target)?.key
   const who = target.account ?? (hubEntry === undefined ? target.folder ?? '' : accountName(hubEntry, account.accounts))
   const title = again
     ? t.addAccount.inWindow.title(agentLabel(provider), who, machine?.name ?? ((state.machineSignIns?.length ?? 0) > 0 ? hubName : null))
@@ -316,7 +318,7 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
     if (owned) {
       return (
         <>
-          <LoginBody state={state} machine={machine} login={login} sending={sending} send={steps} />
+          <LoginBody state={state} machine={machine} login={login} sending={sending} send={steps} chosen={chosen} />
           <DialogFailure>{refusal}</DialogFailure>
           {running && (
             <footer className="add-package__foot">

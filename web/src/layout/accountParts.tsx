@@ -10,7 +10,7 @@ import { OPENCODE } from '../../../src/opencode/name.js'
 import type { AccountSpend, AccountTokens } from '../../../src/stats/model.js'
 import { accountRefused, loginRow, providerHint, type LoginRow } from '../accountAdd.js'
 import { goKeyExpired } from '../../../src/limits/usage.js'
-import { chatGptRevoked } from '../machineSignIn.js'
+import { chatGptRevoked, type SignInAccount } from '../machineSignIn.js'
 import { retryBody } from '../signin/commands.js'
 import { useOpenSignIn } from '../signin/open.js'
 import { HUB_PLACE } from '../signin/target.js'
@@ -540,6 +540,8 @@ interface StepsProps {
   device: boolean
   sending: boolean
   send: Send
+  /** Whose account to sign in with, when one is picked (BTN-2678). */
+  who?: SignInAccount | null
 }
 
 /**
@@ -551,7 +553,7 @@ export function LoginSteps(props: StepsProps) {
   return <SignInRows key={props.login.startedAt} {...props} />
 }
 
-function SignInRows({ login, device, sending, send }: StepsProps) {
+function SignInRows({ login, device, sending, send, who = null }: StepsProps) {
   const { state } = useLive()
   const [code, setCode] = useState('')
   const [opened, setOpened] = useState(false)
@@ -644,8 +646,8 @@ function SignInRows({ login, device, sending, send }: StepsProps) {
           )}
         </li>
         <li {...at('signIn')}>
-          <span className="login-rows__label">{t.addAccount.rows.signIn}</span>
-          {login.as !== undefined && <span className="login-rows__wait">{t.account.loginAs(login.as)}</span>}
+          <span className="login-rows__label">{who === null ? t.addAccount.rows.signIn : who.email === null ? t.addAccount.rows.signInNamed(who.name) : t.addAccount.rows.signInAs(who.email)}</span>
+          {login.as !== undefined && <span className="login-rows__wait">{t.account.loginOwnOnly}</span>}
         </li>
         <li {...at('code')}>
           <span className="login-rows__label">{device ? t.addAccount.rows.deviceCode : t.addAccount.rows.code}</span>

@@ -187,6 +187,11 @@ export interface AccountLogin {
   codeSent: boolean
   /** Set on a run that issues a long token (`Agent.issueToken`, BTN-2562): what it was asked for. */
   token?: TokenAsk
+  /**
+   * The folder a token run's token goes into (`intoFolder`, BTN-2678), maybe another one of the account than the one
+   * asked for; null — a new one. Absent on a full sign-in, and from a machine on a build before it.
+   */
+  into?: string | null
   /** The token is out and its check turn runs. */
   checking?: true
 }

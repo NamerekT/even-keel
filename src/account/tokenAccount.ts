@@ -45,6 +45,14 @@ function keep(accounts: TokenAccounts, home: AccountHome, token: string, tie: To
 }
 
 /**
+ * The folder a token about to be issued will go into, told to the page before there is a token (BTN-2678):
+ * `addTokenAccount`'s own choice; null — a new one.
+ */
+export function intoFolder(accounts: OwnFolders, sameAs?: string | null, account?: TokenAccountOf | null): string | null {
+  return tokenFolder(accounts, '', picked(accounts.homes, sameAs), account ?? undefined)?.key ?? null
+}
+
+/**
  * A subscription account on a long token (BTN-1005), after one short turn has run on the token: in the account's own
  * folder when it has one here (`tokenFolder`, BTN-2564), its sign-in left on disk under the token, else in a new folder
  * named `name` (`made`). `account` — the hub's account a machine's token is of (BTN-1002); `sameAs` may come as null

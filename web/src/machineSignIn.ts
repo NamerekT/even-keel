@@ -1,11 +1,12 @@
-import type { AccountEntry } from '../../src/account/model.js'
+import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { CLAUDE } from '../../src/claude/name.js'
 import { hubFolderOf } from '../../src/account/same-account.js'
 import { signInBroken } from '../../src/limits/usage.js'
 import { OPENCODE } from '../../src/opencode/name.js'
-import type { EvenKeelState, MachineAccount, MachineSignIn } from '../../src/state.js'
+import type { EvenKeelState, MachineAccount, MachineLogin, MachineSignIn } from '../../src/state.js'
 import { sameChoices } from './accountAdd.js'
+import { accountName, folderAccount, hubFoldersOf } from './accountName.js'
 import { paysPerToken, type Access } from './accounts.js'
 import { placedOn } from './machineChoice.js'
 
@@ -51,19 +52,87 @@ export function renewWay(entry: Pick<MachineAccount, 'agent' | 'signInMethod' | 
 /** What tells whether the chain's tasks take an account. */
 export type LoginState = Pick<EvenKeelState, 'account' | 'chain' | 'config' | 'runs' | 'sessions' | 'taskSessions' | 'pools'> & Partial<Pick<EvenKeelState, 'tasks' | 'machineKinds'>>
 
+/** The account a sign-in is for: its name as the accounts page gives it, and its whole e-mail where one is known. */
+export interface SignInAccount {
+  name: string
+  email: string | null
+}
+
+/** What the window of a sign-in under way names, on the hub or a machine (BTN-1585, BTN-2678). */
+export interface SignInFacts {
+  access: Access
+  /** The folder it writes to; null — a new one; undefined — not told. */
+  folder: string | null | undefined
+  /** null — not picked yet: whatever account signs in is taken. */
+  account: SignInAccount | null
+  /** A long token goes into a folder on a full sign-in: its sessions move to the token. */
+  toToken: boolean
+}
+
+/** A token run's own side tells its folder (`into`), maybe another one of the account than the one asked for (BTN-2564). */
+function goesInto(login: MachineLogin): string | null | undefined {
+  if (login.token === undefined) return login.target
+  if (login.into !== undefined) return login.into
+  const asked = login.target ?? login.token.folder
+  // A token for an account and no folder of the place: only that side knows which folder takes it.
+  return asked ?? (login.token.account === undefined && login.token.sameAs === undefined ? null : undefined)
+}
+
+const takesOver = (login: MachineLogin, fullSignIn: boolean): boolean => login.token !== undefined && login.token.replace !== true && fullSignIn
+
+function hubAccount(hub: readonly AccountEntry[], key: string | undefined, as: string | undefined): SignInAccount | null {
+  const entry = hub.find((each) => each.key === key)
+  if (entry === undefined) return as === undefined ? null : { name: as, email: as }
+  // A token's status names no e-mail: it is the account's the token is said to be of.
+  const tied = entry.longToken === undefined || paysPerToken(entry) ? null
+    : entry.longToken.account?.email ?? hub.find((each) => each.key === entry.longToken?.sameAs)?.status?.email ?? null
+  return { name: accountName(entry, [...hub]), email: as ?? subscriptionEmail(entry) ?? tied }
+}
+
 /**
- * What the window of a sign-in on a machine names besides the machine (BTN-1585): whose sign-in it is, the folder there
- * and its e-mail (`null` each — a new account), and whether the chain's tasks there take it (`loginUsed`).
+ * The hub's own sign-in under way. `chosen` — the hub's account the window was opened for, where the sign-in itself
+ * names none: a new folder of it.
  */
-export function machineLoginFacts(machine: MachineSignIn, state: LoginState): { access: Access; folder: string | null; email: string | null; used: boolean | null } | null {
+export function hubLoginFacts(login: AccountLogin, hub: readonly AccountEntry[], chosen?: string): SignInFacts {
+  const folder = goesInto(login)
+  const entry = hub.find((each) => each.key === folder)
+  return {
+    access: loginAccess(login.agent, login.method),
+    folder,
+    account: hubAccount(hub, login.token?.sameAs ?? login.token?.folder ?? login.target ?? chosen, login.as),
+    toToken: takesOver(login, entry !== undefined && !entry.needsLogin && entry.status?.loggedIn === true && entry.longToken === undefined && !paysPerToken(entry)),
+  }
+}
+
+/** A machine's folder as its own accounts page names it; null — nothing of its account is known. */
+function machineFolderAccount(machine: MachineSignIn, key: string, state: LoginState): SignInAccount | null {
+  const folder = machine.accounts.find((each) => each.key === key)
+  if (folder === undefined || (hubFoldersOf(state.account.accounts, folder).length === 0 && folder.email === null && (folder.name ?? null) === null)) return null
+  const { name, email } = folderAccount({ account: state.account, machineSignIns: [machine] }, { account: key, machine: machine.machine })
+  return { name, email }
+}
+
+/**
+ * `machine`'s sign-in under way as `hubLoginFacts` tells the hub's, and whether the chain's tasks there take the
+ * folder (`loginUsed`; `null` — a new one, or not known). A token is of the hub's account it was asked for, else of the
+ * machine's folder it was.
+ */
+export function machineLoginFacts(machine: MachineSignIn, state: LoginState, chosen?: string): (SignInFacts & { used: boolean | null }) | null {
   const login = machine.login
   if (login === null) return null
-  const access = loginAccess(login.agent, login.method)
-  // A token issued into a folder that keeps its own sign-in runs beside it, with no target.
-  const target = login.target ?? login.token?.folder ?? null
-  if (target === null) return { access, folder: null, email: null, used: null }
-  const folder = machine.accounts.find((each) => each.key === target)
-  return { access, folder: target, email: folder?.email ?? null, used: loginUsed(machine, login.agent, target, folder, state) }
+  const folder = goesInto(login)
+  const there = folder == null ? undefined : machine.accounts.find((each) => each.key === folder)
+  const asked = login.target ?? login.token?.folder
+  const account = login.token?.account !== undefined ? hubAccount(state.account.accounts, login.token.account, login.as)
+    : asked !== undefined && asked !== null ? machineFolderAccount(machine, asked, state)
+      : hubAccount(state.account.accounts, chosen, login.as)
+  return {
+    access: loginAccess(login.agent, login.method),
+    folder,
+    account: login.as === undefined ? account : { name: account?.name ?? login.as, email: login.as },
+    toToken: takesOver(login, there !== undefined && there.signedIn && there.longToken !== true && there.paysPerToken !== true),
+    used: folder == null ? null : loginUsed(machine, login.agent, folder, there, state),
+  }
 }
 
 /**

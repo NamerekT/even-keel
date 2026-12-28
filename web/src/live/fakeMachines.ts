@@ -698,7 +698,7 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
   const alone = mode === 'tokenAlone'
   const differ = mode === 'tokenDiffer'
   const desktop: MachineSignIn = {
-    machine: 'machine-2', name: 'Example desktop', online: true, login: null, missing: [],
+    machine: 'machine-2', name: 'Example desktop', online: true, login: null, missing: [], issuesToken: true,
     accounts: state.account.accounts
       .filter((entry) => (alone ? entry.longToken === undefined && entry.lastEmail != null : entry.status?.loggedIn === true))
       .map((entry) => ({
@@ -870,7 +870,11 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
   if (name === 'machines/setupToken') {
     const { machine: _, ...asked } = body as unknown as TokenAsk & { machine: string }
     const target = asked.replace === true ? (asked.folder ?? null) : null
-    return change(machine, (each) => ({ ...each, login: { ...loginOf('claude', target)!, output: '', token: asked } }))
+    const email = state.account.accounts.find((entry) => entry.key === asked.account)?.status?.email
+    return change(machine, (each) => {
+      const into = target ?? asked.folder ?? each.accounts.find((folder) => folder.agent === 'claude' && folder.key !== 'global' && folder.email === email)?.key ?? null
+      return { ...each, login: { ...loginOf('claude', target)!, output: '', into, token: asked } }
+    })
   }
   if (name === 'machines/code') {
     const active = state.account.accounts.find((entry) => entry.key === state.account.active)
