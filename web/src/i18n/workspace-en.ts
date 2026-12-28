@@ -282,6 +282,20 @@ export const packagesEN: Messages['packages'] = {
     whereOne: (project: string) => `${project} only`,
     whereHint: 'Every project: on by default, a project can turn it off. One project: off in the others until they turn it on.',
     whereHintServer: 'No project yet: the server lands in the catalog off, turn it on in the projects that need it. One project: on there, off in the others.',
+    input: 'How to enter the server',
+    inputs: { fields: 'Fields', json: 'Paste JSON' },
+    json: 'Server JSON',
+    jsonHint: 'The JSON from a server’s README: {"mcpServers": {…}}, {"servers": {…}}, {"name": {…}} or one server alone. One server fills the fields; of several you tick the ones to add.',
+    jsonNotJson: (line: number | null) => (line === null ? 'This is not JSON.' : `This is not JSON: check line ${line}.`),
+    jsonNoServers: 'There are no servers in this JSON.',
+    jsonNoTarget: (name: string) => `${name === '' ? 'The server' : name} has neither an address (http or https) nor a command.`,
+    jsonFill: 'Fill the fields',
+    jsonAdd: (count: number) => `Add (${count})`,
+    jsonBlocked: { noTarget: 'no address or command', badName: 'name: only letters, digits, - and _', exists: 'already in the catalog' },
+    jsonIgnored: (fields: string) => `Not taken from the JSON: ${fields}.`,
+    jsonAside: (fields: string) => `Saved too, with no field here: ${fields}.`,
+    nameTaken: 'Already in the catalog.',
+    nameInvalid: 'Only letters, digits, - and _.',
   }
 
 export const chainEN: Messages['chain'] = {

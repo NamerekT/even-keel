@@ -1,5 +1,8 @@
 import type { ServerEntry } from './model.js'
 
+/** The name a server package may have: a repository's `.mcp.json` server with another one is not offered. */
+export const SERVER_NAME = /^[\w-]+$/
+
 /** `${NAME}` or `${NAME:-default}`, as Claude Code reads `.mcp.json`. */
 export const PLACEHOLDER = /\$\{(\w+)(?::-([^}]*))?\}/g
 

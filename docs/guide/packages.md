@@ -31,6 +31,17 @@ Even Keel's own packages are always in the list, each with a line on what it is 
 
 Packages are grouped by source — Even Keel's, other marketplaces, MCP servers — and the plugins of trackers the project does not use fold under "N more".
 
+### Adding an MCP server
+
+**Add a package** → **MCP server** asks for a name and either an address with its headers or a command with its environment. Instead of typing them you can use the JSON a server's README gives: choose **Paste JSON** and paste it. Pasting it straight into the address or command field does the same.
+
+- It reads `{"mcpServers": {…}}`, `{"servers": {…}}`, `{"<name>": {…}}` and one server alone (`{"command": …}` or `{"url": …}`), which you then name. Comments and a trailing comma are fine.
+- **One server** fills the fields, so you see what you got, change it and press **Add**.
+- **Several servers** are listed with a box each; the ticked ones are added. One already in the catalog, with a name the catalog cannot take or with neither an address nor a command says so and stays out.
+- `cwd`, `timeout` and values too long for one line are saved with the server although no field shows them; anything else Even Keel does not use, such as `disabled`, is named as not taken.
+
+A token written in the JSON is treated as one typed into the field: after saving, the page never shows it again. `${NAME}` stays a reference to the key `NAME`.
+
 Package settings can be changed for every project (in the catalog) or for one project (in its packages). Settings you leave at their inherited value follow the package's defaults after an update; your changes stay. Reset a value to inherit it again. A running task keeps the defaults of its pinned version.
 
 ### The built-in `agent-bridge` plugin

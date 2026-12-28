@@ -64,6 +64,15 @@ A dialog over the project's page at `/p/<id>?pkg=1` (`ProjectPackages.tsx`), so 
 
 "Add a package" opens a dialog (`AddPackage.tsx`): the kind first, then a plugin of a marketplace Claude Code knows (Even Keel's own are in the catalog already, `addablePlugins`; only a link opens the dialog on one, below), or an MCP server — a name, an address with headers (`Name: value` lines) or a command with its environment (`NAME=value` lines, a quoted argument kept whole). From the catalog a plugin is on in every project (`default`) and an MCP server lands off everywhere, to be turned on in the projects that need it; from a project's packages it is on only there (`project` of `packages/plugin` and `packages/server`, off by default elsewhere). The user's own skills are no package (`files.md`, "The user's own skills").
 
+**Pasted JSON** (BTN-2656, `web/src/tools/serverJson.ts`). The MCP step has two ways in, "Fields" (opens first) and "Paste JSON"; the service gets the same `packages/server` with an entry either way.
+
+- **Reading** (`parseServers`): `mcpServers`, `servers`, names without a wrapper, or one unnamed server; comments and trailing commas are blanked out first. A parse error shows only the line: the parser's own message quotes the text, a token among it.
+- **One usable server** fills the fields, at once when pasted whole (into the JSON box or the address/command field), else by "Fill the fields". While the command line stays as filled, the pasted `args` are saved, not the line split again (`filledEntry`).
+- **Several** are ticked in a list and added one `packages/server` at a time; a refusal stops the run, and those already in show as taken.
+- **What has no field:** `cwd` (stdio) and `timeout`, which the gateway and the launch read, and an `env`/header value no line can hold are saved in the entry and named under the fields; any other key is named as not taken.
+- **Secrets:** literal values go into `env`/`headers` as typed ones do, so `isSecretSetting` hides them after the save (`files.md`, "Secret settings"); `${NAME}` stays.
+- A name the catalog has or `SERVER_NAME` refuses is said under the field, or on its row, before the press.
+
 ## The tracker's package in two clicks
 
 EKR-5, `trackerPackage` in `web/src/tools/packageView.ts`, `packagesPath` in `packageGroups.ts`.

@@ -281,6 +281,76 @@
   outline: 2px solid var(--accent);
 }
 
+.add-package__servers {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  list-style: none;
+}
+
+.add-package__servers li + li {
+  border-top: 1px solid var(--border);
+}
+
+.add-package__server {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-8);
+  align-items: center;
+  padding: var(--space-8) var(--space-12);
+  cursor: pointer;
+}
+
+.add-package__server:has(input:disabled) {
+  cursor: default;
+}
+
+.add-package__server input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.add-package__server > :not(input) {
+  grid-column: 2;
+}
+
+.add-package__server-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.add-package__server-name {
+  font: 600 var(--text-13) var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.add-package__server:has(input:disabled) .add-package__server-name {
+  color: var(--fg-muted);
+}
+
+.add-package__server-target {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font: var(--text-12) var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.add-package__server-ignored {
+  color: var(--warn-fg);
+  font-size: var(--text-12);
+}
+
+/* A list of servers scrolls with the dialog's body, so no row is squeezed. */
+.add-package__body > :is(.add-package__servers, .add-package__switch) {
+  flex-shrink: 0;
+}
+
 .add-package__empty {
   margin: 0;
   color: var(--fg-muted);

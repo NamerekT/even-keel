@@ -283,6 +283,20 @@ export const packagesRU = {
     whereOne: (project: string) => `Только в ${project}`,
     whereHint: 'Во всех проектах: включён по умолчанию, проект может его выключить. В одном проекте: в остальных выключен, пока его там не включат.',
     whereHintServer: 'Пока ни в одном: сервер попадёт в каталог выключенным, включите его в нужных проектах. В одном проекте: там включён, в остальных выключен.',
+    input: 'Как задать сервер',
+    inputs: { fields: 'Поля', json: 'Вставить JSON' },
+    json: 'JSON сервера',
+    jsonHint: 'JSON из README сервера: {"mcpServers": {…}}, {"servers": {…}}, {"имя": {…}} или один сервер без имени. Один сервер заполнит поля; из нескольких отметьте нужные.',
+    jsonNotJson: (line: number | null) => (line === null ? 'Это не JSON.' : `Это не JSON: проверьте строку ${line}.`),
+    jsonNoServers: 'В этом JSON нет серверов.',
+    jsonNoTarget: (name: string) => `У ${name === '' ? 'сервера' : name} нет ни адреса (http или https), ни команды.`,
+    jsonFill: 'Заполнить поля',
+    jsonAdd: (count: number) => `Добавить (${count})`,
+    jsonBlocked: { noTarget: 'нет адреса и команды', badName: 'в имени только буквы, цифры, - и _', exists: 'уже в каталоге' },
+    jsonIgnored: (fields: string) => `Не взято из JSON: ${fields}.`,
+    jsonAside: (fields: string) => `Тоже сохранится, хотя поля здесь нет: ${fields}.`,
+    nameTaken: 'Уже есть в каталоге.',
+    nameInvalid: 'Только буквы, цифры, - и _.',
   }
 
 export const chainRU = {

@@ -5,11 +5,9 @@ import { gitLaunch } from '../updates/git-binary.js'
 import type { PackagesFile } from './model.js'
 import { readJson, seedPackages, serversIn } from './plugins.js'
 import type { PackagesDeps } from './service.js'
+import { SERVER_NAME } from './settings.js'
 
 const run = promisify(execFile)
-
-/** The name a server package may have: a repository's `.mcp.json` server with another one is not offered. */
-export const SERVER_NAME = /^[\w-]+$/
 
 /** The first catalog, from what sessions got before `state/packages.json` (`seedPackages`). */
 export function seedCatalog(deps: Pick<PackagesDeps, 'file' | 'repos' | 'globalDir' | 'claudeConfigs' | 'log'>, builtIn: string | undefined): PackagesFile {
