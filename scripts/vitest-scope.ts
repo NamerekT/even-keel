@@ -8,16 +8,18 @@ const FOLDERS = ['src/e2e', 'src/e2e-cli', 'src/e2e-trackers']
 // From the start of a line, so that an import written inside a test's string does not count.
 const ENGINE_IMPORT = /^import\s*\{[^}]*\b(testEngine|launchEngine)\b[^}]*\}\s*from\s*'[^'\n]*\/engine\.fixture\.js'/m
 const MODULE_MOCK = /\bvi\.(mock|doMock|unmock|doUnmock)\(/
+const PAGE = /@vitest-environment\s+happy-dom\b/
 const END_TO_END = new RegExp(`(^|/)(${FOLDERS.join('|')})/`)
 
 /**
  * Whether a test file keeps a worker of its own (`isolate`) instead of sharing one with its neighbours (docs/tests.md,
  * "The unit suite's speed"). A shared worker keeps the module cache between files: a module mock reaches only the modules
- * evaluated after it, and the modules it reached keep it for the next file. So every file that mocks a module, and every
- * end-to-end scenario, stays isolated; the rest share.
+ * evaluated after it, and the modules it reached keep it for the next file. It keeps the page too: its prototypes, its
+ * document, its frame loops. So every file that mocks a module or runs on happy-dom, and every end-to-end scenario, stays
+ * isolated; the rest share.
  */
 export function needsIsolation(path: string, source: string): boolean {
-  return END_TO_END.test(path.replaceAll('\\', '/')) || MODULE_MOCK.test(source)
+  return END_TO_END.test(path.replaceAll('\\', '/')) || MODULE_MOCK.test(source) || PAGE.test(source)
 }
 
 /** Whether a test file runs on the real Chromium of `src/browser/engine.fixture.ts`; `site` alone needs none. */

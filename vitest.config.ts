@@ -2,9 +2,13 @@ import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { SeededFiles, shufflesFiles } from './scripts/vitest-file-order.js'
 import { LastRunReporter } from './scripts/vitest-last-run.js'
+import { recycledForks } from './scripts/vitest-recycled-forks.js'
 import { excludedEndToEnd, includedTests, isolatedFiles, partOfRun, TESTS } from './scripts/vitest-scope.js'
 import { setupFilesByUrl } from './scripts/vitest-setup-files.js'
 import { slowRunnerConfig } from './test/slow-runner.js'
+
+// Of 10, 40 and 150 measured in GitHub Actions; a worker that lives through a run gets slower (docs/tests.md).
+const FILES_PER_WORKER = 40
 
 export default defineConfig(({ mode }) => {
   const args = process.argv.slice(2)
@@ -35,11 +39,11 @@ export default defineConfig(({ mode }) => {
       maxWorkers: process.env.CI ? undefined : '50%',
       // `--sequence.shuffle.files`: the macOS night and the hunt for a leak between files (docs/tests.md, "Sharing a worker").
       ...(shufflesFiles(args) ? { sequence: { sequencer: SeededFiles } } : {}),
-      // A file that mocks a module, and every end-to-end scenario, in a worker of its own; the rest share workers, which
-      // saves a worker's start a file (docs/tests.md, "The unit suite's speed").
+      // A file that mocks a module or runs on happy-dom, and every end-to-end scenario, in a worker of its own; the rest
+      // share workers, which saves a worker's start a file (docs/tests.md, "The unit suite's speed").
       projects: [
         { resolve, test: { ...project, name: 'isolated', include: isolated } },
-        { resolve, plugins: [setupFilesByUrl(sharedSetup)], test: { ...project, name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: sharedSetup } },
+        { resolve, plugins: [setupFilesByUrl(sharedSetup)], test: { ...project, pool: recycledForks(FILES_PER_WORKER), name: 'shared', include, exclude: [...exclude, ...isolated], isolate: false, setupFiles: sharedSetup } },
       ],
     },
   }
