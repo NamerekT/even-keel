@@ -158,10 +158,14 @@ describe('the two parts CI runs the unit tests in', () => {
     expect([...browser, ...rest].sort()).toEqual(all)
   })
 
-  it('each run in a job of the workflow, and only the job of the browser installs it', () => {
-    const workflow = readFileSync(join(root, '.github/workflows/test.yml'), 'utf8')
-    expect(workflow.match(/run: npm test -- --mode no-browser$/gm)).toHaveLength(2)
-    expect(workflow.match(/run: npm run test:browser$/gm)).toHaveLength(1)
+  // `jobs`: the jobs without the browser — `test`, and in `test.yml` the one on Postgres.
+  it.each([
+    { file: 'test.yml', jobs: 2 },
+    { file: 'macos.yml', jobs: 1 },
+  ])('each run in a job of $file, and only the job of the browser installs it', ({ file, jobs }) => {
+    const workflow = readFileSync(join(root, '.github/workflows', file), 'utf8')
+    expect(workflow.match(/run: npm test -- --mode no-browser\b/g)).toHaveLength(jobs)
+    expect(workflow.match(/run: npm run test:browser\b/g)).toHaveLength(1)
     expect(workflow.match(/playwright-core install chromium/g)).toHaveLength(1)
     const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
     expect(scripts['test:browser']).toBe('vitest run --mode browser')
