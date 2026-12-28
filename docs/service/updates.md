@@ -44,7 +44,7 @@ It survives the stop of the service, as the sessions do: the Windows host kills 
 | update | stop, `git fetch --tags`, checkout, `npm ci`, `npm run build`, start, answer |
 | revert | the same without the fetch |
 | package | stop, `npm install --global --prefix <prefix> even-keel@<version>` (`install`), start, answer |
-| rebuild, `package-lock.json` newer than the installed one | wait for the chains, stop, `npm install`, build, start, answer (the running service holds esbuild's binary) |
+| rebuild, `package-lock.json` newer than the installed one | wait for the chains, stop, `npm ci`, build, start, answer (the running service holds esbuild's binary) |
 | rebuild, the lock unchanged | build, wait for the chains, stop, start, answer |
 | follow, the lock unchanged | `git fetch --all --tags`, `git checkout --detach`, `npm run build:machine`, stop, start, answer: the hub's contact (BTN-1823) |
 | follow, the checkout changed `package-lock.json` | `git fetch --all --tags`, `git checkout --detach`, stop, `npm ci`, `npm run build:machine`, start, answer |
@@ -54,6 +54,7 @@ It survives the stop of the service, as the sessions do: the Windows host kills 
 - The checkout keeps the branch it was on (`git checkout -B <branch> <tag>`, so a `git pull` by hand still works) or stays detached.
 - npm runs through the node of the process (`npm-cli.js` next to it), since the service's `PATH` may lack it.
 - A package's run starts from the data folder: a working folder inside the package would hold it on Windows while npm replaces it (`workingDir`, `runner.ts`).
+- A checkout gets its packages only by `npm ci`, never `npm install`: the latter may rewrite `package-lock.json`, and the dirty checkout then refuses every later rebuild (BTN-2674; `test/lockfile.test.ts` keeps the locks in step with their `package.json`).
 - `npm ci` runs in `.update-install/` of the checkout, and the finished `node_modules` takes the old one's place by rename (`installClean`, BTN-2439). In place it empties `node_modules` first: a run cut off there left a service of a checkout without tsx, unable to start and to repair itself. When the old folder cannot be moved, such as one a process on Windows holds, npm installs over it as before, with a line in `update.log`.
 
 ## An update cut off (BTN-2439)
@@ -105,7 +106,7 @@ After a revert the newer release is offered again as "Update": the button is an 
 
 **A chain merging meanwhile** (BTN-1426). A chain session runs on through the rebuild (it lives in the agent's daemon, not in the service) and may merge its branch into the checkout mid-build; the settling waits only for launches, handovers and closings. So the updater compares HEAD with the target again at the stop and after each build with the service down (`drift` in `runner.ts`):
 
-- **HEAD moved on along the same branch** (the target is its ancestor, the tree clean) — the new HEAD and the version of its `package.json` become the target, one log line names both commits, `npm install` runs when `package-lock.json` changed and the build again, until HEAD holds still: `CATCH_UP_BUILDS` (3) more builds at most, then the run fails.
+- **HEAD moved on along the same branch** (the target is its ancestor, the tree clean) — the new HEAD and the version of its `package.json` become the target, one log line names both commits, `npm ci` runs when `package-lock.json` changed and the build again, until HEAD holds still: `CATCH_UP_BUILDS` (3) more builds at most, then the run fails.
   - A rebuild that builds before the wait sees it at the stop: with the lock unchanged it builds again with the hub still up and waits for the chains again, `CATCH_UP_BUILDS` times at most, and only then stops it (BTN-1527: a build with the hub down kept it down for minutes, [`verified/updating.md`](../verified/updating.md)). A changed lock, or HEAD still moving after them, stops it first and builds after.
 - **Anything else** — another branch, a rewound branch, tracked changes — fails at the stop with the hub left running.
 - **Seen after the build** — left to the answer, which fails on the commit, and to the rollback.

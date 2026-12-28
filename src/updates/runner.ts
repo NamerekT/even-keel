@@ -144,7 +144,7 @@ class Runner {
         if (plan.package !== undefined) return this.run(this.installPackage(plan.target!.version))
         if (rollback && plan.mode === 'rebuild') return this.installClean()
         if (plan.install === null && !dependenciesChanged(plan.root)) return this.log('package-lock.json did not change, nothing to install')
-        return plan.install === 'install' ? this.run(npm('install', '--no-audit', '--no-fund')) : this.installClean()
+        return this.installClean()
       case 'build':
         if (plan.mode === 'follow' && !rollback) {
           if (this.built) return this.log('built before the stop, nothing to build')
@@ -253,7 +253,7 @@ class Runner {
       if (drift === 'away') return this.log('the checkout changed during the rebuild and is left as it is')
       if (builds === CATCH_UP_BUILDS) throw new StepError(`The checkout kept moving during the rebuild: ${CATCH_UP_BUILDS} more builds did not catch up with ${drift.tag}`)
       this.aimAt(drift, rollback, 'building again')
-      if (dependenciesChanged(this.plan.root)) await (rollback || this.plan.install === 'ci' ? this.installClean() : this.run(npm('install', '--no-audit', '--no-fund')))
+      if (dependenciesChanged(this.plan.root)) await this.installClean()
       await this.run(this.buildCommand())
     }
   }
@@ -287,6 +287,8 @@ class Runner {
   }
 
   /**
+   * The one way a checkout gets its packages: `npm install` may rewrite the lock, and a checkout left dirty refuses
+   * every later rebuild (BTN-2674).
    * `npm ci` in a folder of its own, then a swap by rename. In place it empties `node_modules` first, and a run cut off
    * there left the service without tsx, unable to start and to repair itself (BTN-2439). A `node_modules` that cannot
    * be moved, such as one a process on Windows holds, is installed in place.
