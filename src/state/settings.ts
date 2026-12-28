@@ -3,6 +3,7 @@ import type { ChainRules } from '../chain/rules.js'
 import type { CiKind, RemoteProfiles } from '../ci/model.js'
 import type { DictationText } from '../dictation/clean.js'
 import type { Language } from '../language.js'
+import type { ProjectColor } from '../projects/colors.js'
 import type { RuleFileMap } from '../projects/ruleFiles.js'
 import type { Protection } from '../sessions/protection.js'
 import type { PassableStep } from '../setup.js'
@@ -226,8 +227,8 @@ export interface ProjectForm extends ProjectSettings {
   trackerProject: string | null
   /** Slots of the pool; `0` — a worktree per task. */
   slot: number
-  /** The palette slot the page draws the project with, 1–8 (BTN-207); `null` — none was free, grey. */
-  color: number | null
+  /** What the page draws the project with: a palette slot, 1–8 (BTN-207), or an own `#rrggbb`; `null` — none was free, grey. */
+  color: ProjectColor | null
   /** `null` — on exactly when no package of the project brings its tracker's MCP server. */
   brief: boolean | null
   /** The project's own over the shared ones; the keys of its tracker profile's rules it does not set itself are not in it. */

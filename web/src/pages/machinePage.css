@@ -153,37 +153,6 @@
   font-size: var(--text-13);
 }
 
-.machine-page__colors {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-6);
-}
-
-.machine-page__swatch {
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  cursor: pointer;
-}
-
-.machine-page__swatch[aria-pressed='true'] {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
-
-.machine-page__picker {
-  width: 32px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: none;
-  cursor: pointer;
-}
-
 .machine-page__list {
   display: flex;
   flex-direction: column;

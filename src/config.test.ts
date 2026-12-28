@@ -609,8 +609,13 @@ describe('parseConfig', () => {
     expect(config.colors.P8).toBeUndefined()
   })
 
-  it('rejects a color that is not one of the eight', () => {
-    for (const color of ['red', 0, 9, 1.5, null]) {
+  it('reads an own color of a project beside the palette', () => {
+    const config = parse({ projects: { ABC: { repo: 'C:\\abc', color: '#A0B1C2' }, XYZ: 'C:\\xyz' } })
+    expect(config.colors).toEqual({ ABC: '#a0b1c2', XYZ: 1 })
+  })
+
+  it('rejects a color that is neither one of the eight nor #rrggbb', () => {
+    for (const color of ['red', '#abc', '3', 0, 9, 1.5, null]) {
       expect(() => parse({ projects: { ABC: { repo: 'C:\\abc', color } } })).toThrow(/ABC.color/)
     }
   })

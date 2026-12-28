@@ -1,4 +1,5 @@
 import { Fold } from '../ui/Fold.js'
+import type { ProjectColor } from '../../../src/projects/colors.js'
 import type { TrackerUrls } from '../../../src/state.js'
 import { useState, type ReactNode } from 'react'
 import { RULE_PLACES, RULE_PURPOSES, type RulePlace, type RulePurpose } from '../../../src/stats/rule-imports.js'
@@ -92,7 +93,7 @@ function FileDiff({ file }: { file: RuleSetFile }) {
   )
 }
 
-type Colors = Map<string, number | null>
+type Colors = Map<string, ProjectColor | null>
 
 function PlaceDot({ project, colors }: { project: string | null; colors: Colors }) {
   return project === null ? (

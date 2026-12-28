@@ -80,7 +80,7 @@ BTN-1272: `/machines/<id>` (`web/src/pages/MachinePage.tsx`), one page for the o
 `machines/color`, `#rrggbb` or null: `machines.color` (step 59).
 
 - **The palette.** Null is the colour of `MACHINE_PALETTE` (`src/link/colors.ts`) by the machine's place among the hub's machines, oldest first: eight muted colours, each at least 64 apart in RGB from every `--series-*` account colour of both themes (`web/src/machineColor.test.ts`), so a machine's icon never reads as an account's dot. The state carries every machine's colour (`machineColors`, `MachineNetwork.colors`) and the own machine's id (`ownMachine`); the colour fills the machine's icon, never a label's background.
-- **The pick.** The page offers the palette's swatches, a free pick (sent once it rests 0.4 s) and "The palette's colour" for a picked one (`paletteColor`, `MachineNetwork.paletteColors`). A colour as close to an account colour of the theme shown gets a quiet line under the picker (`nearAccountColor`).
+- **The pick.** The page offers the palette's swatches, a free pick (sent once it rests 0.4 s) and "The palette's colour" for a picked one (`paletteColor`, `MachineNetwork.paletteColors`), all in `ColorPicker`, which a project's colour takes too ([fields](../design/fields.md#controls)). A colour as close to an account colour of the theme shown gets a quiet line under the picker (`nearAccountColor`).
 - **Shown at once** (BTN-1515): at a click, at each step of the picker's drag, the palette's at its button — in the head's name and in `MachineStrip` under the header, which the page paints through `usePaintMachineStrip`. It holds until the page read after the answer lands (`reload` resolves then), and a refusal puts the saved one back.
 
 ### The icon

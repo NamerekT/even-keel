@@ -44,6 +44,11 @@ describe('Even Keel settings HTTP routes', () => {
     expect(narrow.status).toBe(400)
     expect((await narrow.json()).notice).toMatchObject({ code: 'request.required', params: { field: 'width' } })
 
+    // An own colour goes through as the page sends it.
+    const painted = await fetch(base + '/api/project/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: 'ABC', ...settings, color: '#1a2b3c', base: started }) })
+    expect(painted.status).toBe(200)
+    expect(calls.at(-1)).toEqual(['settings', 'ABC', { ...settings, color: '#1a2b3c' }, started])
+
     // A page open since before the width field sends none: the project keeps one.
     const { width, ...old } = settings
     expect(width).toBe(2)

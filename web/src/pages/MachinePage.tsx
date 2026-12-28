@@ -19,6 +19,7 @@ import { machineAgents, machineChecks, osLabel } from '../machineAdd.js'
 import { projectPath } from '../state.js'
 import { packagesPath } from '../tools/packageGroups.js'
 import { Band, Card, CommandBlock, EmptyState, Fact, FactList, PageHead } from '../ui/blocks.js'
+import { ColorPicker } from '../ui/ColorPicker.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { FoldList, FoldSlot } from '../ui/Fold.js'
 import { Lamp } from '../ui/Lamp.js'
@@ -325,38 +326,17 @@ function SettingsCard({ page, reload, show }: { page: MachinePageView; reload: (
         hint={text.colorHint}
         htmlFor="machine-color"
         control={
-          <span className="machine-page__colors">
-          {page.palette.map((color) => (
-            <button
-              key={color}
-              type="button"
-              className="machine-page__swatch"
-              style={{ background: color }}
-              aria-label={text.swatch(color)}
-              aria-pressed={page.picked && page.color === color}
-              disabled={sending}
-              onClick={() => void paint(color, color)}
-            />
-          ))}
-          <Tipped tip={text.colorOwn} inline>
-            <input
-              id="machine-color"
-              className="machine-page__picker"
-              type="color"
-              value={drawn}
-              aria-label={text.colorOwn}
-              disabled={sending}
-              onChange={(event) => drag(event.target.value)}
-            />
-          </Tipped>
-          {page.picked && (
-            <Tipped tip={text.colorPaletteHint} inline>
-              <button type="button" className="button button--small" disabled={sending} onClick={() => void paint(null, page.paletteColor)}>
-                {text.colorPalette}
-              </button>
-            </Tipped>
-          )}
-          </span>
+          <ColorPicker
+            id="machine-color"
+            texts={{ own: text.colorOwn, palette: text.colorPalette, paletteHint: text.colorPaletteHint }}
+            swatches={page.palette.map((color) => ({ key: color, fill: color, label: text.swatch(color), picked: page.picked && page.color === color }))}
+            value={drawn}
+            own={page.picked && !page.palette.includes(page.color)}
+            disabled={sending}
+            onSwatch={(color) => void paint(color, color)}
+            onOwn={drag}
+            onPalette={page.picked ? () => void paint(null, page.paletteColor) : undefined}
+          />
         }
       >
         {near && <p className="machine-page__state">{text.colorNear}</p>}

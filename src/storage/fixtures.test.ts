@@ -34,6 +34,7 @@ describe(`frozen samples of schema v${SCHEMA_VERSION}`, { timeout: 60_000 }, () 
 
   it('reads the config', () => {
     const config = parseConfig(json('even-keel.config.json'))
+    expect(config.colors).toEqual({ [ABC]: 1, [XYZ]: '#8e6bd1' })
     expect(config.keys).toEqual({ [ABC]: 'ABC', [XYZ]: 'XYZ' })
     expect(config.projects).toEqual({ [ABC]: 'C:\\repos\\example-project', [XYZ]: 'C:\\repos\\other-project' })
     expect(config.slots).toEqual({ [XYZ]: 2 })

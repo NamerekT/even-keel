@@ -1,5 +1,6 @@
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import type { ProjectColor } from '../../../src/projects/colors.js'
 import type { PeriodQuery, StatsFilter, StatsHistory } from '../../../src/stats/model.js'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -49,7 +50,7 @@ function monthCells(history: StatsHistory, project: string, range: { from: strin
  * The project's last 30 days from the stats, drawn in its `slot`; the page reads it once for the strip and the idle panel.
  * The tasks use the period query the strip's link opens, including test projects on this project's own page.
  */
-export function useStrip(project: string, slot: number | null) {
+export function useStrip(project: string, slot: ProjectColor | null) {
   const { statsPeriod } = useLive()
   const { filter, loaded, history, range } = useMonth()
   const query: PeriodQuery = { ...filter, ...range, projects: [project] }
@@ -210,7 +211,7 @@ function StripSkeleton() {
   )
 }
 
-function Sparkline({ values, slot, label }: { values: number[]; slot: number | null; label: string }) {
+function Sparkline({ values, slot, label }: { values: number[]; slot: ProjectColor | null; label: string }) {
   const max = Math.max(0, ...values)
   return (
     <div className="strip__spark" style={seriesStyle(slot)} title={t.strip.spark(label)} aria-hidden="true">

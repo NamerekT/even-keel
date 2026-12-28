@@ -1,5 +1,5 @@
 {
-  "version": 43,
+  "version": 44,
   "profiles": [
     { "id": "opus", "name": "Claude Opus", "provider": "claude", "model": "opus" },
     {

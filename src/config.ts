@@ -8,7 +8,7 @@ import { sameName, splitsMilestones, type ChainRules } from './chain/rules.js'
 import type { Language } from './language.js'
 import { fail } from './notice/notice.js'
 import type { NotifySettings } from './notify/model.js'
-import { colorsOf } from './projects/colors.js'
+import { colorsOf, type ProjectColor } from './projects/colors.js'
 import { DEFAULT_PRIORITY } from './projects/order.js'
 import type { RuleFileMap } from './projects/ruleFiles.js'
 import type { ReportSettings } from './reports/model.js'
@@ -70,8 +70,8 @@ export interface EvenKeelConfig {
   /** The rule keys each project sets itself; a tracker profile's rules go between the shared and these (`projectRules`). */
   ownRules: Record<string, Partial<ChainRules>>
   slots: Record<string, number>
-  /** The palette slot of each project (`colorsOf`): its own `color` or a free one; a project past the free ones has none. */
-  colors: Record<string, number>
+  /** The colour of each project (`colorsOf`): its own `color` or a free slot; a project past the free ones has none. */
+  colors: Record<string, ProjectColor>
   trackers: Record<string, string>
   trackerProjects: Record<string, string>
   /** The extra task feeds of each project that has any (BTN-66), in the order of its entry. */
@@ -363,7 +363,7 @@ function configOf(records: ProjectRecord[], { shared, own, values }: Resolved, a
     slots: byId((_, { slot, git }) => (git === false ? undefined : slot === true ? 1 : typeof slot === 'number' ? slot : undefined)),
     colors: colorsOf(
       records.map((record) => record.id),
-      byId((_, { color }) => color as number | undefined),
+      byId((_, { color }) => color as ProjectColor | undefined),
     ),
     trackers: byId((_, project) => project.tracker as string),
     trackerProjects: byId((record, project) => trackerProjectOf(record, project.tracker as string, adapters)),

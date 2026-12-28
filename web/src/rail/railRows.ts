@@ -1,4 +1,5 @@
 import type { Notice } from '../../../src/notice/notice.js'
+import type { ProjectColor } from '../../../src/projects/colors.js'
 import { entriesOf, type ProjectFolder } from '../../../src/projects/folders.js'
 import type { ActiveChainView, EvenKeelState } from '../../../src/state.js'
 import { completionNotices } from '../completion.js'
@@ -37,7 +38,7 @@ export interface RailRow {
   project: string
   key: string
   name: string | null
-  slot: number | null
+  slot: ProjectColor | null
   lamp: RailLamp
   line: RailLine
   chats: { count: number; tone: 'waiting' | 'unread' } | null

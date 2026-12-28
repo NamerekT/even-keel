@@ -185,7 +185,7 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('repo', 'slot', () => t.settings.slot, () => t.settings.slotHint),
   // "Carry the agent" shows only once the project merges into another: a piece of that field.
   entry('repo', 'mergeInto', () => t.settings.mergeInto, () => t.settings.mergeIntoHint, { parts: () => [t.settings.carryAgent] }),
-  entry('repo', 'color', () => t.settings.color, () => t.settings.colorHint),
+  entry('repo', 'color', () => t.settings.color, () => t.settings.colorHint, { parts: () => [t.settings.colorOwn, t.settings.colorPalette] }),
   entry('tracker', 'tracker', () => t.wizard.trackerPick, () => t.wizard.trackerPickHint, { parts: trackerParts }),
   entry('tracker', 'intakeLabel', () => t.settings.intakeLabel, () => t.settings.intakeLabelHint),
   entry('tracker', 'fillMilestone', () => t.settings.fillMilestone, () => t.settings.fillMilestoneHint),

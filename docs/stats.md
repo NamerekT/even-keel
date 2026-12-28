@@ -138,8 +138,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   whole tasks; the base is the task's active time plus the time of runs outside turns) and p90 by week. At the top are
   the steps that grew over the week (the same rule as the `step_growth` view), at the bottom the collapsed commands
   without a rule, longest in total. An expanded task has a "Steps:" line with each step's share.
-- **Colours.** A project's colour is its `color` setting (BTN-207, `docs/settings.md`), the slot of the rail
-  (`projectSlot`/`seriesStyle`); the chart shows the first six selected and "others". Model and
+- **Colours.** A project's colour is its `color` setting (BTN-207, `docs/settings.md`), a palette slot or an own
+  `#rrggbb`, the same as in the rail (`projectSlot`/`seriesStyle`); the chart shows the first six selected and "others". Model and
   entrypoint shares take the slate ramp `--tone-1`…`--tone-6` (`toneStyle`).
 - **Entrypoints.** Codex sessions come as "Codex CLI" (`codex-exec`) and `codex-desktop`; OpenCode as "OpenCode",
   Copilot as "GitHub Copilot" (`copilot`), priced at API prices.

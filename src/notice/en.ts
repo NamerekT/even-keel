@@ -983,7 +983,7 @@ export const en = {
     `chain: ${p.project} not started: its tasks have not been read from ${p.tracker} since it answered again; wait for the next read`,
   'config.repoEmpty': (p: { key: string }) => `config: repository path for ${p.key} is empty`,
   'config.slot': (p: { key: string }) => `config: ${p.key}.slot must be true, false or the number of slots`,
-  'config.color': (p: { key: string }) => `config: ${p.key}.color must be a whole number from 1 to 8`,
+  'config.color': (p: { key: string }) => `config: ${p.key}.color must be a whole number from 1 to 8 or a color as #rrggbb`,
   'config.language': (p: { where: string; value: string; known: string[] }) =>
     `config: ${p.where}: there is no language ${p.value}, known: ${list(p.known)}`,
   'config.trackerName': (p: { where: string }) => `config: ${p.where} must be the name of a tracker adapter`,

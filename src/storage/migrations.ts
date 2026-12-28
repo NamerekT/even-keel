@@ -106,6 +106,7 @@ export function upgradeStorage(options: UpgradeOptions): void {
   // v38 → v39: a package's optional `scripts` and an install's (BTN-1131); omitted means npm runs no install scripts,
   // so only the version changes.
   // v42 → v43: the optional `major` of an OpenCode session's record (BTN-2329); only the version changes.
+  // v43 → v44: a project's `color` may be an own `#rrggbb` (BTN-2668); a slot stays as it is, so only the version changes.
   if (packages !== undefined && packages.version < SCHEMA_VERSION) {
     const record = asRecord(packages)
     rewrite(packages, jsonText(stamped(packages.version < 14 ? packageOverrides(record) : record)))

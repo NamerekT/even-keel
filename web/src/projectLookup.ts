@@ -1,3 +1,4 @@
+import type { ProjectColor } from '../../src/projects/colors.js'
 import type { EvenKeelState } from '../../src/state.js'
 
 /** The project's page: by its id, which outlives a change of the key. */
@@ -74,19 +75,19 @@ export function projectPages(state: EvenKeelState, project: string): TrackerPage
   })
 }
 
-/** The palette slot of a project: its `color` setting (BTN-207); `null` — none, or not a project of the config. */
-export function projectSlot(state: Pick<EvenKeelState, 'config'>, project: string): number | null {
+/** A project's colour, its `color` setting (BTN-207): a palette slot or an own one; `null` — none, or not a project of the config. */
+export function projectSlot(state: Pick<EvenKeelState, 'config'>, project: string): ProjectColor | null {
   return state.config.projects[project]?.color ?? null
 }
 
-/** The slot of every project of the config by its id. */
-export function projectSlots(state: Pick<EvenKeelState, 'config'>): Record<string, number | null> {
+/** The colour of every project of the config by its id. */
+export function projectSlots(state: Pick<EvenKeelState, 'config'>): Record<string, ProjectColor | null> {
   return Object.fromEntries(Object.keys(state.config.projects).map((project) => [project, projectSlot(state, project)]))
 }
 
-/** The slots by project key, as Tally labels the projects; a key shared by several projects (BTN-271) takes the first one's in the config order. */
-export function keySlots(state: Pick<EvenKeelState, 'config' | 'projectKeys'>): Record<string, number | null> {
-  const slots: Record<string, number | null> = {}
+/** The colours by project key, as Tally labels the projects; a key shared by several projects (BTN-271) takes the first one's in the config order. */
+export function keySlots(state: Pick<EvenKeelState, 'config' | 'projectKeys'>): Record<string, ProjectColor | null> {
+  const slots: Record<string, ProjectColor | null> = {}
   for (const project of Object.keys(state.config.projects)) {
     const key = state.projectKeys[project] ?? project
     if (!Object.hasOwn(slots, key)) slots[key] = projectSlot(state, project)

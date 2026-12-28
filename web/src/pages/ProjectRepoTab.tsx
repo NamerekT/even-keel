@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { paletteSlot, PROJECT_COLORS } from '../../../src/projects/colors.js'
 import type { BranchDrift, ConfigView, EvenKeelState, ProjectForm, RepoBranches } from '../../../src/state.js'
 import { sayAtField, t } from '../i18n/index.js'
-import { machinePath } from '../machineColor.js'
-import { PROJECT_SLOTS, projectLabel } from '../state.js'
+import { accountColors, machinePath } from '../machineColor.js'
+import { projectLabel } from '../state.js'
 import { CommandBlock } from '../ui/blocks.js'
+import { ColorPicker } from '../ui/ColorPicker.js'
 import { Fold } from '../ui/Fold.js'
 import { MachineMark } from '../ui/MachineIcon.js'
-import { seriesStyle } from '../ui/series.js'
 import { BadgeButton } from './BadgeButton.js'
 import { BranchDriftBand, BranchField, branchStrip } from './BranchField.js'
 import { GitOnSection } from './GitSwitch.js'
@@ -45,7 +46,7 @@ export function ProjectRepoTab({
   const mainProjects = Object.entries(config.projects).flatMap(([key, each]) =>
     key !== project && each.mergeInto === null && (kin === undefined || kin.includes(key)) ? [key] : [],
   )
-  if (!form.git) return <PlainRepoTab fields={fields} project={project} form={form} state={state} />
+  if (!form.git) return <PlainRepoTab fields={fields} project={project} form={form} state={state} config={config} />
   return (
     <>
       <Section title={t.settings.sections.repository}>
@@ -105,7 +106,7 @@ export function ProjectRepoTab({
           </SwitchField>
         )}
         <NameField project={project} form={form} />
-        <ColorField fields={fields} />
+        <ColorField fields={fields} project={project} form={form} config={config} />
       </Section>
       <BadgeButton project={project} badge={form.badge} />
       <ProjectRemove project={project} />
@@ -147,7 +148,7 @@ function NameField({ project, form }: { project: string; form: ProjectForm }) {
  * The tab of a project without git: the mode and the folder are read, not edited — "Turn on git" switches the mode
  * (BTN-884) — and the slots are shown off with the reason, so that nothing is ignored in silence.
  */
-function PlainRepoTab({ fields, project, form, state }: { fields: PanelFields; project: string; form: ProjectForm; state: EvenKeelState | null }) {
+function PlainRepoTab({ fields, project, form, state, config }: { fields: PanelFields; project: string; form: ProjectForm; state: EvenKeelState | null; config: ConfigView }) {
   const { on, edit, marks, notes } = fields
   const text = t.settings.plain
   return (
@@ -172,7 +173,7 @@ function PlainRepoTab({ fields, project, form, state }: { fields: PanelFields; p
         </SwitchField>
         <Field className="settings__field" label={t.settings.slot} hint={text.slotHint} width="fit" control={<span>{text.slotValue}</span>} />
         <NameField project={project} form={form} />
-        <ColorField fields={fields} />
+        <ColorField fields={fields} project={project} form={form} config={config} />
       </Section>
       <GitOnSection state={state} project={project} />
       <BadgeButton project={project} badge={form.badge} />
@@ -219,24 +220,33 @@ function WaitField({ fields }: { fields: PanelFields }) {
   )
 }
 
-function ColorField({ fields }: { fields: PanelFields }) {
+/** A slot of the palette, which follows the theme, or the project's own colour (BTN-2668); the draft holds either as text. */
+function ColorField({ fields, project, form, config }: { fields: PanelFields; project: string; form: ProjectForm; config: ConfigView }) {
   const { text, edit, marks, notes } = fields
+  const chosen = text('color')
+  const own = chosen.startsWith('#')
+  // The picker takes `#rrggbb` only, so a slot is shown as its hue in the theme on screen.
+  const shown = own || typeof document === 'undefined' ? chosen : accountColors()[Number(chosen) - 1]
+  const others = Object.entries(config.projects).flatMap(([key, each]) => (key === project ? [] : [each.color]))
   return (
     <div className={marks.box('color')}>
       <FieldHead label={t.settings.color} hint={t.settings.colorHint} mark={marks.note('color')} />
-      <div className="settings__colors" role="radiogroup" aria-label={t.settings.color}>
-        {Array.from({ length: PROJECT_SLOTS }, (_, index) => String(index + 1)).map((color) => (
-          <button
-            key={color}
-            type="button"
-            role="radio"
-            aria-checked={text('color') === color}
-            aria-label={t.settings.colorSlot(Number(color))}
-            className={text('color') === color ? 'settings__color settings__color--on' : 'settings__color'}
-            style={seriesStyle(Number(color))}
-            onClick={() => edit('color', color)}
-          />
-        ))}
+      <div role="group" aria-label={t.settings.color}>
+        <ColorPicker
+          id={fieldId('color')}
+          texts={{ own: t.settings.colorOwn, palette: t.settings.colorPalette, paletteHint: t.settings.colorPaletteHint }}
+          swatches={Array.from({ length: PROJECT_COLORS }, (_, index) => String(index + 1)).map((slot) => ({
+            key: slot,
+            fill: `var(--series-${slot})`,
+            label: t.settings.colorSlot(Number(slot)),
+            picked: chosen === slot,
+          }))}
+          value={shown?.startsWith('#') ? shown : '#000000'}
+          own={own}
+          onSwatch={(slot) => edit('color', slot)}
+          onOwn={(color) => edit('color', color)}
+          onPalette={own ? () => edit('color', String(paletteSlot(form.color, others))) : undefined}
+        />
       </div>
       {notes('color')}
     </div>

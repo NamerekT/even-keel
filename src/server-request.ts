@@ -20,6 +20,7 @@ import { LEAK_NORM_KEYS, type LeakNormKey } from './stats/leaks.js'
 import type { TallyServerDraft } from './stats/connect.js'
 import { isTallyMode, type TallyMode } from './stats/mode.js'
 import { PROFILE_RULE_KEYS } from './profiles/model.js'
+import { projectColorOf } from './projects/colors.js'
 import { DEFAULT_RULE_SWITCHES, ruleOfKey, ruleSwitchesOf, type RuleFilePatch, type RuleRef } from './projects/ruleFiles.js'
 import type { Protection } from './sessions/protection.js'
 import { PASSABLE_STEPS, type PassableStep } from './setup.js'
@@ -171,7 +172,8 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
   if (profile !== undefined && profile !== null && typeof profile !== 'string') throw fail('request.required', { field: 'profile' })
   if (trackerProject !== null && typeof trackerProject !== 'string') throw fail('request.required', { field: 'trackerProject' })
   if (!Number.isInteger(slot) || (slot as number) < 0) throw fail('request.required', { field: 'slot' })
-  if (color !== null && !Number.isInteger(color)) throw fail('request.required', { field: 'color' })
+  // A number out of the palette is left to the setting's own check, which names the range.
+  if (color !== null && !Number.isInteger(color) && projectColorOf(color) === undefined) throw fail('request.required', { field: 'color' })
   // A page open since before the priority field (BTN-2665) sends none.
   const priority = body.priority ?? DEFAULT_PRIORITY
   if (!Number.isSafeInteger(priority) || (priority as number) < 0) throw fail('request.required', { field: 'priority' })
@@ -222,7 +224,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     sessionComponents: body.sessionComponents !== false,
     continueCutOff: body.continueCutOff === true,
     waitForTasks: body.waitForTasks === true,
-    color: color as number | null,
+    color: color as number | string | null,
     brief: briefOf(brief),
     chain: rulesOf(chain),
     // The page's reading of `chain`, never written: the writer compares each key with what the project inherits.

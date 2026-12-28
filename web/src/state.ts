@@ -12,7 +12,6 @@ import type { FixEpisode, TaskSession } from '../../src/chain/launches.js'
 import { ancestorsOf, chainOrder, nextTask, precedence, withWaiting } from '../../src/chain/order.js'
 import type { LimitSpent } from '../../src/chain/limitNotice.js'
 import type { LimitHold } from '../../src/chain/relay.js'
-import { PROJECT_COLORS } from '../../src/projects/colors.js'
 import { isOpen, type StatusCategory, type Task, type TaskPriority } from '../../src/tracker/model.js'
 import type { Lamp } from '../../src/sessions/agents.js'
 import type { CacheTtl, CacheWindow, TokenTotals } from '../../src/sessions/transcript.js'
@@ -140,8 +139,6 @@ export interface ChainBlock {
 }
 
 export type ContextLevel = 'ok' | 'warn' | 'danger'
-
-export const PROJECT_SLOTS = PROJECT_COLORS
 
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true })
 

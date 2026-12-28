@@ -1,6 +1,6 @@
+import { freeSlots, type ProjectColor } from '../../../src/projects/colors.js'
 import type { StatsCell, StatsHistory } from '../../../src/stats/model.js'
 import { t } from '../i18n/index.js'
-import { PROJECT_SLOTS } from '../state.js'
 import { bucketOf, buckets as listBuckets, type DayRange, type Step } from './period.js'
 
 export type Metric = 'cost' | 'limit' | 'sessions'
@@ -16,7 +16,7 @@ export interface ProjectTotal {
 export interface ChartSeries {
   key: string
   label: string
-  slot: number | null
+  slot: ProjectColor | null
 }
 
 /** `null` — there was spend and none of it has a known limit share. */
@@ -55,11 +55,10 @@ export function projectTotals(history: StatsHistory, range: DayRange): ProjectTo
     .sort((a, b) => b.cost - a.cost || a.project.localeCompare(b.project))
 }
 
-/** Even Keel's projects keep their own slots by key (`keySlots`); the other folders of the stats take the free ones by rank. */
-export function projectColors(history: StatsHistory, own: Record<string, number | null>): Map<string, number | null> {
-  const colors = new Map(Object.entries(own))
-  const taken = new Set(Object.values(own).filter((slot) => slot !== null))
-  const free = Array.from({ length: PROJECT_SLOTS }, (_, index) => index + 1).filter((slot) => !taken.has(slot))
+/** Even Keel's projects keep their own colours by key (`keySlots`); the other folders of the stats take the free slots by rank. */
+export function projectColors(history: StatsHistory, own: Record<string, ProjectColor | null>): Map<string, ProjectColor | null> {
+  const colors = new Map<string, ProjectColor | null>(Object.entries(own))
+  const free = freeSlots(Object.values(own))
   for (const project of history.projects) {
     if (!colors.has(project)) colors.set(project, free.shift() ?? null)
   }
@@ -88,7 +87,7 @@ export function chartData(
   step: Step,
   metric: Metric,
   projects: string[] | null,
-  colors: Map<string, number | null>,
+  colors: Map<string, ProjectColor | null>,
   limit = SERIES_LIMIT,
 ): ChartData {
   const within = inRange(history, range)

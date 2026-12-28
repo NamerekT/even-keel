@@ -141,6 +141,13 @@ describe('withProjectForm', () => {
     expect(withProjectForm(raw, 'id-abc', { ...formOf(raw, 'id-abc'), prompt: 'Hi.' }, formOf(raw, 'id-abc')).projects).toEqual([abc({ prompt: 'Hi.' }), xyz({ color: 1 })])
   })
 
+  it('writes an own color of a project and shows it back', () => {
+    const raw = { projects: [abc(), xyz({ color: 1 })] }
+    const next = withProjectForm(raw, 'id-abc', { ...formOf(raw, 'id-abc'), color: '#1a2b3c' }, formOf(raw, 'id-abc'))
+    expect(next.projects).toEqual([abc({ color: '#1a2b3c' }), xyz({ color: 1 })])
+    expect(formOf(next, 'id-abc').color).toBe('#1a2b3c')
+  })
+
   it('writes a field changed both in the form and in the file over the file', () => {
     const base = formOf({ projects: [abc()] }, 'id-abc')
     const form: ProjectForm = { ...base, prompt: 'Mine.', slot: 4 }

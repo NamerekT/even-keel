@@ -17,7 +17,7 @@ import { NOTICE_KINDS, PROJECT_KINDS, RETIRED_NOTICE_KINDS } from '../notice/kin
 import { fail } from '../notice/notice.js'
 import { DEFAULT_NOTIFY } from '../notify/model.js'
 import { notifySettingsOf } from '../notify/settings.js'
-import { isColor } from '../projects/colors.js'
+import { projectColorOf } from '../projects/colors.js'
 import { ruleOfKey, ruleSwitchesOf } from '../projects/ruleFiles.js'
 import { DEFAULT_PRIORITY } from '../projects/order.js'
 import { standardsOf } from '../projects/standards.js'
@@ -478,9 +478,10 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
   browserSites('own'),
   browserSites('allowed'),
   // No default: a project without its own color gets a free one (`colorsOf`).
-  { key: 'color', kind: 'integer', scopes: ['project'], lands: ['colors'], default: undefined, check: (value, { project }) => {
-    if (!isColor(value)) throw fail('config.color', { key: project ?? '' })
-    return value
+  { key: 'color', kind: 'json', scopes: ['project'], lands: ['colors'], default: undefined, check: (value, { project }) => {
+    const color = projectColorOf(value)
+    if (color === undefined) throw fail('config.color', { key: project ?? '' })
+    return color
   } },
   // The levels add up rather than override (BTN-338): a project's `settings.prompt` is only its own row, Even Keel's is `prompt`.
   { key: 'prompt', kind: 'string', scopes: ['global', 'project'], lands: ['prompt', 'settings'], default: null, check: (value, place) => {

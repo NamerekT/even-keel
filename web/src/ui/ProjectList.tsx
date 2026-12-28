@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { ProjectColor } from '../../../src/projects/colors.js'
 import { FoldBody, FoldToggle } from './Fold.js'
 import { OrderGlide } from './OrderGlide.js'
 import { t } from '../i18n/index.js'
@@ -24,7 +25,7 @@ export function ProjectList({
   onChange,
 }: {
   items: ProjectItem[]
-  colors?: Map<string, number | null>
+  colors?: Map<string, ProjectColor | null>
   empty: string
   selected: string[] | null
   onChange: (projects: string[] | null) => void

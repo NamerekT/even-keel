@@ -27,6 +27,12 @@ it("keeps a project's own profile apart from the shared one", () => {
   expect(formOf(valuesOf({ ...inherited, profile: 'deep' }, {}), null, config.shared)?.profile).toBe('deep')
 })
 
+it('keeps a slot of the palette a number, an own colour a string, and no colour null', () => {
+  const config = fakeConfig()
+  const colorAfterDraft = (color: ProjectForm['color']) => formOf(valuesOf({ ...config.projects.ABC!, color }, {}), null, config.shared)?.color
+  expect([3, '#1a2b3c', null].map((color) => colorAfterDraft(color))).toEqual([3, '#1a2b3c', null])
+})
+
 it('sends the width of the project, one when the form had none, and nothing for a width under one', () => {
   const config = fakeConfig()
   const form: ProjectForm = { ...config.projects.ABC!, width: 3 }

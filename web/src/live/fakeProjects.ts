@@ -2,12 +2,12 @@ import { fail, notice, NoticeError, type Notice } from '../../../src/notice/noti
 import type { BranchChoice, EvenKeelState, FeedView, ProjectCheck, ProjectDraft, ProjectForm } from '../../../src/state.js'
 import { DEFAULT_RULES, type ChainRules } from '../../../src/chain/rules.js'
 import type { StatusMoves } from '../../../src/chain/moves.js'
-import { colorsOf } from '../../../src/projects/colors.js'
+import { colorsOf, type ProjectColor } from '../../../src/projects/colors.js'
 import { fakeProjectMaps } from './fakeConfig.js'
 import { fakePlace, fakeTarget, withAddedJob } from './fakeCreation.js'
 import { withSavedMilestoneOrder } from './fakeMilestones.js'
 
-const ownColors = (forms: Record<string, ProjectForm>): Record<string, number> =>
+const ownColors = (forms: Record<string, ProjectForm>): Record<string, ProjectColor> =>
   Object.fromEntries(Object.entries(forms).flatMap(([key, form]) => (form.color === null ? [] : [[key, form.color]])))
 
 /** The fake repository's branches: `release/v1` lives only on `origin`. */
