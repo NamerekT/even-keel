@@ -42,7 +42,7 @@ Running it, what is read, the database's owner, schema version and migrations, m
 
 ## The database's owner (`src/local.ts`)
 
-PGlite has one session per process, so one process owns the embedded database's folder (`openLocalTally`). It opens the database (`timezone` is `UTC`, otherwise PGlite takes the host's zone), migrates the schema, starts a `PGLiteSocketServer` (`@electric-sql/pglite-socket`, the Postgres protocol) on `127.0.0.1` on a free port and writes `<state>/tally/owner.json` (`pid`, `port`).
+PGlite has one session per process, so one process owns the embedded database's folder (`openLocalTally`). It opens the database (`timezone` is `UTC`, otherwise PGlite takes the host's zone), migrates the schema, serves the database (the Postgres protocol) on `127.0.0.1` on a free port behind a password of this open, as the state database's (BTN-2692, `serveOnLoopback`), and writes `<state>/tally/owner.json` (`pid`, `port`, `password`; only the owner's user reads it).
 
 - **All clients** — the collector, the `/stats` page, `sql.mjs` — go through this port with an ordinary `pg`: a direct `db.query` in the owner process would land inside someone else's open transaction, while the socket separates transactions (other connections wait for `commit`). The socket ignores connection options (`-c default_transaction_read_only`, `statement_timeout`).
 - **The claim** is the state database's ([`../storage/database.md`](../storage/database.md), the root's `src/storage/claim.ts`, BTN-320): the owner is alive if its `pid` exists and the port listens, and of two processes opening the folder together one is refused with "process N (the Even Keel service) holds the local database…". Here it differs in three ways:

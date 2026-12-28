@@ -81,12 +81,12 @@ describe('the owner port after a failed query with parameters', { timeout: 120_0
   })
 
   it('answers it with one ReadyForQuery, and each next query with its own rows', async () => {
-    const { port } = (await readOwner(databaseDirOf(join(dir, 'state'))))!
-    const socket = connect(port!, '127.0.0.1')
+    const { port, password } = (await readOwner(databaseDirOf(join(dir, 'state'))))!
+    const socket = connect(port, '127.0.0.1')
     const wire = new Wire(socket)
     try {
       await new Promise((resolve) => socket.once('connect', resolve))
-      socket.write(startup())
+      socket.write(Buffer.concat([startup(), message('p', text(password!))]))
       await wire.readies(1)
       const rounds = [
         extended('select 1 as a where $1::int = 1', ['1']),

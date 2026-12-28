@@ -73,3 +73,11 @@ Nothing sets access on Windows: a copy has what its parent folder hands down. As
 **Check** (BTN-2693): `npm run storage -- backup <a folder at a disk's root>` on a scratch state, then `icacls` on the copy and a read as another user.
 
 If it is wrong either way: the sentence about Windows in `docs/storage/backup.md` misleads; keep the copies' folder inside the profile.
+
+## The database ports behind a password, on the working hub (BTN-2692)
+
+The state database's and Tally's loopback ports ask for the password of `owner.json` ("The port asks for a password" in `docs/storage/database.md`). Tests on Linux and a run with the owner and the readers in separate processes covered both ports. Not checked: the service itself, whose Tally database is served from a thread of its own, and an update from a version without the password. Assumed: after the restart `/stats` shows and goes on collecting, and `node tally/bin/sql.mjs` and `npm run storage -- config-export <file>` answer while it runs.
+
+**Check:** on the hub after the update, those three; `logs/even-keel.log` has no `password authentication failed`.
+
+If it is wrong: `/stats` stays empty or errs, or a command is refused. The log says which; go back to the version before and report it.

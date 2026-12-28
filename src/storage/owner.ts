@@ -2,13 +2,13 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { PGlite } from '@electric-sql/pglite'
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import pg from 'pg'
 import { memoryStats } from '../diagnostics/memory-stats.js'
 import { queryStats } from '../diagnostics/query-stats.js'
 import { notice, NoticeError } from '../notice/notice.js'
 import { claim, type Claim, removeOwner, writeOwner } from './claim.js'
 import { checkVersion, DATABASE_DIR, openDatabase, type BeforeSteps, type Database, type Queryable } from './database.js'
+import { serveOnLoopback } from './loopback.js'
 import { stateDbSettings } from './postgres-client.js'
 import { readServerDatabase } from './postgres-read.js'
 import type { ServerLink } from './postgres.js'
@@ -66,9 +66,8 @@ async function served(dir: string, open: () => Promise<PGlite>): Promise<StateDa
     db = await open()
     queryStats.watch(db)
     memoryStats.watch('state', db)
-    const server = new PGLiteSocketServer({ db: wholeTransactions(db), host: '127.0.0.1', port: 0, maxConnections: MAX_CONNECTIONS })
-    await server.start()
-    writeOwner(dir, { pid: process.pid, port: Number(server.getServerConn().split(':').at(-1)) })
+    const server = await serveOnLoopback(wholeTransactions(db), MAX_CONNECTIONS)
+    writeOwner(dir, { pid: process.pid, port: server.port, password: server.password })
     const opened = db
     return {
       db: opened,
@@ -135,14 +134,15 @@ async function reached(dir: string): Promise<StateReader> {
   for (;;) {
     const claimant = await claim(dir)
     if (claimant === null) return served(dir, () => PGlite.create({ dataDir: dataDirOf(dir) }))
-    if (claimant.port !== undefined) return client(claimant.port)
+    if (claimant.port !== undefined) return client(claimant.port, claimant.password)
     if (Date.now() > deadline) throw new DatabaseHeldError(dir, claimant)
     await delay(READER_POLL_MS)
   }
 }
 
-async function client(port: number): Promise<StateReader> {
-  const connection = new pg.Client({ host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password: '' })
+// An owner of an earlier version names no password and asks for none.
+async function client(port: number, password = ''): Promise<StateReader> {
+  const connection = new pg.Client({ host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password })
   await connection.connect()
   const db: Queryable = { query: async <R>(sql: string, params?: unknown[]) => (await connection.query(sql, params)) as unknown as { rows: R[] } }
   return { db, close: () => connection.end() }

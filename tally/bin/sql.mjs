@@ -88,11 +88,13 @@ async function localSettings(stateDir) {
     let owner
     try {
       owner = JSON.parse(readFileSync(file, 'utf8'))
-    } catch {
+    } catch (error) {
+      if (error.code === 'EACCES') fail(`${file}: only the user the Even Keel service runs as reads the local Tally database`)
       fail(`no ${file}: the local Tally database is served by the Even Keel service, and it is not running`)
     }
+    // The port asks for the password beside it; a service of an earlier version names none and asks for none.
     if (Number.isInteger(owner?.port)) {
-      return { host: '127.0.0.1', port: owner.port, database: 'postgres', user: 'postgres', password: '', connectionTimeoutMillis: 10_000 }
+      return { host: '127.0.0.1', port: owner.port, database: 'postgres', user: 'postgres', password: owner.password ?? '', connectionTimeoutMillis: 10_000 }
     }
     if (Date.now() > deadline) fail(`${file} has no port after 30 s: the Even Keel service is still opening the local Tally database, or died opening it`)
     await new Promise((done) => setTimeout(done, 100))

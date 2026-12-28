@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { claim, removeOwner, writeOwner } from '../../src/storage/claim.js'
+import { serveOnLoopback } from '../../src/storage/loopback.js'
+import { keepPrivate } from '../../src/storage/private.js'
 import type { DbSettings } from './config.js'
 import { migrate, migratedLine, pgliteDb } from './migrations.js'
 
@@ -18,11 +19,12 @@ export interface LocalTally {
 
 export const tallyDir = (stateDir: string) => join(stateDir, 'tally')
 
-export function localSettings(port: number): DbSettings {
-  return { host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password: '' }
+export function localSettings(port: number, password: string): DbSettings {
+  return { host: '127.0.0.1', port, database: 'postgres', user: 'postgres', password }
 }
 
 export async function openLocalTally(dir: string, log: (message: string) => void): Promise<LocalTally> {
+  keepPrivate(dir)
   const claimant = await claim(dir)
   if (claimant !== null) {
     throw new Error(`tally: process ${claimant.pid} (the Even Keel service) holds the local database in ${dir}; stop it first`)
@@ -35,13 +37,12 @@ export async function openLocalTally(dir: string, log: (message: string) => void
     // A newer database still opens: the page says so, and the collector stops on it with a line in the log.
     const migrated = migratedLine(await migrate(pgliteDb(db)))
     if (migrated !== null) log(migrated)
-    const server = new PGLiteSocketServer({ db, host: '127.0.0.1', port: 0, maxConnections: MAX_CONNECTIONS })
-    await server.start()
-    const port = Number(server.getServerConn().split(':').at(-1))
-    writeOwner(dir, { pid: process.pid, port })
+    const server = await serveOnLoopback(db, MAX_CONNECTIONS)
+    const { port, password } = server
+    writeOwner(dir, { pid: process.pid, port, password })
     const opened = db
     return {
-      settings: localSettings(port),
+      settings: localSettings(port, password),
       close: async () => {
         removeOwner(dir)
         await server.stop()

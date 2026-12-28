@@ -17,6 +17,8 @@ const CLAIM_ATTEMPTS = 5
 export interface Owner {
   pid: number
   port: number
+  /** What the port asks a client for (`src/storage/loopback.ts`); none — the port serves no database. */
+  password?: string
 }
 
 /** What owner.json holds: the claimant, and its port once it serves the database. */
@@ -24,19 +26,22 @@ export interface Claim {
   pid: number
   since: number
   port?: number
+  password?: string
 }
 
 const ownerFile = (dir: string) => join(dir, 'owner.json')
 
 export async function readOwner(dir: string): Promise<Owner | null> {
   const { claim } = await readClaim(dir)
-  return claim?.port === undefined ? null : { pid: claim.pid, port: claim.port }
+  if (claim?.port === undefined) return null
+  const { since: _, ...owner } = claim
+  return { ...owner, port: claim.port }
 }
 
 export function writeOwner(dir: string, owner: Owner): void {
-  // A rename replaces the file whole: a reader never sees it half written.
+  // A rename replaces the file whole: a reader never sees it half written. The password is the owner's user's only.
   const draft = draftOf(dir)
-  writeFileSync(draft, JSON.stringify({ ...owner, since: Date.now() }))
+  writeFileSync(draft, JSON.stringify({ ...owner, since: Date.now() }), { mode: 0o600 })
   renameSync(draft, ownerFile(dir))
 }
 
@@ -155,10 +160,11 @@ async function liveClaim(raw: string): Promise<Claim | null> {
   } catch {
     return null
   }
-  const { pid, port, since } = (parsed ?? {}) as Partial<Claim>
+  const { pid, port, since, password } = (parsed ?? {}) as Partial<Claim>
   if (!Number.isInteger(pid) || !alive(pid!)) return null
   if (port === undefined) return Number.isFinite(since) && Date.now() - since! < OPENING_LIMIT_MS ? { pid: pid!, since: since! } : null
-  return Number.isInteger(port) && (await listening(port)) ? { pid: pid!, since: since ?? 0, port } : null
+  if (!Number.isInteger(port) || !(await listening(port))) return null
+  return { pid: pid!, since: since ?? 0, port, ...(typeof password === 'string' && { password }) }
 }
 
 function alive(pid: number): boolean {
