@@ -1,4 +1,5 @@
 import type { CDPSession, Page } from 'playwright-core'
+import { probeLog } from '../../scripts/tmp-probe/log.js'
 import { notice, type Notice } from '../notice/notice.js'
 import type { Capture } from './capture.js'
 import type { Hidden } from './hidden.js'
@@ -152,8 +153,9 @@ class WatchedPage implements PageChannel {
     this.cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       // At once, whether or not the frame is taken: past a few unconfirmed ones Chromium drops frames, the last one too.
       void this.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
+      probeLog(`frame dev=${metadata.deviceWidth}x${metadata.deviceHeight} view=${this.viewed?.width}x${this.viewed?.height} ts+${Math.round(metadata.timestamp! * 1000 - this.since)} each=${this.each} film=${this.film} shot=${this.shot}`)
       // `timestamp` is when the frame was taken, by the clock of this computer, where the browser runs.
-      if (this.closed || (metadata.timestamp !== undefined && metadata.timestamp * 1000 < this.since)) return
+      if(this.closed || (metadata.timestamp !== undefined && metadata.timestamp * 1000 < this.since)) return
       if (this.film === 'resting' || this.film === 'asleep') this.watch()
       if (this.shot || this.each === 'watchman') return
       const { deviceWidth: width, deviceHeight: height, pageScaleFactor: scale } = metadata
@@ -354,6 +356,7 @@ class WatchedPage implements PageChannel {
     const size = this.viewed
     const asked = each === 'watchman' ? { ...WATCHMAN, everyNthFrame: 1 } : { quality: QUALITY, everyNthFrame: each, ...(size !== undefined && { maxWidth: size.width, maxHeight: size.height }) }
     this.since = Date.now()
+    probeLog(`startScreencast ${JSON.stringify(asked)}`)
     await this.cdp.send('Page.startScreencast', { format: 'jpeg', ...asked })
   }
 
@@ -361,7 +364,9 @@ class WatchedPage implements PageChannel {
   private async resize(size: { width: number; height: number }): Promise<void> {
     // The video of the size before would show the new page squeezed.
     this.video?.hold(true)
+    probeLog(`resize ${size.width}x${size.height} sized=${this.sized}`)
     if (!this.sized) await this.page.setViewportSize(size)
+    probeLog(`resized view=${JSON.stringify(this.viewed)}`)
     await this.anew()
   }
 
