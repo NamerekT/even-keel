@@ -1,20 +1,22 @@
 #!/bin/sh
-# TEMPORARY (BTN-2690): the two rare failures over and over, with the view sized before a stream and without.
+# TEMPORARY (BTN-2690): which call makes the stream of a restored tab refused.
 : > probe.log
-for laid in yes no; do
-  if [ "$laid" = no ]; then export PROBE_NO_LAID=1; fi
-  for test in 'restart.test|tells the agent of the restart' 'pick.test|is never left a step behind'; do
-    failed=0
-    i=0
-    while [ "$i" -lt 20 ]; do
-      i=$((i + 1))
-      npx vitest run --mode browser --maxWorkers=1 "src/browser/${test%%|*}.ts" -t "${test#*|}" > probe.out 2>&1 || {
-        failed=$((failed + 1))
-        grep -E 'AssertionError|Error:|^ *[-+] ' probe.out | head -4 > failure.log
-      }
-    done
-    echo "laid=$laid ${test%%|*}: $failed of 20 failed" >> probe.log
-    if [ -f failure.log ]; then cat failure.log >> probe.log; rm failure.log; fi
+export PROBE_LOG="$PWD/trace.log"
+for variant in base see bounds retry; do
+  export PROBE_VARIANT="$variant"
+  failed=0
+  i=0
+  : > sample.log
+  while [ "$i" -lt 20 ]; do
+    i=$((i + 1))
+    : > trace.log
+    npx vitest run --mode browser --maxWorkers=1 src/browser/restart.test.ts -t 'tells the agent of the restart' > probe.out 2>&1 || {
+      failed=$((failed + 1))
+      cp trace.log sample.log
+    }
+    if [ "$variant" = retry ] && [ ! -s sample.log ] && grep -q refused trace.log; then cp trace.log sample.log; fi
   done
+  echo "$variant: $failed of 20 failed" >> probe.log
+  head -60 sample.log >> probe.log
 done
 npx tsx scripts/tmp-probe/emit.ts repeat probe.log
