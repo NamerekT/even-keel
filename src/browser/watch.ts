@@ -360,7 +360,7 @@ class WatchedPage implements PageChannel {
     // Before the start: its frame may come ahead of the answer.
     this.shot = isShot(this.page)
     // A page given a size, or a tab that has gone nowhere yet, may be short of it on macOS (`laid`).
-    if (each !== 'watchman' && this.page.viewportSize() !== null) await this.laid()
+    if (!process.env.PROBE_NO_LAID && each !== 'watchman' && this.page.viewportSize() !== null) await this.laid()
     if (each === 0 || this.closed) return
     // The browser draws at twice the density for the video: a picture is the page's own size.
     const size = this.viewed
