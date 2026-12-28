@@ -14,7 +14,7 @@ import { FRAME_MS, ownWorld, WORLD_NAME, type OwnWorld } from './own-world.js'
 import { reachesCode } from './pick-page.js'
 import { Places, type PlacePage } from './pick.js'
 import { shoot } from './shots.js'
-import { changesOf, linesOf, listed, parseSnapshot, partOf, type AriaNode, type PageLine } from './snapshot.js'
+import { changesOf, DROPDOWNS, linesOf, listed, parseSnapshot, partOf, type AriaNode, type LineOptions, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
 import { TabFiles, type FileDeps } from './tab-files.js'
 import { TabShots, type Grab, type Shot } from './tab-shots.js'
@@ -304,13 +304,16 @@ export class Tab {
     if (what.in === undefined && what.find === undefined) return this.whole()
     const nodes = await this.read()
     let part: AriaNode[] = nodes
+    const words = (what.find ?? '').toLowerCase().split(/\s+/).filter((each) => each !== '')
+    // A dropdown asked for by itself gives every option; a search reaches those its line leaves out.
+    let options: LineOptions['options'] = words.length === 0 ? undefined : 'hidden'
     if (what.in !== undefined) {
       const found = partOf(nodes, what.in)
       if (found === undefined) throw new BrowserRefused(`there is no element ${what.in} now: look at the page again`)
       part = [found]
+      if (DROPDOWNS.has(found.role)) options = 'all'
     }
-    let lines = linesOf(part, { urls: true, whole: true })
-    const words = (what.find ?? '').toLowerCase().split(/\s+/).filter((each) => each !== '')
+    let lines = linesOf(part, { urls: true, whole: true, options })
     if (words.length > 0) lines = lines.filter(({ text }) => words.every((word) => text.toLowerCase().includes(word)))
     if (lines.length === 0) return `${await this.head()}\nnothing ${what.in === undefined ? 'on the page' : `in ${what.in}`}${words.length === 0 ? '' : ` with ${JSON.stringify(what.find)}`}`
     return [await this.head(), listed(lines, LIST_CHARS, 'narrow it with in or find'), ...this.told()].join('\n')
@@ -718,14 +721,15 @@ export class Tab {
       this.fresh = false
       return [...(moved.length === 0 ? [`address: ${this.shown(this.address)}`] : moved), 'a new page:', all(), ...this.told()].join('\n')
     }
-    const { added, gone, changed } = changesOf(before, lines)
+    const { added, gone, changed, redrawn } = changesOf(before, lines)
     const marked = [...changed.map((line) => ({ ...line, text: `~ ${line.text}` })), ...added.map((line) => ({ ...line, text: `+ ${line.text}` })), ...gone.map((line) => ({ ...line, text: `- ${line.text}` }))]
     const told = this.told()
-    if (marked.length === 0) return [...moved, `nothing${moved.length === 0 ? '' : ' else'} changed in the list`, ...told].join('\n')
+    const anew = redrawn === 0 ? [] : [`redrawn: ${redrawn} ${redrawn === 1 ? 'line reads' : 'lines read'} as before under new refs, the old refs are gone (tab_look with find gives the new)`]
+    if (marked.length === 0) return [...moved, ...(anew.length > 0 ? anew : [`nothing${moved.length === 0 ? '' : ' else'} changed in the list`]), ...told].join('\n')
     const size = marked.reduce((sum, line) => sum + line.text.length, 0)
     // A page drawn anew by its script: the list itself is shorter than what came and went.
     if (size > lines.reduce((sum, line) => sum + line.text.length, 0) && marked.length > lines.length) return [...moved, 'most of the page changed, it is now:', all(), ...told].join('\n')
-    return [...moved, listed(marked, CHANGES_CHARS, 'look at the page for the rest'), ...told].join('\n')
+    return [...moved, ...anew, listed(marked, CHANGES_CHARS, 'look at the page for the rest'), ...told].join('\n')
   }
 
   private async head(): Promise<string> {

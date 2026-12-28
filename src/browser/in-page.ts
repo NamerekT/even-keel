@@ -121,6 +121,73 @@ export const UNCOVER = `(() => {
 
 export const coverStyle = (blind: boolean) => `${blind ? 'input, textarea' : `[${COVERED}]`} { -webkit-text-security: disc !important; }`
 
+const HELD = 'data-even-keel-held'
+const MOVED = 'data-even-keel-moved'
+/** A fixed bar this close to the top or the bottom of the view belongs to that end of the page, px. */
+const EDGE = 48
+
+/**
+ * Marks the element a picture is taken of (`own` — `it`) and what holds it (`over`): `MARK_BARS` leaves those where they
+ * are. Run on the frame elements around it too, with `over`.
+ */
+export const HOLD = `(element, own) => {
+  let mark = own
+  for (let node = element; node; node = node.parentElement || node.getRootNode().host) {
+    node.setAttribute('${HELD}', mark)
+    mark = 'over'
+  }
+}`
+
+/**
+ * The bars that would lie over a picture taller than the view (BTN-2682): a sticky one goes back to its place in the page,
+ * a fixed one at the top or the bottom of the view to the same end of the page. Marks them and gives the CSS that does it,
+ * for the picture alone; `UNMARK_BARS` takes the marks away. Nothing is scrolled, so no script of the site answers it.
+ */
+export const MARK_BARS = `(() => {
+  ${WALK}
+  const page = document.scrollingElement || document.documentElement
+  const view = page.clientHeight
+  const below = Math.max(0, page.scrollHeight - view) - scrollY
+  const up = (node) => node.parentElement || node.getRootNode().host
+  const scrollerOf = (element) => {
+    for (let node = up(element); node && node !== document.body && node !== document.documentElement; node = up(node)) {
+      const { overflowX, overflowY } = getComputedStyle(node)
+      if (/auto|scroll|hidden/.test(overflowX + ' ' + overflowY)) return node
+    }
+  }
+  const moved = new Set()
+  const rules = []
+  const rule = (mark, css) => '[${MOVED}="' + mark + '"] { transition: none !important; ' + css + ' }'
+  each(document, (element) => {
+    if (element.hasAttribute('${HELD}')) return
+    const style = getComputedStyle(element)
+    if (style.position === 'sticky') {
+      const scroller = scrollerOf(element)
+      // In a box that scrolls by itself it stays as it is seen, unless the picture is of something inside that box.
+      if (scroller && scroller.getAttribute('${HELD}') !== 'over') return
+      element.setAttribute('${MOVED}', 'sticky')
+    } else if (style.position === 'fixed' && element.offsetParent === null) {
+      for (let node = up(element); node; node = up(node)) if (moved.has(node)) return
+      const { top, bottom, height } = element.getBoundingClientRect()
+      if (height === 0 || height > view / 2) return
+      const shift = Math.round(top <= ${EDGE} ? -scrollY : bottom >= view - ${EDGE} ? below : 0)
+      if (shift === 0) return
+      element.setAttribute('${MOVED}', String(rules.length))
+      moved.add(element)
+      rules.push(rule(rules.length, 'transform: translateY(' + shift + 'px) ' + (style.transform === 'none' ? '' : style.transform) + ' !important;'))
+    }
+  })
+  return [...rules, rule('sticky', 'position: relative !important; inset: auto !important;')].join('\\n')
+})()`
+
+export const UNMARK_BARS = `(() => {
+  ${WALK}
+  each(document, (element) => {
+    element.removeAttribute('${HELD}')
+    element.removeAttribute('${MOVED}')
+  })
+})()`
+
 /** Every name a thing to press has, the visible text and the ones only a screen reader tells: a page may make them differ. */
 const NAMES = `
   const BUTTONS = 'button, a[href], area[href], summary, input[type=submit], input[type=button], input[type=image], [role=button], [role=link], [role=menuitem], [role=option], [role=tab], [onclick]'
