@@ -3,6 +3,7 @@ import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { t } from '../i18n/index.js'
 import { LiveProvider, useLive } from '../live/context.js'
 import { createFakeSource } from '../live/fake.js'
 import { AccountsPage } from '../pages/Accounts.js'
@@ -147,6 +148,17 @@ describe("a machine's account about to lose its sign-in, or on a working key or 
     const where = host.querySelector('#where')!.textContent!
     expect(where).toContain('signOn=machine-2')
     for (const part of search.split('&')) expect(where).toContain(part)
+  })
+})
+
+describe('a long-token folder waiting beside the shared one (BTN-2695)', () => {
+  it('reads "Spare" with why in its tip, not "Not used"', async () => {
+    const host = await header('machine-1', false, '/accounts', 'spare')
+    const row = [...host.querySelectorAll('.account-row')].find((each) => each.querySelector('.account-folder')?.textContent === 'token')!
+    const chip = row.querySelector('.account-role-chips .account-role--none')!
+    expect(chip.textContent).toContain(t.account.rolesSpare)
+    expect(chip.textContent).toContain(t.account.rolesSpareTip)
+    expect(row.querySelector('.account-role-chips')!.textContent).not.toContain(t.account.rolesNone)
   })
 })
 

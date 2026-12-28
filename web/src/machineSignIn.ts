@@ -67,6 +67,8 @@ export interface SignInFacts {
   account: SignInAccount | null
   /** A long token goes into a folder on a full sign-in: its sessions move to the token. */
   toToken: boolean
+  /** The new folder is made because the account's one there is the shared `~/.claude` (BTN-2695). */
+  intoShared?: true
 }
 
 /** A token run's own side tells its folder (`into`), maybe another one of the account than the one asked for (BTN-2564). */
@@ -101,6 +103,7 @@ export function hubLoginFacts(login: AccountLogin, hub: readonly AccountEntry[],
     folder,
     account: hubAccount(hub, login.token?.sameAs ?? login.token?.folder ?? login.target ?? chosen, login.as),
     toToken: takesOver(login, entry !== undefined && !entry.needsLogin && entry.status?.loggedIn === true && entry.longToken === undefined && !paysPerToken(entry)),
+    ...(login.intoShared === true && { intoShared: true as const }),
   }
 }
 
@@ -131,6 +134,7 @@ export function machineLoginFacts(machine: MachineSignIn, state: LoginState, cho
     folder,
     account: login.as === undefined ? account : { name: account?.name ?? login.as, email: login.as },
     toToken: takesOver(login, there !== undefined && there.signedIn && there.longToken !== true && there.paysPerToken !== true),
+    ...(login.intoShared === true && { intoShared: true as const }),
     used: folder == null ? null : loginUsed(machine, login.agent, folder, there, state),
   }
 }

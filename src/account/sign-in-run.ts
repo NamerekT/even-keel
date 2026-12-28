@@ -17,7 +17,7 @@ const SHOWN_OUTPUT_CHARS = 2 * 1024
 export const fullFolder = ({ keyHeld, cloud, longToken }: Known): boolean => !keyHeld && cloud === null && longToken === null
 
 /** A claude.ai sign-in, the only one Remote Control runs on: no key, no cloud, no long-lived token (EKR-148). */
-export function fullSignIn(home: AccountHome, status: AccountStatus | null): boolean {
+export function fullSignIn(home: Pick<AccountHome, 'agent'>, status: AccountStatus | null): boolean {
   return home.agent === CLAUDE && status?.loggedIn === true && status.authMethod === 'claude.ai'
 }
 
@@ -137,7 +137,7 @@ export class SignInRun {
    * its output is kept: the page gets the link and the steps, the token goes to `keep` alone, which asks `wanted` before
    * it writes, so a cancel during its check turn adds nothing.
    */
-  beginToken(scratch: AccountHome, target: string | null, into: string | null, token: TokenAsk, keep: (token: string, wanted: () => boolean) => Promise<void>): void {
+  beginToken(scratch: AccountHome, target: string | null, goes: Pick<AccountLogin, 'into' | 'intoShared'>, token: TokenAsk, keep: (token: string, wanted: () => boolean) => Promise<void>): void {
     const issue = this.options.agentOf(scratch).issueToken
     if (issue === undefined) {
       this.discard(scratch)
@@ -168,7 +168,7 @@ export class SignInRun {
     }
     running.child = child
     this.running = running
-    this.current = { agent: scratch.agent, token, target, into, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
+    this.current = { agent: scratch.agent, token, target, ...goes, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
     timeout = setTimeout(() => {
       const minutes = Math.round(this.options.loginTimeoutMs / 60_000)
       if (this.running === running) this.logEnd(`timed out after ${minutes} min`)

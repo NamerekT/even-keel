@@ -168,6 +168,16 @@ describe("the window of a sign-in on a machine (BTN-1585)", () => {
     expect(await show(machine('work'), [entry])).toContain(t.account.machineLoginUnused('Example laptop'))
   })
 
+  it('says why a token goes into a new folder beside the shared one, and only then (BTN-2695)', async () => {
+    const issuing = (intoShared?: true): MachineSignIn => ({
+      ...machine(null), accounts: [], login: { ...login(null)!, agent: 'claude', token: { account: 'work' }, into: null, ...(intoShared && { intoShared }) },
+    })
+    expect(await show(issuing(true))).toContain(t.account.machineLoginNewShared)
+    await act(async () => root.unmount())
+    document.body.innerHTML = ''
+    expect(await show(issuing())).not.toContain(t.account.machineLoginNewShared)
+  })
+
   it('says a new account when the sign-in has no folder, and nothing of the tasks: whose it will be is not known (EKR-207)', async () => {
     const text = await show(machine(null))
     expect(text).toContain(t.account.machineLoginNewFolder)

@@ -40,6 +40,7 @@ export function signIns(host: NetworkHost): MachineSignIn[] {
         codeSent: login.codeSent,
         ...(login.token !== undefined && { token: login.token }),
         ...(login.into !== undefined && { into: login.into }),
+        ...(login.intoShared === true && { intoShared: login.intoShared }),
         ...(login.checking === true && { checking: login.checking }),
       },
       missing: panel.missing,

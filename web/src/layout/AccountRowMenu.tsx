@@ -124,7 +124,7 @@ export function AccountRowMenu({ entry, view, sending, send, children, fresh = f
               </button>
             </li>
           ))}
-          {held.length === 0 && <li role="none" className="roles__here">✓ {t.account.rolesNone}</li>}
+          {held.length === 0 && <li role="none" className="roles__here">✓ {entry.spare === true ? t.account.rolesSpare : t.account.rolesNone}</li>}
           {elsewhere !== null && <li role="none"><button type="button" role="menuitem" className="roles__offer"
             onClick={() => pick(() => go(elsewhere.fix, elsewhere.project))}>{fixLabel(elsewhere.fix)}</button></li>}
           {linkBeside && linkItem}

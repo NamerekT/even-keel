@@ -690,8 +690,10 @@ function joinJob(state: EvenKeelState, body: Record<string, unknown>): StepJob {
  * machine polls them (BTN-1266; with `?accounts=tokenOnly`), `tokenDiffer` on long tokens whose windows differ from
  * the hub's poll (BTN-1267), `global` with the laptop's global Claude folder signed in as the active account but not
  * added (BTN-1568), `folders` with the laptop's folders signed out — a subscription's, its launch account, a key's, one
- * that tells no way (BTN-1585) and a long token's. Its commands go through `fakeMachineCommand`. `copy` (`?machineCopy=downloading|failed`,
- * BTN-2012) is the laptop's own download of the hub's checked copy of Claude Code: a third of it, or failed.
+ * that tells no way (BTN-1585) and a long token's, `spare` with the laptop on the shared `~/.claude` and a long token
+ * of the same account waiting beside it, `spareLogin` with that token being issued (BTN-2695). Its commands go through
+ * `fakeMachineCommand`. `copy` (`?machineCopy=downloading|failed`, BTN-2012) is the laptop's own download of the hub's
+ * checked copy of Claude Code: a third of it, or failed.
  */
 export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, copy: string | null = null): MachineSignIn[] | undefined {
   if (mode === null) return undefined
@@ -721,15 +723,26 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
     machine: 'machine-1', name: 'Example laptop', online: mode !== 'offline', login: null, missing: mode === 'nocli' || mode === 'nocliBox' ? ['claude'] : [], issuesToken: true,
     ...(mode === 'nocli' && { installs: { claude: installCommand('claude', 'linux') } }),
     ...(mode === 'global' && activeEmail !== null && { globals: [{ key: 'global', agent: active?.agent ?? 'claude', email: activeEmail }] }),
-    accounts: mode === 'folders' ? FOLDERS : mode === 'twin' ? twinFolders(active?.key ?? 'work', activeEmail) : [],
+    accounts: mode === 'folders' ? FOLDERS : mode === 'twin' ? twinFolders(active?.key ?? 'work', activeEmail) : mode === 'spare' ? spareFoldersOf(activeEmail) : mode === 'spareLogin' ? spareFoldersOf(activeEmail).slice(0, 1) : [],
+    ...(mode === 'spare' || mode === 'spareLogin' ? { active: 'global' } : {}),
     ...(mode === 'folders' && { active: 'john.doe@example.com' }),
     ...(copy === 'downloading' && { copies: { claude: { checked: { status: 'downloading' as const, received: 113_000_000, total: 340_000_000 } } } }),
     ...(copy === 'failed' && { copies: { claude: { checked: { status: 'failed' as const, received: 0, total: 0 } } } }),
   }
   if (mode === 'many') return [...manyMachines(state, laptop), desktop]
   const machines = [laptop, desktop]
+  if (mode === 'spareLogin') {
+    const login: MachineSignIn['login'] = { ...loginOf('claude', null)!, token: { account: state.account.active }, into: null, intoShared: true }
+    return machines.map((machine) => (machine === laptop ? { ...machine, login } : machine))
+  }
   return mode === 'login' ? machines.map((machine) => (machine === laptop ? { ...machine, login: loginOf('claude', null) } : machine)) : machines
 }
+
+/** `spare`: the laptop's shared `~/.claude` and the long token of the same account that waits for its sign-in to end. */
+const spareFoldersOf = (email: string | null): MachineSignIn['accounts'] => [
+  { key: 'global', agent: 'claude', email, signedIn: true },
+  { key: 'token', agent: 'claude', email, signedIn: true, longToken: true, spare: true },
+]
 
 /**
  * `twin`: the laptop has two folders of the active account — the one its sessions run in, on a long token and named

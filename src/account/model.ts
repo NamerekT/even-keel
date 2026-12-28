@@ -125,6 +125,8 @@ export interface AccountEntry {
   needsLogin: boolean
   /** A signed-out shared folder (`~/.claude`) something still holds: the folder that runs its account instead (BTN-2587). */
   worksIn?: string
+  /** A machine's long-token folder that waits for the shared `~/.claude` sign-in to end (`withSpare`, BTN-2695). */
+  spare?: true
   /** A signed-out folder's sign-in to run in a terminal, shown instead of the sign-in button (`Agent.terminalLogin`). */
   terminalLogin?: string
   sessions: string[]
@@ -205,6 +207,8 @@ export interface AccountLogin {
    * asked for; null — a new one. Absent on a full sign-in, and from a machine on a build before it.
    */
   into?: string | null
+  /** `into` is null because the account's folder here is the shared `~/.claude`, which takes no token (BTN-2695). */
+  intoShared?: true
   /** The token is out and its check turn runs. */
   checking?: true
 }

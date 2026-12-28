@@ -110,6 +110,7 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
       ...(account.longToken === true && { longToken: { until: account.tokenUntil ?? null } }),
       ...(replaceable && { keyReplaceable: true }),
       ...(account.worksIn !== undefined && { worksIn: account.worksIn }),
+      ...(account.spare === true && { spare: true }),
       limits: folderLimits(hub, cards, card.id, account, now),
       sessions: account.sessions ?? [],
       projects: account.projects ?? [],

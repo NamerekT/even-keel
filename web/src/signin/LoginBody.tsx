@@ -37,7 +37,7 @@ export function LoginBody({ state, machine, login, sending, send, chosen }: Prop
           <Fact label={t.account.machineLoginProvider}><dd>{t.account.access[facts.access]}</dd></Fact>
           {account !== null && <Fact label={t.account.machineLoginAccount}><dd>{account.name}</dd></Fact>}
           {account !== null && account.email !== null && account.email !== account.name && <Fact label={t.account.machineLoginEmail}><dd>{account.email}</dd></Fact>}
-          {folder !== undefined && <Fact label={t.account.machineLoginFolder}><dd>{folder === null ? t.account.machineLoginNewFolder : folderName(login.agent, folder)}</dd></Fact>}
+          {folder !== undefined && <Fact label={t.account.machineLoginFolder}><dd>{folder === null ? facts.intoShared === true ? t.account.machineLoginNewShared : t.account.machineLoginNewFolder : folderName(login.agent, folder)}</dd></Fact>}
         </FactList>
       )}
       {facts.toToken && <p className="notice notice--warn">{t.account.tokenTakesOver}</p>}

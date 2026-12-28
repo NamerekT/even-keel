@@ -12,6 +12,7 @@ import { NO_SIGN_IN } from '../agent/providers.js'
 import { OPENCODE } from '../opencode/name.js'
 import { copiesMayStart } from '../machine/brief.js'
 import { foldersHere } from './folders-here.js'
+import { withSpare } from './spare-folders.js'
 import { sameJson } from '../machine/facts.js'
 import { MachineMoves, type HeldMove } from '../machine/moves.js'
 import { machineValue, setMachineValue } from '../machine/state.js'
@@ -227,7 +228,8 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     // Read with the CLI copies the page shows, so it never sees a CLI as found there and missing here (BTN-639).
     panel: () => {
       const copies = machine.cliCopies.downloads()
-      return { ...machine.account.view, missing: machine.account.missingNow(), ...(Object.keys(copies).length > 0 && { copies }) }
+      const view = machine.account.view
+      return { ...view, accounts: withSpare(machine, view.accounts, identities), missing: machine.account.missingNow(), ...(Object.keys(copies).length > 0 && { copies }) }
     },
     usageOf: (account) => machine.limits.usage(account),
     owners: () => {

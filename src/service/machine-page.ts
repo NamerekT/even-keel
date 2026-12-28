@@ -52,6 +52,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     email: entry.status?.email ?? entry.longToken?.account?.email ?? entry.lastEmail ?? null,
     signedIn: entry.status?.loggedIn === true && !entry.needsLogin,
     ...(entry.worksIn !== undefined && { worksIn: entry.worksIn }),
+    ...(entry.spare === true && { spare: true as const }),
     ...(entry.longToken !== undefined && { longToken: true as const }),
     ...(entry.tokenSpent !== undefined && { tokenSpent: entry.tokenSpent }),
     // Absent too in a panel of a machine of an older version, whatever the type says.

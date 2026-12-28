@@ -310,6 +310,8 @@ export interface MachineAccount {
   signedIn: boolean
   /** A signed-out shared folder still held there: the folder that runs its account instead (BTN-2587). */
   worksIn?: string
+  /** A long-token folder that waits for the shared `~/.claude` sign-in there to end (BTN-2695). */
+  spare?: true
   /** Signed in with a long token (BTN-1002): no Remote Control there. */
   longToken?: true
   /** The token just kept there was checked while its account's limit was spent (`AccountEntry.tokenSpent`). */
@@ -354,7 +356,7 @@ export interface MachineAccount {
 }
 
 /** The machine's sign-in under way as its panel shows it (`AccountLogin`); the code the person types goes back through the hub. */
-export type MachineLogin = Pick<AccountLogin, 'agent' | 'method' | 'as' | 'target' | 'startedAt' | 'urls' | 'deviceCode' | 'output' | 'error' | 'codeSent' | 'token' | 'into' | 'checking'>
+export type MachineLogin = Pick<AccountLogin, 'agent' | 'method' | 'as' | 'target' | 'startedAt' | 'urls' | 'deviceCode' | 'output' | 'error' | 'codeSent' | 'token' | 'into' | 'intoShared' | 'checking'>
 
 /** The page of one machine, the own one or one elsewhere (BTN-1272, `docs/machines/page.md`, "The machine's page"). */
 export interface MachinePage {

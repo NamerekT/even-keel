@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AccountHomes, type AccountHome } from './homes.js'
 import { LONG_TOKEN_FILE, noteTokenRefused, writeLongToken } from './longToken.js'
-import { addTokenAccount, replaceToken, type TokenAccounts } from './tokenAccount.js'
+import { addTokenAccount, newBesideShared, replaceToken, type TokenAccounts } from './tokenAccount.js'
 
 const TOKEN = 'sk-ant-oat01-FAKE0000000000000000000000000000-example'
 const NEXT = 'sk-ant-oat01-FAKE1111111111111111111111111111-example'
@@ -222,6 +222,43 @@ describe('long-token accounts (BTN-1005)', () => {
       tells(OTHER)
       const home = await add('Spare', TOKEN, null, { account: 'uuid-main', email: null, org: OTHER })
       expect(home.key).toBe('spare')
+    })
+  })
+
+  describe('a new folder beside the shared `~/.claude` (BTN-2695)', () => {
+    const JOHN = { account: 'uuid-john', email: 'john.doe@example.com', org: 'org-1' }
+    const signIn = (dir: string, org = JOHN.org) => {
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: JOHN.account, organizationUuid: org, emailAddress: JOHN.email } }))
+    }
+
+    beforeEach(() => {
+      homes = new AccountHomes(
+        { CLAUDE_CONFIG_DIR: join(root, 'global'), CODEX_HOME: join(root, 'no-codex') },
+        join(root, 'claude'), join(root, 'codex'), join(root, 'opencode'), join(root, 'copilot'),
+        { keys: new Set(['global']), save: async () => {} },
+      )
+      accounts.homes = homes
+      signIn(join(root, 'global'))
+    })
+
+    it('is why the folder is new when the account is here only there, picked or named', () => {
+      expect(newBesideShared(accounts, 'global', JOHN)).toBe(true)
+      expect(newBesideShared(accounts, null, JOHN)).toBe(true)
+      expect(newBesideShared(accounts, 'global', null)).toBe(true)
+    })
+
+    it('is not why for an account that is not here, or a token of nobody known', () => {
+      expect(newBesideShared(accounts, null, { account: 'uuid-jane', email: 'jane.roe@example.com' })).toBe(false)
+      expect(newBesideShared(accounts, null, null)).toBe(false)
+      expect(newBesideShared(accounts, null, { ...JOHN, org: 'org-2' })).toBe(false)
+    })
+
+    it('is not why while the account has a folder of its own, two organizations included', () => {
+      signIn(join(root, 'claude', 'work'))
+      expect(newBesideShared(accounts, 'global', JOHN)).toBe(false)
+      signIn(join(root, 'claude', 'other'), 'org-2')
+      expect(newBesideShared(accounts, null, { account: JOHN.account, email: JOHN.email })).toBe(false)
     })
   })
 

@@ -133,7 +133,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
   const folder = machine.folders.get(entry.key)
   const chips = <div className="account-role-chips">
     {away !== undefined && <span className="account-role account-role--away"><InfoIcon />{away.global !== undefined ? t.machinePanel.view.notAdded : away.why === 'hub' ? t.machinePanel.view.hubOnly : t.machinePanel.view.signedOut}</span>}
-    {(away === undefined || !page) && <MachineUses uses={uses} none={away === undefined} />}
+    {(away === undefined || !page) && <MachineUses uses={uses} none={away === undefined} spare={entry.spare === true} />}
   </div>
   const resets = useRowResets(entry, now)
   const className = `account-row--machine${away === undefined ? '' : ' account-row--away'}`
@@ -184,8 +184,9 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
 }
 
 /** "Used by" of a machine's row: Even Keel, a project, a task — where the machine takes the account. */
-function MachineUses({ uses, none }: { uses: MachineUse[]; none: boolean }) {
+function MachineUses({ uses, none, spare }: { uses: MachineUse[]; none: boolean; spare: boolean }) {
   const label = useProjectLabel()
+  if (uses.length === 0 && none && spare) return <Tipped className="account-role account-role--none" tip={t.account.rolesSpareTip} align="start" focusable inline>{t.account.rolesSpare}</Tipped>
   if (uses.length === 0) return none ? <span className="account-role account-role--none">{t.account.rolesNone}</span> : null
   return uses.map((use) => {
     const text = use.source === 'shared' ? 'Even Keel' : use.source === 'task' ? t.machinePanel.view.useTask(use.task!) : label(use.project!)

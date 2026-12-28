@@ -114,6 +114,13 @@ A CLI signed in where the login keychain is open (the desktop session) keeps the
 - **Removal** signs out a full sign-in that sits under the token (`holdsSignIn`); the token is only forgotten.
 - **Running sessions** are not touched: a live `-p` keeps the sign-in it started with (seen on a stub; `--bg` not checked).
 - Folder pairs that exist already are not merged.
+- **A new folder beside `~/.claude` says why** (BTN-2695). When the account's only folder here is the shared one (`onlyShared`), the sign-in window's "Folder" reads that `~/.claude` is shared with the apps (`AccountLogin.intoShared`, on the hub and from a machine). For an account that is not here at all it stays "a new one".
+- **"Spare" under "Used by"** (BTN-2695) marks a long-token folder of a machine elsewhere that only waits there, where "Not used" looked like a mistake. It takes all of these, anything unknown keeps "Not used" (`withSpare`, `src/service/spare-folders.ts`; `spareFolders`, `src/machine/account-here.ts`):
+  - a Claude folder on a token that was not refused and has not run out;
+  - a hub account of the shared pool or of a project's runs in the shared `~/.claude` now, on a working full sign-in (a single task's account is not counted);
+  - both folders name the same `accountUuid` and organization — one e-mail is not enough. A token folder's organization is read by `folderOrg`;
+  - once the `~/.claude` sign-in ends, `folderHere` takes exactly this folder: no link by hand keeps the choice elsewhere and no other folder stands before it.
+- It is a label, not a link: `folderHere`, `linkRefusal`, `hubFolderOf` and the stored links are as before, so a hub account still has one working folder on a machine. The hub never marks one: it launches the folder its config names and moves to no other by itself. A machine on an older build sends neither mark.
 
 ## OAuth token diagnostics (BTN-763)
 

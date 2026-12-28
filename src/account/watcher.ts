@@ -17,7 +17,7 @@ import { identityOf, sameAccountMark, type AccountMark } from './sign-in-check.j
 import { folderMark, type OwnFolders } from './own-folder.js'
 import { fullFolder, fullSignIn, SignInRun } from './sign-in-run.js'
 import { noteTokenRefused, tokenOver, type LongToken } from './longToken.js'
-import { addTokenAccount, assertOnToken, intoFolder, replaceToken, type TokenAccounts } from './tokenAccount.js'
+import { addTokenAccount, assertOnToken, intoFolder, newBesideShared, replaceToken, type TokenAccounts } from './tokenAccount.js'
 import {
   isApiKey,
   loginBlockNotice,
@@ -535,8 +535,9 @@ export class AccountWatcher {
       assertOnToken(this.options.homes, replaced)
     }
     const into = replaced?.key ?? intoFolder(this.tokens, sameAs, account)
+    const goes = { into, ...(into === null && newBesideShared(this.tokens, sameAs, account) && { intoShared: true as const }) }
     const scratch = this.options.homes.pending(this.options.now(), CLAUDE)
-    this.signIn.beginToken(scratch, replaced?.key ?? null, into, asked, async (token, wanted) => {
+    this.signIn.beginToken(scratch, replaced?.key ?? null, goes, asked, async (token, wanted) => {
       if (replaced !== undefined) await this.takeReplacement(replaced, token, wanted)
       else await this.takeToken(name, token, sameAs, account, wanted)
     })

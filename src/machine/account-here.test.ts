@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountsHere, briefAccounts, folderHere, freeMissing, type FolderHere } from './account-here.js'
+import { accountsHere, briefAccounts, folderHere, freeMissing, spareFolders, type FolderHere } from './account-here.js'
 
 const CLAUDE_ACCOUNT = { agent: 'claude', account: 'account-1', email: 'john.doe@example.com' }
 
@@ -291,4 +291,66 @@ it('passes over a signed-out shared folder another folder replaces, by its link 
   const wanted = { agent: 'claude', account: 'uuid', email: 'john@example.com' }
   expect(folderHere(wanted, 'global', folders)).toBe('john')
   expect(folderHere(wanted, 'main', folders, 'global')).toBe('john')
+})
+
+describe('spareFolders (BTN-2695)', () => {
+  const wanted = { agent: 'claude', account: 'uuid', email: 'john.doe@example.com' }
+  const brief = { main: wanted }
+  const global: FolderHere = { key: 'global', agent: 'claude', signed: 'uuid', email: 'john.doe@example.com' }
+  const token: FolderHere = { key: 'token', agent: 'claude', token: 'uuid', email: 'john.doe@example.com' }
+  const marks: Record<string, { id?: string; org?: string }> = { global: { id: 'uuid', org: 'org-1' }, token: { id: 'uuid', org: 'org-1' } }
+  const spare = (over: { used?: string[]; folders?: FolderHere[]; links?: Record<string, string>; shared?: string | null; marks?: typeof marks } = {}) =>
+    [...spareFolders(over.used ?? ['main'], brief, over.links ?? {}, over.folders ?? [global, token], over.shared === null ? undefined : (over.shared ?? 'global'), (key) => (over.marks ?? marks)[key] ?? {})]
+
+  it('names the token folder the choice falls on once the shared sign-in ends', () => {
+    expect(spare()).toEqual(['token'])
+  })
+
+  it('names none when the shared folder is on no working full sign-in', () => {
+    expect(spare({ shared: null })).toEqual([])
+  })
+
+  it('names none when nothing Even Keel launches runs in the shared folder', () => {
+    expect(spare({ used: [] })).toEqual([])
+    expect(spare({ folders: [global, token, { key: 'main', agent: 'claude', signed: 'uuid', email: 'john.doe@example.com' }] })).toEqual([])
+  })
+
+  it('names none when the token was refused or ran out', () => {
+    expect(spare({ folders: [global, { ...token, broken: true }] })).toEqual([])
+  })
+
+  it('names none when the folder is not on a token', () => {
+    expect(spare({ folders: [global, { key: 'token', agent: 'claude', signed: 'uuid', email: 'john.doe@example.com' }] })).toEqual([])
+  })
+
+  it.each([
+    ['another account id', { id: 'other', org: 'org-1' }],
+    ['no account id', { org: 'org-1' }],
+    ['another organization of the same e-mail', { id: 'uuid', org: 'org-2' }],
+    ['no organization', { id: 'uuid' }],
+  ])('names none for a token folder of %s', (_name, mark) => {
+    expect(spare({ marks: { ...marks, token: mark } })).toEqual([])
+  })
+
+  it('names none when the shared folder names no account or organization', () => {
+    expect(spare({ marks: { ...marks, global: { id: 'uuid' } } })).toEqual([])
+    expect(spare({ marks: { global: {}, token: {} } })).toEqual([])
+  })
+
+  it('names none when a link by hand keeps the choice on the shared folder', () => {
+    expect(spare({ links: { main: 'global' } })).toEqual([])
+  })
+
+  it('names none when another folder stands before it', () => {
+    const full: FolderHere = { key: 'work', agent: 'claude', signed: 'uuid', email: 'john.doe@example.com' }
+    expect(spare({ folders: [global, token, full] })).toEqual([])
+  })
+
+  it('never names a folder of another agent, two of one e-mail included', () => {
+    const folders: FolderHere[] = [
+      { key: 'opencode', agent: 'opencode', email: 'john.doe@example.com' },
+      { key: 'opencode-2', agent: 'opencode', email: 'john.doe@example.com' },
+    ]
+    expect([...spareFolders(['opencode'], { opencode: { agent: 'opencode', email: 'john.doe@example.com' } }, {}, folders, undefined, () => ({ id: 'uuid', org: 'org-1' }))]).toEqual([])
+  })
 })

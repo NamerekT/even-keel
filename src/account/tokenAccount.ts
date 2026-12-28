@@ -5,7 +5,7 @@ import { fail } from '../notice/notice.js'
 import type { AccountHome, AccountHomes } from './homes.js'
 import type { CheckSpent, TokenAccountOf } from './model.js'
 import { assertLongToken, writeLongToken, type TokenTie } from './longToken.js'
-import { folderOrg, tokenFolder, type OwnFolders } from './own-folder.js'
+import { folderOrg, onlyShared, tokenFolder, type OwnFolders } from './own-folder.js'
 
 export interface TokenAccounts extends OwnFolders {
   /**
@@ -109,6 +109,11 @@ function keep(accounts: TokenAccounts, home: AccountHome, token: string, tie: To
  */
 export function intoFolder(accounts: OwnFolders, sameAs?: string | null, account?: TokenAccountOf | null): string | null {
   return tokenFolder(accounts, '', picked(accounts.homes, sameAs), account ?? undefined)?.key ?? null
+}
+
+/** Whether that new folder is made because the account's one here is the shared `~/.claude` (`onlyShared`). */
+export function newBesideShared(accounts: OwnFolders, sameAs?: string | null, account?: TokenAccountOf | null): boolean {
+  return onlyShared(accounts, picked(accounts.homes, sameAs), account ?? undefined)
 }
 
 /**

@@ -143,6 +143,39 @@ export function accountsHere(
   return here
 }
 
+/** A Claude folder's claude.ai account and organization, as far as each is known. */
+export interface FolderAccount {
+  id?: string
+  org?: string
+}
+
+/**
+ * The long-token folders that only wait here (BTN-2695): a hub folder in `used` runs in the shared `~/.claude` now, and
+ * `folderHere` takes this one once that sign-in ends, of the same account and organization. A label only: no link and no
+ * choice reads it. `shared` — the shared folder while it is on a working full sign-in.
+ */
+export function spareFolders(
+  used: readonly string[],
+  brief: Readonly<Record<string, BriefAccount>>,
+  links: Readonly<Record<string, string>>,
+  folders: readonly FolderHere[],
+  shared: string | undefined,
+  accountOf: (key: string) => FolderAccount,
+): Set<string> {
+  const spare = new Set<string>()
+  if (shared === undefined) return spare
+  const ended = folders.map((folder) => (folder.key === shared ? { ...folder, broken: true as const } : folder))
+  const own = accountOf(shared)
+  for (const key of used) {
+    if (folderHere(brief[key], key, folders, links[key]) !== shared) continue
+    const next = ended.find((folder) => folder.key === folderHere(brief[key], key, ended, links[key]))
+    if (next?.token === undefined || next.broken === true) continue
+    const its = accountOf(next.key)
+    if (own.id !== undefined && own.org !== undefined && its.id === own.id && its.org === own.org) spare.add(next.key)
+  }
+  return spare
+}
+
 /** The hub has a free OpenCode folder and this machine none of that agent: one is made here, no sign-in needed (EKR-170). */
 export function freeMissing(brief: Readonly<Record<string, BriefAccount>>, folders: readonly FolderHere[]): boolean {
   return Object.values(brief).some((wanted) => wanted.free === true && !folders.some((folder) => folder.agent === wanted.agent && folder.free === true))

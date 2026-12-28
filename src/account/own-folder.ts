@@ -38,6 +38,30 @@ export function folderOrg(homes: AccountHomes, home: AccountHome): string | unde
   return token?.account?.org ?? (same === undefined ? undefined : homes.accountMark(same).org)
 }
 
+/** The folders that may hold a long token. */
+function tokenHomes(homes: AccountHomes): AccountHome[] {
+  return homes.list().filter((home) => home.agent === CLAUDE && !home.global && homes.apiKeyOf(home) === null && homes.cloudOf(home) === null)
+}
+
+/** Whose a token is said to be: the picked folder's account, else the one named; `undefined` — nobody's known. */
+function tokenOwner(folders: OwnFolders, sameAs: AccountHome | undefined, account: TokenAccountOf | undefined): AccountMark | undefined {
+  if (sameAs !== undefined) return folderMark(folders, sameAs)
+  return account === undefined ? undefined : { email: account.email, id: account.account, ...(account.org !== undefined && { org: account.org }) }
+}
+
+/** The account's folders that may hold its token. */
+function ownedHomes(folders: OwnFolders, sameAs: AccountHome | undefined, signed: AccountMark): AccountHome[] {
+  return tokenHomes(folders.homes).filter((home) => (sameAs !== undefined && folders.homes.longTokenOf(home)?.sameAs === sameAs.key) || sameAccountMark(folderMark(folders, home), signed))
+}
+
+/** A token of the account gets a new folder only because its one here is the shared `~/.claude` (BTN-2695). */
+export function onlyShared(folders: OwnFolders, sameAs: AccountHome | undefined, account: TokenAccountOf | undefined): boolean {
+  if (sameAs !== undefined && !sameAs.global) return false
+  const signed = tokenOwner(folders, sameAs, account)
+  if (signed === undefined || ownedHomes(folders, sameAs, signed).length > 0) return false
+  return sameAs !== undefined || folders.homes.list().some((home) => home.agent === CLAUDE && home.global && sameAccountMark(folderMark(folders, home), signed))
+}
+
 /**
  * The folder here a long token belongs in, so that one account keeps one folder (BTN-2564): the one picked, else the one
  * holding this very token, else the folder of the account the token is said to be of — a signed-out one first, then one
@@ -47,12 +71,11 @@ export function folderOrg(homes: AccountHomes, home: AccountHome): string | unde
 export function tokenFolder(folders: OwnFolders, token: string, sameAs: AccountHome | undefined, account: TokenAccountOf | undefined): AccountHome | undefined {
   if (sameAs !== undefined && !sameAs.global) return sameAs
   const { homes } = folders
-  const open = homes.list().filter((home) => home.agent === CLAUDE && !home.global && homes.apiKeyOf(home) === null && homes.cloudOf(home) === null)
-  const held = open.find((home) => heldLongToken(home.dir)?.token === token)
+  const held = tokenHomes(homes).find((home) => heldLongToken(home.dir)?.token === token)
   if (held !== undefined) return held
-  const signed = sameAs !== undefined ? folderMark(folders, sameAs) : account === undefined ? undefined : { email: account.email, id: account.account, ...(account.org !== undefined && { org: account.org }) }
+  const signed = tokenOwner(folders, sameAs, account)
   if (signed === undefined) return undefined
-  const found = open.filter((home) => (sameAs !== undefined && homes.longTokenOf(home)?.sameAs === sameAs.key) || sameAccountMark(folderMark(folders, home), signed))
+  const found = ownedHomes(folders, sameAs, signed)
   // Two organizations of one person are two accounts, and nothing tells whose the token is: neither takes it.
   if (new Set(found.flatMap((home) => folderMark(folders, home).org ?? [])).size > 1) return undefined
   const full = found.filter((home) => homes.longTokenOf(home) === null)
