@@ -19,7 +19,7 @@ const FIELDS = `<style>body{margin:0;height:3000px}body>*{margin:0;position:abso
 <input id="day" aria-label="Day" type="date" min="2026-01-01" value="2026-12-01" style="top:60px">
 <input id="tint" aria-label="Tint" type="color" value="#102030" style="top:100px">
 <p id="n" style="top:300px;width:900px"></p>
-<script>const said=[];for(const type of ['input','change','keydown'])addEventListener(type,(e)=>{said.push(type+' '+e.target.id+' '+(e.key||e.target.value));n.textContent=said.join(', ')})</script>`
+<script>const said=[];for(const type of ['touchstart','touchend','touchcancel','pointercancel','contextmenu','focusin','click'])addEventListener(type,()=>{said.push(type+' '+Date.now()%100000);n.textContent=said.join(', ')},true);for(const type of ['input','change','keydown'])addEventListener(type,(e)=>{said.push(type+' '+e.target.id+' '+(e.key||e.target.value));n.textContent=said.join(', ')})</script>`
 
 const press = (x: number, y: number): TabInput[] => [{ kind: 'mouse', type: 'move', x, y }, { kind: 'mouse', type: 'down', x, y, clicks: 1 }, { kind: 'mouse', type: 'up', x, y, clicks: 1 }]
 const key = (name: string, code: string, keyCode: number, text?: string): TabInput[] => [
@@ -93,8 +93,13 @@ describe.skipIf(engine === undefined)('a list the browser opens outside the pict
     expect(await opened(key(' ', 'Space', 32, ' '))).toMatchObject({ type: 'select', name: 'Colour' })
   })
 
-  it('tells of a list opened by a finger', async () => {
-    const picker = await opened([{ kind: 'touch', type: 'start', points: [{ id: 1, x: 100, y: 35 }] }, { kind: 'touch', type: 'end', points: [] }])
+  it.each(Array.from({ length: 6 }, (_, index) => index))('tells of a list opened by a finger %i', async () => {
+    const lines: string[] = ((globalThis as { probe?: string[] }).probe = [])
+    lines.push(`${Date.now() % 100_000} input`)
+    const picker = await opened([{ kind: 'touch', type: 'start', points: [{ id: 1, x: 100, y: 35 }] }, { kind: 'touch', type: 'end', points: [] }]).catch(async (error: unknown) => {
+      process.stderr.write(`FINGER ${lines.join(' | ')} PAGE ${(await browsers.look(ONE, 'main', {})).replaceAll('\n', ' ')}\n`)
+      throw error
+    })
     expect(picker).toMatchObject({ type: 'select' })
   })
 
