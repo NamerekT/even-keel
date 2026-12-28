@@ -54,6 +54,7 @@ export const machinesRu = {
   gitNoName: 'не задано имя',
   gitNoEmail: 'не задана почта',
   gitNoUserEffect: 'коммиты сессий там упадут',
+  gitOfflineTip: (name: string) => `${name} не на связи: имя и почту можно указать, когда она вернётся`,
   gitMissing: 'git не найден',
   gitMissingEffect: 'задачи на неё не пойдут',
   agent: (agent: string, version: string | null) => (version === null ? agent : `${agent} ${version}`),

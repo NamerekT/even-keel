@@ -402,6 +402,8 @@ export class FakeNetwork {
     }
     if (name === 'machines/gitIdentity') {
       this.identities.set(String(body.machine), { name: String(body.name), email: String(body.email) })
+      const set = { gitUser: true, gitName: String(body.name), gitEmail: String(body.email) }
+      this.machines = this.machines.map((machine) => (machine.id === body.machine && machine.about !== null ? { ...machine, about: { ...machine.about, ...set } } : machine))
       this.changed()
       return true
     }
