@@ -40,7 +40,7 @@ describe('saving the project priority from the form (BTN-2665)', () => {
   })
 
   it('takes no negative number', () => {
-    expect(() => parseConfig({ projects: [{ ...entry, priority: -1 }] })).toThrow(expect.objectContaining({ code: 'config.priority' }))
+    expect(() => parseConfig({ projects: [{ ...entry, priority: -1 }] })).toThrow('priority must be a whole number, 0 or more')
   })
 })
 
