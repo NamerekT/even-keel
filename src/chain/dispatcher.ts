@@ -1,7 +1,6 @@
 import { taskMoves, type TaskMoves } from '../machine/tasks.js'
-import { englishOf, fail, notice, NoticeError, type Notice } from '../notice/notice.js'
+import { englishOf, fail, notice, type Notice } from '../notice/notice.js'
 import type { ProjectFolder } from '../projects/folders.js'
-import { byProjectOrder } from '../projects/order.js'
 import type { SilentRestart } from '../sessions/silence.js'
 import { type Task } from '../tracker/model.js'
 import type { Answerable } from './answers.js'
@@ -17,7 +16,6 @@ import { MainWait } from './mainwait.js'
 import { withMilestoneOrder } from './milestone-sequence.js'
 import type { ChainView } from './milestones.js'
 import {
-  newChain,
   type ActiveChain,
   type CarrySession,
   type ChainMachines,
@@ -31,7 +29,7 @@ import {
 import { goneLanes, laneMachine, laneOf, lanesOf, laneTasks, leaveLane, unbindIdle } from './lanes.js'
 import { byNumber } from './order.js'
 import { LaunchPauses } from './pauses.js'
-import { LanePlacement, priorityOf } from './placement.js'
+import { LanePlacement } from './placement.js'
 import type { HandoffSession } from './relay.js'
 import { quietTooLong } from './quiet.js'
 import type { LandingFacts } from './landing-hold.js'
@@ -40,7 +38,7 @@ import { Reviews } from './reviews.js'
 import { excludes, isDone, isTerminal } from './rules.js'
 import { heldFacts, type AnswerWords } from './held.js'
 import { shelve } from './shelved.js'
-import { inTurn } from './start.js'
+import { ChainStarts } from './starts.js'
 import { followCurrent, launchNext, stopAfterTurn, type StepHost } from './step.js'
 import { ChainStops, type StopPlace } from './stops.js'
 import { Talks, USER_HOLDS } from './talk.js'
@@ -78,6 +76,7 @@ export class Dispatcher {
   private readonly placement: LanePlacement
   private readonly stops: ChainStops
   private readonly steps: StepHost
+  private readonly starts: ChainStarts
 
   constructor(
     readonly state: ChainState,
@@ -181,9 +180,21 @@ export class Dispatcher {
       take: (chain, current) => this.take(chain, current),
       drop: (chain) => this.drop(chain),
       stop: (project) => this.stop(project),
-      stopLane: (chain) => this.stopLane(chain),
+      stopLane: (chain) => this.starts.stopLane(chain),
       changed: () => this.changed(),
     }
+    this.starts = new ChainStarts(
+      { state, deps, lists: this.lists, main: this.main, carries: this.carries, reviews: this.reviews, unchanged: this.unchanged, pauses: this.pauses, placement: this.placement, stops: this.stops },
+      {
+        requireProject: (project) => this.requireProject(project),
+        chainOf: (project) => this.chainOf(project),
+        firstOf: (project) => this.firstOf(project),
+        letGo: (chain) => this.letGo(chain),
+        remember: (project, task) => this.remember(project, task),
+        drop: (chain) => this.drop(chain),
+        changed: () => this.changed(),
+      },
+    )
   }
 
   setTasks(project: string, read: Task[]): void {
@@ -258,123 +269,33 @@ export class Dispatcher {
     this.work = this.work.then(async () => {
       for (const touched of await this.reviews.apply(polled)) {
         this.refilter(touched)
-        if (this.reviews.wakes(touched)) this.wake(touched)
+        if (this.reviews.wakes(touched)) this.starts.wake(touched)
       }
     })
     await this.work
   }
 
-  /**
-   * Feedback came on a pull request of a chain that ended by itself: the chain starts again as with Start (BTN-375).
-   * One the user stopped stays stopped, a paused one paused; one whose launches are blocked waits for the user too.
-   */
-  private wake(project: string): void {
-    if (!this.deps.projects().includes(project) || this.going(project)) return
-    const reason = this.pauses.block(project, this.firstOf(project))
-    if (reason !== undefined && !this.pauses.selfClearing(reason.code)) {
-      this.deps.log(`chain: ${project} does not start again on feedback: ${englishOf(reason)}`)
-      return
-    }
-    this.deps.log(`chain: ${project} starts again: feedback came on a pull request of its tasks`)
-    this.enqueue(project)
-  }
-
-  /**
-   * Starts or queues the project's chain. With nothing to run by the last task list, it reads the tracker anew
-   * first — a task created a moment ago is not in the list yet — and refuses if there is still nothing. So it does with
-   * a list `listBlock` calls stale, and refuses while it stays so (BTN-830).
-   */
-  async start(project: string): Promise<void> {
-    this.requireProject(project)
-    const chain = this.chainOf(project)
-    if (chain?.paused && chain.error?.code === 'review.notOpened') return this.resume(project)
-    if (this.going(project)) return
-    const tasks = this.lists.tasks.get(project) ?? []
-    const blocks = () => this.placement.nextOf(project, tasks) === undefined && this.placement.nextOf(project, tasks, undefined, undefined, true) !== undefined
-    if (this.stops.passOnStart(project, this.placement.orderOf(project, tasks), blocks)) this.deps.save(this.state)
-    if (!this.hasWork(project) || this.deps.listBlock?.(project) !== undefined) {
-      await this.deps.refresh(project)
-      if (this.going(project)) return
-      const stale = this.deps.listBlock?.(project)
-      if (stale !== undefined) {
-        this.deps.log(englishOf(stale))
-        throw new NoticeError(stale)
-      }
-      const empty = this.emptyReason(project)
-      if (empty !== undefined) {
-        this.deps.log(englishOf(empty))
-        throw new NoticeError(empty)
-      }
-    }
-    this.enqueue(project)
-  }
-
-  private enqueue(project: string): void {
-    const { active, queue } = this.state
-    const machines = this.deps.machines
-    const machine = machines === undefined ? undefined : this.placement.placeFor(project)
-    if (machines === undefined ? active.length < this.deps.parallel() : machine !== undefined) {
-      const chain: ActiveChain = machine === undefined ? newChain(project) : { ...newChain(project), machine }
-      this.pauses.admit(chain)
-      active.push(chain)
-    } else this.state.queue = byProjectOrder([...queue, project], this.deps.projects(), priorityOf(this.deps))
-    this.changed()
+  /** `ChainStarts.start`. */
+  start(project: string): Promise<void> {
+    return this.starts.start(project)
   }
 
   resume(project: string): void {
-    const lanes = lanesOf(this.state, project)
-    if (lanes.length === 0) return
-    for (const chain of lanes) {
-      const retry = chain.paused && chain.error?.code === 'review.notOpened' ? chain.current?.task : undefined
-      this.pauses.admit(chain)
-      if (retry !== undefined) this.reviews.retry(retry)
-    }
-    this.changed()
+    this.starts.resume(project)
   }
 
   /** Stops every lane of the project. */
   stop(project: string): void {
-    this.reviews.stopped(project)
-    const lanes = lanesOf(this.state, project)
-    if (lanes.length === 0) return
-    for (const chain of lanes) this.stopLane(chain)
-    this.changed()
-  }
-
-  private stopLane(chain: ActiveChain): void {
-    this.letGo(chain)
-    if (chain.interrupted !== undefined) this.remember(chain.project, chain.interrupted.task)
-    this.drop(chain)
+    this.starts.stop(project)
   }
 
   /** Every lane of the project sees its task through and stops. */
   stopAfter(project: string, on: boolean): void {
-    let touched = false
-    for (const chain of lanesOf(this.state, project)) {
-      if ((chain.stopAfter === true) === on) continue
-      touched = true
-      const { current } = chain
-      // A mark the ended turn may carry is the step's to follow first.
-      const waits = current !== null && (inTurn(this.deps, current) || (current.sessionId !== null && this.unchanged.closesByMark(current.task)))
-      if (on && chain.closing === undefined && !waits) {
-        // Nothing to wait out: stop now instead of flashing "stops after the turn" until the next step.
-        this.deps.log(`chain: ${chain.project} stopped after its session's turn, as asked`)
-        this.reviews.stopped(project)
-        this.stopLane(chain)
-        continue
-      }
-      if (on) chain.stopAfter = true
-      else delete chain.stopAfter
-    }
-    if (touched) this.changed()
+    this.starts.stopAfter(project, on)
   }
 
   dequeue(project: string): void {
-    const index = this.state.queue.indexOf(project)
-    if (index < 0) return
-    this.reviews.stopped(project)
-    this.state.queue.splice(index, 1)
-    this.changed()
+    this.starts.dequeue(project)
   }
 
   /**
@@ -395,15 +316,9 @@ export class Dispatcher {
     this.arrange.skip(project, task)
   }
 
-  /**
-   * "Resolve with the agent" (BTN-369): a session resolves the release project's held carry after the current task of
-   * the project it merges into; a project without a chain gets one for the carry alone. A carry asked already stays.
-   */
+  /** `ChainStarts.carry`. */
   carry(from: string, carry: CarrySession): void {
-    this.requireProject(carry.into)
-    if (!this.carries.ask(from, carry)) return
-    if (this.chainOf(carry.into) === undefined && !this.state.queue.includes(carry.into)) this.state.active.push({ ...newChain(carry.into), fixOnly: true })
-    this.changed()
+    this.starts.carry(from, carry)
   }
 
   /** The release project's carry a session resolves or is about to (BTN-369). */
@@ -614,37 +529,6 @@ export class Dispatcher {
     if (!this.deps.projects().includes(project)) throw fail('chain.unknownProject', { project })
   }
 
-  /** The project's chain runs or is queued already; a chain started only for the fix of a red main now goes on with the tasks. */
-  private going(project: string): boolean {
-    const chain = this.chainOf(project)
-    if (chain === undefined && !this.state.queue.includes(project)) return false
-    if (chain?.fixOnly) {
-      delete chain.fixOnly
-      this.changed()
-    }
-    return true
-  }
-
-  private hasWork(project: string): boolean {
-    const tasks = this.lists.tasks.get(project)
-    if (tasks === undefined) return false
-    if (this.main?.sessionFix(project) !== undefined || this.carries.due(project) !== undefined) return true
-    try {
-      return this.placement.nextOf(project, tasks) !== undefined
-    } catch {
-      // A broken order halts the chain, which shows why.
-      return true
-    }
-  }
-
-  /** Why the project's chain has nothing to run; `undefined` — it has. */
-  private emptyReason(project: string): Notice | undefined {
-    if (this.hasWork(project)) return undefined
-    const tasks = this.lists.tasks.get(project)
-    if (tasks === undefined) return notice('chain.notRead', { project })
-    return notice('chain.empty', { project }, { cause: this.lists.whyEmpty(project, tasks) })
-  }
-
   /**
    * The task whose launch the chain waits for: the current one, else the next by the list — with machines, the one the
    * lane's machine takes (BTN-1986). `undefined` when unknown or the order is broken — then `blocked` checks no account,
@@ -784,7 +668,7 @@ export class Dispatcher {
     }
     if (gone.length > 0) this.deps.save(this.state)
     for (const project of this.stops.due()) {
-      if (this.deps.projects().includes(project) && !this.going(project)) this.enqueue(project)
+      if (this.deps.projects().includes(project) && !this.starts.going(project)) this.starts.enqueue(project)
       else this.deps.save(this.state)
     }
     this.unbindIdle()
