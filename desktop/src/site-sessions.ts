@@ -11,13 +11,13 @@ import { bringOld, dropBrought, isOldStore } from './old-stores.js'
 import { siteOf } from './rules.js'
 import { siteKey, SitePermissions, thingsAsked, type SiteQuestion } from './site-permissions.js'
 import type { SiteTab } from './site-tab.js'
-import { hubClosed, siteAgent, siteMayUse } from './tab-rules.js'
+import { hubClosed, siteMayUse } from './tab-rules.js'
 import type { Texts } from './texts.js'
 
 export interface SiteSessionsDeps {
   hub(): string | null
   texts(): Texts
-  /** The app's own name of itself to the sites, before `siteAgent`. */
+  /** The app's own name of itself to the sites (`appAgent`). */
   agent(): string
   /** The file of what the person let the sites use. */
   permissions: string
@@ -101,7 +101,7 @@ export class SiteSessions {
   }
 
   private guard(made: Session, project: string, proxy: LocalProxy): void {
-    made.setUserAgent(siteAgent(this.deps.agent()))
+    made.setUserAgent(this.deps.agent())
     made.registerPreloadScript({ type: 'frame', filePath: join(import.meta.dirname, 'site.cjs') })
     made.registerPreloadScript({ type: 'frame', filePath: listPreload() })
     made.setPermissionRequestHandler((contents, permission, answer, details) => {

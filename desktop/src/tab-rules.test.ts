@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxOf, broughtCookies, coverOf, cssCursor, hubClosed, markAt, marksOf, MouseRoute, originsOf, scaled, siteAgent, siteKeys, siteMayUse, toForget } from './tab-rules.js'
+import { boxOf, broughtCookies, coverOf, cssCursor, hubClosed, markAt, marksOf, MouseRoute, originsOf, scaled, siteKeys, siteMayUse, toForget } from './tab-rules.js'
 
 const place = { x: 400, y: 100, width: 400, height: 400 }
 const tip = { x: 500, y: 90, width: 100, height: 40 }
@@ -137,11 +137,6 @@ describe('the rest', () => {
     expect(cssCursor('text')).toBe('text')
     expect(cssCursor('col-resize')).toBe('col-resize')
     expect(cssCursor('custom')).toBe('default')
-  })
-
-  it('shows a site a plain Chromium', () => {
-    expect(siteAgent('Mozilla/5.0 (Windows NT 10.0) Chrome/150.0.0.0 Safari/537.36 EvenKeel/0.2.0')).toBe('Mozilla/5.0 (Windows NT 10.0) Chrome/150.0.0.0 Safari/537.36')
-    expect(siteAgent('Mozilla/5.0 Chrome/150.0.0.0 Electron/45.8.2 Safari/537.36')).toBe('Mozilla/5.0 Chrome/150.0.0.0 Safari/537.36')
   })
 
   it('closes the port of a hub on this machine under any name of it', () => {
