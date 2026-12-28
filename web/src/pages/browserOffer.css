@@ -1,0 +1,7 @@
+/* The button that turns the browser on, and the preview mark beside it. */
+.browser-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}

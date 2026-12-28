@@ -3,6 +3,7 @@ import type { KeyView, PackageProblem, PackagesView, PackageView } from '../../.
 import { formatAgo } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
+import { BrowserPreviewTag } from '../pages/browserOffer.js'
 import { HelpTip, Inherit, Switch } from '../pages/settingsParts.js'
 import { Band } from '../ui/blocks.js'
 import { FoldBody, FoldToggle } from '../ui/Fold.js'
@@ -204,6 +205,7 @@ export function PackageLine({ pkg, about, id, open, onToggle, alert = false, asi
         <FoldToggle className="packages__name" aria-controls={`${id}-details`} aria-expanded={open} aria-label={t.packages.details(pkg.name)} onClick={onToggle}>
           {alert && <span className="lamp lamp--error" role="img" aria-label={t.packages.problemsLabel} />}
           <code className="packages__name-text">{shortName(pkg)}</code>
+          <BrowserPreviewTag name={pkg.name} />
         </FoldToggle>
         <PackageMeta pkg={pkg} />
         <span className="packages__aside">{aside}</span>

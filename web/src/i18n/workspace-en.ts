@@ -152,6 +152,7 @@ export const packagesEN: Messages['packages'] = {
     offeredTip: 'Turn it on to download and install the package for every project that does not turn it off.',
     offeredProjectTip: 'Turn it on to download and install the package for this project only.',
     builtIn: 'built in',
+    preview: 'preview',
     builtInTip:
       'Part of Even Keel: every project has it, and it is neither turned off nor removed. It brings only hooks — handoffs by context size, chat messages mid-turn, the check before a merge, the standards, the status line of the badge — and each of them is turned off by its own setting. In a session started by hand the hooks stay silent.',
     byDefaultLabel: (name: string) => `${name} on by default`,

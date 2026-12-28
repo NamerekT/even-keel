@@ -118,6 +118,12 @@
   font-size: var(--text-12);
 }
 
+.chat-packages__title > .tag {
+  flex: none;
+  align-self: center;
+  margin-left: var(--space-6);
+}
+
 .chat-packages__state {
   display: flex;
   gap: var(--space-8);
