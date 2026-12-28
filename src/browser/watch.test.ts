@@ -249,13 +249,26 @@ describe.skipIf(engine === undefined)('a watched tab', { timeout: 20_000 }, () =
 })
 
 describe('the stream of a watched tab', () => {
+  /** A page whose CDP session is the test's own. */
+  const pageOf = (cdp: object) => ({ context: () => ({ newCDPSession: async () => cdp }), on: () => {}, off: () => {}, viewportSize: () => ({ width: 1280, height: 800 }) }) as unknown as Page
+
+  it('is asked for again while a navigation leaves no page to attach to (BTN-2690)', async () => {
+    let asked = 0
+    const send = async (method: string) => {
+      if (method === 'Page.startScreencast' && ++asked < 3) throw new Error(`cdpSession.send: Protocol error (${method}): Not attached to an active page`)
+      return {}
+    }
+    const channel = await watchPage(pageOf({ on: () => {}, send, detach: async () => {} }), 'main', { frame: async () => {}, ended: () => {} }, () => {})
+    expect(asked).toBe(3)
+    channel.close()
+  })
+
   it('drops a frame taken before the stream began and sent only after', async () => {
     let cast: (event: unknown) => void = () => {}
     const cdp = { on: (_event: string, listener: typeof cast) => void (cast = listener), send: async () => ({}), detach: async () => {} }
-    const page = { context: () => ({ newCDPSession: async () => cdp }), on: () => {}, off: () => {}, viewportSize: () => ({ width: 1280, height: 800 }) }
     const taken: string[] = []
     const before = Date.now()
-    const channel = await watchPage(page as unknown as Page, 'main', { frame: async ({ jpeg }) => void taken.push(jpeg.toString()), ended: () => {} }, () => {})
+    const channel = await watchPage(pageOf(cdp), 'main', { frame: async ({ jpeg }) => void taken.push(jpeg.toString()), ended: () => {} }, () => {})
     const frame = (text: string, at: number) => cast({ data: Buffer.from(text).toString('base64'), sessionId: 1, metadata: { deviceWidth: 1280, deviceHeight: 800, pageScaleFactor: 1, timestamp: at / 1000 } })
     frame('old', before - 5)
     frame('new', Date.now() + 1)

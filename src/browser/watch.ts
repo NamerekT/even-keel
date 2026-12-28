@@ -1,4 +1,3 @@
-import { appendFileSync } from 'node:fs'
 import type { CDPSession, Page } from 'playwright-core'
 import { notice, type Notice } from '../notice/notice.js'
 import type { Capture } from './capture.js'
@@ -35,6 +34,9 @@ const MIN_WINDOW = 500
 const DRAWN = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))'
 /** A page out of sight draws nothing: it is not waited for longer. */
 const DRAWN_MS = 250
+/** A second in all. */
+const SWAP_MS = 20
+const SWAP_TRIES = 50
 
 /** The pictures of a page whose video sleeps only tell that something moves: as small as they come. */
 const WATCHMAN = { quality: 10, maxWidth: 64, maxHeight: 64 }
@@ -89,8 +91,6 @@ export async function watchPage(page: Page, name: string, sink: PageSink, onClos
   }
   return watched
 }
-
-const probe = (line: string) => void (process.env.PROBE_LOG && appendFileSync(process.env.PROBE_LOG, `${Date.now() % 100_000} ${line}\n`))
 
 class WatchedPage implements PageChannel {
   private closed = false
@@ -155,9 +155,6 @@ class WatchedPage implements PageChannel {
   }
 
   async start(cast: Cast): Promise<void> {
-    probe(`watch ${this.page.url()}`)
-    this.page.on('framenavigated', (frame) => probe(`navigated ${frame.url()}`))
-    this.page.on('load', () => probe('load'))
     this.cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
       // At once, whether or not the frame is taken: past a few unconfirmed ones Chromium drops frames, the last one too.
       void this.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
@@ -344,14 +341,11 @@ class WatchedPage implements PageChannel {
     if (this.closed || size === undefined || isShot(this.page)) return
     // The window makes room for its frame, or its own late resize takes the view's size back. A narrower one than it
     // takes would widen the view by that resize instead.
-    if (process.env.PROBE_VARIANT !== 'see' && process.platform === 'darwin' && this.page.viewportSize() !== null && size.width >= MIN_WINDOW) {
+    if (process.platform === 'darwin' && this.page.viewportSize() !== null && size.width >= MIN_WINDOW) {
       const { windowId } = await this.cdp.send('Browser.getWindowForTarget')
-      probe(`bounds before ${JSON.stringify((await this.cdp.send('Browser.getWindowBounds', { windowId })).bounds)}`)
       await this.cdp.send('Browser.setWindowBounds', { windowId, bounds: { width: size.width, height: size.height + MAC_FRAME } })
-      probe('bounds set')
     }
-    if (process.env.PROBE_VARIANT !== 'bounds') await this.cdp.send('Emulation.setVisibleSize', { width: size.width, height: size.height })
-    probe('sized')
+    await this.cdp.send('Emulation.setVisibleSize', { width: size.width, height: size.height })
   }
 
   private get wanted(): number | 'watchman' {
@@ -374,16 +368,21 @@ class WatchedPage implements PageChannel {
     // The browser draws at twice the density for the video: a picture is the page's own size.
     const size = this.viewed
     const asked = each === 'watchman' ? { ...WATCHMAN, everyNthFrame: 1 } : { quality: QUALITY, everyNthFrame: each, ...(size !== undefined && { maxWidth: size.width, maxHeight: size.height }) }
-    this.since = Date.now()
-    for (let attempt = 0; ; attempt++) {
+    await this.stream({ format: 'jpeg', ...asked })
+  }
+
+  /**
+   * A navigation that lands right now leaves no page to attach to for a moment, and the start is refused: a tab opened
+   * for a person loads while it is watched (BTN-2690).
+   */
+  private async stream(asked: { format: 'jpeg'; quality: number; everyNthFrame: number; maxWidth?: number; maxHeight?: number }): Promise<void> {
+    for (let left = SWAP_TRIES; ; left--) {
+      this.since = Date.now()
       try {
-        await this.cdp.send('Page.startScreencast', { format: 'jpeg', ...asked })
-        probe(`started at attempt ${attempt}`)
-        break
+        return void (await this.cdp.send('Page.startScreencast', asked))
       } catch (error) {
-        if (attempt === 0) probe(`refused url=${this.page.url()} ${(error as Error).message.split('\n')[0]}`)
-        if (process.env.PROBE_VARIANT !== 'retry' || attempt === 100) throw error
-        await new Promise((resolve) => setTimeout(resolve, 20))
+        if (left === 0 || this.closed || !String(error).includes('Not attached to an active page')) throw error
+        await new Promise((resolve) => setTimeout(resolve, SWAP_MS))
       }
     }
   }
