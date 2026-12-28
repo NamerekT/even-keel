@@ -446,6 +446,8 @@ export interface EvenKeelState {
     /** How many chains run at once (`parallel` in the config). */
     parallel: number
     queue: string[]
+    /** Those of the queue that wait for new tasks (BTN-2666); none — no key. */
+    awaiting?: string[]
     projects: Record<string, ProjectOrder>
     skipped: Record<string, string[]>
     leftovers: Record<string, Leftover[]>

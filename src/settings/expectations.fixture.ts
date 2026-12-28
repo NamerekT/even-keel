@@ -49,6 +49,7 @@ const project: ProjectSettings = {
     blocks: { waits: true, done: true, limits: true, code: true, red: false, cost: false },
   },
   continueCutOff: false,
+  waitForTasks: false,
   slotCleanup: { clean: ['.temp/**'], keep: [] },
   browser: { own: [], allowed: [] },
   badge: null,

@@ -27,6 +27,19 @@
 - **Nor to a project that would not start**: nothing ready for the machine (a stop block on top included), a paused lane or the width reached, a launch block (account, tracker, packages), a limit spent, or a red main another project of its remote is fixing. A push awaiting its verdict does not count — it is minutes.
 - Equal priorities change nothing: a place is held until the project has no task for the machine.
 
+## Waiting for new tasks (BTN-2666)
+
+`waitForTasks` of a project (`docs/settings.md`, off by default, a preview; `LanePlacement.idle`, `src/chain/placement.ts`): a chain with no task left goes to `queue` instead of ending, and takes no place on a machine until its list holds a task it may take.
+
+- **Idle** is the setting on and no task the chain may take, its stop blocks aside; a list not read yet counts too, a broken order does not (the chain takes the project and halts with the reason). No separate flag is stored: the project is in `queue`, so it survives a restart, and there is no loop of its own — the dispatcher wakes as usual when the tracker gives a new list.
+- **A task comes**: the project takes a free place as any queued one, by priority; with none, it waits in line.
+- **Notices**: `eventLog.chainEnded` comes once, when the tasks run out.
+- **Fix of main and carry** need no task: a waiting project with one gets a lane marked `fixOnly` and `awaits` (`ChainStarts.followAwaiting`) and goes back to waiting when that is over. A note on an open PR wakes it as it wakes an ended chain.
+- **"Start"** on a project with the setting and nothing to run puts it to wait instead of refusing. **"Stop"** and "remove from the queue" end the waiting; only "Start" brings it back. A stop block halts the chain as always.
+- **Turning the setting off** drops a waiting project with nothing to run from the queue without a notice.
+- **The page** shows it as its own state, "awaits tasks" (`chain.awaiting` of the state): no place in the queue, "Stop" live.
+- **Switching the tracker** is refused while it waits, as for a queued project (`switch.chainRuns`).
+
 ## One folder, one project
 
 The wizard refuses a repository another project already has (`wizard.repoTaken`, `checkRepo` in `src/projects/check.ts`). Two projects on the same code — one per tracker, say — take separate clones with the same remotes. Two chains in one folder would get in each other's way:

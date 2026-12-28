@@ -116,6 +116,7 @@ const PROJECT: Omit<ProjectForm, 'ownRules'> = {
   sessionLabels: false,
   sessionComponents: false,
   continueCutOff: true,
+  waitForTasks: true,
   browser: { own: ['shop.example.com'], allowed: ['docs.example.com'] },
   changelog: 'docs/CHANGELOG.md',
   standards: [STANDARD],

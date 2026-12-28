@@ -7,6 +7,7 @@ The tracker is the source of truth for statuses; the dispatcher keeps no status 
 **The order and its tasks**
 
 - the chain order, the pause, the list of skipped tasks;
+- the mark of a lane opened over a project that waits for new tasks (`awaits`, BTN-2666, [projects.md](projects.md), "Waiting for new tasks"); waiting itself is the project's place in `queue`, with nothing else stored;
 - the stop blocks a person put into the chain, and when it came to a timed one (`stops`, BTN-980, [Action blocks](stops.md));
 - released tasks awaiting cleanup and their resting sessions eligible for a handover on return (`released`, `shelved`, with the release reason and blockers; [Released tasks](entry.md#released-tasks)), and the user's answer kept for a skipped task's turn (`Shelved.answer`, [A kept answer](unattended.md#a-kept-answer-btn-2187));
 - cleanup warnings and the worktree folders a cleanup after Done left held, until removed or warned about (`leftovers`, `left_folders`, BTN-925, [cleanup](cleanup.md));

@@ -41,13 +41,20 @@ function withPriorities(state: EvenKeelState): EvenKeelState {
   return { ...state, config: { ...state.config, projects }, chain: { ...state.chain, queue: ['OPS', 'DEMO'] } }
 }
 
+/** XYZ, with nothing to run, waits for new tasks behind the queued projects. */
+function withAwaiting(state: EvenKeelState): EvenKeelState {
+  const projects = { ...state.config.projects, XYZ: { ...state.config.projects.XYZ!, waitForTasks: true } }
+  return { ...state, config: { ...state.config, projects }, chain: { ...state.chain, queue: [...state.chain.queue, 'XYZ'], awaiting: ['XYZ'] } }
+}
+
 /**
  * `?chain=accounts|accountsOut` (BTN-1805): ABC's two lanes on two machines and two accounts — ABC-5 on the workstation
  * as the global account, ABC-6 on the home server as jane.roe; `accountsOut` also signs the global account out there.
- * `?chain=priority` (BTN-2665): the queued projects differ in priority.
+ * `?chain=priority` (BTN-2665): the queued projects differ in priority. `?chain=awaiting` (BTN-2666): XYZ waits for tasks.
  */
 export function withDivergedAccounts(state: EvenKeelState, mode: string | null): EvenKeelState {
   if (mode === 'priority') return withPriorities(state)
+  if (mode === 'awaiting') return withAwaiting(state)
   if (mode !== 'accounts' && mode !== 'accountsOut') return state
   const active = state.chain.active.find((lane) => lane.project === 'ABC')
   if (active?.current == null) return state

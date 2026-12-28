@@ -38,6 +38,8 @@ export interface SetupOptions {
   parallel?: number
   /** The projects' priorities (BTN-2665); a project not named has the default. The test may change them. */
   priority?: Record<string, number>
+  /** The projects with "Wait for new tasks" on (BTN-2666). The test may change them. */
+  awaits?: Set<string>
   blocked?: string | Notice | DispatcherDeps['blocked']
   modelRefusal?: MachinePort['modelRefusal']
   modelBlock?: MachinePort['modelBlock']
@@ -322,6 +324,7 @@ export function setup(options: SetupOptions = {}) {
     saveProjectFolders: (next) => { folders = next },
     parallel: () => capacity.parallel,
     priority: (project) => options.priority?.[project] ?? 1000,
+    waitsForTasks: (project) => options.awaits?.has(project) === true,
     fillsMilestone: () => options.fillMilestone ?? false,
     landingHold: () => options.landingHold ?? true,
     quiet: () => options.quiet ?? DEFAULT_QUIET,

@@ -588,3 +588,9 @@ The times and what keeps the list out are in unit tests, and `motion-check` saw 
 A finger's hold, scroll and carry out of a folder's sheet ran in Playwright's Chromium with touches sent by the browser's protocol, the mouse in Chromium, WebKit and Firefox on Windows ([how it works](../web/rail.md#folders)). Not seen: a real phone, above all Safari on an iPhone, where a touch may be cut by a scroll of the page or by the sheet, the hold may open the system's menu of a link, and there is no vibration; the desktop app; whether 350 ms and 220 ms feel right.
 
 **What to check:** on a phone hold a project and drop it on another, open the folder, drag a project inside it and out of it over its top, scroll the list by a quick swipe. **If it is wrong:** the page scrolls under the carried row or the drop goes back; do the same move on a computer.
+
+## A chain that waits for new tasks, on a live service (BTN-2666)
+
+Unit and end-to-end tests cover the waiting, its waking, the fix of a red `main` over it and Stop; `dev:fake` shows the page ([how it works](../chain/projects.md#waiting-for-new-tasks-btn-2666)). Not seen on a running service with a real tracker: a task filed hours later starting by itself, the wait through a restart of the service, and the one "queue is empty" notice.
+
+**What to check:** turn **Wait for new tasks** on in a sandbox project with no task, press Start, restart the service, then file a task in a status the chain takes. **If it is wrong:** the task stays unstarted; press Stop and Start, and turn the setting off.

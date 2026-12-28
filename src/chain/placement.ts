@@ -52,6 +52,22 @@ export class LanePlacement {
     return (head ? this.main?.fixOf(project, open) : undefined) ?? this.reviews.next(project, open) ?? nextTask(tasks, above, [...skipped, ...this.lists.waitingIds(project), ...held])
   }
 
+  /**
+   * The project waits for new tasks (BTN-2666): set to, with nothing in its list the chain may take, its stop blocks
+   * aside — a list not read yet counts as that. Queued, it takes no lane.
+   */
+  idle(project: string): boolean {
+    if (this.deps.waitsForTasks?.(project) !== true) return false
+    const tasks = this.lists.tasks.get(project)
+    if (tasks === undefined) return true
+    try {
+      return this.nextOf(project, tasks, undefined, undefined, true) === undefined
+    } catch {
+      // A broken order halts the chain, which shows why.
+      return false
+    }
+  }
+
   /** The machine whose capacity the lane takes; `undefined` — no machines, only `parallel` counts. */
   machineOf(chain: ActiveChain): string | undefined {
     return this.deps.machines === undefined ? undefined : laneMachine(chain, this.deps.machines)
@@ -77,13 +93,16 @@ export class LanePlacement {
     return undefined
   }
 
-  /** The project has a task a new lane on the machine may take; a first lane goes also when no machine has one, to end or halt as before. */
+  /**
+   * The project has a task a new lane on the machine may take; a first lane goes also when no machine has one, to end or
+   * halt as before — a project that waits for new tasks gets none for that.
+   */
   private readyOn(project: string, machine: string, first: boolean): boolean {
     const tasks = this.lists.tasks.get(project)
-    if (tasks === undefined) return first
+    if (tasks === undefined) return first && !this.idle(project)
     try {
       if (this.nextOf(project, tasks, machine) !== undefined) return true
-      return first && this.nextOf(project, tasks) === undefined && this.main?.sessionFix(project) === undefined
+      return first && !this.idle(project) && this.nextOf(project, tasks) === undefined && this.main?.sessionFix(project) === undefined
     } catch {
       return first
     }
@@ -103,9 +122,9 @@ export class LanePlacement {
     }
     let taken = false
     while (this.state.active.length < this.deps.parallel()) {
-      const next = this.state.queue.shift()
-      if (next === undefined) break
-      this.state.active.push(newChain(next))
+      const at = this.state.queue.findIndex((project) => !this.idle(project))
+      if (at < 0) break
+      this.state.active.push(newChain(this.state.queue.splice(at, 1)[0]!))
       taken = true
     }
     if (taken) this.deps.save(this.state)

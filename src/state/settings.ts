@@ -68,6 +68,8 @@ export interface ProjectSettings {
   quietMinutes: number
   /** Unattended, how many minutes ahead a session may have set its own next turn for the chain to wait for it (BTN-2462); 0 — never, the shared one filled in. */
   wakeMinutes: number
+  /** "Wait for new tasks" (BTN-2666): a chain that ran out of tasks waits for the next one instead of ending; absent — off. */
+  waitForTasks?: boolean
   /** The project's own milestone order by label (BTN-792), read only: `project/milestone-order` writes it; empty — automatic. */
   milestoneOrder?: string[]
   /** Which project takes a free place first (BTN-2665): the higher, from 0; absent — 1000. */

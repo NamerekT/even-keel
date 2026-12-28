@@ -87,6 +87,10 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
       }),
       parallel: ctx.configStore.current.parallel,
       queue: ctx.dispatcher.state.queue,
+      ...part('awaiting', () => {
+        const awaiting = ctx.dispatcher.awaiting()
+        return awaiting.length > 0 ? { awaiting } : {}
+      }),
       projects: orders,
       skipped: ctx.dispatcher.state.skipped,
       leftovers: ctx.dispatcher.state.leftovers,

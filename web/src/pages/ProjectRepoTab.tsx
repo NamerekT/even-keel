@@ -64,6 +64,7 @@ export function ProjectRepoTab({
         </Field>
         {input('changelog', t.settings.changelog, t.settings.changelogHint, 'CHANGELOG.md')}
         <PriorityField fields={fields} />
+        <WaitField fields={fields} />
         <SwitchField
           className={marks.box('testProject')}
           label={t.settings.testProject}
@@ -158,6 +159,7 @@ function PlainRepoTab({ fields, project, form, state }: { fields: PanelFields; p
           <CommandBlock command={form.repo} copyLabel={t.common.copyPath} />
         </div>
         <PriorityField fields={fields} />
+        <WaitField fields={fields} />
         <SwitchField
           className={marks.box('testProject')}
           label={t.settings.testProject}
@@ -192,6 +194,28 @@ function PriorityField({ fields }: { fields: PanelFields }) {
       control={number('priority', text('priority'), wholeOf(text('priority'), 0) === undefined || errorOf('priority') !== null, (value) => edit('priority', value))}
       error={errorOf('priority')}
     />
+  )
+}
+
+/** "Wait for new tasks" (BTN-2666), marked as a preview. */
+function WaitField({ fields }: { fields: PanelFields }) {
+  const { on, edit, marks, notes } = fields
+  return (
+    <SwitchField
+      className={marks.box('waitForTasks')}
+      label={t.settings.waitForTasks}
+      hint={t.settings.waitForTasksHint}
+      checked={on('waitForTasks')}
+      mark={
+        <>
+          <span className="tag">{t.settings.waitForTasksPreview}</span>
+          {marks.note('waitForTasks')}
+        </>
+      }
+      onChange={(checked) => edit('waitForTasks', checked)}
+    >
+      {notes('waitForTasks')}
+    </SwitchField>
   )
 }
 

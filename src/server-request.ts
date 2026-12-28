@@ -185,6 +185,8 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
   if (body.componentLanes !== undefined && typeof body.componentLanes !== 'boolean') throw fail('request.required', { field: 'componentLanes' })
   // And one open since before "Continue a broken-off turn" (BTN-1970).
   if (body.continueCutOff !== undefined && typeof body.continueCutOff !== 'boolean') throw fail('request.required', { field: 'continueCutOff' })
+  // And before "Wait for new tasks" (BTN-2666).
+  if (body.waitForTasks !== undefined && typeof body.waitForTasks !== 'boolean') throw fail('request.required', { field: 'waitForTasks' })
   return {
     ...settings,
     name: name ?? null,
@@ -219,6 +221,7 @@ export function projectFormOf(body: Record<string, unknown>): ProjectForm {
     sessionLabels: body.sessionLabels !== false,
     sessionComponents: body.sessionComponents !== false,
     continueCutOff: body.continueCutOff === true,
+    waitForTasks: body.waitForTasks === true,
     color: color as number | null,
     brief: briefOf(brief),
     chain: rulesOf(chain),

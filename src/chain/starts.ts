@@ -38,6 +38,9 @@ export interface StartsHost {
 
 /** How a chain starts, waits in the queue and stops: the user's Start and Stop, and what starts a chain by itself. */
 export class ChainStarts {
+  /** The projects seen waiting for new tasks since the service's start: one of them whose setting is turned off ends. */
+  private readonly awaited = new Set<string>()
+
   constructor(
     private readonly parts: StartsParts,
     private readonly host: StartsHost,
@@ -81,7 +84,8 @@ export class ChainStarts {
         deps.log(englishOf(stale))
         throw new NoticeError(stale)
       }
-      const empty = this.emptyReason(project)
+      // A chain that waits for new tasks starts with none (BTN-2666), once its list is read.
+      const empty = deps.waitsForTasks?.(project) === true && lists.tasks.has(project) ? undefined : this.emptyReason(project)
       if (empty !== undefined) {
         deps.log(englishOf(empty))
         throw new NoticeError(empty)
@@ -95,12 +99,47 @@ export class ChainStarts {
     const { active, queue } = state
     const machines = deps.machines
     const machine = machines === undefined ? undefined : placement.placeFor(project)
-    if (machines === undefined ? active.length < deps.parallel() : machine !== undefined) {
+    if (machines === undefined ? active.length < deps.parallel() && !placement.idle(project) : machine !== undefined) {
       const chain: ActiveChain = machine === undefined ? newChain(project) : { ...newChain(project), machine }
       pauses.admit(chain)
       active.push(chain)
-    } else state.queue = byProjectOrder([...queue, project], deps.projects(), priorityOf(deps))
+    } else {
+      state.queue = byProjectOrder([...queue, project], deps.projects(), priorityOf(deps))
+      if (placement.idle(project)) deps.log(`chain: ${project} waits for new tasks`)
+    }
     this.host.changed()
+  }
+
+  /** The queued projects that wait for new tasks (BTN-2666). */
+  awaiting(): string[] {
+    return this.parts.state.queue.filter((project) => this.parts.placement.idle(project))
+  }
+
+  /** Remembers who waits at the end of a pass, for `followAwaiting` to see the setting turned off. */
+  noteAwaiting(): void {
+    for (const project of this.awaiting()) this.awaited.add(project)
+  }
+
+  /**
+   * A waiting project takes no place, yet the fix of its red main and a carry into it do not wait for a task: it gets a
+   * lane for them, as a project without a chain does. One whose setting was turned off with nothing to run leaves the
+   * queue.
+   */
+  followAwaiting(): void {
+    const { state, deps, lists, main, carries, placement } = this.parts
+    for (const project of [...state.queue]) {
+      const idle = placement.idle(project)
+      const off = !idle && this.awaited.has(project) && deps.waitsForTasks?.(project) !== true && lists.tasks.has(project) && !this.hasWork(project)
+      const own = idle && (main?.sessionFix(project) !== undefined || carries.due(project) !== undefined)
+      if (!off && !own) continue
+      state.queue.splice(state.queue.indexOf(project), 1)
+      if (own) state.active.push({ ...newChain(project), fixOnly: true, awaits: true })
+      else {
+        this.awaited.delete(project)
+        deps.log(`chain: ${project} no longer waits for new tasks`)
+      }
+      deps.save(state)
+    }
   }
 
   resume(project: string): void {
@@ -115,11 +154,14 @@ export class ChainStarts {
     this.host.changed()
   }
 
-  /** Stops every lane of the project. */
+  /** Stops every lane of the project; one that waits for new tasks stops waiting. */
   stop(project: string): void {
     this.parts.reviews.stopped(project)
     const lanes = lanesOf(this.parts.state, project)
-    if (lanes.length === 0) return
+    if (lanes.length === 0) {
+      if (this.parts.placement.idle(project)) this.dequeue(project)
+      return
+    }
     for (const chain of lanes) this.stopLane(chain)
     this.host.changed()
   }

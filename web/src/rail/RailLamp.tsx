@@ -12,6 +12,6 @@ export function RailLamp({ row }: { row: RailRow }) {
       </span>
     )
   }
-  if (lamp === 'ready' || lamp === 'none') return <span className={`lamp rail-lamp--${lamp}`} role="img" aria-label={t.rail.lamp[lamp]} title={t.rail.lamp[lamp]} />
+  if (lamp === 'ready' || lamp === 'none' || lamp === 'awaiting') return <span className={`lamp rail-lamp--${lamp}`} role="img" aria-label={t.rail.lamp[lamp]} title={t.rail.lamp[lamp]} />
   return <Lamp lamp={lamp} />
 }

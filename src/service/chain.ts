@@ -205,6 +205,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
     parallel: () => ctx.configStore.current.parallel,
     machines: ctx.machineLink.machines,
     priority: (project) => ctx.configStore.current.settings[project]?.priority ?? DEFAULT_PRIORITY,
+    waitsForTasks: (project) => ctx.configStore.current.settings[project]?.waitForTasks ?? false,
     rules: ctx.rulesOf,
     fillsMilestone: (project) => ctx.configStore.current.settings[project]?.fillMilestone ?? false,
     landingHold: (project) => ctx.configStore.current.settings[project]?.landingHold ?? true,

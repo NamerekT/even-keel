@@ -46,6 +46,28 @@ describe('the fix of a red main end to end', { timeout: scaled(60_000) }, () => 
     expect(calls('launch', 'ABC-FIX')).toEqual([])
   })
 
+  it('fixes a main that turns red while the chain waits for new tasks, and waits again (BTN-2666)', async () => {
+    run.project.ci = { fixTask: false }
+    run.project.waitForTasks = true
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', commitAndMerge('one.txt'))
+    run.agent.script('ABC-2', commitAndMerge('two.txt'))
+    run.agent.script(fix, fixer)
+    run.ci.outcome = (subject) => (subject.includes('ABC-1') ? 'running' : 'success')
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    const waits = () => chain() === undefined && run.service.dispatcher.awaiting().includes(PROJECT_ID)
+    await run.until(() => waits() && run.ci.runOf('ABC-1') !== undefined, 'the chain waiting with the run of ABC-1 under way')
+
+    run.ci.finish('ABC-1', 'failure')
+    await run.until(() => calls('launch', fix).length === 1, 'the fix session launched')
+    await run.until(waits, 'the chain waiting again after the fix')
+
+    run.board.add('ABC-2')
+    await run.until(() => run.board.status('ABC-2') === 'Done', 'ABC-2 done')
+    expect(launched()).toEqual(['ABC-1', fix, 'ABC-2'])
+  })
+
   it('stops a session mid-turn in its first turn, fixes main with the log tail and hands the task to a new session in the same folder', async () => {
     let notes = false
     await underTask('success', parked(new Gate(), ends({ say: 'never' })), async (turn) => {

@@ -11,8 +11,8 @@ import { unreadWhy } from '../pages/trackerDown.js'
 import { type BlockLamp, cardTask, chainStatus, projectLabel, projectName, projectSlot } from '../state.js'
 import { type ChainWait, chainWaits, waitHasFix } from '../waits.js'
 
-/** `ready` — it stands with tasks to start, `none` — nothing to start, `queued` — its place in the queue stands instead. */
-export type RailLamp = BlockLamp | 'ready' | 'none' | 'queued'
+/** `ready` — it stands with tasks to start, `none` — nothing to start, `queued` — its place in the queue stands instead, `awaiting` — it waits for new tasks. */
+export type RailLamp = BlockLamp | 'ready' | 'none' | 'queued' | 'awaiting'
 
 /** The one word after the task's key; the error of a pause and an error beside the work are in its tip. */
 export type TaskNote =
@@ -31,7 +31,7 @@ export type RailLine =
   | { kind: 'ready'; count: number }
   | { kind: 'chat'; at: string }
   | { kind: 'paused'; error: string | null }
-  | { kind: 'starting' | 'reading' | 'none' }
+  | { kind: 'starting' | 'reading' | 'none' | 'awaiting' }
 
 export interface RailRow {
   project: string
@@ -94,8 +94,9 @@ type Work = Pick<RailRow, 'lamp' | 'line' | 'calls'>
 function workOf(state: EvenKeelState, project: string): Work {
   const status = chainStatus(state.chain, project)
   const refused = refusedClose(state, project)
-  if ((status.kind === 'queued' || status.kind === 'idle') && refused !== null) return { lamp: 'error', line: { kind: 'error', why: refused }, calls: true }
+  if (status.kind !== 'running' && status.kind !== 'paused' && refused !== null) return { lamp: 'error', line: { kind: 'error', why: refused }, calls: true }
   if (status.kind === 'queued') return { lamp: 'queued', line: { kind: 'queued', place: status.position }, calls: false }
+  if (status.kind === 'awaiting') return { lamp: 'awaiting', line: { kind: 'awaiting' }, calls: false }
   if (status.kind === 'idle') return idleWork(state, project)
   const waits = chainWaits(state, project)
   const wait = waits.find(waitHasFix) ?? waits[0]

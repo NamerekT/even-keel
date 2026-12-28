@@ -298,6 +298,11 @@ export class Dispatcher {
     this.starts.dequeue(project)
   }
 
+  /** The queued projects that wait for new tasks (BTN-2666). */
+  awaiting(): string[] {
+    return this.starts.awaiting()
+  }
+
   /**
    * The project left the config: its chain stops and leaves the queue as with Stop, its sessions are not touched
    * (invariant 1); the order, skips and leftovers it had stay saved for its return.
@@ -675,11 +680,12 @@ export class Dispatcher {
     await this.cleanups.sweep()
     await this.reviews.sweep()
     await this.waits.settle()
+    this.starts.followAwaiting()
     const seen = new Set<ActiveChain>()
     for (;;) {
       this.placement.fill()
       const chain = this.state.active.find((each) => !seen.has(each))
-      if (chain === undefined) return
+      if (chain === undefined) return this.starts.noteAwaiting()
       seen.add(chain)
       // Its machine restarts for the update the hub asked for (BTN-1925): stepped now, a move would be cut and pause the chain.
       const machines = this.deps.machines

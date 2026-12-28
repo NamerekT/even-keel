@@ -108,6 +108,15 @@ Sequential within a project, not across them: **Chains at once** (Settings → *
 
 The queue lists higher priorities first and shows each one's number where they differ; dragging reorders only equal ones.
 
+## Waiting for new tasks
+
+A chain ends when it has no task left, and a new task waits until you press **Start**. With **Wait for new tasks** (the project's settings, **Repository**, a preview, off by default) the chain waits instead: the project shows "awaits tasks", takes no place on a machine, and starts again by itself when a task it may take appears. If every place is taken then, it waits in the queue for one.
+
+- A task in a status the chain takes starts at once, one an agent filed too: keep drafts in the backlog.
+- **Stop**, or removing the project from the queue, ends the waiting; after that only **Start** brings the chain back.
+- **Start** works on a project that has nothing to run yet: it puts the chain to wait.
+- A waiting project still gets its red `main` fixed and a release branch carried into it.
+
 ## What happens to a task
 
 Each task gets a session of its agent in its own git worktree `.claude/worktrees/<key>-<number>` on a branch `<key>-<number>/task`, made from `main` (the project's main branch).

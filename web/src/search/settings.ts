@@ -180,6 +180,7 @@ export const PROJECT_ENTRIES: readonly SettingEntry<ProjectGroup>[] = [
   entry('repo', 'branch', () => t.settings.branch, () => t.settings.branchHint),
   entry('repo', 'changelog', () => t.settings.changelog, () => t.settings.changelogHint),
   entry('repo', 'priority', () => t.settings.priority, () => t.settings.priorityHint),
+  entry('repo', 'waitForTasks', () => t.settings.waitForTasks, () => t.settings.waitForTasksHint),
   entry('repo', 'testProject', () => t.settings.testProject, () => t.settings.testProjectHint),
   entry('repo', 'slot', () => t.settings.slot, () => t.settings.slotHint),
   // "Carry the agent" shows only once the project merges into another: a piece of that field.

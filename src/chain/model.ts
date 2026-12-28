@@ -117,6 +117,8 @@ export interface ActiveChain {
   interrupted?: Interrupted
   /** The chain exists only for the fix session of a red main or a carry session (BTN-369) and ends with them. */
   fixOnly?: true
+  /** Such a chain opened over a project that waits for new tasks (BTN-2666): it goes back to waiting once over. */
+  awaits?: true
   /** "Stop after this task" (BTN-230): the chain sees its current task through Done and the cleanup, then stops instead of taking the next one. */
   stopAfter?: true
 }
@@ -503,6 +505,8 @@ export interface DispatcherDeps {
   machines?: ChainMachines
   /** A project's priority for a free place (`priority`, BTN-2665); absent — every project has the default. */
   priority?: (project: string) => number
+  /** The project's current "Wait for new tasks" setting (`waitForTasks`, BTN-2666); absent means off. */
+  waitsForTasks?: (project: string) => boolean
   /** How long a step waits for a landing before it goes on in the background (`LANDING_WAIT_MS`); for tests. */
   landingWaitMs?: number
   /** The project's chain rules; with a task, the rules of the feed it comes from (BTN-66), whose tracker has statuses of its own. */

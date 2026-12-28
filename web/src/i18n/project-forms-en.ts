@@ -181,6 +181,8 @@ export const projectEN: Messages['project'] = {
     stopTip: (task: string | null) =>
       `The session${task === null ? '' : ` of ${task}`} is not stopped: the chain waits until it ends its turn, then stops and takes nothing further — no next task, no new session after a checkpoint or a limit.`,
     dequeueTip: 'Takes the project off the queue: its chain does not start when its turn comes.',
+    awaitingTip: 'The chain takes no place on a machine and starts by itself when it gets a task.',
+    stopWaitingTip: 'Ends the waiting: a new task no longer starts the chain.',
     keepGoing: 'Keep going',
     keepGoingTip: 'The chain goes on as usual.',
     stopping: 'stopping',
@@ -192,6 +194,7 @@ export const projectEN: Messages['project'] = {
       running: 'The chain is already running.',
       idle: 'The chain is not running — nothing to stop.',
       queued: 'The chain is in the queue and starts when its turn comes.',
+      awaiting: 'The chain waits for a task and starts by itself.',
       notLoaded: 'Tasks are not loaded yet — nothing to start.',
       failed: 'The chain cannot start until its tasks load without an error.',
       empty: 'No tasks in the chain — nothing to start.',
@@ -521,6 +524,10 @@ export const settingsEN: Messages['settings'] = {
     carryAgent: 'Resolve a conflict with the agent by itself',
     priority: 'Priority',
     priorityHint: 'A free place on a machine goes to the project with the higher priority, and a lower one gives its place up once its current task is over. From 0, by default 1000; equal ones keep their places and the order of the list.',
+    waitForTasks: 'Wait for new tasks',
+    waitForTasksHint:
+      'A chain with no task left does not end: it waits, taking no place on a machine, and takes the next one by itself. A task in a status the chain takes starts at once, one filed by an agent too: keep drafts in the backlog.',
+    waitForTasksPreview: 'preview',
     testProject: 'Test project',
     testProjectHint: 'Hidden from Stats by default. Launches and session statistics are still collected, including the full history.',
     carryAgentHint:

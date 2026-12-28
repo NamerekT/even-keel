@@ -131,6 +131,7 @@
 }
 
 .lamp.rail-lamp--ready,
+.lamp.rail-lamp--awaiting,
 .lamp.rail-lamp--none {
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--lamp-idle);

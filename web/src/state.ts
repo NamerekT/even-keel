@@ -36,6 +36,8 @@ export type ChainStatus =
   | { kind: 'running'; limitUntil: string | null; slotWait?: Notice; ciWait?: CiWait; limitsWait?: LimitsWait }
   | { kind: 'paused'; error: Notice | null }
   | { kind: 'queued'; position: number }
+  /** Queued with nothing to run, set to wait for new tasks (BTN-2666). */
+  | { kind: 'awaiting' }
   | { kind: 'idle' }
 
 export interface CardTask {
@@ -392,8 +394,12 @@ export function startsNow(chain: EvenKeelState['chain']): boolean {
   return chain.active.length < chain.parallel
 }
 
+/** The queued projects that have a place in the line: one that waits for new tasks has none. */
+export function inLine(chain: Pick<EvenKeelState['chain'], 'queue' | 'awaiting'>): string[] {
+  return chain.queue.filter((project) => chain.awaiting?.includes(project) !== true)
+}
+
 export function chainStatus(chain: EvenKeelState['chain'], project: string): ChainStatus {
-  const { queue } = chain
   const active = activeChain(chain, project)
   if (active !== undefined) {
     // A paused lane pauses the project: Resume takes every lane.
@@ -407,12 +413,13 @@ export function chainStatus(chain: EvenKeelState['chain'], project: string): Cha
       ...(active.limitsWait === undefined ? {} : { limitsWait: active.limitsWait }),
     }
   }
-  const index = queue.indexOf(project)
+  if (chain.awaiting?.includes(project) === true) return { kind: 'awaiting' }
+  const index = inLine(chain).indexOf(project)
   return index < 0 ? { kind: 'idle' } : { kind: 'queued', position: index + 1 }
 }
 
 export type ChainControl = 'start' | 'resume' | 'stop'
-export type ControlsOff = 'running' | 'idle' | 'queued' | 'notLoaded' | 'failed' | 'empty'
+export type ControlsOff = 'running' | 'idle' | 'queued' | 'awaiting' | 'notLoaded' | 'failed' | 'empty'
 
 export interface ChainControls {
   enabled: ChainControl[]
@@ -422,12 +429,14 @@ export interface ChainControls {
   off: ControlsOff | null
 }
 
-export function chainControls(status: ChainStatus, order: ProjectOrder | undefined): ChainControls {
+/** `waits` — the project is set to wait for new tasks (BTN-2666): its chain starts with none to run. */
+export function chainControls(status: ChainStatus, order: ProjectOrder | undefined, waits = false): ChainControls {
+  if (status.kind === 'awaiting') return { enabled: ['stop'], primary: null, off: 'awaiting' }
   if (status.kind === 'running') return { enabled: ['stop'], primary: 'stop', off: 'running' }
   if (status.kind === 'paused') return { enabled: ['resume', 'stop'], primary: 'resume', off: null }
   // Stop takes a queued project off the queue (BTN-1975): on a phone the queue's panel is out of sight.
   if (status.kind === 'queued') return { enabled: ['stop'], primary: null, off: 'queued' }
-  const off = order === undefined ? 'notLoaded' : order.error !== null ? 'failed' : order.order.length === 0 ? 'empty' : null
+  const off = order === undefined ? 'notLoaded' : order.error !== null ? 'failed' : order.order.length === 0 && !waits ? 'empty' : null
   return off === null ? { enabled: ['start'], primary: 'start', off: 'idle' } : { enabled: [], primary: null, off }
 }
 
@@ -741,9 +750,10 @@ export function contextFill(tokens: number, scale: ContextScale | null, window: 
 }
 
 export function queuedAfter(chain: EvenKeelState['chain'], project: string): string | null {
-  const index = chain.queue.indexOf(project)
+  const line = inLine(chain)
+  const index = line.indexOf(project)
   if (index < 0) return null
-  if (index > 0) return chain.queue[index - 1]!
+  if (index > 0) return line[index - 1]!
   return chain.active.length === 1 ? chain.active[0]!.project : null
 }
 

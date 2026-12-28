@@ -4,7 +4,7 @@ import { byPriority, DEFAULT_PRIORITY } from '../../../src/projects/order.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
-import { cardTask, chainStatus, projectLabel, projectName, projectPath, projectSlot, type CardTask } from '../state.js'
+import { cardTask, chainStatus, inLine, projectLabel, projectName, projectPath, projectSlot, type CardTask } from '../state.js'
 import { CloseIcon, ProjectsIcon } from '../ui/icons.js'
 import { Lamp } from '../ui/Lamp.js'
 import { ProjectLabel } from '../ui/ProjectLabel.js'
@@ -22,10 +22,9 @@ import { usePopover, usePopoverRoom } from './usePopover.js'
  */
 export function QueueMenu({ state, row = false }: { state: EvenKeelState; row?: boolean }) {
   const { open, setOpen, rootRef, mounted, leaving } = usePopover()
-  const { queue } = state.chain
   const kind = chainKind(state.chain)
   const names = activeProjects(state.chain).map((project) => projectName(state, project) ?? projectLabel(state, project))
-  const tip = t.queue.toggle(names, queue.length)
+  const tip = t.queue.toggle(names, inLine(state.chain).length)
 
   return (
     <div className="queue-menu" ref={rootRef}>
@@ -135,6 +134,8 @@ interface ListProps {
 function QueueList({ state, queue, ranked, disabled, onMove, onRemove }: ListProps) {
   const list = useDragList<HTMLOListElement>(queue, disabled, onMove)
   const priorityOf = priorityIn(state)
+  // One that waits for new tasks has no number, yet stays listed: a drag sends the whole order.
+  const line = inLine({ queue, awaiting: state.chain.awaiting })
 
   return (
     <ol ref={list.listRef} className={listClass(list.dragging, list.landing)}>
@@ -159,7 +160,7 @@ function QueueList({ state, queue, ranked, disabled, onMove, onRemove }: ListPro
             >
               ⠿
             </button>
-            <span className="queue__place">{index + 1}</span>
+            <span className="queue__place">{line.includes(project) ? line.indexOf(project) + 1 : null}</span>
             <span className="card__swatch" aria-hidden="true" />
             <ProjectLink state={state} project={project} />
             <button
@@ -172,7 +173,7 @@ function QueueList({ state, queue, ranked, disabled, onMove, onRemove }: ListPro
             >
               <CloseIcon />
             </button>
-            <TaskLine state={state} project={project} />
+            {line.includes(project) ? <TaskLine state={state} project={project} /> : <p className="queue__task queue__task--empty">{t.chainStatus.awaiting}</p>}
             {ranked && <span className="tag queue__priority">{t.queue.priority(priorityOf(project))}</span>}
           </li>
         )

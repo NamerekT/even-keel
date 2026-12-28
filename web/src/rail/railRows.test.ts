@@ -99,6 +99,12 @@ describe('railView', () => {
     expect(rowOf(base({ queue: ['OPS', 'ABC'] }), 'ABC')).toMatchObject({ lamp: 'queued', line: { kind: 'queued', place: 2 }, busy: true })
   })
 
+  it('says a project waits for new tasks instead of giving it a place', () => {
+    const state = base({ queue: ['ABC'] })
+    const waiting = { ...state, chain: { ...state.chain, awaiting: ['ABC'] } }
+    expect(rowOf(waiting, 'ABC')).toMatchObject({ lamp: 'awaiting', line: { kind: 'awaiting' }, calls: false })
+  })
+
   it('counts the ready tasks without the skipped and the held ones', () => {
     const state = base({ skipped: { OPS: ['OPS-2'] } })
     expect(rowOf(state, 'OPS')).toMatchObject({ lamp: 'ready', line: { kind: 'ready', count: 1 }, busy: false })

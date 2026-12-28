@@ -390,6 +390,7 @@ export const ru = {
     running: 'идёт',
     paused: 'пауза',
     queued: 'в очереди',
+    awaiting: 'ждёт задач',
     idle: 'не запущена',
     position: (position: number) => `Место в очереди: ${position}`,
     waiting: 'ждёт',

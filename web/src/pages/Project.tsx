@@ -559,7 +559,7 @@ function ChainControls({
   const { send, sending, failure } = useCommand()
   const status = chainStatus(state.chain, project)
   const waits = chainWaits(state, project)
-  const controls = chainControls(status, state.chain.projects[project])
+  const controls = chainControls(status, state.chain.projects[project], state.config.projects[project]?.waitForTasks === true)
   const error = failure
   const after = queuedAfter(state.chain, project)
   // Why a queued project waits while a place is free (BTN-1975): its tasks stay with a machine off the link.
@@ -616,8 +616,8 @@ function ChainControls({
           () => void send('chain/stopAfter', { project, on: !stopsAfter }),
           stopsAfter ? t.project.keepGoingTip : t.project.stopTip(chain?.current?.task ?? chain?.closing ?? null),
         )
-      : status.kind === 'queued'
-        ? button(<StopIcon />, t.project.stop, 'stop', () => void send('chain/dequeue', { project }), t.project.dequeueTip)
+      : status.kind === 'queued' || status.kind === 'awaiting'
+        ? button(<StopIcon />, t.project.stop, 'stop', () => void send('chain/dequeue', { project }), status.kind === 'queued' ? t.project.dequeueTip : t.project.stopWaitingTip)
         : button(<StopIcon />, t.project.stop, 'stop')
   const stopsOn = chain?.current?.task ?? chain?.closing ?? null
   // All the chain says of its run is in the strip, its tip and its window, so nothing under the head moves the chain (BTN-2252).
@@ -664,5 +664,6 @@ function runLine(status: ChainStatus, wait: ChainWait | undefined, stopsOn: stri
     )
     return { kind: 'queued', texts: [t.chainStatus.queued], count: status.position, tip }
   }
+  if (status.kind === 'awaiting') return { kind: 'awaiting', texts: [t.chainStatus.awaiting], count: null, tip: t.project.awaitingTip }
   return { kind: status.kind, texts: [t.chainStatus[status.kind]], count: null, tip: null }
 }

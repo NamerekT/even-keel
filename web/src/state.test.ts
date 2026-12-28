@@ -574,6 +574,21 @@ describe('chainStatus', () => {
     expect(chainStatus(chain({ active: active(), queue: ['DEMO', 'XYZ'] }), 'XYZ')).toEqual({ kind: 'queued', position: 2 })
   })
 
+  it('gives a chain that waits for new tasks no place in the queue, nor counts it for the others', () => {
+    const waiting = { ...chain({ active: active(), queue: ['DEMO', 'XYZ', 'OPS'] }), awaiting: ['XYZ'] }
+    expect(chainStatus(waiting, 'XYZ')).toEqual({ kind: 'awaiting' })
+    expect(chainStatus(waiting, 'OPS')).toEqual({ kind: 'queued', position: 2 })
+    expect(queuedAfter(waiting, 'OPS')).toBe('DEMO')
+    expect(queuedAfter(waiting, 'XYZ')).toBeNull()
+  })
+
+  it('lets a project that waits for new tasks start with none, and a waiting chain only stop', () => {
+    const none = { order: [], waiting: [], error: null } as unknown as ProjectOrder
+    expect(chainControls({ kind: 'idle' }, none).off).toBe('empty')
+    expect(chainControls({ kind: 'idle' }, none, true)).toMatchObject({ enabled: ['start'], primary: 'start' })
+    expect(chainControls({ kind: 'awaiting' }, none, true)).toEqual({ enabled: ['stop'], primary: null, off: 'awaiting' })
+  })
+
   it('calls any other chain idle', () => {
     expect(chainStatus(chain({ active: active(), queue: ['DEMO'] }), 'XYZ')).toEqual({ kind: 'idle' })
   })

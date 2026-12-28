@@ -944,7 +944,7 @@ export const en = {
   'import.failed': (p: { tracker: string }) => `The import from ${p.tracker} stopped. The project stays on ${p.tracker}; start the import again to go on from where it stopped.`,
   'import.checkFailed': (p: { tracker: string }) => `The tasks are imported from ${p.tracker}, but Even Keel could not read them again to check the import. Start the import again to check it.`,
   'import.passFailed': (p: { tracker: string }) => `The last pass over ${p.tracker} before the switch stopped. The project stays on ${p.tracker}; switch again to go on from where it stopped.`,
-  'switch.chainRuns': () => 'its chain runs: pause or stop it',
+  'switch.chainRuns': () => 'its chain runs or waits: pause or stop it',
   'switch.current': (p: { task: string }) => `the chain holds ${p.task}: skip it or let it finish`,
   'switch.released': (p: { tasks: string[] }) =>
     `released tasks keep their sessions and worktrees while they are open: ${list(p.tasks)}; let each one's session finish it, or close it with another status`,

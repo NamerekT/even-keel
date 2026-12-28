@@ -541,6 +541,8 @@ export const DEFINITIONS: readonly SettingDefinition[] = [
     if (!Number.isSafeInteger(value) || (value as number) < 0) throw fail('config.priority', { where: at(place, 'priority') })
     return value
   } },
+  // A chain that ran out of tasks waits for the next one in the queue, taking no place (BTN-2666).
+  { key: 'waitForTasks', kind: 'boolean', scopes: ['project'], lands: ['settings'], default: false, check: boolean('waitForTasks') },
   // How many of the project's tasks run at once, each on a machine with a free place (BTN-993).
   { key: 'width', kind: 'integer', scopes: ['project'], lands: ['settings'], default: 1, check: (value, place) => {
     if (!Number.isInteger(value) || (value as number) < 1) throw fail('config.width', { where: at(place, 'width') })

@@ -384,6 +384,7 @@ export const en: Messages = {
     running: 'running',
     paused: 'paused',
     queued: 'queued',
+    awaiting: 'awaits tasks',
     idle: 'not started',
     position: (position: number) => `Place in the queue: ${position}`,
     waiting: 'waiting',

@@ -194,6 +194,7 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
   const own = fix ?? carry
   if (own === undefined && chain.fixOnly) {
     host.drop(chain)
+    keepWaiting(host, chain)
     deps.save(state)
     return 'end'
   }
@@ -366,8 +367,20 @@ function heldByLanding(host: StepHost, chain: ActiveChain): boolean {
 }
 
 /**
+ * A lane opened over a waiting project (BTN-2666) ends: the project waits again. Another lane of it, as the one the fix
+ * of main took on its machine, carries that on.
+ */
+function keepWaiting({ state, deps }: StepHost, chain: ActiveChain): void {
+  if (!chain.awaits || deps.waitsForTasks?.(chain.project) !== true) return
+  const other = lanesOf(state, chain.project)[0]
+  if (other !== undefined) other.awaits = true
+  else if (!state.queue.includes(chain.project)) state.queue.push(chain.project)
+}
+
+/**
  * The lane has no task to take. Another lane of the project goes on: only this one ends. The last one ends the chain,
- * unless a task is left that no machine of the lanes may take now — then the project waits in the queue for one.
+ * unless a task is left that no machine of the lanes may take now — then the project waits in the queue for one. A
+ * project set to wait for new tasks (BTN-2666) goes to the queue too, taking no place there until one comes.
  */
 function endLane(host: StepHost, chain: ActiveChain, tasks: Task[]): void {
   const { state, deps, placement } = host
@@ -382,7 +395,9 @@ function endLane(host: StepHost, chain: ActiveChain, tasks: Task[]): void {
     deps.log(`chain: ${chain.project} waits for a machine that may take its next task`)
     state.queue.unshift(chain.project)
   } else {
-    deps.log(`chain: ${chain.project} ended, no task left to run`)
+    const waits = deps.waitsForTasks?.(chain.project) === true
+    if (waits && !state.queue.includes(chain.project)) state.queue.push(chain.project)
+    deps.log(waits ? `chain: ${chain.project} waits for new tasks` : `chain: ${chain.project} ended, no task left to run`)
     deps.event?.({ level: 'info', notice: notice('eventLog.chainEnded', { project: chain.project }), place: { view: 'project', project: chain.project } })
     host.reviews.ended(chain.project)
   }
