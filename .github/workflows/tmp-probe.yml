@@ -26,4 +26,5 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install chromium --no-shell
       - run: npx tsx scripts/tmp-probe/probe.ts
-      - run: sh scripts/tmp-probe/run.sh frame web/src/mirror/frame.test.ts -t 'keeps the room the page|follows a new width|scrolls a block in a component in the page'
+      - run: sh scripts/tmp-probe/run.sh sheet src/browser/sheet.test.ts
+      - run: sh scripts/tmp-probe/run.sh picker src/browser/picker.test.ts
