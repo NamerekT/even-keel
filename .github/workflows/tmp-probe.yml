@@ -10,9 +10,9 @@ permissions:
 
 jobs:
   probe:
-    name: probe (${{ matrix.runner }})
+    name: browser (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -25,6 +25,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright-core install chromium --no-shell
-      - run: npx tsx scripts/tmp-probe/probe.ts
-      - run: sh scripts/tmp-probe/run.sh sheet src/browser/sheet.test.ts
-      - run: sh scripts/tmp-probe/run.sh picker src/browser/picker.test.ts
+      - run: sh scripts/tmp-probe/run.sh ${{ matrix.runner == 'macos-15-intel' && '--maxWorkers=1' || '' }}
+        env:
+          E2E_SLOW_RUNNER: 2
