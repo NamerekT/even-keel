@@ -12,11 +12,11 @@ jobs:
   probe:
     name: probe (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel]
+        runner: [macos-15-intel, macos-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,7 +25,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright-core install chromium --no-shell
-      - run: npx tsx scripts/tmp-probe/probe.ts
-      - run: sh scripts/tmp-probe/run.sh
+      - run: sh scripts/tmp-probe/run.sh ${{ matrix.runner == 'macos-15-intel' && '--maxWorkers=1' || '' }}
         env:
           E2E_SLOW_RUNNER: 2
