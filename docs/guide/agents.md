@@ -17,7 +17,8 @@ An agent is picked with the launch profile and the account, for every project, f
 | --- | --- | --- | --- | --- |
 | Asks you a question with answer buttons | yes | with the `tasks` package | with the `tasks` package | with the `tasks` package |
 | Handoff on a full context | yes | yes | yes | never seen working |
-| Your global `~/.claude/CLAUDE.md` and skills | yes | no | no | no |
+| Your global `~/.claude/CLAUDE.md` | yes | no | no | no |
+| [Your own skills](packages.md#your-own-skills) | yes | yes | yes | yes |
 | Checked as a chain under the service | yes | on short test tasks | on Windows, free models only | no, from a terminal only |
 
 Claude Code asks with its own tool, the others with the one of the project's [`tasks` package](packages.md); the card, the tracker comment and the notification are the same. Without the package they end the turn with the question in its text, and the task waits for your reply in the chat window. Run the preview agents on test tasks first; what was never checked live is in [What has not been verified](../unverified.md).
