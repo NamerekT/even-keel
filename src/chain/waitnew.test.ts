@@ -176,6 +176,23 @@ describe('Dispatcher and a chain that waits for new tasks (BTN-2666)', () => {
     expect(ran(run)).toHaveLength(1)
   })
 
+  it('leaves its carry to the waiting lane after Start on machines, so running out is not said', async () => {
+    const run = setup({ awaits: new Set(['ABC']), machines: fakeMachines({ hub: 1 }).machines })
+    run.dispatcher.setTasks('ABC', [task('ABC-1', done)])
+    const carry: CarrySession = { task: 'XYZ-CARRY', into: 'ABC', at: '2026-09-26T12:00:00.000Z', commit: 'rrrrrrrrrr', commits: 1, report: 'carry XYZ' }
+    run.dispatcher.carry('XYZ', carry)
+    run.dispatcher.stop('ABC')
+    await run.dispatcher.start('ABC')
+    await run.dispatcher.idle()
+    expect(lanes(run)).toEqual([['ABC', 'XYZ-CARRY']])
+
+    run.carried.add('ABC/rrrrrrrrrr')
+    run.dispatcher.check()
+    await run.dispatcher.idle()
+    expect(run.dispatcher.awaiting()).toEqual(['ABC'])
+    expect(ran(run)).toEqual([])
+  })
+
   it.each([
     ['without machines', undefined],
     ['on machines', () => fakeMachines({ hub: 1, pc: 1 }).machines],

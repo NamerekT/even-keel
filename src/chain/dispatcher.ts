@@ -154,7 +154,7 @@ export class Dispatcher {
       changed: () => this.changed(),
     })
     this.stops = new ChainStops(state, deps, (project) => this.lists.tasks.get(project) ?? [], (project) => this.runningOf(project))
-    this.placement = new LanePlacement(state, deps, this.lists, this.main, this.reviews, this.stops)
+    this.placement = new LanePlacement(state, deps, this.lists, this.main, this.reviews, this.stops, this.carries)
     this.steps = {
       state,
       deps,

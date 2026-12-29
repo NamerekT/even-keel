@@ -83,6 +83,25 @@ describe('a carry conflict given to a session end to end', { timeout: scaled(90_
     expect(launches(CARRY)).toHaveLength(1)
   })
 
+  it('gives the carry to a session while the project waits in the queue with a task no machine of the pool takes (EKR-272)', async () => {
+    run.agent.script(CARRY, resolves('# Example (both)\n'))
+    run.board.add('ABC-1')
+    await run.start(conflicting)
+    await run.until(() => view()?.hold?.code === 'forward.conflict', 'the conflict held')
+    await run.post('task/run', { task: 'ABC-1', machines: ['gone'] })
+    await run.startChain(PROJECT_ID)
+    expect(run.service.dispatcher.state.queue).toEqual([PROJECT_ID])
+
+    await run.post('forward/resolve', { project: RELEASE_ID })
+    await run.until(() => launches(CARRY).length === 1, 'the carry session launched')
+    await carried()
+    await run.until(() => run.service.dispatcher.state.queue.includes(PROJECT_ID), 'the project queued again')
+    await run.pass(3 * TICK)
+    expect(run.service.dispatcher.state.active).toEqual([])
+    expect(launches(CARRY)).toHaveLength(1)
+    expect(launches('ABC-1')).toEqual([])
+  })
+
   it('gives a conflict to one carry session by itself with carryAgent on', async () => {
     run.release = { carryAgent: true }
     run.agent.script(CARRY, resolves('# Example (both)\n'))

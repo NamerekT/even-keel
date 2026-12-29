@@ -1,5 +1,6 @@
 import { byPriority, byProjectOrder, DEFAULT_PRIORITY } from '../projects/order.js'
 import type { Task } from '../tracker/model.js'
+import type { MainCarry } from './carry.js'
 import { heldFrom, laneMachine, lanesOf, projectOn, widens } from './lanes.js'
 import type { TaskLists } from './lists.js'
 import type { MainCheck } from './maincheck.js'
@@ -22,6 +23,7 @@ export class LanePlacement {
     private readonly main: MainCheck | null,
     private readonly reviews: Reviews,
     private readonly stops: ChainStops,
+    private readonly carries: MainCarry,
   ) {}
 
   /** The project's order by its saved one, the one `nextOf` goes by; empty when it does not build. */
@@ -94,10 +96,12 @@ export class LanePlacement {
   }
 
   /**
-   * The project has a task a new lane on the machine may take; a first lane goes also when no machine has one, to end or
-   * halt as before — a project that waits for new tasks gets none for that.
+   * The project has a task, or a session of the chain's own, a new lane on the machine may take; a first lane goes also
+   * when no machine has a task, to end or halt as before. A project that waits for new tasks gets a lane for a task only:
+   * `ChainStarts.followAwaiting` opens the one for its own session.
    */
   private readyOn(project: string, machine: string, first: boolean): boolean {
+    if (first && !this.idle(project) && this.ownSessionOn(project, machine)) return true
     const tasks = this.lists.tasks.get(project)
     if (tasks === undefined) return first && !this.idle(project)
     try {
@@ -106,6 +110,24 @@ export class LanePlacement {
     } catch {
       return first
     }
+  }
+
+  /**
+   * The project's fix session or carry may start in a lane on the machine. No task list holds either, so a queued
+   * project gets the lane whatever its tasks are (EKR-272). Only where the lane will take it: otherwise it ends at once,
+   * and the next pass opens it again.
+   */
+  private ownSessionOn(project: string, machine: string): boolean {
+    const machines = this.deps.machines!
+    const fix = this.main?.sessionFix(project)
+    if (fix !== undefined) {
+      // As `MainFix.fixer` chooses: the machine the fix is bound to, unbound one that may run it.
+      const bound = machines.holder(project, fix.task)
+      if (bound === undefined ? machines.runs(project, fix.task, machine) : bound === machine) return true
+    }
+    // A carry's session starts on the hub (`MachinePort.launchCarry`): it waits for a place there, if the hub serves the project.
+    const own = machines.own()
+    return this.carries.due(project) !== undefined && (machine === own || !machines.serves(project, own))
   }
 
   /**

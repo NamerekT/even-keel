@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { done, setup, task } from './dispatcher.fixture.js'
+import { done, fakeMachines, setup, task } from './dispatcher.fixture.js'
 import type { CarrySession } from './model.js'
 import type { HandoffSession } from './relay.js'
 
@@ -188,5 +188,60 @@ describe('Dispatcher and the carry of a release project resolved by a session (B
     dispatcher.restart('ABC', 'XYZ-CARRY')
     await dispatcher.idle()
     expect(relays.at(-1)?.prompt).toContain('carry XYZ: a.ts conflicts')
+  })
+})
+
+/** ABC's only task, ABC-1, is one no machine takes: the started chain waits in the queue. */
+async function queuedProject(capacities: Record<string, number>, options: Parameters<typeof fakeMachines>[1] = {}) {
+  const { machines } = fakeMachines(capacities, { runs: (_project, task) => task !== 'ABC-1', ...options })
+  const harness = setup({ machines })
+  harness.dispatcher.setTasks('ABC', [task('ABC-1')])
+  await harness.dispatcher.start('ABC')
+  await harness.dispatcher.idle()
+  expect(harness.dispatcher.state.queue).toEqual(['ABC'])
+  return harness
+}
+
+describe('the carry for a project that waits in the queue (EKR-272)', () => {
+  it('runs on a free machine though no task of the project is for one, and queues the project again', async () => {
+    const { dispatcher, launched, carried, log } = await queuedProject({ pc: 1 })
+    dispatcher.carry('XYZ', carryOf())
+    await dispatcher.idle()
+    expect(launched).toEqual(['ABC/XYZ-CARRY'])
+    expect(dispatcher.state.queue).toEqual([])
+
+    carried.add('ABC/rrrrrrrrrr')
+    dispatcher.check()
+    await dispatcher.idle()
+    expect(dispatcher.state.ci.XYZ?.carry).toBeUndefined()
+    expect(dispatcher.state.active).toEqual([])
+    expect(dispatcher.state.queue).toEqual(['ABC'])
+    expect(launched).toEqual(['ABC/XYZ-CARRY'])
+    expect(log.filter((line) => line.includes('waits for a machine'))).toHaveLength(1)
+  })
+
+  it("waits for a place on the hub, where a carry's session starts, and takes none elsewhere", async () => {
+    const { machines } = fakeMachines({ hub: 1, pc: 1 }, { runs: (_project, task) => task !== 'ABC-1', serves: (project, machine) => project === 'ABC' || machine === 'hub' })
+    const { dispatcher, launched } = setup({ machines })
+    dispatcher.setTasks('DEF', [task('DEF-1')])
+    dispatcher.setTasks('ABC', [task('ABC-1')])
+    await dispatcher.start('DEF')
+    await dispatcher.start('ABC')
+    dispatcher.carry('XYZ', carryOf())
+    await dispatcher.idle()
+    expect(launched).toEqual(['DEF/DEF-1'])
+    expect(dispatcher.state.queue).toEqual(['ABC'])
+
+    dispatcher.setTasks('DEF', [task('DEF-1', done)])
+    await dispatcher.idle()
+    expect(launched).toEqual(['DEF/DEF-1', 'ABC/XYZ-CARRY'])
+  })
+
+  it('takes a machine of the pool when the hub does not serve the project', async () => {
+    const { dispatcher, launched } = await queuedProject({ hub: 1, pc: 1 }, { serves: (_project, machine) => machine === 'pc' })
+    dispatcher.carry('XYZ', carryOf())
+    await dispatcher.idle()
+    expect(launched).toEqual(['ABC/XYZ-CARRY'])
+    expect(dispatcher.state.active[0]?.machine).toBe('pc')
   })
 })
