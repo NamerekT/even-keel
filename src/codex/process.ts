@@ -39,7 +39,8 @@ export function forgetProcessStart(pid: number): void {
 async function listWindowsProcesses(): Promise<void> {
   const at = Date.now()
   try {
-    const command = "Get-Process | ForEach-Object { $start = ''; try { $start = ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds() } catch {}; '{0} {1}' -f $_.Id, $start }"
+    // Not `Get-Process`: without administrator rights its `StartTime` is empty for every service's process (EKR-271).
+    const command = "Get-CimInstance Win32_Process -Property ProcessId,CreationDate | ForEach-Object { $start = ''; try { $start = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } catch {}; '{0} {1}' -f $_.ProcessId, $start }"
     const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { timeout: QUERY_TIMEOUT_MS, windowsHide: true })
     const times = new Map<number, number | undefined>()
     for (const line of stdout.split(/\r?\n/)) {
@@ -61,7 +62,7 @@ export async function processStartedAt(pid: number): Promise<number | undefined>
   try {
     const options = { timeout: QUERY_TIMEOUT_MS, windowsHide: true }
     if (process.platform === 'win32') {
-      const command = `([DateTimeOffset](Get-Process -Id ${pid} -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds()`
+      const command = `Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}' -Property CreationDate | ForEach-Object { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() }`
       const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], options)
       return stdout.trim() === '' ? undefined : finite(Number(stdout.trim()))
     }

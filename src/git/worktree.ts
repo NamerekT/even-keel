@@ -220,6 +220,9 @@ export async function dropBranch(
   const lines = branch === null ? null : await taskLines(git, repo, branch)
   const counted = lines === null ? {} : { lines }
   if (branch !== null) {
+    // `branch -d` judges a branch with an upstream (a session's own `push -u`) by it, not by HEAD (EKR-270).
+    // Exit code ignored: a branch without an upstream has nothing to unset.
+    if (!force) await git(repo, ['branch', '--unset-upstream', branch])
     const deleted = await git(repo, ['branch', force ? '-D' : '-d', branch])
     if (deleted.code === 0) gone = branch
     else warnings.push(notice('cleanup.branchKept', { branch }, { detail: deleted.out }))

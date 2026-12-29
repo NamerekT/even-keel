@@ -262,6 +262,7 @@ describe('finishWorktree', () => {
       `-C ${place} status --porcelain -z --ignored`,
       `worktree remove ${place}`,
       'reflog show --format=%H %gs refs/heads/abc-7/task --',
+      'branch --unset-upstream abc-7/task',
       'branch -d abc-7/task',
       'remote',
       'ls-remote --exit-code --heads origin refs/heads/abc-7/task',
