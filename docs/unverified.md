@@ -390,6 +390,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 509 | [A state update costs a short frame](unverified/page.md#a-state-update-costs-a-short-frame-ekr-255) | anyone with a large project page open while sessions work | the page stutters at each update, as before; or a row shows old data until a reload | — |
 | 586 | [A machine signed out of the project's account left out of the pool](unverified/machines.md#a-machine-signed-out-of-the-projects-account-left-out-of-the-pool-ekr-269) | projects on a pool of machines when a sign-in lapses on one | the project pauses on that machine as before, or a task waits where it could have run | — |
 | 587 | [A machine leaving a signed-out folder for a working one](unverified/machines.md#a-machine-leaving-a-signed-out-folder-for-a-working-one-ekr-267) | a machine with two folders of one account, one of them signed out | the machine stays on `machines.accountSignedOut`; sign the old folder in again, or link the working one by hand | — |
+| 595 | [A reply after a reboot whose old pid a service took](unverified/sessions.md#a-reply-after-a-reboot-whose-old-pid-a-service-took-ekr-271) | Windows users writing after a reboot to a chat that was live before it | the chat hangs at the launch and fails with a stop error | — |
 
 ### Waiting for the event / not checked by choice
 
