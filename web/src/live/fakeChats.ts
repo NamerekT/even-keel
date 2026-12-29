@@ -1,3 +1,4 @@
+import { GLOBAL_ACCOUNT, type AccountEntry } from '../../../src/account/model.js'
 import type { ChatCard, ChatChoice, ChatMachine, ChatMachines, ChatPage } from '../../../src/chats/model.js'
 import { fail } from '../../../src/notice/notice.js'
 import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
@@ -30,11 +31,31 @@ function poolOf(state: EvenKeelState, project: string): string[] {
 }
 
 /**
+ * A machine with a long token waiting beside its `~/.claude` (`?machines=spare`): both folders as its panel has them,
+ * in place of the hub's account of their e-mail. `marked: false` — a build that marks none spare (BTN-2696).
+ */
+function spareAccounts(state: EvenKeelState, machine: string, far: AccountEntry[], marked: boolean): AccountEntry[] | undefined {
+  const told = state.machineSignIns?.find((each) => each.machine === machine)?.accounts
+  if (told?.some((folder) => folder.spare) !== true) return undefined
+  const email = told[0]!.email
+  const held = state.account.accounts.find((entry) => entry.status?.email === email) ?? state.account.accounts[0]!
+  const folders = told.map((folder): AccountEntry => ({
+    ...held,
+    key: folder.key,
+    name: null,
+    global: folder.key === GLOBAL_ACCOUNT,
+    projects: folder.key === GLOBAL_ACCOUNT ? held.projects : [],
+    ...(marked && folder.spare && { spare: true }),
+  }))
+  return [...folders, ...far.filter((entry) => entry.status?.email !== email)]
+}
+
+/**
  * `chats/machines` of the fake: the own machine, the first one elsewhere with all but the first of the own accounts,
  * as its mirror would have them — without the hub's names, which the window puts back by e-mail (BTN-1670), and with
  * a folder signed out there, which it leaves out — the second one off the link, and any further one as the first.
  */
-function machinesOf(state: EvenKeelState, project: string): ChatMachines {
+function machinesOf(state: EvenKeelState, project: string, marked: boolean): ChatMachines {
   const ids = poolOf(state, project)
   const far = state.account.accounts.slice(1).map((entry) => ({ ...entry, name: null }))
   const out = state.account.accounts[0] === undefined ? [] : [{ ...state.account.accounts[0], key: 'signed-out', name: null, needsLogin: true, limits: null }]
@@ -43,7 +64,7 @@ function machinesOf(state: EvenKeelState, project: string): ChatMachines {
     name: state.machineNames?.[id] ?? id,
     own: index === 0,
     block: index === 2 ? 'offline' : null,
-    accounts: index === 1 || index > 2 ? { ...state.account, accounts: [...far, ...out] } : null,
+    accounts: index === 1 || index > 2 ? { ...state.account, accounts: [...(spareAccounts(state, id, far, marked) ?? far), ...out] } : null,
   }))
   return { machines, picked: ids[0] ?? null }
 }
@@ -423,7 +444,7 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
         })
         return { chats: shown, more: matching.length > (page + 1) * PAGE } satisfies ChatPage
       }
-      if (name === 'chats/machines') return machinesOf(state, project)
+      if (name === 'chats/machines') return machinesOf(state, project, mode !== 'unmarked')
       if (name === 'chats/remember') {
         // The window keeps its pick at once, no chat made (BTN-2045).
         const machine = typeof body.machine === 'string' ? body.machine : (state.ownMachine ?? 'pc')

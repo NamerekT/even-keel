@@ -3,7 +3,7 @@ import type { AccountEntry } from '../../../src/account/model.js'
 import { EFFORTS } from '../../../src/agent/providers.js'
 import type { ChatChoice, ChatMachine, ChatMachineBlock, ChatMachines } from '../../../src/chats/model.js'
 import { limitSpans, type LimitSpan } from '../../../src/limits/model.js'
-import { accountName, agentLabel } from '../accountName.js'
+import { accountName, agentLabel, folderName } from '../accountName.js'
 import { accountGroups, tightestWindow, type AccountGroup } from '../accounts.js'
 import { formatSpan, formatStamp } from '../format.js'
 import { t } from '../i18n/index.js'
@@ -83,7 +83,7 @@ export function useChatChoice(project: string, choice: ChatChoice | null, agent?
   const open = groups.flatMap((group) => group.entries).filter((entry) => blockOf(entry, now) === null)
   const [wanted, setAccount] = useState(choice?.account ?? '')
   // The account follows the machine: one the machine picked has not, or not open, gives way to the first that is (BTN-1614).
-  const entry = accountAfter(open, wanted, choice?.account)
+  const entry = accountAfter(open, wanted, choice?.account, view?.accounts)
   // A model is the CLI's of one agent: it stays while the account picked is of that agent.
   const [model, setModel] = useState(() => ({ agent: state?.account.accounts.find((each) => each.key === choice?.account)?.agent ?? agent ?? '', value: choice?.model ?? '' }))
   const shownModel = entry !== undefined && entry.agent === model.agent ? model.value : ''
@@ -160,6 +160,7 @@ export function ChatChoiceForm({ project, state, lead }: { project: string; stat
             const unfolded = agents.has(group.agent)
             const picked = group.entries.find((each) => each.key === account)
             const body = `new-chat-${group.agent}`
+            const names = group.entries.map((each) => accountName(each, state.names))
             return (
               <section key={group.agent} className="new-chat__group">
                 <h3 className="new-chat__agent">
@@ -171,9 +172,12 @@ export function ChatChoiceForm({ project, state, lead }: { project: string; stat
                 </h3>
                 <FoldBody open={unfolded} id={body}>
                   <div className="new-chat__entries">
-                    {group.entries.map((each) => (
-                      <AccountPick key={each.key} entry={each} project={project} picked={each.key === account} name={accountName(each, state.names)} now={now} onPick={state.setAccount} />
-                    ))}
+                    {group.entries.map((each, at) => {
+                      const name = names[at]!
+                      // Rows of one name are told apart by their folders (BTN-2696).
+                      const folder = names.indexOf(name) === names.lastIndexOf(name) ? undefined : folderName(each.agent, each.key)
+                      return <AccountPick key={each.key} entry={each} project={project} picked={each.key === account} name={name} {...(folder !== undefined && { folder })} now={now} onPick={state.setAccount} />
+                    })}
                   </div>
                 </FoldBody>
               </section>
@@ -200,13 +204,29 @@ export function ChatChoiceForm({ project, state, lead }: { project: string; stat
   )
 }
 
-function AccountPick({ entry, project, picked, name, now, onPick }: { entry: AccountEntry; project: string; picked: boolean; name: string; now: Date; onPick: (account: string) => void }) {
+interface PickProps {
+  entry: AccountEntry
+  project: string
+  picked: boolean
+  name: string
+  /** Shown beside a name another row of the agent has too. */
+  folder?: string
+  now: Date
+  onPick: (account: string) => void
+}
+
+function AccountPick({ entry, project, picked, name, folder, now, onPick }: PickProps) {
   const blocked = blockOf(entry, now)
   return (
     <label className={`new-chat__pick${picked ? ' new-chat__pick--on' : ''}${blocked === null ? '' : ' new-chat__pick--off'}`}>
       <input type="radio" name="account" value={entry.key} checked={picked} disabled={blocked !== null} onChange={() => onPick(entry.key)} />
       <span className="new-chat__name">
         <span className="new-chat__who">{name}</span>
+        {folder !== undefined && (
+          <span className="new-chat__folder" title={t.account.folder(folder)}>
+            {folder}
+          </span>
+        )}
         {entry.projects.includes(project) && (
           <Tipped inline tip={t.chats.dialog.chainTip}>
             <span className="tag new-chat__chain">{t.chats.dialog.chain}</span>

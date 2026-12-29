@@ -1,4 +1,4 @@
-import type { AccountEntry, AccountView } from '../../../src/account/model.js'
+import { GLOBAL_ACCOUNT, type AccountEntry, type AccountView } from '../../../src/account/model.js'
 import { hubFolderOf } from '../../../src/account/same-account.js'
 import type { ChatMachine, ChatMachineBlock, ChatMachines } from '../../../src/chats/model.js'
 import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
@@ -32,16 +32,25 @@ export function machinePanel(answer: ChatMachines | null, machine: string | null
 
 /**
  * The accounts a new chat can start on: signed in on the machine, a refused key counting as signed out
- * (`needsLogin`), and not being removed. One on a limit stays: it only waits (`blockOf`).
+ * (`needsLogin`), and not being removed. One on a limit stays: it only waits (`blockOf`). A spare long-token folder is
+ * left out (BTN-2696): it is the shared `~/.claude`'s account over again.
  */
 export const chatOptions = (view: AccountView): AccountView => ({
   ...view,
-  accounts: view.accounts.filter((entry) => !entry.needsLogin && !entry.removing && entry.status !== null && entry.status.loggedIn !== false),
+  accounts: view.accounts.filter((entry) => !entry.spare && !entry.needsLogin && !entry.removing && entry.status !== null && entry.status.loggedIn !== false),
 })
 
-/** The account kept after the machine changed: the current one where it is open there, else the last choice's, else the first open. */
-export const accountAfter = (open: readonly AccountEntry[], current: string, preferred: string | undefined): AccountEntry | undefined =>
-  open.find((entry) => entry.key === current) ?? open.find((entry) => entry.key === preferred) ?? open[0]
+/**
+ * The account kept after the machine changed: the current one where it is open there, else the last choice's, else the
+ * first open. A spare folder among the machine's `accounts` stands for its shared `~/.claude`.
+ */
+export function accountAfter(open: readonly AccountEntry[], current: string, preferred: string | undefined, accounts: readonly AccountEntry[] = open): AccountEntry | undefined {
+  const find = (key: string | undefined) => {
+    const wanted = accounts.find((entry) => entry.key === key)?.spare ? GLOBAL_ACCOUNT : key
+    return open.find((entry) => entry.key === wanted)
+  }
+  return find(current) ?? find(preferred) ?? open[0]
+}
 
 /**
  * The machine offered first (BTN-1710): the last choice's, one off the link too — it waits there rather than move the

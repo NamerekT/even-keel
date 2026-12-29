@@ -121,6 +121,7 @@ A CLI signed in where the login keychain is open (the desktop session) keeps the
   - both folders name the same `accountUuid` and organization — one e-mail is not enough. A token folder's organization is read by `folderOrg`;
   - once the `~/.claude` sign-in ends, `folderHere` takes exactly this folder: no link by hand keeps the choice elsewhere and no other folder stands before it.
 - It is a label, not a link: `folderHere`, `linkRefusal`, `hubFolderOf` and the stored links are as before, so a hub account still has one working folder on a machine. The hub never marks one: it launches the folder its config names and moves to no other by itself. A machine on an older build sends neither mark.
+- **"New session" and "Continue in a new session" leave a spare folder out** (BTN-2696, `chatOptions`): it was a second row of the shared folder's name and limits. A last choice or a chat on it is offered the machine's `~/.claude` (`accountAfter`); chats already running on it stay. Two rows of one agent with one name and no mark (no project runs the account, or an older build) both stay, each with its folder beside the name.
 
 ## OAuth token diagnostics (BTN-763)
 

@@ -898,6 +898,21 @@
   text-overflow: ellipsis;
 }
 
+/* A long name alone gives way, never the "chain" tag after it. */
+.new-chat__name > .tipped {
+  flex: none;
+}
+
+/* The folder tells two rows apart, so the name gives way to it; only a long folder stops at half the line. */
+.new-chat__folder {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-muted);
+  font: var(--text-12)/1.3 var(--mono);
+}
+
 .new-chat__blocked {
   color: var(--error-fg);
   font-size: var(--text-12);

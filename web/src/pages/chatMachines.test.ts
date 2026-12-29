@@ -148,6 +148,19 @@ describe('the accounts a new chat may start on (BTN-1670)', () => {
     expect(chatOptions(view).accounts.map((each) => each.key)).toEqual(['keyed'])
   })
 
+  it('leaves out a spare long-token folder, and keeps it once the shared sign-in ended (BTN-2696)', () => {
+    const view = (...accounts: AccountEntry[]) => ({ active: '', accounts }) as unknown as AccountView
+    expect(chatOptions(view(account('global'), account('token', { spare: true }))).accounts.map((each) => each.key)).toEqual(['global'])
+    expect(chatOptions(view(account('global', { needsLogin: true }), account('token'))).accounts.map((each) => each.key)).toEqual(['token'])
+  })
+
+  it('reads a pick or a chat on a spare folder as the shared one, though it is not the first open (BTN-2696)', () => {
+    const all = [account('other'), account('global'), account('token', { spare: true })]
+    const open = all.slice(0, 2)
+    expect(accountAfter(open, 'token', undefined, all)?.key).toBe('global')
+    expect(accountAfter(open, 'gone', 'token', all)?.key).toBe('global')
+  })
+
   it('keeps an account on a limit: it waits, greyed with its reset', () => {
     const view = { active: '', accounts: [account('open'), spent] } as unknown as AccountView
     expect(chatOptions(view).accounts.map((each) => each.key)).toEqual(['open', 'spent'])
