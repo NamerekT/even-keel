@@ -190,11 +190,12 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const { opened, open: openCard, close: closeCard, fields } = useCardAddress()
   const reports = useReportAddress()
   if (!state.projects.includes(key)) return <NotFound what={t.notFound.project(key)} />
+  const rules = settings?.chain ?? DEFAULT_RULES
   const adding: Adding | null = !builtin
     ? null
     : {
-        rules: settings?.chain ?? DEFAULT_RULES,
-        empty: { names: emptyMilestones(milestones, [...ownTasks.map((task) => task.milestone?.label ?? null), ...blocks.map((block) => block.milestone)]), order: milestones.map((each) => each.name) },
+        rules,
+        empty: { names: emptyMilestones(milestones, [...ownTasks.map((task) => task.milestone?.label ?? null), ...blocks.map((block) => block.milestone)], rules), order: milestones.map((each) => each.name) },
         running: chainStatus(state.chain, key).kind === 'running',
       }
 

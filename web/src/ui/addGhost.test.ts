@@ -52,11 +52,17 @@ describe('emptyMilestones', () => {
   const planned = (name: string) => ({ name, closed: false })
 
   it('lists the project milestones no task carries, in their order, ignoring case', () => {
-    expect(emptyMilestones([planned('v0.2'), planned('v0.3'), planned('v0.4')], ['V0.2', null, 'v0.2'])).toEqual(['v0.3', 'v0.4'])
-    expect(emptyMilestones([], ['v0.2'])).toEqual([])
+    expect(emptyMilestones([planned('v0.2'), planned('v0.3'), planned('v0.4')], ['V0.2', null, 'v0.2'], ALL)).toEqual(['v0.3', 'v0.4'])
+    expect(emptyMilestones([], ['v0.2'], ALL)).toEqual([])
   })
 
   it('leaves out a closed milestone, completed or canceled: only an open one is an empty group (BTN-1462)', () => {
-    expect(emptyMilestones([{ name: 'v0.1', closed: true }, planned('v0.3'), { name: 'v0.2', closed: true }, planned('v0.4')], [])).toEqual(['v0.3', 'v0.4'])
+    expect(emptyMilestones([{ name: 'v0.1', closed: true }, planned('v0.3'), { name: 'v0.2', closed: true }, planned('v0.4')], [], ALL)).toEqual(['v0.3', 'v0.4'])
+  })
+
+  it('leaves out a milestone "Project tasks" does not take, excluded or not among the named ones (BTN-2697)', () => {
+    const all = [planned('v0.5'), planned('v1.0'), planned('Later')]
+    expect(emptyMilestones(all, [], { requiredMilestones: [], excludedMilestones: ['V1.0', 'later'] })).toEqual(['v0.5'])
+    expect(emptyMilestones(all, [], { requiredMilestones: ['v1.0'], excludedMilestones: [] })).toEqual(['v1.0'])
   })
 })

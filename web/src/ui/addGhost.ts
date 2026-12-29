@@ -28,12 +28,12 @@ export interface ProjectMilestone {
 }
 
 /**
- * The project's open milestones that no task of it carries, in their order: each is an empty group of the chain. A closed
- * one never is: its closed tasks are in the archive (BTN-1462).
+ * The project's open milestones that "Project tasks" takes and no task of it carries, in their order: each is an empty
+ * group of the chain. A closed one never is: its closed tasks are in the archive (BTN-1462).
  */
-export function emptyMilestones(milestones: readonly ProjectMilestone[], used: readonly (string | null)[]): string[] {
+export function emptyMilestones(milestones: readonly ProjectMilestone[], used: readonly (string | null)[], rules: MilestoneRules): string[] {
   const taken = new Set(used.flatMap((name) => (name === null ? [] : [name.toLocaleLowerCase()])))
-  return milestones.filter((each) => !each.closed && !taken.has(each.name.toLocaleLowerCase())).map((each) => each.name)
+  return milestones.filter((each) => !each.closed && !taken.has(each.name.toLocaleLowerCase()) && owns(rules, each.name)).map((each) => each.name)
 }
 
 /**

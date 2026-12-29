@@ -220,7 +220,7 @@ BTN-770, a project a tracker view of kind `builtin` lists. `AddGhost.tsx`, `addG
 
 - A dashed "+ Add task to the milestone <name>" ("+ Add task" in the group with no milestone) ends every chain group that shows its rows — not a folded one, not the archive, not a group the "Project tasks" rules shut out (`takesGhost`: a milestone `ownsMilestone` accepts, tasks with no milestone only when the rules let them in).
 - A task made there is Todo with the group's milestone, so it enters the chain at once; while the chain runs, the ghost's tip says it is taken in its turn.
-- A planned or active milestone with no task yet (`emptyMilestones`, `milestoneView`'s `empty`) is an empty group with only its ghost, placed by the milestones' order. A completed or canceled one without open tasks is not shown; its closed tasks are in the archive (BTN-1462).
+- A planned or active milestone with no task yet (`emptyMilestones`, `milestoneView`'s `empty`) is an empty group with only its ghost, placed by the milestones' order. A completed or canceled one without open tasks is not shown; its closed tasks are in the archive (BTN-1462). One the "Project tasks" rules leave out is not shown either, so neither is its changelog button (BTN-2697).
 - A project with no task at all has one "+ Add task" as its whole empty state (`looseGhost`). While the chain has no open task that ghost asks in the accent (`invite`, `.add-ghost--invite`), and its hover looks different from the asking, so the two stay apart. The Backlog tab's count of such a project stands at 0 too.
 - The backlog panel has "+ Add task" on top: Backlog, no milestone, the new row unfolding under the ghost (`backlog__row--new`).
 
