@@ -81,6 +81,27 @@ describe('the sessions a red main finds end to end', { timeout: scaled(90_000) }
     expect(chain()?.interrupted).toMatchObject({ task: 'ABC-2', sessionId: calls('launch', 'ABC-2')[0]!.sessionId })
   })
 
+  it('fixes a red main while the project waits in the queue with a task no machine of the pool takes (EKR-272)', async () => {
+    run.project.ci = { waitMinutes: 1 }
+    run.board.add('ABC-1')
+    run.board.add('ABC-2', 'ABC-1')
+    run.agent.script('ABC-1', commitAndMerge('one.txt'))
+    run.agent.script(fix, fixer)
+    run.ci.outcome = (subject) => (subject.includes(fix) ? 'success' : 'running')
+    await run.start()
+    await run.post('task/run', { task: 'ABC-2', machines: ['gone'] })
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.ci.runOf('ABC-1') !== undefined && run.service.dispatcher.state.queue.includes(PROJECT_ID), 'the project queued, the run of ABC-1 under way')
+
+    run.ci.finish('ABC-1', 'failure')
+    await run.until(() => calls('launch', fix).length === 1, 'the fix session launched')
+    await run.until(() => run.ci.runOf(fix) !== undefined && run.service.dispatcher.state.queue.includes(PROJECT_ID), 'the fix landed, the project queued again')
+    await run.pass(3 * 60_000)
+    expect(run.service.dispatcher.state.active).toEqual([])
+    expect(calls('launch', fix)).toHaveLength(1)
+    expect(calls('launch', 'ABC-2')).toEqual([])
+  })
+
   it('leaves a session waiting on its question alone and gives it back with the same question after the fix', async () => {
     await underTask('success', ends({ ask: 'Keep the old format?' }))
     await run.until(() => run.agent.sessionsOf('ABC-2')[0]?.ask !== undefined, 'ABC-2 asking')

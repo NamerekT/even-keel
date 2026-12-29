@@ -104,3 +104,49 @@ describe('the machine that fixes a red main (BTN-995)', () => {
     expect(harness.stopped).toEqual(['session-2'])
   })
 })
+
+/**
+ * ABC-1 lands and its run stays under way; ABC-2, the task left, is one no machine takes, so the chain waits in the
+ * queue. Then the run comes out red.
+ */
+async function redWhileQueued(held?: Record<string, string>) {
+  const { ci, deps } = fakeMain(null)
+  ci.fixTask = false
+  const { machines, bound } = fakeMachines({ pc: 1 }, { runs: (_project, task) => task !== 'ABC-2', held })
+  const harness = setup({ main: deps, machines })
+  const { dispatcher } = harness
+  dispatcher.setTasks('ABC', [task('ABC-1'), task('ABC-2')])
+  await dispatcher.start('ABC')
+  await dispatcher.idle()
+  dispatcher.setTasks('ABC', [task('ABC-1', done), task('ABC-2')])
+  await dispatcher.idle()
+  expect(dispatcher.state.queue).toEqual(['ABC'])
+  ci.verdict = red
+  dispatcher.check()
+  await dispatcher.idle()
+  return { ...harness, ci, bound }
+}
+
+describe('the fix of a red main for a project that waits in the queue (EKR-272)', () => {
+  it('runs on a free machine though no task of the project is for one, and queues the project again', async () => {
+    const { dispatcher, ci, bound, fixes, launched, log } = await redWhileQueued()
+    expect(fixes.map((fix) => fix.name)).toEqual(['ABC-FIX'])
+    expect(bound['ABC-FIX']).toBe('pc')
+    expect(dispatcher.state.queue).toEqual([])
+
+    ci.merged.add('ABC-FIX')
+    dispatcher.check()
+    await dispatcher.idle()
+    expect(dispatcher.state.active).toEqual([])
+    expect(dispatcher.state.queue).toEqual(['ABC'])
+    expect(launched.filter((each) => each === 'ABC/ABC-2')).toEqual([])
+    expect(log.filter((line) => line.includes('waits for a machine'))).toHaveLength(2)
+  })
+
+  it('stays queued while the machine the fix is bound to is off the link', async () => {
+    const { dispatcher, fixes } = await redWhileQueued({ 'ABC-FIX': 'server' })
+    expect(fixes).toEqual([])
+    expect(dispatcher.state.active).toEqual([])
+    expect(dispatcher.state.queue).toEqual(['ABC'])
+  })
+})

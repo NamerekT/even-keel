@@ -143,7 +143,7 @@ export class Dispatcher {
       release: (chain, reason, blockers) => this.release(chain, reason, blockers),
       changed: () => this.changed(),
     })
-    this.placement = new LanePlacement(state, deps, this.lists, this.main, this.reviews)
+    this.placement = new LanePlacement(state, deps, this.lists, this.main, this.reviews, this.carries)
     this.steps = {
       state,
       deps,
