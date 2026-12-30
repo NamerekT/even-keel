@@ -128,6 +128,13 @@ describe('the choice the window offers first (BTN-1232)', () => {
     expect(renewalChoice(chat(), limit, null, [spent, entry('spare', 'claude', { needsLogin: true })])).toEqual({ account: 'work', model: 'claude-opus-5-5', effort: 'high' })
   })
 
+  it('does not offer a folder that starts no chat at a limit: an extra free ChatGPT one (BTN-2716)', () => {
+    const free = (key: string, email: string) => entry(key, 'codex', { status: { loggedIn: true, authMethod: 'chatgpt', email, orgName: null, subscriptionType: 'free' } })
+    const spent = entry('work', 'claude', { limits: limits(100) })
+    const accounts = [spent, free('codex', 'john@example.com'), free('codex-2', 'jane@example.com')]
+    expect(renewalChoice(chat(), limit, { account: 'codex-2', model: null, effort: null }, accounts).account).toBe('codex')
+  })
+
   it("offers the chat's machine, never the last choice's (BTN-1711)", () => {
     const last = { account: 'spare', model: null, effort: 'medium', machine: 'laptop' }
     expect(renewalChoice(chat({ machine: 'pc' }), cold, last, [entry('work'), entry('spare')])).toEqual({ account: 'spare', model: null, effort: 'medium', machine: 'pc' })

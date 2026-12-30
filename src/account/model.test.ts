@@ -3,6 +3,7 @@ import type { ActiveChain } from '../chain/dispatcher.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import {
   accountId,
+  chatBlock,
   extraFree,
   folderName,
   isApiKey,
@@ -350,6 +351,20 @@ describe('launchBlock', () => {
     expect(switchProblem(held, copilot.key)).toBeUndefined()
     copilot.status!.subscriptionType = null
     expect(launchBlock(held, copilot.key)).toBeUndefined()
+  })
+
+  it('holds a chat off a Copilot Free folder and an extra free ChatGPT one, not off a plan the chain waits to retry (BTN-2716)', () => {
+    const free = (key: string, email: string) => entry({ key, agent: 'codex', status: { ...signedIn(email), subscriptionType: 'free' } })
+    const copilot = entry({
+      key: 'opencode', agent: 'opencode', status: { ...signedIn(null), subscriptionType: 'github-copilot' },
+      limits: { fiveHour: null, sevenDay: null, updatedAt: '2026-11-20T00:00:00.000Z', source: 'api', freePlan: true },
+    })
+    const lapsed = entry({ key: 'work', planLapsed: '2026-12-02T10:00:00.000Z' })
+    const accounts = [free('codex', 'john@example.com'), free('codex-2', 'jane@example.com'), copilot, lapsed]
+    expect(chatBlock(accounts, 'codex')).toBeUndefined()
+    expect(chatBlock(accounts, 'codex-2')).toEqual({ code: 'account.extraFree', params: { account: 'john@example.com' } })
+    expect(chatBlock(accounts, 'opencode')).toEqual({ code: 'account.opencodeCopilot', params: {} })
+    expect(chatBlock(accounts, 'work')).toBeUndefined()
   })
 
   const login = { agent: 'claude', target: 'global', startedAt: '2026-09-27T10:00:00Z', urls: [], deviceCode: null, output: '', error: null, codeSent: false }

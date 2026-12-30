@@ -1,4 +1,4 @@
-import type { AccountEntry } from '../../../src/account/model.js'
+import { chatBlock, type AccountEntry } from '../../../src/account/model.js'
 import type { ChatCard, ChatChoice } from '../../../src/chats/model.js'
 import type { LimitSpan } from '../../../src/limits/model.js'
 import type { SessionView } from '../../../src/state.js'
@@ -55,7 +55,7 @@ type SameAccount = (a: AccountEntry, b: AccountEntry) => boolean
 const sameKey: SameAccount = (a, b) => a.key === b.key
 
 function accountChoice(chat: ChatCard, renewal: ChatRenewal, last: ChatChoice | null, accounts: AccountEntry[], same: SameAccount): ChatChoice {
-  const open = accounts.filter(accountOpen)
+  const open = accounts.filter((entry) => accountOpen(entry) && chatBlock(accounts, entry.key) === undefined)
   const of = (key: string | undefined) => accounts.find((entry) => entry.key === key)
   const fromChat: ChatChoice = { account: chat.account, model: chat.model, effort: chat.effort }
   const base = last ?? fromChat

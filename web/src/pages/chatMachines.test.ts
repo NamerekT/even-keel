@@ -161,6 +161,17 @@ describe('the accounts a new chat may start on (BTN-1670)', () => {
     expect(accountAfter(open, 'gone', 'token', all)?.key).toBe('global')
   })
 
+  it('leaves out a folder held as an extra free ChatGPT one and a Copilot Free one (BTN-2716)', () => {
+    const free = (key: string, email: string) => account(key, { agent: 'codex', status: { loggedIn: true, authMethod: 'chatgpt', email, orgName: null, subscriptionType: 'free' } })
+    const copilot = account('copilot', {
+      agent: 'opencode',
+      status: { loggedIn: true, authMethod: 'oauth', email: null, orgName: null, subscriptionType: 'github-copilot' },
+      limits: { fiveHour: null, sevenDay: null, freePlan: true } as AccountEntry['limits'],
+    })
+    const view = { active: '', accounts: [free('codex', 'john@example.com'), free('codex-2', 'jane@example.com'), copilot] } as unknown as AccountView
+    expect(chatOptions(view).accounts.map((each) => each.key)).toEqual(['codex'])
+  })
+
   it('keeps an account on a limit: it waits, greyed with its reset', () => {
     const view = { active: '', accounts: [account('open'), spent] } as unknown as AccountView
     expect(chatOptions(view).accounts.map((each) => each.key)).toEqual(['open', 'spent'])

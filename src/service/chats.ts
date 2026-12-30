@@ -1,4 +1,4 @@
-import type { AccountView } from '../account/model.js'
+import { chatBlock, type AccountView } from '../account/model.js'
 import { ProjectChats } from '../chats/chats.js'
 import type { ChatMachines } from '../chats/model.js'
 import { pickedOf, placeOf, placesOf, type ChatPlaceDeps } from '../chats/places.js'
@@ -41,6 +41,10 @@ export const cardAsked =
   (chat: string): boolean =>
     [ctx.secretRequests, ctx.machineLink.consents].some((open) => open.cards().some((card) => card.chat === chat))
 
+/** The folders of a machine's accounts panel as the chats take them, each with why no chat starts there. */
+export const chatAccountsOf = (panel: Pick<AccountView, 'accounts'> | null) =>
+  panel?.accounts.map((entry) => ({ key: entry.key, agent: entry.agent, held: chatBlock(panel.accounts, entry.key) }))
+
 /**
  * The project chats on the hub (BTN-1230, `docs/sessions/project-chats.md`): their store and the machine of each chat —
  * the one the "New session" window named (BTN-1614), else the first that can take it (`placesOf`), those turned on in the
@@ -58,7 +62,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     connected: (machine) => link.network.connected(machine),
     folderOf: async (machine, project) => (await link.network.foldersOf(machine)).find((entry) => entry.project === project)?.folder,
   }
-  /** A machine elsewhere's accounts panel as its mirror has it, each folder with the limits the hub keeps for it. */
+  /** A machine's accounts panel as its mirror has it, each folder with the limits the hub keeps for it. */
   const panelOf = (machine: string): AccountView | null => {
     const page = link.mirror(machine)?.page
     const panel = page?.panel()
@@ -91,7 +95,7 @@ export async function wireProjectChats(ctx: ChatsContext): Promise<ProjectChats>
     machineName: (machine) => link.network.names()[machine] ?? machine,
     logbook: (project, packages) => ctx.packages.bringsServer(project, LOGBOOK_SERVER, packages),
     asks: (project, agent, packages) => asksThroughTasks(agent) && ctx.packages.bringsServer(project, TASKS_SERVER, packages),
-    accounts: (machine) => link.mirror(machine)?.page.panel()?.accounts.map((entry) => ({ key: entry.key, agent: entry.agent })),
+    accounts: (machine) => chatAccountsOf(panelOf(machine)),
     language: (project) => ctx.promptLanguage(project),
     changed: () => ctx.stateChanged(),
     archived: (id, successor) => void chatArchived(ctx, id, successor),

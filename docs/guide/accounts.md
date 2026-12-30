@@ -68,7 +68,7 @@ Take the full sign-in when you watch the limits or use Remote Control; take the 
 
 ### Codex and OpenCode on ChatGPT
 
-At most one ChatGPT account may be on the free plan across Codex and OpenCode: Even Keel refuses a different second free account and holds any already added. The same e-mail may be used in both agents, sharing its allowance. Paid plans have no limit on the number of accounts. A plan Even Keel cannot read stays unknown; it is never taken for free.
+At most one ChatGPT account may be on the free plan across Codex and OpenCode: Even Keel refuses a different second free account and holds any already added: neither the chain nor a project chat runs on a held one. The same e-mail may be used in both agents, sharing its allowance. Paid plans have no limit on the number of accounts. A plan Even Keel cannot read stays unknown; it is never taken for free.
 
 ### OpenCode
 

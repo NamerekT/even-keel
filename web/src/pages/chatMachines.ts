@@ -1,4 +1,4 @@
-import { GLOBAL_ACCOUNT, type AccountEntry, type AccountView } from '../../../src/account/model.js'
+import { chatBlock, GLOBAL_ACCOUNT, type AccountEntry, type AccountView } from '../../../src/account/model.js'
 import { hubFolderOf } from '../../../src/account/same-account.js'
 import type { ChatMachine, ChatMachineBlock, ChatMachines } from '../../../src/chats/model.js'
 import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
@@ -32,12 +32,12 @@ export function machinePanel(answer: ChatMachines | null, machine: string | null
 
 /**
  * The accounts a new chat can start on: signed in on the machine, a refused key counting as signed out
- * (`needsLogin`), and not being removed. One on a limit stays: it only waits (`blockOf`). A spare long-token folder is
- * left out (BTN-2696): it is the shared `~/.claude`'s account over again.
+ * (`needsLogin`), not being removed and not held off chats (`chatBlock`). One on a limit stays: it only waits
+ * (`blockOf`). A spare long-token folder is left out (BTN-2696): it is the shared `~/.claude`'s account over again.
  */
 export const chatOptions = (view: AccountView): AccountView => ({
   ...view,
-  accounts: view.accounts.filter((entry) => !entry.spare && !entry.needsLogin && !entry.removing && entry.status !== null && entry.status.loggedIn !== false),
+  accounts: view.accounts.filter((entry) => !entry.spare && !entry.needsLogin && !entry.removing && entry.status !== null && entry.status.loggedIn !== false && chatBlock(view.accounts, entry.key) === undefined),
 })
 
 /**

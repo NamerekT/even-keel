@@ -1,5 +1,5 @@
 import { TRANSCRIPT_PART_BYTES, type ChatStart, type MachineServices } from '../machine/services.js'
-import { fail } from '../notice/notice.js'
+import { fail, type Notice } from '../notice/notice.js'
 import { openDatabase, Writes } from '../storage/database.js'
 import type { SessionView } from '../state.js'
 import { RaisedMoments } from '../sessions/raised.js'
@@ -84,6 +84,8 @@ export async function setup(options: SetupOptions = {}) {
   /** What the hub's mailbox took: the chat, the session and the prompt. */
   const hubMail: Array<[string, string, string]> = []
   const logged: string[] = []
+  /** The account folders that start no session, with why. */
+  const held = new Map<string, Notice>()
   const servicesOf = (machine: string): Pick<MachineServices, 'chat' | 'chats'> => ({
     chat: {
       post: async () => {},
@@ -142,7 +144,7 @@ export async function setup(options: SetupOptions = {}) {
     machineName: (machine) => (machine === OWN ? 'Workstation' : machine === FAR ? 'Laptop' : machine),
     sessions: () => sessions,
     cardAsked: (chat) => cardsAsked.has(chat),
-    accounts: () => [{ key: 'global', agent: 'claude' }, { key: 'codex-work', agent: 'codex' }],
+    accounts: () => [{ key: 'global', agent: 'claude' }, { key: 'codex-work', agent: 'codex' }].map((entry) => ({ ...entry, held: held.get(entry.key) })),
     language: () => 'en',
     changed: () => {},
     log: (line) => void logged.push(line),
@@ -172,6 +174,7 @@ export async function setup(options: SetupOptions = {}) {
     carried,
     switches,
     logged,
+    held,
     hubMail,
     close: async () => {
       await writes.settled()

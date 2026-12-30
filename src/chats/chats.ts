@@ -3,7 +3,7 @@ import { PROMPTS } from '../chain/prompts.js'
 import { errorReason } from '../error-reason.js'
 import type { Language } from '../language.js'
 import type { ChatStart, MachineServices } from '../machine/services.js'
-import { englishOf, fail, noticeOf } from '../notice/notice.js'
+import { englishOf, fail, NoticeError, noticeOf, type Notice } from '../notice/notice.js'
 import { replyPrompt, type AskAnswers } from '../sessions/ask.js'
 import type { InboxFile } from '../sessions/inbox.js'
 import { plainNotes, plainWords } from '../sessions/page-note.js'
@@ -71,8 +71,11 @@ export interface ProjectChatsDeps {
    * first prompt then says so (BTN-2179), in unattended mode too, which is not for chats. Absent — none does.
    */
   asks?: (project: string, agent: string, packages: Record<string, boolean>) => boolean
-  /** The account folders of the machine with their agents; `undefined` — not read yet. */
-  accounts: (machine: string) => Array<{ key: string; agent: string }> | undefined
+  /**
+   * The account folders of the machine with their agents; `undefined` — not read yet. `held` — why no chat starts or
+   * goes on in the folder (`chatBlock`).
+   */
+  accounts: (machine: string) => Array<{ key: string; agent: string; held?: Notice }> | undefined
   language: (project: string) => Language
   changed: () => void
   /** The chat went to the archive, `successor` going on with it (BTN-2075: the chat's secrets go or move with it). */
@@ -148,8 +151,7 @@ export class ProjectChats {
    */
   async create(project: string, choice: ChatChoice, named?: string): Promise<ChatCard> {
     const { machine } = await this.deps.placeOf(project, named)
-    const account = this.deps.accounts(machine)?.find((each) => each.key === choice.account)
-    if (account === undefined) throw fail('chats.noAccount', { account: choice.account })
+    const account = this.accountOf(machine, choice.account)
     const chat = this.newRecord(project, account.agent, choice, machine, this.deps.now().toISOString())
     this.deps.store.setChoice(project, { ...choice, machine })
     this.deps.store.put(chat)
@@ -164,7 +166,7 @@ export class ProjectChats {
    */
   async remember(project: string, choice: ChatChoice, named?: string): Promise<void> {
     const { machine } = await this.deps.placeOf(project, named)
-    if (this.deps.accounts(machine)?.some((each) => each.key === choice.account) !== true) throw fail('chats.noAccount', { account: choice.account })
+    this.accountOf(machine, choice.account)
     this.deps.store.setChoice(project, { ...choice, machine })
   }
 
@@ -290,6 +292,9 @@ export class ProjectChats {
     const services = this.deps.services(machine)
     if (services === undefined) throw fail('chats.noMachine', {})
     const view = this.viewOf(chat)
+    // An answer to what a running session asks starts nothing: its turn is under way, and a refusal would hang it.
+    const answering = view?.ask != null && message.text.trim() === '' && message.files.length === 0 && this.running(chat)
+    if (!answering) this.refuseHeld(machine, chat.account)
     const folder = view?.cwd ?? (await this.deps.placeOf(chat.project, machine)).folder
     const files = await this.saveFiles(services, chat.project, folder, message.files)
     const language = this.deps.language(chat.project)
@@ -587,11 +592,24 @@ export class ProjectChats {
   /** Where a chat goes on (BTN-1711): `named` when the window named a machine, else the old chat's; throws a notice. */
   private async targetOf(old: ChatRecord, choice: ChatChoice, named?: string): Promise<ChatTarget> {
     const place = await this.deps.placeOf(old.project, named ?? old.machine ?? undefined)
-    const account = this.deps.accounts(place.machine)?.find((each) => each.key === choice.account)
-    if (account === undefined) throw fail('chats.noAccount', { account: choice.account })
+    const account = this.accountOf(place.machine, choice.account)
     const services = this.deps.services(place.machine)
     if (services === undefined) throw fail('chats.noMachine', {})
     return { place, services, agent: account.agent }
+  }
+
+  /** The account folder of the machine a chat may start on; throws why it may not. */
+  private accountOf(machine: string, key: string): { agent: string } {
+    this.refuseHeld(machine, key)
+    const account = this.deps.accounts(machine)?.find((each) => each.key === key)
+    if (account === undefined) throw fail('chats.noAccount', { account: key })
+    return account
+  }
+
+  /** Throws why no session starts or takes a new turn in the folder (BTN-2716); one not read yet holds nothing. */
+  private refuseHeld(machine: string, key: string): void {
+    const held = this.deps.accounts(machine)?.find((each) => each.key === key)?.held
+    if (held !== undefined) throw new NoticeError(held)
   }
 
   /**
@@ -793,6 +811,8 @@ export class ProjectChats {
     this.deps.changed()
     let sessionId: string
     try {
+      // One left pending over a restart may find its folder held by now.
+      if (chat.machine !== null) this.refuseHeld(chat.machine, chat.account)
       sessionId = await services.chats.launch(chat.project, folder, chat.id, { account: chat.account, ...startOf(chat, prompt) })
     } catch (error) {
       this.deps.store.put({ ...(this.deps.store.get(chat.id) ?? chat), pending: null })

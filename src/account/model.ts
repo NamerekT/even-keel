@@ -507,6 +507,17 @@ export function launchBlock(view: AccountView, key = view.active): Notice | unde
 }
 
 /**
+ * Why no chat starts or goes on in the account folder `key` (BTN-2716): the holds of `launchBlock` that stay until
+ * the plan changes. The rest is for the session to say, with a sign-in on the chat's card; a lapsed plan's hold only
+ * spaces out unattended launches, and the user's own message is the retry, refused at no cost.
+ */
+export function chatBlock(accounts: AccountEntry[], key: string): Notice | undefined {
+  const entry = accounts.find((each) => each.key === key)
+  if (entry === undefined) return undefined
+  return copilotFree(entry) ? copilotFreeNote() : freeHeld(accounts, key)
+}
+
+/**
  * Free ChatGPT folders past the first identity in folder order. That identity may have one folder per agent.
  */
 export function extraFree(accounts: AccountEntry[]): string[] {
@@ -574,4 +585,4 @@ function sameEmail(left: AccountStatus, right: AccountStatus): boolean {
 function stringOf(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null
 }
-import { copilotFree, copilotFreeRefused } from '../opencode/support.js'
+import { copilotFree, copilotFreeNote, copilotFreeRefused } from '../opencode/support.js'
