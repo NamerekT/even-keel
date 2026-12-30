@@ -1,6 +1,7 @@
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { sessionBase } from '../agent/env.js'
+import { folderNameOf } from '../account/name.js'
 import { sharedMemory } from '../account/share.js'
 import { CLAUDE } from '../claude/name.js'
 import { writeHandoffNote } from '../chain/handoff-notes.js'
@@ -218,7 +219,7 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
         },
         accounts: () => {
           const { accounts } = ctx.account.view
-          return ctx.homes.list().map(({ agent, key }) => ({ provider: agent, key, name: accounts.find((each) => each.key === key)?.name ?? key }))
+          return ctx.homes.list().map(({ agent, key }) => ({ provider: agent, key, name: folderNameOf(accounts, key) }))
         },
         missingModel: (project, task, run) => missingModelOf(ctx, project, task, run),
         poolMachines: (project) => poolMachines(ctx, project),

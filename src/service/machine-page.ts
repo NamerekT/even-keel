@@ -1,4 +1,5 @@
 import type { AccountView } from '../account/model.js'
+import { tokenAccountOf } from '../account/name.js'
 import type { AccountTie } from '../limits/polls.js'
 import { goKeyExpired, signInBroken } from '../limits/usage.js'
 import { MACHINE_PALETTE } from '../link/colors.js'
@@ -45,11 +46,13 @@ export function sessionsOnly(entry: PanelEntry, polls: PollsOf): boolean {
 }
 
 /** An account of a machine's panel as the hub's page names it: no token, no credentials. */
-export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAccount {
+export function machineAccountOf(entry: PanelEntry, polls?: PollsOf, panel: PanelEntry[] = polls?.panel ?? []): MachineAccount {
+  const token = tokenAccountOf(entry, panel)
+  const name = entry.name || token?.name
   return {
     key: entry.key,
     agent: entry.agent,
-    email: entry.status?.email ?? entry.longToken?.account?.email ?? entry.lastEmail ?? null,
+    email: entry.status?.email ?? entry.longToken?.account?.email ?? entry.lastEmail ?? token?.email ?? null,
     signedIn: entry.status?.loggedIn === true && !entry.needsLogin,
     ...(entry.worksIn !== undefined && { worksIn: entry.worksIn }),
     ...(entry.spare === true && { spare: true as const }),
@@ -63,7 +66,7 @@ export function machineAccountOf(entry: PanelEntry, polls?: PollsOf): MachineAcc
     ...(entry.heldKey !== undefined && { heldKey: entry.heldKey }),
     ...(entry.signInMethod !== undefined && { signInMethod: entry.signInMethod }),
     ...((signInBroken(entry.usage) || goKeyExpired(entry.usage)) && { usage: entry.usage }),
-    ...(entry.name !== null && entry.name !== '' && { name: entry.name }),
+    ...(name && { name }),
     ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
     ...(polls !== undefined && sessionsOnly(entry, polls) && { sessionsOnly: true as const }),
     ...(polls !== undefined && limitsDiffer(entry, polls) && { limitsDiffer: true as const }),

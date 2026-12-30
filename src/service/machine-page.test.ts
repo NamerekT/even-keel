@@ -234,6 +234,14 @@ describe("a machine's account as the hub names it (machineAccountOf)", () => {
     expect(machineAccountOf(entry!).tokenSpent).toEqual(tokenSpent)
   })
 
+  it("tells a long token's account by the folder of the panel it was picked as (BTN-2707)", () => {
+    const list = entries([
+      { key: 'global', agent: 'claude', name: 'Work', status: { loggedIn: true, email: 'john.doe@example.com' }, needsLogin: false },
+      { key: 'token', agent: 'claude', name: null, status: { loggedIn: true, email: null }, needsLogin: false, longToken: { until: null, sameAs: 'global' } },
+    ])
+    expect(machineAccountOf(list[1]!, undefined, list)).toMatchObject({ name: 'Work', email: 'john.doe@example.com' })
+  })
+
   it("tells when a folder's sign-in ends and a long token's last day, only the dates (BTN-2602)", () => {
     const list = entries([
       { key: 'full', agent: 'claude', status: { loggedIn: true, email: null }, needsLogin: false, loginExpiresAt: '2027-01-09T00:00:00.000Z' },

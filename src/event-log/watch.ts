@@ -1,3 +1,4 @@
+import { folderNameOf } from '../account/name.js'
 import { isCarryName, isFixName } from '../chain/fix.js'
 import { isLaunch } from '../chain/launches.js'
 import type { LaunchEntry } from '../chain/model.js'
@@ -192,7 +193,7 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
 /** A token just kept while its account's limit was spent (BTN-2677): said as a warning, since nothing failed. */
 function tokenSpentDrafts(state: WatchInput, now: Date): [string, EventDraft][] {
   const found = [
-    ...state.account.accounts.map((entry) => ({ folder: entry.key, name: entry.name ?? entry.key, spent: entry.tokenSpent, machine: undefined })),
+    ...state.account.accounts.map((entry) => ({ folder: entry.key, name: folderNameOf(state.account.accounts, entry.key), spent: entry.tokenSpent, machine: undefined })),
     ...(state.machineSignIns ?? []).flatMap((each) =>
       each.accounts.map((account) => ({ folder: `${each.machine}|${account.key}`, name: account.name ?? account.email ?? account.key, spent: account.tokenSpent, machine: each.name }))),
   ]

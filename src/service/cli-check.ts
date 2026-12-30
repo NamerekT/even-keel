@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { liveSessions } from '../account/model.js'
+import { folderNameOf } from '../account/name.js'
 import { AGENTS } from '../agent/adapters.js'
 import { sessionBase } from '../agent/env.js'
 import { runCliCheck, CHECK_MODELS } from '../cli-check/run.js'
@@ -66,7 +67,7 @@ export function wireCliChecks(ctx: CliCheckContext, history: CheckHistory): CliC
     },
     lease: ctx.cliLease,
     history,
-    accountLabel: (home) => ctx.account.view.accounts.find((entry) => entry.key === home.key)?.name ?? home.key,
+    accountLabel: (home) => folderNameOf(ctx.account.view.accounts, home.key),
     save: async (next) => ctx.writes.add('the CLI check history', setMachineValue(ctx.machineDb, 'cliCheck.history', next)),
     now: () => Date.now(),
     changed: () => ctx.machineChanged(),

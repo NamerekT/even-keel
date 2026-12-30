@@ -35,10 +35,11 @@ export interface MachineCardsDeps {
 }
 
 /** What an account of a card takes from its entry of the panel alone. */
-function panelAccountOf(entry: AccountView['accounts'][number]): Omit<MachineCardAccount, 'limits'> {
+function panelAccountOf(entry: AccountView['accounts'][number], panel: AccountView['accounts']): Omit<MachineCardAccount, 'limits'> {
+  const told = machineAccountOf(entry, undefined, panel)
   return {
-    ...machineAccountOf(entry),
-    name: entry.name ?? null,
+    ...told,
+    name: told.name ?? null,
     ...(entry.sessions !== undefined && entry.sessions.length > 0 && { sessions: entry.sessions }),
     ...(entry.transport !== undefined && { transport: entry.transport }),
     ...(entry.removing && { removing: true as const }),
@@ -54,7 +55,7 @@ export function cardAccountFacts(facts: MachineFacts | undefined): unknown {
   const panel = facts?.panel
   if (panel === undefined) return undefined
   return {
-    accounts: panel.accounts.map((entry) => ({ ...panelAccountOf(entry), projects: entry.projects })),
+    accounts: panel.accounts.map((entry) => ({ ...panelAccountOf(entry, panel.accounts), projects: entry.projects })),
     active: panel.active,
     apps: panel.apps,
     pool: panel.pool,
@@ -81,7 +82,7 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
     const here = Object.entries(facts?.accountsHere ?? {})
     const hubKeysOf = (folder: string) => here.flatMap(([hub, there]) => (there === folder ? [hub] : []))
     const accounts = (panel?.accounts ?? []).map((entry): MachineCardAccount => ({
-      ...panelAccountOf(entry),
+      ...panelAccountOf(entry, panel!.accounts),
       ...(hubKeysOf(entry.key).length > 0 && { hubKeys: hubKeysOf(entry.key) }),
       ...(!isOwn && deps.linked?.(record.id, entry.key) !== undefined && { linked: deps.linked(record.id, entry.key)! }),
       ...(!isOwn && deps.outgrown?.(record.id, entry.key) !== undefined && { outgrown: deps.outgrown(record.id, entry.key)! }),

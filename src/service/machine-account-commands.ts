@@ -91,7 +91,7 @@ export function machineAccountCommands(deps: MachineAccountDeps): MachineAccount
   const folder = (machine: string, account: string) => {
     const entry = deps.panel(machine)?.accounts.find((each) => each.key === account)
     if (entry === undefined) throw fail('account.unknown', { key: account })
-    const { email } = machineAccountOf(entry)
+    const { email } = machineAccountOf(entry, undefined, deps.panel(machine)?.accounts)
     const linked = deps.links.hubOf(machine, account)
     const hub = (linked === undefined ? undefined : deps.hubView().accounts.find((each) => each.key === linked))
       ?? hubFolderOf(deps.hubView().accounts, entry.agent, email, entry.heldKey?.print)

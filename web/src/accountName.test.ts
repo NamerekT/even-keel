@@ -80,6 +80,43 @@ describe('accountName', () => {
   })
 })
 
+describe("a long token's folder with no name of its own (BTN-2707)", () => {
+  const token = (key: string, longToken: object, extra: Partial<AccountEntry> = {}) =>
+    entry(key, 'claude', null, { longToken: { until: null, ...longToken }, ...extra })
+
+  it('reads as the account it was said to be of, the given name of its full sign-in first', () => {
+    const accounts = [entry('global', 'claude', 'john.doe@example.com', { name: 'Work' }), token('token', { sameAs: 'global' })]
+    expect(accountName(accounts[1]!, accounts)).toBe('Work')
+    expect(shortAccountName(accounts[1]!, accounts)).toBe('Work')
+  })
+
+  it('reads as the e-mail of an account with no given name, cut as that account is', () => {
+    const accounts = [entry('global', 'claude', 'john.doe@example.com'), token('token', { sameAs: 'global' })]
+    expect(accountName(accounts[1]!, accounts)).toBe('john.doe@example.com')
+    expect(shortAccountName(accounts[1]!, accounts)).toBe('john.doe')
+  })
+
+  it('keeps the name the user gave it', () => {
+    const accounts = [entry('global', 'claude', 'john.doe@example.com', { name: 'Work' }), token('token', { sameAs: 'global' }, { name: 'Night' })]
+    expect(accountName(accounts[1]!, accounts)).toBe('Night')
+  })
+
+  it('follows the account the token says, not another one now signed in to the folder picked', () => {
+    const accounts = [
+      entry('global', 'claude', 'jane.roe@example.com', { name: 'Personal' }),
+      entry('work', 'claude', 'john.doe@example.com', { name: 'Work' }),
+      token('token', { sameAs: 'global', account: { account: 'uuid-john', email: 'john.doe@example.com' } }),
+    ]
+    expect(accountName(accounts[2]!, accounts)).toBe('Work')
+    expect(accountName(accounts[2]!, [accounts[0]!, accounts[2]!])).toBe('john.doe@example.com')
+  })
+
+  it('stays nameless while nobody is known, and only such folders are numbered', () => {
+    const accounts = [entry('global', 'claude', 'john.doe@example.com'), token('a-token', { sameAs: 'global' }), token('token', {})]
+    expect(accountName(accounts[2]!, accounts)).toBe('Claude Code')
+  })
+})
+
 describe('sameAccountAs (BTN-528)', () => {
   it('points the folder that is not named after the account at the one that holds it rightly', () => {
     const global = entry('global', 'claude', 'john.doe@example.com')

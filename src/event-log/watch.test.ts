@@ -365,6 +365,13 @@ describe('observe', () => {
     expect([...watchedOf(state, () => null, at(90)).conditions]).toEqual([])
   })
 
+  it("names a token folder's spent limit by the token's account (BTN-2707)", () => {
+    const full = { key: 'global', agent: 'claude', name: 'Work', status: { email: 'john.doe@example.com' }, needsLogin: false, loginExpiresAt: null, usage: { state: 'ok' } }
+    const token = { ...full, key: 'token', name: null, status: { email: null }, longToken: { until: null, sameAs: 'global' }, tokenSpent: { at: at(0).toISOString() } }
+    const state = { ...none, account: { accounts: [full, token], pool: [] } } as unknown as WatchInput
+    expect([...watchedOf(state, () => null, at(1)).conditions.values()].map((draft) => draft.notice)).toEqual([notice('eventLog.tokenSpent', { key: 'Work' })])
+  })
+
   it('writes the accounts of a pool whose limits are not read, as the usage banner tones them', () => {
     const entry = (key: string, state: string, fields: object = {}) => ({ key, agent: 'claude', needsLogin: false, usage: { state, reason: null, since: '2026-11-05T11:00:00Z' }, ...fields })
     const accounts = (list: object[], pool = ['a', 'b', 'c', 'd', 'e']) => ({ ...none, account: { accounts: list, pool: pool.map((account) => ({ account })) } }) as unknown as WatchInput

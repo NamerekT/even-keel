@@ -12,6 +12,7 @@ import { COPILOT } from '../copilot/name.js'
 import { OPENCODE } from '../opencode/name.js'
 import { isLive, type AgentEntry } from '../sessions/agents.js'
 import { APP_LABELS, type AppAccount } from './apps.js'
+import { tokenNameOf } from './name.js'
 import type { Transport } from './transport.js'
 import type { AwsProfiles, AzureCredentials, CloudSummary, GcloudCredentials } from './cloud.js'
 import type { AccountLevel } from './header-levels.js'
@@ -28,8 +29,8 @@ export type TokenSpent = CheckSpent & { at: string }
 /**
  * A Claude folder on a long token of `claude setup-token` (BTN-1005, `docs/accounts.md`): `until` — the day it runs out,
  * null for a folder set up by hand; `sameAs` — the folder with a full sign-in of the same account; `refusedAt` — when a
- * session's request was last refused with it; `account` — the hub's claude.ai account a machine's token was said to be
- * of (BTN-1002): `auth status` on a token gives no account.
+ * session's request was last refused with it; `account` — the claude.ai account the token was said to be of: the hub's
+ * for a machine's token (BTN-1002), the shared folder's when it was picked (BTN-2707); `auth status` gives a token none.
  */
 export interface LongToken {
   until: string | null
@@ -495,10 +496,10 @@ export function launchBlock(view: AccountView, key = view.active): Notice | unde
   if (view.login !== null && view.login.target === key && view.login.error === null) return notice('account.signingIn', {})
   // The agent and the folder let the page open this very sign-in (BTN-2560).
   const folder = { agent: active.agent, folder: active.key }
-  if (active.status?.loggedIn === false) return notice('account.signedOut', { account: active.name ?? active.lastEmail ?? active.key, ...folder })
+  if (active.status?.loggedIn === false) return notice('account.signedOut', { account: tokenNameOf(active, view.accounts) ?? active.name ?? active.lastEmail ?? active.key, ...folder })
   if (active.planLapsed !== undefined) return notice('account.planLapsed', { account: active.status?.email ?? active.name ?? active.key })
   if (active.needsLogin) {
-    const account = active.status?.email ?? active.key
+    const account = tokenNameOf(active, view.accounts) ?? active.status?.email ?? active.key
     // An API folder has no login to renew: its key was refused and a new one is the fix.
     if (active.apiKey) return active.keyReplaceable === true ? notice('account.keyRejected', { account, ...folder }) : notice('account.keyRejectedOutside', { account })
     return notice('account.loginExpired', { account, ...folder })
