@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link, NavLink, useMatch } from 'react-router'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
@@ -10,6 +11,7 @@ import { Limits } from './Limits.js'
 import { LeaksLink } from '../leaks/LeaksLink.js'
 import { LogLink } from './LogLink.js'
 import { MachineAccountsBlock } from './MachineAccounts.js'
+import { useHeaderFit } from './useHeaderFit.js'
 import { useMachineFilter } from './MachineFilter.js'
 import { MachineBlock } from './MachinePanel.js'
 import { MobileMenu } from './Menu.js'
@@ -43,11 +45,13 @@ export function Header() {
   // Unattended mode is a night sky on every page with the header, setup's included (BTN-1883).
   const night = state?.unattended === true
   const sky = useNightDrawn(night)
+  const inner = useRef<HTMLDivElement>(null)
+  useHeaderFit(inner, narrow)
 
   return (
     <header className={night ? 'header header--night' : 'header'}>
       {sky && <NightSky />}
-      <div className="header__inner">
+      <div className="header__inner" ref={inner}>
         <nav className="header__nav" aria-label={t.header.nav}>
           <Link to="/" className="header__brand">
             <img className="header__logo" src="/favicon.svg" alt="" width={22} height={22} />

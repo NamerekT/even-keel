@@ -1,7 +1,6 @@
 {
   "hotkeys/HotkeysDialog.tsx": 1,
   "layout/CloudFields.tsx": 2,
-  "layout/Header.tsx": 1,
   "layout/KeyFromElsewhere.tsx": 1,
   "layout/MachinePanel.tsx": 1,
   "layout/Queue.tsx": 1,

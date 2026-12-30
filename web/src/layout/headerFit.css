@@ -1,0 +1,67 @@
+/* The steps of `useHeaderFit`: what the wide header gives up when the section links have no room. */
+.header__inner[data-tight~='keys'] .search-button {
+  justify-content: center;
+  width: 34px;
+  padding: 0;
+}
+
+.header__inner[data-tight~='keys'] .search-button kbd,
+.header__inner[data-tight~='resets'] .header__aside .hblock .limit__reset {
+  display: none;
+}
+
+.header__inner[data-tight~='brand'] .header__brand {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.header__inner[data-tight~='brand'] .header__logo {
+  margin-right: 0;
+}
+
+.header__inner[data-tight~='gaps'] {
+  column-gap: var(--space-4);
+}
+
+.header__inner[data-tight~='gaps'] :is(.header__nav, .header__aside) {
+  gap: var(--space-4);
+}
+
+.header__inner[data-tight~='gaps'] .header__link {
+  padding: 0 var(--space-4);
+}
+
+.header__inner[data-tight~='gaps'] .header__link.active::after {
+  right: var(--space-4);
+  left: var(--space-4);
+}
+
+.header__inner[data-tight~='gaps'] .header__divider {
+  margin: 0;
+}
+
+.header__inner[data-tight~='short'] .account-toggle__label {
+  max-width: 8ch;
+}
+
+/* Out of sight, still the link's and the button's name. A signed-out account keeps its words: they are the problem. */
+.header__inner[data-tight~='brand'] .header__name,
+.header__inner[data-tight~='name'] .account-toggle--in > .account-toggle__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The last resort, so that no content can overlap: the right blocks take a row of their own. */
+.header__inner[data-tight~='wrap'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'nav' 'aside';
+  padding: var(--space-6) 0;
+}
