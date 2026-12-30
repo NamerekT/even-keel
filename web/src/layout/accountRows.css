@@ -99,6 +99,8 @@
 .account-meter__top > span:last-child:not(.account-meter__what) { color: var(--fg-muted); white-space: nowrap; }
 .account-meter__what { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-6); min-width: 0; white-space: nowrap; }
 .account-meter__name { flex: none; color: var(--fg-muted); font-size: var(--text-12); }
+/* A value in words ("no data") wraps between them rather than run past a narrow window. */
+.account-meter__what strong { white-space: normal; overflow-wrap: break-word; }
 .account-meter__short, .account-blocks:not(.account-blocks--page) .account-meter__long { display: none; }
 .account-blocks:not(.account-blocks--page) .account-meter__short { display: inline; }
 .account-windows .account-meter { container: account-meter / inline-size; }
