@@ -1,4 +1,5 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fail } from '../notice/notice.js'
 import type { LongToken, TokenAccountOf } from './model.js'
@@ -34,16 +35,22 @@ function tokenIn(dir: string): string | null {
   return typeof token === 'string' && token !== '' ? token : null
 }
 
+/** Tells the token the file speaks of from one pasted over it by hand. */
+const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex').slice(0, 16)
+
 /** The folder's long token as Even Keel knows it; null — its `settings.json` holds none. */
 export function readLongToken(dir: string): LongToken | null {
-  if (tokenIn(dir) === null) return null
+  const token = tokenIn(dir)
+  if (token === null) return null
   const kept = readObject(join(dir, LONG_TOKEN_FILE))
   const account = accountOf(kept.account)
+  // A file of an earlier build has no hash: taken as the present token's.
+  const replaced = typeof kept.tokenHash === 'string' && kept.tokenHash !== hashOf(token)
   return {
-    until: typeof kept.until === 'string' ? kept.until : null,
+    until: !replaced && typeof kept.until === 'string' ? kept.until : null,
     ...(typeof kept.sameAs === 'string' && kept.sameAs !== '' && { sameAs: kept.sameAs }),
     ...(account !== undefined && { account }),
-    ...(typeof kept.refusedAt === 'string' && { refusedAt: kept.refusedAt }),
+    ...(!replaced && typeof kept.refusedAt === 'string' && { refusedAt: kept.refusedAt }),
   }
 }
 
@@ -79,7 +86,7 @@ export function writeLongToken(dir: string, token: string, now: Date, tie: Token
     ...(tie.sameAs !== undefined && { sameAs: tie.sameAs }),
     ...(tie.account !== undefined && { account: tie.account }),
   }
-  writeFileSync(join(dir, LONG_TOKEN_FILE), JSON.stringify(kept, null, 2))
+  writeFileSync(join(dir, LONG_TOKEN_FILE), JSON.stringify({ ...kept, tokenHash: hashOf(token) }, null, 2))
 }
 
 /** The token and its file out of the folder, the rest of `settings.json` as it was; false — it held none. */
@@ -93,11 +100,18 @@ export function dropLongToken(dir: string): boolean {
   return true
 }
 
-/** Notes that the provider refused the folder's token; false — already noted or no token there. */
+/**
+ * Notes that the provider refused the folder's token at `at`; false — already noted, no token there, or the refusal is
+ * not known to be of this token: a session that has not gone on yet still ends on the old one's (BTN-2709). A token
+ * pasted by hand is there since its `settings.json` was last written, at the latest.
+ */
 export function noteTokenRefused(dir: string, at: string): boolean {
+  const token = tokenIn(dir)
   const known = readLongToken(dir)
-  if (known === null || known.refusedAt !== undefined) return false
-  writeFileSync(join(dir, LONG_TOKEN_FILE), JSON.stringify({ ...known, refusedAt: at }, null, 2))
+  if (token === null || known === null || known.refusedAt !== undefined) return false
+  const since = known.until === null ? Math.floor(statSync(join(dir, 'settings.json')).mtimeMs) : Date.parse(known.until) - VALID_MS
+  if (!(Date.parse(at) >= since)) return false
+  writeFileSync(join(dir, LONG_TOKEN_FILE), JSON.stringify({ ...known, refusedAt: at, tokenHash: hashOf(token) }, null, 2))
   return true
 }
 

@@ -123,9 +123,11 @@ export class SessionMonitor {
       const anew = asked !== null && tracked.agent.state === 'stopped' && this.holds.asksAnew(tracked.agent.sessionId, asked.id)
       const told = { ...toView(task, shown, remote, email, now, windowOf, approval, anew), ...(copyOf !== undefined && { copyOf }) }
       const refused = tracked.transcript.summary().apiError
-      // The chat's sign-in card starts a sign-in into this folder and tells a later refusal by its time (BTN-2024).
+      // The chat's sign-in card starts a sign-in into this folder (BTN-2024).
       // With no e-mail to tell, the folder is what still names the session's account (BTN-2116).
-      const view = refused?.kind === 'auth' ? { ...told, folder: account, apiErrorAt: refused.at } : email === null ? { ...told, folder: account } : told
+      const placed = refused?.kind === 'auth' || email === null ? { ...told, folder: account } : told
+      // A refusal goes by its own time: later lines of the session leave it standing until the model answers (BTN-2709).
+      const view = refused?.kind === 'auth' || refused?.kind === 'plan' ? { ...placed, apiErrorAt: refused.at } : placed
       const starting = view.startupDialog === null && this.holds.starting(view.sessionId, view.ask?.id ?? null)
       const lamp = view.lamp === 'finished' && this.holds.held(view.sessionId) ? ('working' as const) : view.lamp
       return { ...view, lamp, ...(starting && { starting }) }

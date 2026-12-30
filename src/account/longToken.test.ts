@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -63,6 +63,38 @@ describe('a long token of an account folder', () => {
     expect(tokenOver(readLongToken(dir)!, NOW)).toBe(true)
     writeLongToken(dir, `${TOKEN}-new`, NOW)
     expect(readLongToken(dir)).toEqual({ until: '2027-11-15T10:00:00.000Z' })
+  })
+
+  it('notes no refusal that came before the token was put in, or at an unknown time (BTN-2709)', () => {
+    writeLongToken(dir, TOKEN, NOW)
+    expect(noteTokenRefused(dir, '2026-11-15T09:59:59.999Z')).toBe(false)
+    expect(noteTokenRefused(dir, '')).toBe(false)
+    expect(readLongToken(dir)?.refusedAt).toBeUndefined()
+    expect(noteTokenRefused(dir, NOW.toISOString())).toBe(true)
+  })
+
+  const paste = (token: string, at: Date) => {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ env: { CLAUDE_CODE_OAUTH_TOKEN: token } }))
+    utimesSync(join(dir, 'settings.json'), at, at)
+  }
+
+  it('dates a token pasted by hand by its settings file (BTN-2709)', () => {
+    paste(TOKEN, NOW)
+    expect(noteTokenRefused(dir, '2026-11-15T09:00:00.000Z')).toBe(false)
+    expect(noteTokenRefused(dir, '2026-11-15T11:00:00.000Z')).toBe(true)
+    expect(readLongToken(dir)).toEqual({ until: null, refusedAt: '2026-11-15T11:00:00.000Z' })
+  })
+
+  it.each([
+    ['added through Even Keel', () => writeLongToken(dir, TOKEN, NOW)],
+    ['pasted by hand', () => paste(TOKEN, NOW)],
+  ])('forgets the refusal and the last day of a token replaced by hand, the old one %s (BTN-2709)', (_how, put) => {
+    put()
+    noteTokenRefused(dir, '2026-11-15T11:00:00.000Z')
+    paste(`${TOKEN}-new`, new Date('2026-11-15T12:00:00.000Z'))
+    expect(readLongToken(dir)).toEqual({ until: null })
+    expect(noteTokenRefused(dir, '2026-11-15T11:00:00.000Z')).toBe(false)
+    expect(noteTokenRefused(dir, '2026-11-15T13:00:00.000Z')).toBe(true)
   })
 
   it('takes the token and its file out, the rest of the settings as they were (BTN-2564)', () => {

@@ -21,6 +21,8 @@ describe("a session's account folder in its view (BTN-2116)", () => {
       email = 'john.doe@example.com'
       expect(monitor.views()[0]).toMatchObject({ account: 'john.doe@example.com' })
       expect(monitor.views()[0]).not.toHaveProperty('folder')
+      summary.apiError = { kind: 'plan', text: 'refused', at: '2026-12-30T05:20:00.000Z' }
+      expect(monitor.views()[0]).toMatchObject({ apiErrorKind: 'plan', apiErrorAt: '2026-12-30T05:20:00.000Z' })
     } finally { await monitor.stop() }
   })
 })

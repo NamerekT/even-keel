@@ -162,7 +162,7 @@ export interface SessionView {
   apiError: string | null
   apiErrorKind: ApiErrorKind | null
   apiErrorNotice?: Notice
-  /** When the transcript wrote a refused sign-in (`apiErrorKind` `auth`), for the chat's sign-in card (BTN-2024); absent otherwise. */
+  /** When the transcript wrote a refused sign-in or plan (`apiErrorKind` `auth`, `plan`); absent otherwise. */
   apiErrorAt?: string
   startedAt: string
   lastActivityAt: string | null

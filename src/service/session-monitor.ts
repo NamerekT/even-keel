@@ -87,13 +87,13 @@ export function wireMonitor(ctx: MachineContext, sessionWindows: [string, number
     },
     onChange: (views) => {
       for (const view of views) {
-        if (view.apiErrorKind === 'auth') {
+        if (view.apiErrorKind === 'auth' && view.apiErrorAt !== undefined) {
           const refused = ctx.agents.find(agent => agent.sessionId === view.sessionId)?.account
-          if (refused !== undefined) ctx.account.tokenRefused(refused, new Date().toISOString())
+          if (refused !== undefined) ctx.account.tokenRefused(refused, view.apiErrorAt)
         }
         if (view.apiErrorKind === 'plan') {
           const refused = ctx.agents.find(agent => agent.sessionId === view.sessionId)?.account
-          if (refused !== undefined) ctx.account.planRefused(refused, view.lastActivityAt ?? new Date().toISOString())
+          if (refused !== undefined) ctx.account.planRefused(refused, view.apiErrorAt || (view.lastActivityAt ?? new Date().toISOString()))
         }
         if (view.apiErrorKind !== 'model') continue
         if (ctx.sessions.some(before => before.sessionId === view.sessionId && before.apiErrorKind === 'model' && before.apiError === view.apiError)) continue
