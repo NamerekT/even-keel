@@ -157,7 +157,7 @@ describe('Profiles', { timeout: 60_000 }, () => {
         redirect: 'http://localhost:4747/api/profiles/oauth/callback', resource: 'https://mcp.atlassian.com/v2/mcp',
         accessToken: 'grant', refreshToken: 'refresh', expiresAt: null } }
       /** Atlassian's MCP, its grant given to `grant`; `undefined` — `atlassianUserInfo` fails. */
-      const mcp = (grant: { account_id: string; name: string } | undefined) => vi.fn(async (_url: string, init?: RequestInit) => {
+      const mcp = (grant: { account_id: string; name?: string } | undefined) => vi.fn(async (_url: string, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body))
         if (body.method === 'notifications/initialized') return new Response(null, { status: 202 })
         if (body.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: body.id, result: { protocolVersion: '2025-06-18' } })
@@ -168,9 +168,10 @@ describe('Profiles', { timeout: 60_000 }, () => {
         }
         return Response.json({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify([{ url: stored.values.JIRA_URL }]) }] } })
       })
-      const jira = (set: ProfileSet) => make(set, { kinds: { jira: {
+      const jira = (set: ProfileSet, personName?: ProfileKind['personName']) => make(set, { kinds: { jira: {
         ...ciFake, title: 'Jira', variables: Object.keys(stored.values), hostVariables: ['JIRA_URL'], complete: () => true,
         account: async () => ({ login: 'john@example.com', name: 'Jira', expiresAt: null, user: JOHN }),
+        ...(personName === undefined ? {} : { personName }),
       } } })
 
       it('warns on Check and in the profile\'s row when the grant is another person\'s, and lets it be saved', async () => {
@@ -188,15 +189,48 @@ describe('Profiles', { timeout: 60_000 }, () => {
         expect(restarted.view().profiles[0]!.mcpOAuth?.warning).toMatchObject(warning)
       })
 
+      it('asks the tracker for the name when the MCP answers the account id alone, on Check, on Save and after a restart (EKR-274)', async () => {
+        vi.stubGlobal('fetch', mcp({ account_id: 'account-2' }))
+        const personName = vi.fn(async () => 'Jane Roe')
+        const profiles = jira({ profiles: [stored], links: {} }, personName)
+        const warning = { code: 'profiles.mcpOtherAccount', params: { grant: 'Jane Roe', tracker: 'John Doe' } }
+        expect((await profiles.check({ id: stored.id, kind: 'jira', values: {} })).mcpWarning).toMatchObject(warning)
+        expect(personName).toHaveBeenCalledWith(expect.objectContaining({ JIRA_TOKEN: 'rest' }), 'account-2', 1000)
+        await profiles.save({ id: stored.id, kind: 'jira', values: {}, name: 'Jira' })
+        expect(profiles.view().profiles[0]!.mcpOAuth?.warning).toMatchObject(warning)
+        // The name is asked once, and again only after a restart.
+        expect(personName).toHaveBeenCalledTimes(1)
+        const restarted = jira(profiles.current(), personName)
+        await restarted.recheck()
+        expect(restarted.view().profiles[0]!.mcpOAuth?.warning).toMatchObject(warning)
+        expect(personName).toHaveBeenCalledTimes(2)
+      })
+
+      it.each<[string, ProfileKind['personName']]>([
+        ['the tracker refuses to name the account', async () => { throw new Error('jira: HTTP 403') }],
+        ['the tracker shows no name', async () => undefined],
+        ['the other account is named like the tracker\'s', async () => 'John Doe'],
+      ])('says the grant is another account\'s, without its id, when %s', async (_case, personName) => {
+        vi.stubGlobal('fetch', mcp({ account_id: 'account-2' }))
+        const profiles = jira({ profiles: [stored], links: {} }, personName)
+        const warning = { code: 'profiles.mcpOtherUnnamed', params: { tracker: 'John Doe' } }
+        expect((await profiles.check({ id: stored.id, kind: 'jira', values: {} })).mcpWarning).toEqual(expect.objectContaining(warning))
+        await profiles.save({ id: stored.id, kind: 'jira', values: {}, name: 'Jira' })
+        expect(profiles.view().profiles[0]!.mcpOAuth?.warning).toEqual(expect.objectContaining(warning))
+      })
+
       it.each([
         ['the same person', { account_id: 'account-1', name: 'John Doe' }],
+        ['the same person the MCP names by the id alone', { account_id: 'account-1' }],
         ['a person the MCP does not name', undefined],
       ])('stays silent for %s', async (_case, grant) => {
         vi.stubGlobal('fetch', mcp(grant))
-        const profiles = jira({ profiles: [stored], links: {} })
+        const personName = vi.fn(async () => 'Jane Roe')
+        const profiles = jira({ profiles: [stored], links: {} }, personName)
         expect((await profiles.check({ id: stored.id, kind: 'jira', values: {} })).mcpWarning).toBeUndefined()
         await profiles.save({ id: stored.id, kind: 'jira', values: {}, name: 'Jira' })
         expect(profiles.view().profiles[0]!.mcpOAuth).toEqual({ state: 'connected' })
+        expect(personName).not.toHaveBeenCalled()
       })
     })
 

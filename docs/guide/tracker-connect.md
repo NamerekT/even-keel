@@ -158,7 +158,7 @@ The profile list then shows **MCP: connected through OAuth**. It connects to Rov
 
 - **Access to this domain is restricted** on the consent page, with **Accept** disabled — the callback's domain is not allowed yet (above).
 - **MCP: reconnect needed** in the profile's row — the access could not be renewed: open the profile and press **Connect again**.
-- A warning that sessions will write as another person — Atlassian grants access to whoever is signed in to Atlassian in that browser. Saving is still allowed; if it was not on purpose, sign in to Atlassian with the right account and press **Connect again**.
+- A warning that access was granted to another account than the tracker's, so sessions will write as that account — Atlassian grants access to whoever is signed in to Atlassian in that browser. Saving is still allowed; if it was not on purpose, sign in to Atlassian with the right account and press **Connect again**.
 - Any other failure shows on the page; the details are in the service log ([As a service](service.md#as-a-service)), with credentials redacted.
 
 ### A token

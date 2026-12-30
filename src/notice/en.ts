@@ -816,6 +816,7 @@ export const en = {
   'profiles.oauthExpired': () => 'This MCP connection attempt expired or its profile fields changed. Connect MCP through OAuth again.',
   'profiles.oauthReconnect': () => 'MCP access was revoked or expired. Edit the tracker profile and connect MCP through OAuth again.',
   'profiles.mcpOtherAccount': (p: { grant: string; tracker: string }) => `MCP access was granted to ${p.grant}, while the tracker works as ${p.tracker}: sessions will write as another person. If that is not on purpose, connect again signed in with the right account.`,
+  'profiles.mcpOtherUnnamed': (p: { tracker: string }) => `MCP access was granted to another Atlassian account than the tracker's (${p.tracker}): sessions will write from it. If that is not on purpose, connect again with the right account.`,
   'profiles.incomplete': (p: { tracker: string }) => `Fill in every field of the ${p.tracker} profile above.`,
   'profiles.refused': (p: { tracker: string }) => `${p.tracker} refused the credentials`,
   'profiles.unreachable': (p: { tracker: string }) => `${p.tracker} did not answer`,

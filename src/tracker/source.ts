@@ -373,6 +373,11 @@ export interface TrackerAdapter {
   profileName(values: Readonly<Record<string, string>>, account: ProfileAccount | null): string
   /** Whom the values sign in as; throws `CredentialsRefused` when the tracker refuses them, another error when it does not answer. */
   account(values: Readonly<Record<string, string>>, timeoutMs: number): Promise<ProfileAccount>
+  /**
+   * Optional. The tracker's name for the person with this id, as these values see it: for a person its MCP names by the
+   * id alone (`profiles.mcpOtherAccount`). `undefined` — the tracker shows no name.
+   */
+  personName?(values: Readonly<Record<string, string>>, id: string, timeoutMs: number): Promise<string | undefined>
   /** The tracker's projects the values see whose key or name has `query` in it (case-insensitively), at most 50. */
   projects(values: Readonly<Record<string, string>>, query: string, timeoutMs: number): Promise<TrackerProject[]>
   /**
