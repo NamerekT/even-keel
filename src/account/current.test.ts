@@ -27,6 +27,12 @@ describe('current account for a task', () => {
     expect(currentAccount(view, 'missing')).toMatchObject({ id: null, label: 'missing', ready: false })
   })
 
+  it("labels a long token's folder by the token's account (BTN-2707)", () => {
+    const token = { ...entry('token', 'claude'), name: null, longToken: { until: null, sameAs: 'global' } }
+    token.status = { ...token.status!, email: null }
+    expect(currentAccount({ ...view, accounts: [...view.accounts, token] }, 'token').label).toBe('claude build')
+  })
+
   it.each(['opencode', 'copilot'])('keeps %s ready without an email and agrees with its account history', (agent) => {
     const machine = entry(`${agent}-machine`, agent)
     machine.status = { loggedIn: true, authMethod: 'none', email: null, orgName: null, subscriptionType: null }

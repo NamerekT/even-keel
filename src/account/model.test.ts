@@ -382,6 +382,12 @@ describe('launchBlock', () => {
     expect(say(refused(false))).not.toMatch(/Accounts page|login/)
   })
 
+  it("names a long token's folder whose token was refused by the token's account (BTN-2707)", () => {
+    const full = entry({ key: 'work', name: 'Work' })
+    const token = entry({ needsLogin: true, status: { ...signedIn(null) }, longToken: { until: null, sameAs: 'work' } })
+    expect(launchBlock(view({ accounts: [full, token] }))).toMatchObject({ params: { account: 'Work' } })
+  })
+
   it('holds sessions back when the active account is signed out or its login ran out', () => {
     expect(say(launchBlock(view({ accounts: [entry({ status: { ...signedIn(), loggedIn: false }, needsLogin: true })] })))).toMatch(
       /not signed in/,

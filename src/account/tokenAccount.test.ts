@@ -248,6 +248,12 @@ describe('long-token accounts (BTN-1005)', () => {
       expect(newBesideShared(accounts, 'global', null)).toBe(true)
     })
 
+    it('keeps whose a token is when the shared folder is picked, as apps may sign it in to another account (BTN-2707)', async () => {
+      accounts.lastEmail = (key) => (key === 'global' ? JOHN.email : null)
+      const home = await add('', TOKEN, 'global')
+      expect(homes.longTokenOf(home)).toMatchObject({ sameAs: 'global', account: JOHN })
+    })
+
     it('is not why for an account that is not here, or a token of nobody known', () => {
       expect(newBesideShared(accounts, null, { account: 'uuid-jane', email: 'jane.roe@example.com' })).toBe(false)
       expect(newBesideShared(accounts, null, null)).toBe(false)

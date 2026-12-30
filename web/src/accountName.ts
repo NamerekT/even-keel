@@ -1,5 +1,5 @@
 import { CODEX_ACCOUNT, GLOBAL_ACCOUNT, namedAfter, type AccountEntry, type AccountView } from '../../src/account/model.js'
-import { accountNameOf, emailOf, globalFolder } from '../../src/account/name.js'
+import { accountNameOf, emailOf, globalFolder, tokenAccountOf } from '../../src/account/name.js'
 import { hubFolderOf } from '../../src/account/same-account.js'
 import type { EvenKeelState, MachineAccount } from '../../src/state.js'
 import { t } from './i18n/index.js'
@@ -25,7 +25,9 @@ export function accountName(entry: AccountEntry, accounts: AccountEntry[] = [ent
 /** `accountName` where there is little room: of an e-mail its local part only. */
 export function shortAccountName(entry: AccountEntry, accounts: AccountEntry[] = [entry]): string {
   const name = accountName(entry, accounts)
-  return entry.name === null && name === entry.status?.email ? name.split('@')[0]! : name
+  const token = tokenAccountOf(entry, accounts)
+  const email = entry.name === null && (token === undefined ? name === entry.status?.email : token.name === null)
+  return email ? name.split('@')[0]! : name
 }
 
 /** The name of the account folder `key`; a key no longer listed as it is. */

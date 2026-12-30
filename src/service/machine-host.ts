@@ -3,6 +3,7 @@ import { openAccountHomes } from '../account/globals.js'
 import type { AccountHomes } from '../account/homes.js'
 import { loadLedger } from '../account/ledger.js'
 import { loadManagementKeys } from '../account/management.js'
+import { folderNameOf } from '../account/name.js'
 import { loadKeyOrganizations } from '../account/organizations.js'
 import type { LaunchEntry } from '../chain/dispatcher.js'
 import type { ModelsDevStore } from '../agent/models-dev-store.js'
@@ -312,7 +313,7 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
   /** Logs, once per account and list, the keys its `settings.json` sets that the chain's `--settings` blanks (BTN-436). */
   const sayBlankedSecrets = accounts.wireSayBlankedSecrets(machine)
   /** The account folders the automatic CLI check holds, and the chain launches it waits out (BTN-569). */
-  const cliLease = new AccountLease((home) => account.view.accounts.find((entry) => entry.key === home.key)?.name ?? home.key)
+  const cliLease = new AccountLease((home) => folderNameOf(account.view.accounts, home.key))
   /** `project` — whose checkout a refusal of an untrusted folder names (BTN-429): its trust covers the task's worktree. */
   const launchIn = accounts.wireLaunchIn(machine)
   const resumeIn = accounts.wireResumeIn(machine)

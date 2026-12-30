@@ -5,7 +5,7 @@ import { fail } from '../notice/notice.js'
 import type { AccountHome, AccountHomes } from './homes.js'
 import type { CheckSpent, TokenAccountOf } from './model.js'
 import { assertLongToken, writeLongToken, type TokenTie } from './longToken.js'
-import { folderOrg, onlyShared, tokenFolder, type OwnFolders } from './own-folder.js'
+import { folderMark, folderOrg, onlyShared, tokenFolder, type OwnFolders } from './own-folder.js'
 
 export interface TokenAccounts extends OwnFolders {
   /**
@@ -34,6 +34,12 @@ function withoutAnswer(message: string, printed: string): string {
 }
 
 const hidden = (text: string, token: string) => text.replaceAll(token, '<token>').replace(/sk-ant-[\w-]+/g, '<token>')
+
+/** Whose the shared `~/.claude` is right now: an app may sign it in to another account later (BTN-2707). */
+function sharedAccount(accounts: OwnFolders, shared: AccountHome): TokenAccountOf | undefined {
+  const { id, email, org } = folderMark(accounts, shared)
+  return id === undefined || email === null ? undefined : { account: id, email, ...(org !== undefined && { org }) }
+}
 
 /** The folder the token is said to be of: a Claude folder on a full sign-in or on a token. */
 function picked(homes: AccountHomes, key: string | null | undefined): AccountHome | undefined {
@@ -137,7 +143,8 @@ export async function addTokenAccount(
   const hub = account?.org === undefined ? undefined : { org: account.org, name: account.email ?? account.account }
   const spent = await proven(accounts, value, folderExpected(accounts, same) ?? hub ?? folderExpected(accounts, own))
   if (!wanted()) return null
-  const tie = { ...(same !== undefined && same.key !== own?.key && { sameAs: same.key }), ...(account != null && { account }) }
+  const whose = account ?? (same?.global === true ? sharedAccount(accounts, same) : undefined)
+  const tie = { ...(same !== undefined && same.key !== own?.key && { sameAs: same.key }), ...(whose !== undefined && { account: whose }) }
   if (own === undefined) return { home: accounts.homes.addLongToken(name, value, accounts.now(), tie), made: true, spent }
   keep(accounts, own, value, tie)
   return { home: own, made: false, spent }

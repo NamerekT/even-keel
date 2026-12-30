@@ -13,6 +13,7 @@ import { forgetKeyOrganization, saveKeyOrganization } from '../account/organizat
 import { forgetManagementKey, readOpenRouterBalance, saveManagementKey } from '../account/management.js'
 import { transportOf } from '../account/transport.js'
 import { liveSessions, loginBlock, type LoginBlock } from '../account/model.js'
+import { folderNameOf } from '../account/name.js'
 import { currentAccount } from '../account/current.js'
 import { answers, CLAUDE_SIGN_IN, Reachability, SteadyHost } from '../account/network.js'
 import { VsCodeAccount, vscodeSettingsFile } from '../account/vscode.js'
@@ -219,7 +220,7 @@ export function wireModels(ctx: MachineContext): ModelCatalog {
       return list === null || home.agent !== CLAUDE ? list : { ...list, models: [...list.models, ...claudeVersions(ctx.modelsDev.current)] }
     },
     title: (home) => AGENTS[home.agent]!.title,
-    name: (home) => ctx.account.view.accounts.find((entry) => entry.key === home.key)?.name ?? home.key,
+    name: (home) => folderNameOf(ctx.account.view.accounts, home.key),
     now: () => Date.now(),
     log: (line) => console.warn(line),
   })
