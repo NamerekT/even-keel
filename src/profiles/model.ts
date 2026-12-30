@@ -60,7 +60,7 @@ export interface ProfileSet {
 export type Adapters = Readonly<Record<string, TrackerAdapter>>
 
 /** What the profiles need of a kind: a tracker adapter's, or a CI's that is no tracker (Forgejo, BTN-201). */
-export interface ProfileKind extends Pick<TrackerAdapter, 'title' | 'variables' | 'hostVariables' | 'optionalVariables' | 'alternatives' | 'help' | 'profileName' | 'account' | 'mcpKeys' | 'moves'> {
+export interface ProfileKind extends Pick<TrackerAdapter, 'title' | 'variables' | 'hostVariables' | 'optionalVariables' | 'alternatives' | 'help' | 'profileName' | 'account' | 'personName' | 'mcpKeys' | 'moves'> {
   /** Whether the values make a profile: `false` — none of them is set; throws when they are set only in part. */
   complete(values: Record<string, string | undefined>): boolean
   /**
@@ -87,6 +87,7 @@ export function profileKinds(trackers: Adapters, cis: ProfileKinds = {}): Profil
       ...(adapter.moves === undefined ? {} : { moves: adapter.moves }),
       profileName: (values, account) => adapter.profileName(values, account),
       account: (values, timeoutMs) => adapter.account(values, timeoutMs),
+      ...(adapter.personName === undefined ? {} : { personName: (values, id, timeoutMs) => adapter.personName!(values, id, timeoutMs) }),
       projects: (values, query, timeoutMs) => adapter.projects(values, query, timeoutMs),
       complete: (values) => adapter.setup(values, {}) !== undefined,
     },

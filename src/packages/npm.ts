@@ -80,7 +80,7 @@ export async function resolveVersion(spec: NpxSpec): Promise<string> {
 }
 
 /**
- * `--prefer-offline`: the version is already resolved by `npm view`, so a cached package needs no metadata check.
+ * `--prefer-offline` spares a metadata check per cached package (see `npmInstall` for its price).
  * The prefix keeps `package.json` and `package-lock.json`: the exact tree the server runs, carried by a copy and
  * compared by Update. Install scripts of the package and its dependencies run only when the package allows them.
  */
@@ -135,7 +135,7 @@ export async function installPinned(entry: ServerEntry, spec: NpxSpec, version: 
   try {
     // A missing working folder makes spawn report the executable itself as ENOENT.
     mkdirSync(prefix, { recursive: true })
-    await npm(installArgs(prefix, target, scripts), prefix)
+    await npmInstall(installArgs(prefix, target, scripts), prefix)
   } catch (error) {
     throw npmFailed(target, error)
   }
@@ -144,7 +144,21 @@ export async function installPinned(entry: ServerEntry, spec: NpxSpec, version: 
 
 /** Installs the dependencies of the folder's `package.json`, without its dev ones. */
 export async function installDependencies(prefix: string): Promise<void> {
-  await npm(['install', '--prefix', prefix, '--no-audit', '--no-fund', '--omit=dev', '--prefer-offline'], prefix)
+  await npmInstall(['install', '--prefix', prefix, '--no-audit', '--no-fund', '--omit=dev', '--prefer-offline'], prefix)
+}
+
+/**
+ * `--prefer-offline` takes a cached version list whatever its age, the package's and every dependency's, so a version
+ * published later is `ETARGET` (EKR-273): then one more run that asks the registry.
+ */
+async function npmInstall(args: string[], cwd: string): Promise<void> {
+  try {
+    await npm(args, cwd)
+  } catch (error) {
+    if (npmCodeOf((error as Error).message) !== 'ETARGET') throw error
+    // Dropping the flag is not enough: a list under 5 minutes old is still taken, and an npmrc may prefer offline.
+    await npm(args.flatMap((arg) => (arg === '--prefer-offline' ? ['--prefer-offline=false', '--prefer-online'] : [arg])), cwd)
+  }
 }
 
 /** Copies the same version another install already has in `from` into `prefix`, instead of npm install. */

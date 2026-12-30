@@ -1,5 +1,64 @@
-import { describe, expect, it } from 'vitest'
-import { binOf, dependencyChanges, installArgs, latestOf, lockedVersions, npmCodeOf, parseNpx, pinnedEntry } from './npm.js'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { binOf, dependencyChanges, installArgs, installDependencies, installPinned, latestOf, lockedVersions, npmCodeOf, parseNpx, pinnedEntry } from './npm.js'
+
+/** npm's runs as `execFile` got them; each takes the next of `fails` as its error code, none left — it succeeds. */
+const npm = vi.hoisted(() => ({ runs: [] as string[][], fails: [] as string[] }))
+
+vi.mock('node:child_process', () => ({
+  execFile: (_file: string, args: string[], _options: unknown, done: (error: Error | null, result?: { stdout: string }) => void) => {
+    npm.runs.push(args)
+    const code = npm.fails.shift()
+    if (code === undefined) done(null, { stdout: '' })
+    else done(new Error(`Command failed: npm install\nnpm error code ${code}\nnpm error it failed\n`))
+  },
+}))
+
+describe('an install whose cached version list is too old', () => {
+  let prefix: string
+
+  beforeEach(() => {
+    npm.runs.length = 0
+    npm.fails.length = 0
+    prefix = mkdtempSync(join(tmpdir(), 'even-keel-npm-'))
+  })
+
+  afterEach(() => rmSync(prefix, { recursive: true, force: true }))
+
+  it('runs the dependencies install once more against the registry on ETARGET', async () => {
+    npm.fails.push('ETARGET')
+    await installDependencies(prefix)
+    expect(npm.runs).toHaveLength(2)
+    expect(npm.runs[0]).toContain('--prefer-offline')
+    expect(npm.runs[1]).not.toContain('--prefer-offline')
+    expect(npm.runs[1]).toContain('--prefer-online')
+  })
+
+  it('runs a pinned server install once more, for the same version', async () => {
+    mkdirSync(join(prefix, 'node_modules', 'x'), { recursive: true })
+    writeFileSync(join(prefix, 'node_modules', 'x', 'package.json'), JSON.stringify({ bin: 'a.js' }))
+    npm.fails.push('ETARGET')
+    const server = await installPinned({ command: 'npx', args: ['x'] }, { name: 'x', range: 'latest', args: [] }, '1.0.0', prefix)
+    expect(server.npm).toEqual({ name: 'x', version: '1.0.0' })
+    expect(npm.runs).toHaveLength(2)
+    expect(npm.runs[1]).not.toContain('--prefer-offline')
+    expect(npm.runs[1]!.at(-1)).toBe('x@1.0.0')
+  })
+
+  it('does not run again on any other error', async () => {
+    npm.fails.push('ECONNREFUSED')
+    await expect(installDependencies(prefix)).rejects.toThrow('ECONNREFUSED')
+    expect(npm.runs).toHaveLength(1)
+  })
+
+  it('gives up with the second run\'s error when the version is not in the registry either', async () => {
+    npm.fails.push('ETARGET', 'ETARGET')
+    await expect(installDependencies(prefix)).rejects.toThrow('ETARGET')
+    expect(npm.runs).toHaveLength(2)
+  })
+})
 
 describe('parseNpx', () => {
   it('reads the package, its range and the arguments after it', () => {

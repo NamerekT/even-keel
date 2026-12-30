@@ -23,6 +23,7 @@ export const jira: TrackerAdapter = {
   },
   profileName: (_values, account) => account?.name ?? 'Jira',
   account: async (values, timeoutMs) => (await import('./profile.js')).jiraAccount(values, timeoutMs),
+  personName: async (values, id, timeoutMs) => (await import('./profile.js')).jiraPersonName(values, id, timeoutMs),
   projects: async (values, query, timeoutMs) => (await import('./profile.js')).jiraProjects(values, query, timeoutMs),
   setup(env, projects) {
     const set = VARIABLES.filter((name) => env[name])
