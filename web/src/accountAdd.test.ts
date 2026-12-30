@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { notice } from '../../src/notice/notice.js'
-import { addDepth, cliShown, dirty, freshKeys, intoFolder, legacyAdd, loginRow, onToken, pastedCodeProblem, accountRefused,sameChoices, signsOf, tokenBody, WAYS } from './accountAdd.js'
+import { addDepth, cliShown, dirty, freshKeys, intoFolder, legacyAdd, loginRow, onToken, pastedCodeProblem, accountRefused, sameChoices, signsOf, tokenBody, WAYS } from './accountAdd.js'
 import { PROVIDERS } from './accounts.js'
 
 const search = (text: string) => new URLSearchParams(text)
