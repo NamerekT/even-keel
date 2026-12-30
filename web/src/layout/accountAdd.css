@@ -317,6 +317,27 @@
   font-size: var(--text-13);
 }
 
+/* A spinner over the arrow of a link still to come: the arrow keeps its room, so the link is just as wide. */
+.login-rows__pending {
+  display: inline-block;
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+
+.login-rows__pending::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin var(--motion-spin) linear infinite var(--endless);
+}
+
 /* A phone's narrow row shrinks the field, not pushes "Send" past the box. */
 .login-rows__code {
   display: grid;

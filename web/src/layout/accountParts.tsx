@@ -98,6 +98,8 @@ export function spendText(spend: Spend, key: string): string {
 }
 
 const COPIED_MS = 2000
+/** How long the other sign-in link's place is held; `claude setup-token` prints it about 3 s after its own (BTN-2708). */
+const OTHER_LINK_WAIT_MS = 15_000
 
 /**
  * Whose account it is, as the agent's icon before the name in the account's colour, so two folders of one e-mail
@@ -568,8 +570,16 @@ function SignInRows({ login, device, sending, send, who = null }: StepsProps) {
   // The CLI's own link: no code, but a browser of the service's computer only (BTN-1292).
   const local = device ? undefined : login.localUrl
   const linked = login.urls.length > 0 || local !== undefined
+  const awaitingOther = local !== undefined && login.urls.length === 0
+  const [gaveUp, setGaveUp] = useState(false)
   // A device sign-in whose code was not read keeps its output open: the code is only there.
   const outputOpen = device && login.deviceCode === null
+
+  useEffect(() => {
+    if (!awaitingOther) return
+    const timer = window.setTimeout(() => setGaveUp(true), OTHER_LINK_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [awaitingOther])
 
   // The dialog opens before the CLI prints the link and focuses the code field meanwhile; the link, once there, goes first.
   useEffect(() => {
@@ -650,6 +660,11 @@ function SignInRows({ login, device, sending, send, who = null }: StepsProps) {
                   {local !== undefined && login.urls.length === 1 ? t.account.otherDevice : new URL(url).host} ↗
                 </a>
               ))}
+              {awaitingOther && !gaveUp && (
+                <button type="button" className="button" disabled>
+                  {t.account.otherDevice} <span className="login-rows__pending">↗</span>
+                </button>
+              )}
             </span>
           )}
         </li>

@@ -398,6 +398,7 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
   // BTN-2013: still signed in on its plan, which the CLI refused to a session.
   if (mode === 'planLapsed') return { ...signedIn, accounts: [{ ...global, planLapsed: ago(10) }, work] }
   if (mode === 'login') return { ...signedIn, login: FAKE_LOGIN, loginBlock: null }
+  if (mode === 'loginWait') return { ...signedIn, login: { ...FAKE_LOGIN, urls: [], output: '' }, loginBlock: null }
   if (mode === 'failed') {
     return { ...signedIn, login: { ...FAKE_LOGIN, error: notice('login.exited', { code: '1' }, { detail: 'OAuth error' }) }, loginBlock: null }
   }

@@ -126,6 +126,42 @@ describe('LoginSteps', () => {
     expect(host.querySelectorAll('.login-rows__label')[1]!.textContent).toBe(label)
   })
 
+  const CLI_OWN = 'http://localhost:54321/callback'
+  const links = (host: HTMLElement) =>
+    [...host.querySelectorAll('.login-rows__links > *')].map((each) => [each.tagName, each.textContent, each.hasAttribute('disabled')])
+
+  async function mount(patch: Partial<AccountLogin>) {
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    const show = (next: Partial<AccountLogin>) =>
+      act(async () => root.render(createElement(LoginSteps, { login: login(next), device: false, sending: false, send: async () => true })))
+    await show(patch)
+    return { host, show }
+  }
+
+  it('holds the place of the other link, disabled, until the CLI prints it', async () => {
+    const { host, show } = await mount({ localUrl: CLI_OWN, urls: [] })
+    expect(links(host)).toEqual([['A', 'On this computer ↗', false], ['BUTTON', 'From another device ↗', true]])
+    await show({ localUrl: CLI_OWN })
+    expect(links(host)).toEqual([['A', 'On this computer ↗', false], ['A', 'From another device ↗', false]])
+  })
+
+  it('stops holding the place of a link the CLI never printed, and still takes a late one', async () => {
+    vi.useFakeTimers()
+    try {
+      const { host, show } = await mount({ localUrl: CLI_OWN, urls: [] })
+      await act(async () => vi.advanceTimersByTime(10_000))
+      expect(links(host)).toHaveLength(2)
+      await act(async () => vi.advanceTimersByTime(5_000))
+      expect(links(host)).toEqual([['A', 'On this computer ↗', false]])
+      await show({ localUrl: CLI_OWN })
+      expect(links(host)).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('falls back to the earlier step when the code was not taken', async () => {
     const host = await render(vi.fn(async () => false), true)
     await sendCode(host)
