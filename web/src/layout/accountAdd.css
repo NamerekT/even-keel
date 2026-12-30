@@ -317,15 +317,18 @@
   font-size: var(--text-13);
 }
 
+/* A phone's narrow row shrinks the field, not pushes "Send" past the box. */
 .login-rows__code {
-  display: flex;
-  gap: var(--space-8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-8);
 }
 
-/* A phone's narrow row shrinks the field, not pushes "Send" past the box. */
-.login-rows__code > .account__input {
-  flex: 1;
-  min-width: 0;
+/* The field on the button's row, its strip under it: "Send" stays as high as the field with an error below. */
+.login-rows__code > .field-strip {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
 }
 
 .login-rows__aside,

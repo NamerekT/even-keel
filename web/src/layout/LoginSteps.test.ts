@@ -35,12 +35,18 @@ async function render(send: (name: string) => Promise<boolean>, opened: boolean)
   return host
 }
 
-async function sendCode(host: HTMLElement) {
-  const input = host.querySelector<HTMLInputElement>('.login-rows__code input')!
+const codeField = (host: HTMLElement) => host.querySelector<HTMLInputElement>('.login-rows__code input')!
+
+async function typeCode(host: HTMLElement, code: string) {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'abc-123')
+    const input = codeField(host)
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, code)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
+}
+
+async function sendCode(host: HTMLElement, code = 'abc#123') {
+  await typeCode(host, code)
   await act(async () => host.querySelector<HTMLFormElement>('.login-rows__code')!.requestSubmit())
 }
 
@@ -51,9 +57,43 @@ describe('LoginSteps', () => {
     const send = vi.fn(async () => true)
     const host = await render(send, opened)
     await sendCode(host)
-    expect(send).toHaveBeenCalledWith('account/code', { code: 'abc-123' })
-    expect(host.querySelector<HTMLInputElement>('.login-rows__code input')!.value).toBe('')
+    expect(send).toHaveBeenCalledWith('account/code', { code: 'abc#123' })
+    expect(codeField(host).value).toBe('')
     expect(marked(host)).toBe(2)
+  })
+
+  const problem = (host: HTMLElement) => host.querySelector('.login-rows__code [role="alert"]')?.textContent ?? null
+
+  it.each([
+    ['abc123', 'Copy all of it'],
+    ['http://localhost:5555/callback?code=abc', 'localhost address'],
+  ])('keeps %o in the field and names what is wrong under it, then takes a whole code', async (pasted, words) => {
+    const send = vi.fn(async () => true)
+    const host = await render(send, true)
+    await sendCode(host, pasted)
+    expect(send).not.toHaveBeenCalled()
+    expect(problem(host)).toContain(words)
+    expect(codeField(host).value).toBe(pasted)
+    await sendCode(host)
+    expect(send).toHaveBeenCalledWith('account/code', { code: 'abc#123' })
+    expect(problem(host)).toBeNull()
+  })
+
+  it('takes the problem away once the field is edited', async () => {
+    const host = await render(vi.fn(async () => true), false)
+    await sendCode(host, 'abc123')
+    await typeCode(host, 'abc123#')
+    expect(problem(host)).toBeNull()
+  })
+
+  it('leaves another agent\'s code to its CLI', async () => {
+    const send = vi.fn(async () => true)
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => root.render(createElement(LoginSteps, { login: login({ agent: 'copilot' }), device: false, sending: false, send })))
+    await sendCode(host, 'abc123')
+    expect(send).toHaveBeenCalledWith('account/code', { code: 'abc123' })
   })
 
   it('forgets the sent code when a new sign-in comes into the same rows', async () => {

@@ -813,12 +813,13 @@ export function accountCommand(account: AccountView, name: string, body: Record<
   if (name === 'account/code') {
     const { login } = account
     if (login === null) throw fail('login.none', {})
-    if (String(body.code).trim() === 'fail') {
+    // The window sends only `code#state`: "fail#1" is refused, "check#1" stays on a token run's check turn.
+    const [typed] = String(body.code).trim().split('#')
+    if (typed === 'fail') {
       return { ...account, login: { ...login, error: notice('login.exited', { code: '1' }, { detail: 'Invalid code' }) } }
     }
     if (login.token !== undefined) {
-      // "check" leaves the run on its check turn.
-      if (String(body.code).trim() === 'check') return { ...account, login: { ...login, codeSent: true, checking: true } }
+      if (typed === 'check') return { ...account, login: { ...login, codeSent: true, checking: true } }
       const made = 'sk-ant-oat01-issued-here'
       return login.target === null
         ? accountCommand({ ...account, login: null }, 'account/token', { ...login.token, token: made })

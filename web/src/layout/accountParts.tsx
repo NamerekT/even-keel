@@ -8,7 +8,8 @@ import { limitSpans } from '../../../src/limits/model.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import type { AccountSpend, AccountTokens } from '../../../src/stats/model.js'
-import { accountRefused, loginRow, providerHint, type LoginRow } from '../accountAdd.js'
+import { accountRefused, loginRow, pastedCodeProblem, providerHint, type LoginRow, type PastedCodeProblem } from '../accountAdd.js'
+import { FieldStrip } from '../ui/FieldStrip.js'
 import { goKeyExpired } from '../../../src/limits/usage.js'
 import { chatGptRevoked, type SignInAccount } from '../machineSignIn.js'
 import { retryBody } from '../signin/commands.js'
@@ -560,6 +561,9 @@ function SignInRows({ login, device, sending, send, who = null }: StepsProps) {
   const [copied, setCopied] = useState(false)
   // A sent code empties the field before the state says `codeSent`: without it the step falls back meanwhile (BTN-1831).
   const [sent, setSent] = useState(false)
+  // What was pasted is no code the CLI would take: it stays in the field, unsent (BTN-2706).
+  const [problem, setProblem] = useState<PastedCodeProblem | null>(null)
+  const field = useRef<HTMLInputElement>(null)
   const link = useRef<HTMLAnchorElement>(null)
   // The CLI's own link: no code, but a browser of the service's computer only (BTN-1292).
   const local = device ? undefined : login.localUrl
@@ -574,6 +578,10 @@ function SignInRows({ login, device, sending, send, who = null }: StepsProps) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    const wrong = login.agent === CLAUDE ? pastedCodeProblem(code) : null
+    setProblem(wrong)
+    // Selected, so that the next paste takes its place.
+    if (wrong !== null) return field.current?.select()
     if (!(await send('account/code', { code }))) return
     setSent(true)
     setCode('')
@@ -655,16 +663,23 @@ function SignInRows({ login, device, sending, send, who = null }: StepsProps) {
             login.deviceCode !== null && <DeviceCode key={login.deviceCode} code={login.deviceCode} onCopy={() => setCopied(true)} />
           ) : (
             <form className="login-rows__code" onSubmit={(event) => void submit(event)}>
-              <input
-                className="account__input"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                placeholder={t.account.code}
-                aria-label={t.account.code}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={checking}
-              />
+              <FieldStrip line={problem === null ? null : { tone: 'error', text: t.account.codeProblem[problem] }} fold wide>
+                <input
+                  ref={field}
+                  className="account__input"
+                  value={code}
+                  onChange={(event) => {
+                    setCode(event.target.value)
+                    setProblem(null)
+                  }}
+                  placeholder={t.account.code}
+                  aria-label={t.account.code}
+                  aria-invalid={problem !== null}
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={checking}
+                />
+              </FieldStrip>
               <button type="submit" className="button" disabled={sending || checking || code.trim() === ''}>
                 {t.account.send}
               </button>

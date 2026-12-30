@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { notice } from '../../src/notice/notice.js'
-import { addDepth, cliShown, dirty, freshKeys, intoFolder, legacyAdd, loginRow, onToken, accountRefused, sameChoices, signsOf, tokenBody, WAYS } from './accountAdd.js'
+import { addDepth, cliShown, dirty, freshKeys, intoFolder, legacyAdd, loginRow, onToken, pastedCodeProblem, accountRefused,sameChoices, signsOf, tokenBody, WAYS } from './accountAdd.js'
 import { PROVIDERS } from './accounts.js'
 
 const search = (text: string) => new URLSearchParams(text)
@@ -127,6 +127,29 @@ describe('loginRow', () => {
 
   it('takes the link of this computer alone as the link (BTN-1292)', () => {
     expect(loginRow(login({ urls: [], localUrl: 'https://claude.example.com/oauth/authorize?local' }), { opened: true, coding: false })).toBe('signIn')
+  })
+})
+
+// Each shape as `claude` 2.1.358 takes it: it exits on the ones it sends on, and asks again on the others (BTN-2706).
+describe('pastedCodeProblem', () => {
+  it.each(['abc_DEF-123#xyz_789', '  abc#xyz  ', 'abc # xyz', 'abc#def#ghi', 'Code: abc#xyz'])('sends %o to the CLI', (pasted) => {
+    expect(pastedCodeProblem(pasted)).toBeNull()
+  })
+
+  it.each(['abcDEF123', 'abc#', '#xyz', 'ABCD-EFGH', 'code=abc&state=xyz', 'localhost:5555/callback?code=abc'])('finds %o incomplete', (pasted) => {
+    expect(pastedCodeProblem(pasted)).toBe('incomplete')
+  })
+
+  it.each(['http://localhost:5555/callback?code=abc&state=xyz', ' HTTP://127.0.0.1:5555/callback', 'http://[::1]:5555/callback'])('knows %o for this computer\'s address', (pasted) => {
+    expect(pastedCodeProblem(pasted)).toBe('localAddress')
+  })
+
+  it.each(['https://claude.example.com/oauth/authorize?code=true', 'https://platform.example.com/oauth/code/callback#abc', 'https://localhost.example.com/callback'])('knows %o for a web address', (pasted) => {
+    expect(pastedCodeProblem(pasted)).toBe('address')
+  })
+
+  it.each(['123456', '123 456', '12345678'])('knows %o for a verification code', (pasted) => {
+    expect(pastedCodeProblem(pasted)).toBe('verification')
   })
 })
 

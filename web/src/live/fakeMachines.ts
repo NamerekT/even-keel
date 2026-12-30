@@ -893,7 +893,7 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
     const active = state.account.accounts.find((entry) => entry.key === state.account.active)
     const login = state.machineSignIns!.find((each) => each.machine === machine)?.login
     if (login?.token !== undefined) {
-      if (String(body.code).trim() === 'check') return change(machine, (each) => ({ ...each, login: { ...login, codeSent: true, checking: true } }))
+      if (String(body.code).split('#')[0]!.trim() === 'check') return change(machine, (each) => ({ ...each, login: { ...login, codeSent: true, checking: true } }))
       const issued = fakeMachineCommand(state, 'machines/token', { machine, ...login.token, token: 'sk-ant-oat01-issued-here' })!
       return { ...issued, machineSignIns: issued.machineSignIns!.map((each) => (each.machine === machine ? { ...each, login: null } : each)) }
     }

@@ -196,6 +196,12 @@ export const accountEn = {
     code: 'Code from the sign-in page',
     send: 'Send',
     codeSent: 'Code sent, waiting for confirmation.',
+    codeProblem: {
+      incomplete: 'This is not the whole code. Copy all of it, including the # in the middle.',
+      localAddress: 'This is a localhost address, not the code. Sign in by the link whose last page shows a code, and paste that code.',
+      address: 'This is a web address, not the code. Paste the code the last sign-in page shows.',
+      verification: 'This is a verification code: enter it on the sign-in page that asks for it. Paste here the longer code shown after that.',
+    },
     deviceCode: 'One-time code',
     copyCode: 'Copy',
     codeCopied: 'Copied',

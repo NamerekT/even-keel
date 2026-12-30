@@ -116,6 +116,20 @@ export function loginRow(login: AccountLogin, done: { opened: boolean; coding: b
   return done.opened ? 'signIn' : 'open'
 }
 
+export type PastedCodeProblem = 'incomplete' | 'localAddress' | 'address' | 'verification'
+
+/**
+ * Why `claude` would ask for the paste again instead of taking it, its code being `code#state` (BTN-2706): on these it
+ * only says so in its terminal and waits on, in `auth login` and `setup-token` alike. null — the CLI takes it.
+ */
+export function pastedCodeProblem(pasted: string): PastedCodeProblem | null {
+  const text = pasted.trim()
+  if (/^https?:\/\//i.test(text)) return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?![\w.-])/i.test(text) ? 'localAddress' : 'address'
+  if (/^\d[\d\s]*$/.test(text)) return 'verification'
+  const [code, state] = text.split('#')
+  return code && state ? null : 'incomplete'
+}
+
 /** The accounts that came since the mark taken before an add, to light up on the list; none without a mark. */
 export function freshKeys(before: ReadonlySet<string> | null, keys: string[]): string[] {
   return before === null ? [] : keys.filter((key) => !before.has(key))
