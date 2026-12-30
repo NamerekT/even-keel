@@ -103,7 +103,7 @@ A CLI signed in where the login keychain is open (the desktop session) keeps the
 
 - The CLI builds two links from one PKCE: the manual one (`redirect_uri` on `platform.claude.com`, the code to paste), which it prints, and its own (`redirect_uri=http://localhost:<port>/callback`), which it only opens with `BROWSER` (on Windows without it, `rundll32 url,OpenURL`) and which ends the sign-in by itself. Under the service no browser opens in session 0.
 - So `authLogin` sets `BROWSER` to a program of its own (`openLoginBrowser`, `src/claude/login-browser.ts`): a `.cmd`, or an `sh` script elsewhere, in a temp folder of the sign-in, that appends the link to a file next to it and opens nothing; `%1` with its quotes, not `%~1`, else `&` cuts the link. The file is polled every 500 ms and goes with the CLI's exit; the link reaches the watcher through `Agent.login`'s `onLocalLink` as `AccountLogin.localUrl`, and the dialog offers it as "On this computer" next to "From another device".
-- The listener is on the loopback of the CLI's machine, so `MachineLogin` leaves it out: a sign-in on another machine of a hub has the manual link only. Other agents have no `onLocalLink`.
+- The listener is on the loopback of the CLI's machine, so `MachineLogin` leaves it out: a sign-in on another machine of a hub has the manual link only. So has a hub in a container (BTN-2700), where the browser does not reach that loopback: `SignInRun` drops the link, of a sign-in and of a long token (`AccountWatcherOptions.container`, from `inContainer`). Other agents have no `onLocalLink`.
 
 ## One folder per account (BTN-2564)
 

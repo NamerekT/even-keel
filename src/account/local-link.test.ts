@@ -15,7 +15,7 @@ const LOCAL = 'https://claude.ai/oauth/authorize?code=true&redirect_uri=http%3A%
 let root: string
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-function setup(log?: (line: string) => void, loginTimeoutMs = 60_000) {
+function setup(log?: (line: string) => void, loginTimeoutMs = 60_000, container = false) {
   root = mkdtempSync(join(tmpdir(), 'even-keel-local-link-'))
   const homes = new AccountHomes({ CLAUDE_CONFIG_DIR: join(root, 'none'), CODEX_HOME: join(root, 'none-codex') }, join(root, 'claude'), join(root, 'codex'), join(root, 'opencode'), join(root, 'copilot'))
   const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: vi.fn() })
@@ -24,8 +24,12 @@ function setup(log?: (line: string) => void, loginTimeoutMs = 60_000) {
     onLink = onLocalLink
     return child
   }
+  const issueToken = (_home: AccountHome, _events: unknown, onLocalLink?: (url: string) => void) => {
+    onLink = onLocalLink
+    return child
+  }
   const options = {
-    homes, agentOf: () => ({ authStatus: async () => SIGNED_IN, login }), active: () => 'other',
+    homes, agentOf: () => ({ authStatus: async () => SIGNED_IN, login, issueToken }), active: () => 'other', container,
     apps: { list: () => [] }, transportOf: () => null, nameOf: () => null, loginBlock: () => null,
     sessionsIn: () => [], projectsOn: () => [], pool: () => [], makeShared: vi.fn(), succeeded: () => {}, missing: () => [],
     online: async () => true, sessionsKnown: () => true, removing: () => false, configPending: () => false,
@@ -55,6 +59,25 @@ describe('the link that signs in on this computer (BTN-1292)', () => {
     expect(accounts.view.login).toBeNull()
     child.emit('close', 0)
     await vi.waitFor(() => expect(accounts.view.login).toBeNull())
+  })
+})
+
+describe('a hub in a container, whose CLI listens where no browser reaches (BTN-2700)', () => {
+  it('offers only the printed link of a sign-in', () => {
+    const { accounts, child, link } = setup(undefined, 60_000, true)
+    accounts.add('claude')
+    child.stdout.write(`Open this link to sign in:\n${MANUAL}\n`)
+    link(LOCAL)
+    expect(accounts.view.login).toMatchObject({ urls: [MANUAL] })
+    expect(accounts.view.login).not.toHaveProperty('localUrl')
+  })
+
+  it('offers no such link while a long token is issued', () => {
+    const { accounts, link } = setup(undefined, 60_000, true)
+    accounts.issueToken({ name: 'Spare', asked: {} })
+    link(LOCAL)
+    expect(accounts.view.login).toMatchObject({ token: {} })
+    expect(accounts.view.login).not.toHaveProperty('localUrl')
   })
 })
 

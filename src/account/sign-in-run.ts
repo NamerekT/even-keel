@@ -66,7 +66,7 @@ export class SignInRun {
 
   begin(home: AccountHome, adding: boolean, method?: string, own?: Running['own'], renewal?: AccountHome): void {
     const onLocalLink = (localUrl: string) => {
-      if (this.running !== running || this.current === null) return
+      if (this.options.container || this.running !== running || this.current === null) return
       this.current = { ...this.current, localUrl }
       this.options.onChange()
     }
@@ -161,7 +161,9 @@ export class SignInRun {
     }
     let child: TokenProcess
     try {
-      child = issue(scratch, events, (localUrl) => step({ localUrl }))
+      child = issue(scratch, events, (localUrl) => {
+        if (!this.options.container) step({ localUrl })
+      })
     } catch (error) {
       this.discard(scratch)
       throw fail('login.startFailed', {}, { detail: error instanceof Error ? error.message : String(error) })

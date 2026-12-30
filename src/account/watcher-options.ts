@@ -58,6 +58,8 @@ export interface AccountWatcherOptions {
   missing: () => string[]
   /** Optional. Whether Claude's agent issues a long token itself (`Agent.issueToken`, BTN-2562). */
   issuesToken?: () => boolean
+  /** Optional. Even Keel runs in a container (`inContainer`): no browser reaches the port of the CLI's own link (BTN-2700). */
+  container?: boolean
   /** Optional. By agent, the version of the CLI its sessions run on (`cliReport`, BTN-1502), read at each view. */
   clis?: () => Record<string, string | null>
   /** Optional. Installs an agent's CLI with its official installer from the page (BTN-1502). */
