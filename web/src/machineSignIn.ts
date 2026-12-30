@@ -91,6 +91,12 @@ function hubAccount(hub: readonly AccountEntry[], key: string | undefined, as: s
   return { name: accountName(entry, [...hub]), email: as ?? subscriptionEmail(entry) ?? tied }
 }
 
+/** A new account's name typed before its token was issued: no account is known by it yet. */
+function typedAccount(login: MachineLogin): SignInAccount | null {
+  const name = login.token?.name?.trim()
+  return name ? { name, email: null } : null
+}
+
 /**
  * The hub's own sign-in under way. `chosen` — the hub's account the window was opened for, where the sign-in itself
  * names none: a new folder of it.
@@ -101,7 +107,7 @@ export function hubLoginFacts(login: AccountLogin, hub: readonly AccountEntry[],
   return {
     access: loginAccess(login.agent, login.method),
     folder,
-    account: hubAccount(hub, login.token?.sameAs ?? login.token?.folder ?? login.target ?? chosen, login.as),
+    account: hubAccount(hub, login.token?.sameAs ?? login.token?.folder ?? login.target ?? chosen, login.as) ?? typedAccount(login),
     toToken: takesOver(login, entry !== undefined && !entry.needsLogin && entry.status?.loggedIn === true && entry.longToken === undefined && !paysPerToken(entry)),
     ...(login.intoShared === true && { intoShared: true as const }),
   }
@@ -132,7 +138,7 @@ export function machineLoginFacts(machine: MachineSignIn, state: LoginState, cho
   return {
     access: loginAccess(login.agent, login.method),
     folder,
-    account: login.as === undefined ? account : { name: account?.name ?? login.as, email: login.as },
+    account: login.as === undefined ? account ?? typedAccount(login) : { name: account?.name ?? login.as, email: login.as },
     toToken: takesOver(login, there !== undefined && there.signedIn && there.longToken !== true && there.paysPerToken !== true),
     ...(login.intoShared === true && { intoShared: true as const }),
     used: folder == null ? null : loginUsed(machine, login.agent, folder, there, state),

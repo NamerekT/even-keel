@@ -216,7 +216,7 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
   const who = target.account ?? (hubEntry === undefined ? target.folder ?? '' : accountName(hubEntry, account.accounts))
   const title = again
     ? t.addAccount.inWindow.title(agentLabel(provider), who, machine?.name ?? ((state.machineSignIns?.length ?? 0) > 0 ? hubName : null))
-    : machine !== undefined && !owned ? t.machinePanel.view.addTitle(machine.name)
+    : machine !== undefined ? t.machinePanel.view.addTitle(machine.name)
       : agent === undefined ? t.addAccount.title : t.addAccount.titleOf(t.account.agents[agent])
 
   const backFoot = back !== null && (

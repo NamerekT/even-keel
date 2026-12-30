@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AccountLogin } from '../../../src/account/model.js'
 import type { EvenKeelState, MachineSignIn } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { SignInDialog } from './SignInDialog.js'
@@ -28,13 +29,13 @@ afterEach(async () => {
 })
 
 /** "Add account" on the machine's page: the window told the place alone. */
-async function open(patch: Partial<EvenKeelState> = {}) {
+async function open(patch: Partial<EvenKeelState> = {}, search = '?signAgent=&signOn=machine-1') {
   live.state = { account: { accounts: [], login: null }, machineSignIns: [MACHINE], ownMachine: 'hub', ...patch } as unknown as EvenKeelState
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   const dialog = createElement(SignInDialog, { state: live.state })
-  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/machines/machine-1?signAgent=&signOn=machine-1'] }, dialog)))
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: [`/machines/machine-1${search}`] }, dialog)))
   const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent?.includes(label))
   const card = (title: string) => [...host.querySelectorAll<HTMLLabelElement>('.account-add__way')].find((each) => each.textContent?.includes(title))
   return { host, button, card }
@@ -97,5 +98,44 @@ describe('"Add account" on a machine elsewhere: the hub\'s providers and ways (B
     await act(async () => card(t.addAccount.way.opencode.free.title)!.querySelector('input')!.click())
     await act(async () => button(t.addAccount.way.opencode.free.action)!.click())
     expect(live.command).toHaveBeenCalledWith('machines/login', { machine: 'machine-1', agent: 'opencode', method: 'none' })
+  })
+})
+
+describe('the steps of a new account keep what was picked (BTN-2712)', () => {
+  const login = (patch: Partial<AccountLogin> = {}): AccountLogin => ({
+    agent: 'claude', target: null, startedAt: '2026-10-24T10:00:00.000Z', urls: ['https://claude.example.com/oauth'],
+    deviceCode: null, output: '', error: null, codeSent: false, ...patch,
+  })
+  const onMachine = (under: AccountLogin) => open({ machineSignIns: [{ ...MACHINE, login: under }] } as Partial<EvenKeelState>, '?signAgent=claude&signOn=machine-1')
+  const onHub = (under: AccountLogin) => open({ account: { accounts: [], login: under, missing: [] } as unknown as EvenKeelState['account'] }, '?signAgent=claude&signOn=hub')
+  const factOf = (host: HTMLElement, label: string) =>
+    [...host.querySelectorAll('.machine-login__facts dt')].find((each) => each.textContent === label)?.nextElementSibling?.textContent
+  const signInStep = (host: HTMLElement) => host.querySelectorAll('.login-rows__label')[1]!.textContent
+
+  it('names the machine in the title, the typed name in the facts and in step 2, and the long token', async () => {
+    const { host } = await onMachine(login({ token: { name: 'CI' } }))
+    expect(host.querySelector('.add-package__title')!.textContent).toBe(t.machinePanel.view.addTitle('Example laptop'))
+    expect(factOf(host, t.account.machineLoginAccount)).toBe('CI')
+    expect(signInStep(host)).toBe(t.addAccount.rows.signInNamed('CI'))
+    expect(factOf(host, t.account.machineLoginProvider)).toBe(t.addAccount.sign.token.title)
+  })
+
+  it('tells the same on the hub', async () => {
+    const { host } = await onHub(login({ token: { name: 'CI' }, into: null }))
+    expect(factOf(host, t.account.machineLoginAccount)).toBe('CI')
+    expect(signInStep(host)).toBe(t.addAccount.rows.signInNamed('CI'))
+    expect(factOf(host, t.account.machineLoginProvider)).toBe(t.addAccount.sign.token.title)
+  })
+
+  it('says a long token on the hub with no name typed', async () => {
+    const { host } = await onHub(login({ token: { name: '' }, into: null }))
+    expect(factOf(host, t.account.machineLoginProvider)).toBe(t.addAccount.sign.token.title)
+    expect(factOf(host, t.account.machineLoginAccount)).toBeUndefined()
+    expect(signInStep(host)).toBe(t.addAccount.rows.signIn)
+  })
+
+  it('says a full sign-in as one', async () => {
+    const { host } = await onMachine(login())
+    expect(factOf(host, t.account.machineLoginProvider)).toBe(t.addAccount.sign.full.title)
   })
 })
