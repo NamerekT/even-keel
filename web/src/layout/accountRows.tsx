@@ -190,7 +190,7 @@ function MachineUses({ uses, none, spare }: { uses: MachineUse[]; none: boolean;
   if (uses.length === 0) return none ? <span className="account-role account-role--none">{t.account.rolesNone}</span> : null
   return uses.map((use) => {
     const text = use.source === 'shared' ? 'Even Keel' : use.source === 'task' ? t.machinePanel.view.useTask(use.task!) : label(use.project!)
-    return <span key={text} className={`account-role account-role--${use.source === 'shared' ? 'chain' : use.source}`}>{text}</span>
+    return <span key={text} className={`account-role account-role--${use.source === 'shared' ? 'chain' : use.source}`}>{use.source === 'project' ? <span className="account-role__name">{text}</span> : text}</span>
   })
 }
 
@@ -293,7 +293,7 @@ function Balance({ entry, now }: { entry: AccountEntry; now: Date }) {
   const heat = refused || balance.usd <= 0 ? ' account-value--full' : ''
   return <Tipped className={`account-sum${heat}`} tip={refused ? t.account.balanceRefusedTitle(ago) : t.account.balanceTitle(ago)} align="start" focusable>
     <span className="account-meter__name">{t.account.balance}</span>
-    <strong>{refused ? t.account.balanceRefused : formatUsd(balance.usd)}</strong>
+    <strong className={refused ? 'account-sum__words' : undefined}>{refused ? t.account.balanceRefused : formatUsd(balance.usd)}</strong>
   </Tipped>
 }
 

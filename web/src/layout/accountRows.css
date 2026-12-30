@@ -35,10 +35,11 @@
 .account-rows { margin: 0; padding: 0; list-style: none; }
 .account-rows > li + li { border-top: 1px solid var(--border); }
 .account-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--space-12); padding: var(--space-12) var(--space-16); min-width: 0; }
-.account-blocks--page { --account-columns: minmax(220px, 2fr) minmax(100px, 0.9fr) minmax(240px, 2.4fr) minmax(100px, 1fr) minmax(80px, 0.8fr) minmax(80px, 0.8fr); }
+/* "Used by" is never narrower than its widest fixed plaque ("Не используется"): a plaque does not wrap (BTN-2698). */
+.account-blocks--page { --account-used: 116px; --account-columns: minmax(220px, 2fr) minmax(var(--account-used), 0.9fr) minmax(240px, 2.4fr) minmax(100px, 1fr) minmax(80px, 0.8fr) minmax(80px, 0.8fr); }
 .account-blocks--page .account-grid { grid-template-columns: var(--account-columns); }
 /* "Machines" beside "Used by" while the hub has machines elsewhere (BTN-1309): the labels of the machines the account is on. */
-.account-blocks--page.account-blocks--machines { --account-columns: minmax(220px, 2fr) minmax(100px, 0.9fr) minmax(150px, 1.5fr) minmax(240px, 2.4fr) minmax(100px, 1fr) minmax(80px, 0.8fr) minmax(80px, 0.8fr); }
+.account-blocks--page.account-blocks--machines { --account-columns: minmax(220px, 2fr) minmax(var(--account-used), 0.9fr) minmax(150px, 1.5fr) minmax(240px, 2.4fr) minmax(100px, 1fr) minmax(80px, 0.8fr) minmax(80px, 0.8fr); }
 .account-machine-cell { display: flex; align-items: center; }
 .account-grid--head { color: var(--fg-muted); font-size: var(--text-11); text-transform: uppercase; letter-spacing: 0.04em; padding-top: var(--space-8); padding-bottom: var(--space-8); border-bottom: 1px solid var(--border); }
 .account-window-heads, .account-windows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-16); min-width: 0; }
@@ -79,6 +80,8 @@
 .account-role--project { border-color: var(--border); color: var(--fg-muted); }
 .account-role--away { gap: var(--space-4); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--accent); }
 .account-role--away .icon { flex: none; width: 12px; height: 12px; }
+/* A project's name is the one plaque text of any length: it is cut inside its column. */
+.account-role__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A hub subscription the machine has no folder of has no menu (BTN-1584): no hover, its contents take clicks themselves. */
 .account-row--machine:not(:has(> .account-row__button)) > .account-grid { pointer-events: auto; }
 .account-row--machine.account-row--away:not(:has(> .account-row__button)):hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
@@ -114,8 +117,11 @@
 .account-value--full .account-meter__bar i { background: var(--lamp-error); }
 .account-value--outdated { color: var(--fg-muted); }
 .account-value--outdated .account-meter__bar i { background: var(--fg-muted); }
-.account-sum { display: flex; align-items: baseline; gap: var(--space-6); min-width: 0; font-size: var(--text-14); font-variant-numeric: tabular-nums; }
-.account-sum strong { font-weight: 600; }
+/* An amount is never split: with no room beside its name it goes under it whole (BTN-2698). */
+.account-sum { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-6); min-width: 0; overflow-wrap: break-word; font-size: var(--text-14); font-variant-numeric: tabular-nums; }
+.account-sum .account-meter__name { flex: 0 1 auto; }
+.account-sum strong { font-weight: 600; white-space: nowrap; }
+.account-sum .account-sum__words { white-space: normal; }
 .account-detail { min-width: 0; }
 .account-detail .accounts__note { margin: 0; font-size: var(--text-13); }
 .account-detail .work { flex-wrap: wrap; white-space: normal; gap: var(--space-4); }
@@ -188,18 +194,18 @@
  */
 @media (min-width: 761px) {
   .account-blocks--page .account-access { container: account-table / inline-size; }
-  @container account-table (max-width: 911px) {
-    .account-blocks--page .account-grid { gap: var(--space-8); padding-left: var(--space-8); padding-right: var(--space-8); grid-template-columns: minmax(130px, 1.5fr) minmax(80px, 0.8fr) minmax(140px, 2fr) minmax(70px, 0.8fr) minmax(60px, 0.7fr) minmax(60px, 0.7fr); }
+  @container account-table (max-width: 927px) {
+    .account-blocks--page .account-grid { gap: var(--space-8); padding-left: var(--space-8); padding-right: var(--space-8); grid-template-columns: minmax(120px, 1.5fr) minmax(var(--account-used), 0.8fr) minmax(130px, 2fr) minmax(70px, 0.8fr) minmax(60px, 0.7fr) minmax(60px, 0.7fr); }
     .account-blocks--page .account-plan { display: none; }
   }
-  @container account-table (max-width: 1057px) {
-    .account-blocks--machines .account-grid { gap: var(--space-8); padding-left: var(--space-8); padding-right: var(--space-8); grid-template-columns: minmax(140px, 1.5fr) minmax(80px, 0.8fr) minmax(110px, 1.2fr) minmax(170px, 2fr) minmax(80px, 0.8fr) minmax(60px, 0.7fr) minmax(60px, 0.7fr); }
+  @container account-table (max-width: 1089px) {
+    .account-blocks--machines .account-grid { gap: var(--space-8); padding-left: var(--space-8); padding-right: var(--space-8); grid-template-columns: minmax(140px, 1.5fr) minmax(var(--account-used), 0.8fr) minmax(110px, 1.2fr) minmax(170px, 2fr) minmax(80px, 0.8fr) minmax(60px, 0.7fr) minmax(60px, 0.7fr); }
     .account-blocks--machines .account-plan { display: none; }
   }
   /* Seven columns no longer fit: the last three go to a second line, under the same heads; the name spans both. */
-  @container account-table (max-width: 755px) {
+  @container account-table (max-width: 799px) {
     .account-blocks--machines .account-grid {
-      grid-template-columns: minmax(140px, 1.4fr) minmax(80px, 1fr) minmax(90px, 1fr) minmax(170px, 2fr); row-gap: var(--space-6);
+      grid-template-columns: minmax(140px, 1.4fr) minmax(var(--account-used), 1fr) minmax(90px, 1fr) minmax(170px, 2fr); row-gap: var(--space-6);
       & > :nth-child(1) { grid-area: 1 / 1 / span 2; }
       & > :nth-child(2) { grid-area: 1 / 2; }
       & > :nth-child(3) { grid-area: 1 / 3; }
