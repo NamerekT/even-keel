@@ -86,6 +86,8 @@ export class Profiles {
   private readonly checks = new Map<string, ProfileCheck>()
   /** The person each profile's tracker credentials act as, from its last check: an MCP grant's person is compared with it. */
   private readonly users = new Map<string, TrackerUser>()
+  /** MCP grants' people the tracker was asked to name, by account id; `null` — it named none, and is asked again. */
+  private readonly names = new Map<string, string | null>()
   private timer: NodeJS.Timeout | undefined
   private running = false
   /** The retries of the profiles whose last check got no answer, by id; `timer` is gone once they are spent. */
@@ -183,7 +185,7 @@ export class Profiles {
 
   private mcpOAuthView(id: string, record: OAuthRecord): NonNullable<ProfileView['mcpOAuth']> {
     if (record.reconnect) return { state: 'reconnect' }
-    const warning = otherPerson(this.users.get(id), record.user)
+    const warning = this.otherPerson(this.users.get(id), record.user)
     return { state: 'connected', ...(warning === undefined ? {} : { warning }) }
   }
 
@@ -191,7 +193,7 @@ export class Profiles {
     const { adapter, values } = this.valuesOf(draft)
     const { account, oauth } = await this.checkedAccount(draft, adapter, values)
     const duplicate = sameAccount(this.set, adapter, draft.kind, values, account.login, draft.id ?? null)
-    const mcpWarning = otherPerson(account.user, oauth?.user)
+    const mcpWarning = this.otherPerson(account.user, oauth?.user)
     return { login: account.login, name: account.name, expiresAt: account.expiresAt, duplicate: duplicate?.name ?? null, ...(mcpWarning === undefined ? {} : { mcpWarning }) }
   }
 
@@ -429,6 +431,7 @@ export class Profiles {
       check = { state: failure.code === 'profiles.refused' ? 'refused' : 'unreachable', error: failure, at: this.now() }
       if (before?.state !== check.state) this.deps.log(`profiles: ${profile.name}: ${englishOf(failure)}`)
     }
+    if (account !== undefined) await this.name(adapter, restValues(profile.values, profile.mcpOAuth), account.user, profile.mcpOAuth?.user)
     if (this.profile(profile.id)?.disabled) return
     this.checks.set(profile.id, check)
     this.retryLater(profile.id, check.state)
@@ -480,7 +483,34 @@ export class Profiles {
     if (oauth) oauth = typeof draft.oauth === 'string'
       ? await this.oauth.check(draft.oauth, draft.kind, values, { ...draft, values })
       : await this.oauth.check(draft.id!, draft.kind, values)
+    await this.name(adapter, restValues(values, oauth), account.user, oauth?.user)
     return { account, oauth }
+  }
+
+  /** Has the tracker name another person's MCP grant when the MCP gave the id alone (`userOf` puts it for the name). */
+  private async name(adapter: ProfileKind, values: Record<string, string>, tracker: TrackerUser | undefined, grant: TrackerUser | undefined): Promise<void> {
+    if (tracker === undefined || grant === undefined || tracker.id === grant.id || grant.name !== grant.id || this.names.get(grant.id)) return
+    let name: string | undefined
+    let reason = 'it shows no name'
+    try {
+      name = await adapter.personName?.(values, grant.id, this.deps.timeoutMs)
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error)
+    }
+    if (!name && !this.names.has(grant.id)) this.deps.log(`profiles: ${adapter.title} does not name the person of the MCP grant: ${reason}`)
+    this.names.set(grant.id, name || null)
+  }
+
+  /**
+   * Atlassian grants MCP to whoever is signed in in the browser: another person than the tracker's is worth a warning,
+   * not a refusal. An account id tells a person nothing, and a namesake's name reads as the tracker's own: neither is put.
+   */
+  private otherPerson(tracker: TrackerUser | undefined, grant: TrackerUser | undefined): Notice | undefined {
+    if (tracker === undefined || grant === undefined || tracker.id === grant.id) return undefined
+    const name = grant.name === grant.id ? this.names.get(grant.id) : grant.name
+    return !name || name === tracker.name
+      ? notice('profiles.mcpOtherUnnamed', { tracker: tracker.name })
+      : notice('profiles.mcpOtherAccount', { grant: name, tracker: tracker.name })
   }
 
   /** Takes the new set, writes it behind and, for `kind`, puts its default profile's values into the sessions' settings. */
@@ -568,12 +598,6 @@ function handProfile(set: ProfileSet, kind: string): TrackerProfile | undefined 
 }
 
 const keysOf = (projects: [string, { key: string }][]): string => projects.map(([, project]) => project.key).join(', ')
-
-/** Atlassian grants MCP to whoever is signed in in the browser: another person than the tracker's is worth a warning, not a refusal. */
-function otherPerson(tracker: TrackerUser | undefined, grant: TrackerUser | undefined): Notice | undefined {
-  if (tracker === undefined || grant === undefined || tracker.id === grant.id) return undefined
-  return notice('profiles.mcpOtherAccount', { grant: grant.name, tracker: tracker.name })
-}
 
 function restValues(values: Record<string, string>, oauth: OAuthRecord | undefined): Record<string, string> {
   if (!oauth) return values

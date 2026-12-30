@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CredentialsRefused } from '../tracker/source.js'
 import { fakeFetch } from './fixture.js'
-import { jiraAccount, jiraProjects } from './profile.js'
+import { jiraAccount, jiraPersonName, jiraProjects } from './profile.js'
 
 const VALUES = { JIRA_URL: 'https://example.atlassian.net/', JIRA_EMAIL: 'john.doe@example.com', JIRA_TOKEN: 'example-token' }
 
@@ -50,6 +50,13 @@ describe('Jira profile', () => {
   it('refuses an address that is not https or has a path', async () => {
     await expect(jiraAccount({ ...VALUES, JIRA_URL: 'http://example.atlassian.net' }, 1000, fakeFetch([]).fetch)).rejects.toThrow()
     await expect(jiraAccount({ ...VALUES, JIRA_URL: 'https://example.atlassian.net/jira' }, 1000, fakeFetch([]).fetch)).rejects.toThrow()
+  })
+
+  it('names a person by the account id, and knows no name for one the site does not show by it', async () => {
+    const fake = fakeFetch([{ body: { accountId: 'a', displayName: 'John Doe' } }, { body: { accountId: '1:b', displayName: 'Jane Roe' } }])
+    await expect(jiraPersonName(VALUES, '1:b', 1000, fake.fetch)).resolves.toBe('Jane Roe')
+    expect(fake.calls[1]!.url).toBe('https://example.atlassian.net/rest/api/3/user?accountId=1%3Ab')
+    await expect(jiraPersonName(VALUES, 'b', 1000, fakeFetch([{ body: { accountId: 'a' } }, { body: { accountId: 'b' } }]).fetch)).resolves.toBeUndefined()
   })
 
   it('lists the projects matching the query', async () => {

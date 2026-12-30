@@ -39,6 +39,10 @@ The flow, the refresh and the gateway's Bearer header are checked by tests again
 
 If one is wrong, the button ends in "MCP OAuth did not complete" or the profile's row says "MCP access lost" soon after; sessions get no tracker tools while REST keeps working. **Workaround:** disconnect OAuth in the profile and use the Atlassian MCP V2 token.
 
+## The name of another account's Jira MCP grant (EKR-274)
+
+Rovo names the grant's person by `accountId` alone, so for another account Even Keel asks Jira `GET /rest/api/3/user?accountId=…` with the profile's token. The call itself answered 200 with `displayName` on a live site (2026-12-30, classic API token); the dialog and the row showing that name have run only on tests and `dev:fake`, and a token with scopes has never made the call (`read:jira-user` should cover it). If Jira refuses or shows no name, the warning says the grant is another account's without naming it, and the log says why once.
+
 ## Task feeds from another tracker (BTN-66)
 
 A GitHub feed of a Huly project ran as a live chain (BTN-326, 2026-10-23): the feed was read on its own profile, that profile's required and excluded labels sorted its issues while the Huly tasks kept the project's rules, its task and a Huly one ran in one chain by priority, its session got the brief with the `Tracker: GitHub, project <owner>/<repo>` line, it was closed in GitHub after the merge, `fillMilestone` filled a feed issue's milestone from another feed issue, the `/status` page showed three connections with the feed under its tracker, and Tally named it by its own id with its title and link (its status and "done" stay empty: Tally reads them from Huly only).

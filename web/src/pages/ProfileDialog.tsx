@@ -196,7 +196,8 @@ function FieldsStep({ kind, profile, stress, host, onBack, onGitlab, onClose, on
   const mcpWarning = fresh ? checked.result.mcpWarning : grant === undefined ? profile?.mcpOAuth?.warning : undefined
   const fields = trackerFields(kind, alternative)
   // A passed check is glued under the last sign-in field, the token as a rule (BTN-592 wanted it not missed under the fields).
-  const mcpChecked = kind.mcpOAuth === true && (grant === undefined ? profile?.mcpOAuth !== undefined : grant !== null && grant.values === key)
+  // With a grant of another account it speaks for the tracker alone: "and MCP" would deny the warning (EKR-274).
+  const mcpChecked = kind.mcpOAuth === true && mcpWarning === undefined && (grant === undefined ? profile?.mcpOAuth !== undefined : grant !== null && grant.values === key)
   const signedIn: StripLine | null = fresh
     ? { tone: 'ok', text: (mcpChecked ? t.profiles.loginMcp : t.profiles.login)(checked.result.login), short: checked.result.login }
     : null
