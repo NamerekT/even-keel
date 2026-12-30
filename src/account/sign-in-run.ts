@@ -86,7 +86,7 @@ export class SignInRun {
     this.refused = undefined
     this.output = ''
     this.screen = new TerminalScreen()
-    const as =own?.identity.email ?? null
+    const as = own?.identity.email ?? null
     this.current = {
       agent: home.agent,
       ...(method !== undefined && { method }),
@@ -176,7 +176,7 @@ export class SignInRun {
     running.child = child
     this.running = running
     this.refused = undefined
-    this.current ={ agent: scratch.agent, token, target, ...goes, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
+    this.current = { agent: scratch.agent, token, target, ...goes, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
     timeout = setTimeout(() => {
       const minutes = Math.round(this.options.loginTimeoutMs / 60_000)
       if (this.running === running) this.logEnd(`timed out after ${minutes} min`)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AccountEntry, AccountLogin } from '../../src/account/model.js'
 import { NO_SIGN_IN, SIGN_INS } from '../../src/agent/providers.js'
 import { notice } from '../../src/notice/notice.js'
-import { addDepth, cliShown, dirty, freshKeys, intoFolder, legacyAdd, loginRow, onToken, pastedCodeProblem, accountRefused, sameChoices, signsOf, tokenBody, WAYS } from './accountAdd.js'
+import { addDepth, cliShown, dirty, freshKeys, intoFolder, legacyAdd, loginRow, onToken, pastedCodeProblem, accountRefused, sameChoices, signsOf, tokenBody, tokenHere, WAYS } from './accountAdd.js'
 import { PROVIDERS } from './accounts.js'
 
 const search = (text: string) => new URLSearchParams(text)
@@ -176,8 +176,18 @@ describe('accountRefused', () => {
     expect(accountRefused(login({ agent: 'codex', error: notice('account.sameFree', { account: 'john@example.com' }) }))).toBe(true)
     expect(accountRefused(login({ error: notice('account.alreadyAdded', { account: 'john@example.com' }) }))).toBe(true)
     expect(accountRefused(login({ error: notice('account.tokenOtherAccount', { expected: 'john' }) }))).toBe(true)
+    expect(accountRefused(login({ error: notice('account.tokenAccountHere', { account: 'john@example.com', folder: 'john' }) }))).toBe(true)
     expect(accountRefused(login({ error: notice('login.timeout', { minutes: 5 }) }))).toBe(false)
     expect(accountRefused(login())).toBe(false)
+  })
+})
+
+describe('tokenHere', () => {
+  it("names the folder a refused long token can be kept in, and nothing for another refusal", () => {
+    const here = { account: 'john@example.com', folder: 'john' }
+    expect(tokenHere(notice('account.tokenAccountHere', here))).toEqual(here)
+    expect(tokenHere(notice('account.alreadyAdded', { account: 'john@example.com' }))).toBeNull()
+    expect(tokenHere(null)).toBeNull()
   })
 })
 

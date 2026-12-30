@@ -384,6 +384,10 @@
   white-space: pre-line;
 }
 
+.add-package__failure > .account__actions {
+  margin-top: var(--space-8);
+}
+
 .add-package__foot {
   display: flex;
   align-items: center;

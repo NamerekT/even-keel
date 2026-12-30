@@ -143,8 +143,7 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
           </>
         )}
       </div>
-      <DialogFailure>{band}</DialogFailure>
-      {via === 'shared' && keeping}
+      <DialogFailure>{band !== null && <>{band}{via === 'shared' && keeping}</>}</DialogFailure>
       <footer className="add-package__foot">
         {back !== undefined && (
           <button type="button" className="button" disabled={working} onClick={back}>
