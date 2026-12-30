@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import type { AwsProfiles, AzureCredentials, GcloudCredentials } from '../../../src/account/cloud.js'
 import type { AccountEntry, AccountView } from '../../../src/account/model.js'
 import { intoFolder, onToken, sameChoices, signsOf, WAYS, type Draft, type Way } from '../accountAdd.js'
@@ -22,6 +22,8 @@ interface Props {
   back: (() => void) | null
   sending: boolean
   failure: string | null
+  /** A refused long token's own way on (`KeepToken`). */
+  keep?: ReactNode
   aws: AwsProfiles | undefined
   readAws: () => void
   gcloud: GcloudCredentials | undefined
@@ -35,7 +37,7 @@ interface Props {
 }
 
 /** The ways a provider's new account signs in on the hub, as cards to pick one from, what the picked one needs under them, and its one action. */
-export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, failure, aws, readAws, gcloud, readGcloud, azure, readAzure, accounts, issues, onSubmit }: Props) {
+export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, failure, keep, aws, readAws, gcloud, readGcloud, azure, readAzure, accounts, issues, onSubmit }: Props) {
   const text = wayText(provider, way)
   const key = way.kind === 'key'
   const cloud = way.kind === 'cloud'
@@ -62,7 +64,7 @@ export function HubWays({ provider, way, draft, onDraft, onPick, back, sending, 
     <form className="add-package__form" onSubmit={submit} onKeyDown={enter}>
       <div className="add-package__body">
         <WayCards provider={provider} ways={WAYS[provider]} picked={way} onPick={onPick} help={key || signs ? '' : help} />
-        {signs && <SignFields draft={draft} onDraft={onDraft} choices={sameChoices(accounts)} accounts={accounts} failure={failure} hint={help} checking={sending && !issuing} issues={issues} />}
+        {signs && <SignFields draft={draft} onDraft={onDraft} choices={sameChoices(accounts)} accounts={accounts} failure={failure} keep={keep} hint={help} checking={sending && !issuing} issues={issues} />}
         {key && (
           // A refusal of a key account is about the key (its form, the provider's answer), so it goes under the key.
           <SecretField

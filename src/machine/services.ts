@@ -401,7 +401,7 @@ export interface MachineServices {
 
 export const SERVICE_COMMANDS = {
   account: [
-    'discoverGlobal', 'discoverGlobals', 'useGlobal', 'add', 'addApiKey', 'addCloud', 'addLongToken', 'issueToken', 'readAws', 'readGcloud', 'readAzure', 'replaceApiKey', 'readApiKey',
+    'discoverGlobal', 'discoverGlobals', 'useGlobal', 'add', 'addApiKey', 'addCloud', 'addLongToken', 'issueToken', 'keepRefusedToken','readAws', 'readGcloud', 'readAzure', 'replaceApiKey', 'readApiKey',
     'setManagementKey', 'renew', 'switchTo', 'switchApp', 'remove', 'keep', 'rename', 'resolveSettingsEdit', 'dropOwnSetting', 'enableRemote', 'code', 'cancel',
     'installCli', 'checkClis', 'copyAgain',
   ],

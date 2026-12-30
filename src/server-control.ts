@@ -137,6 +137,8 @@ export interface AccountControl {
   addLongToken(name: string, token: string, sameAs?: string | null, account?: TokenAccountOf | null): Promise<void>
   /** The same token issued by the CLI here, as a sign-in under way: `code` and `cancel` are its too (BTN-2562). */
   issueToken(request: TokenRequest): Done
+  /** The issued token refused as of an account already here, into that account's folder (BTN-2711). */
+  keepRefusedToken(): Done
   /** The AWS profiles of the service's user into `AccountView.aws`, for the cloud form. */
   readAws(): Done
   /** The Google Cloud credentials of the service's user into `AccountView.gcloud`, for the Vertex form (BTN-823). */
@@ -409,8 +411,13 @@ export interface ServerDeps {
     copyAgain(machine: string, agent: string): Promise<void>
     /** A long token on a machine elsewhere (BTN-1002), tied to the claude.ai account `owner` tells, if it tells one. */
     token(machine: string, token: string, owner: MachineTokenOwner): Promise<void>
-    /** The long token the hub's folder `from` runs on, on a machine elsewhere (BTN-1501): the page never holds it. */
-    sharedToken(machine: string, from: string): Promise<void>
+    /**
+     * The long token the hub's folder `from` runs on, on a machine elsewhere (BTN-1501): the page never holds it.
+     * `folder` — the machine's folder its refusal named (BTN-2711).
+     */
+    sharedToken(machine: string, from: string, folder?: string): Promise<void>
+    /** The token the machine's CLI issued and the machine refused, into the folder the refusal named (BTN-2711). */
+    tokenKeep(machine: string): Promise<void>
     /** A long token the machine's CLI issues (BTN-2562), for `owner` as `token`'s; `replace` — its `folder`'s own. */
     setupToken(machine: string, owner: MachineTokenOwner & { replace?: boolean }): Promise<void>
   }

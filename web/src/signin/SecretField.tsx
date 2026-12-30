@@ -7,6 +7,17 @@ import { Fold } from '../ui/Fold.js'
 import type { StripLine } from '../ui/fieldStripFit.js'
 import { secretInput } from '../ui/secret.js'
 
+/** Under a token refused as of an account already here: puts it into that account's folder (BTN-2711). */
+export function KeepToken({ account, disabled, onKeep }: { account: string; disabled: boolean; onKeep: () => void }) {
+  return (
+    <div className="account__actions">
+      <button type="button" className="button" disabled={disabled} onClick={onKeep}>
+        {t.addAccount.keepFor(account)}
+      </button>
+    </div>
+  )
+}
+
 /** Prints nothing without a terminal: run by hand for a paste, or by Even Keel under a pseudo-terminal (BTN-2562). */
 const SETUP_TOKEN = 'claude setup-token'
 
@@ -61,7 +72,7 @@ export function SecretField({ label, help, links, value, onChange, line, shown =
  * The long token of `claude setup-token`: the command that issues it, with why in `note`, and the field to paste it.
  * Where Even Keel issues it itself (`issue`, its words), they stand folded under it.
  */
-export function TokenFields({ issue, label = t.account.newKey.longToken, help, note, value, onChange, error, autoFocus }: {
+export function TokenFields({ issue, label = t.account.newKey.longToken, help, note, value, onChange, error, keep, autoFocus }: {
   issue?: { lead: string; help?: string }
   label?: string
   help?: string
@@ -69,6 +80,8 @@ export function TokenFields({ issue, label = t.account.newKey.longToken, help, n
   value: string
   onChange: (value: string) => void
   error: string | null
+  /** The refusal's own way on, under the field. */
+  keep?: ReactNode
   autoFocus?: boolean
 }) {
   // Read once: a fold that follows the field would close as it is cleared.
@@ -85,6 +98,7 @@ export function TokenFields({ issue, label = t.account.newKey.longToken, help, n
         </div>
       )}
       <SecretField label={label} help={help} value={value} onChange={onChange} autoFocus={autoFocus} line={error === null ? null : { tone: 'error', text: error }} />
+      {keep}
     </>
   )
   if (issue === undefined) return paste

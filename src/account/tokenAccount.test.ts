@@ -223,6 +223,53 @@ describe('long-token accounts (BTN-1005)', () => {
       const home = await add('Spare', TOKEN, null, { account: 'uuid-main', email: null, org: OTHER })
       expect(home.key).toBe('spare')
     })
+
+    describe('of a token said to be of no account (BTN-2711)', () => {
+      const here = (account: string, folder: string) =>
+        expect.objectContaining({ notice: expect.objectContaining({ code: 'account.tokenAccountHere', params: { account, folder } }) })
+
+      it('refuses it when its account has a folder here, naming both', async () => {
+        const main = signedIn('main', ORG)
+        tells(ORG.toUpperCase())
+        await expect(add('Spare', TOKEN)).rejects.toThrow(here('john.doe@example.com', 'main'))
+        expect(homes.longTokenOf(main)).toBeNull()
+        expect(readdirSync(join(root, 'claude'))).toEqual(['main'])
+      })
+
+      it('gives an account not here a folder of its own', async () => {
+        signedIn('main', ORG)
+        tells(OTHER)
+        expect((await add('Spare', TOKEN)).key).toBe('spare')
+      })
+
+      it.each(['team', 'enterprise'])('takes it in a new folder next to a %s account: its organization is many accounts’', async (plan) => {
+        signedIn('main', ORG)
+        accounts.plan = (key) => (key === 'main' ? plan : null)
+        tells(ORG)
+        expect((await add('Spare', TOKEN)).key).toBe('spare')
+      })
+
+      it('names the signed-out folder of the account before a working one', async () => {
+        signedIn('main', ORG)
+        signedIn('old', ORG)
+        accounts.needsLogin = (key) => key === 'old'
+        tells(ORG)
+        await expect(add('Spare', TOKEN)).rejects.toThrow(here('old', 'old'))
+      })
+
+      it('finds a token folder by the hub account it was said to be of', async () => {
+        const first = await add('Spare', TOKEN, null, { account: 'uuid-hub', email: 'jane.doe@example.com', org: ORG })
+        tells(ORG)
+        await expect(add('Again', NEXT)).rejects.toThrow(here('jane.doe@example.com', first.key))
+      })
+
+      it('does not ask where this very token is held already', async () => {
+        signedIn('main', ORG)
+        tells(ORG)
+        await add('Spare', TOKEN, 'main')
+        expect((await add('Spare', TOKEN)).key).toBe('main')
+      })
+    })
   })
 
   describe('a new folder beside the shared `~/.claude` (BTN-2695)', () => {

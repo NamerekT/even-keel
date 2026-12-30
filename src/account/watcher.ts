@@ -82,7 +82,8 @@ export class AccountWatcher {
   }
 
   private get tokens(): TokenAccounts {
-    return { ...this.folders, check: this.options.checkCloud, now: this.options.now, ...(this.options.log !== undefined && { log: this.options.log }) }
+    const plan = (key: string) => this.known.find((known) => known.home.key === key)?.status?.subscriptionType ?? null
+    return { ...this.folders, plan, check: this.options.checkCloud, now: this.options.now, ...(this.options.log !== undefined && { log: this.options.log }) }
   }
 
   constructor(private readonly options: AccountWatcherOptions) {
@@ -537,10 +538,15 @@ export class AccountWatcher {
     const into = replaced?.key ?? intoFolder(this.tokens, sameAs, account)
     const goes = { into, ...(into === null && newBesideShared(this.tokens, sameAs, account) && { intoShared: true as const }) }
     const scratch = this.options.homes.pending(this.options.now(), CLAUDE)
-    this.signIn.beginToken(scratch, replaced?.key ?? null, goes, asked, async (token, wanted) => {
+    this.signIn.beginToken(scratch, replaced?.key ?? null, goes, asked, async (token, wanted, folder) => {
       if (replaced !== undefined) await this.takeReplacement(replaced, token, wanted)
-      else await this.takeToken(name, token, sameAs, account, wanted)
+      else await this.takeToken(name, token, folder ?? sameAs, account, wanted)
     })
+  }
+
+  /** The token refused as of an account already here goes into the folder that refusal named (BTN-2711). */
+  keepRefusedToken(): void {
+    this.signIn.keepRefused()
   }
 
   private async takeReplacement(home: AccountHome, token: string, wanted?: () => boolean): Promise<void> {

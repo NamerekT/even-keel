@@ -583,6 +583,9 @@ export const en = {
   'account.tokenRejected': (p: { reason: string }) => `claude: the check turn on the token failed, nothing was changed: ${p.reason}`,
   'account.tokenOtherAccount': (p: { expected: string }) =>
     `claude: the token was issued by another account than ${p.expected}, so it was not kept and nothing was changed. Get a new one signed in to claude.ai as ${p.expected}, in a private browser window or after signing out on the site`,
+  // `folder` — the key of that account's folder, where the page's button puts the token.
+  'account.tokenAccountHere': (p: { account: string; folder: string }) =>
+    `claude: the token was issued by ${p.account}, which is already added here, so it was not kept and nothing was changed. Keep it for ${p.account}, or get a new one signed in to claude.ai as another account`,
   'account.cloudCheckFailed': (p: { reason: string }) => `claude: the check turn on the cloud failed, nothing was added: ${p.reason}`,
   // `key` — the account's name, shown as the entry's subject; `reset` — the CLI's own words; `machine` — elsewhere (BTN-2677).
   'eventLog.tokenSpent': (p: { key: string; window?: SpentWindow; reset?: string; machine?: string }) =>

@@ -51,6 +51,7 @@ export function machineSend(machine: string, send: Send): Send {
     if (name === 'account/renew') return send('machines/login', { machine, account: body.account, ...(body.agent !== undefined && { agent: body.agent }), ...(body.method !== undefined && { method: body.method }) })
     if (name === 'account/add') return send('machines/login', { machine, ...body })
     if (name === 'account/setupToken') return send('machines/setupToken', { machine, ...body })
+    if (name === 'account/tokenKeep') return send('machines/tokenKeep', { machine })
     return send(name, body)
   }
 }

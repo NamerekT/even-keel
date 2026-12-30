@@ -1,5 +1,6 @@
 import type { AccountEntry, AccountLogin, AccountView } from '../../src/account/model.js'
 import { NO_SIGN_IN } from '../../src/agent/providers.js'
+import type { Notice, NoticeParams } from '../../src/notice/notice.js'
 import { PROVIDERS, type Provider } from './accounts.js'
 import { cloudDirty, type CloudDraft } from './cloudDraft.js'
 import { t } from './i18n/index.js'
@@ -163,5 +164,10 @@ export function cliShown(held: { agent: string; account: CliSignIn } | null, che
  */
 export function accountRefused(login: AccountLogin): boolean {
   const code = login.error?.code
-  return code === 'account.secondFree' || code === 'account.sameFree' || code === 'account.alreadyAdded' || code === 'account.tokenOtherAccount'
+  return code === 'account.secondFree' || code === 'account.sameFree' || code === 'account.alreadyAdded' || code === 'account.tokenOtherAccount' || code === 'account.tokenAccountHere'
+}
+
+/** A token refused as of an account already here (BTN-2711): that account and the folder the token may still go into. */
+export function tokenHere(notice: Notice | null): NoticeParams<'account.tokenAccountHere'> | null {
+  return notice?.code === 'account.tokenAccountHere' ? (notice.params as NoticeParams<'account.tokenAccountHere'>) : null
 }

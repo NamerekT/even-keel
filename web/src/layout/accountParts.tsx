@@ -8,7 +8,7 @@ import { limitSpans } from '../../../src/limits/model.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
 import type { AccountSpend, AccountTokens } from '../../../src/stats/model.js'
-import { accountRefused, loginRow, pastedCodeProblem, providerHint, type LoginRow, type PastedCodeProblem } from '../accountAdd.js'
+import { accountRefused, loginRow, pastedCodeProblem, providerHint, tokenHere, type LoginRow, type PastedCodeProblem } from '../accountAdd.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
 import { goKeyExpired } from '../../../src/limits/usage.js'
 import { chatGptRevoked, type SignInAccount } from '../machineSignIn.js'
@@ -600,6 +600,7 @@ function SignInRows({ login, device, sending, send, who = null }: StepsProps) {
   if (login.error !== null) {
     // Refused for its account: the CLI's output ends in a sign-in that went through, so it says when it was written.
     const refused = accountRefused(login)
+    const here = tokenHere(login.error)
     const missing = Object.entries(CLI_MISSING).find(([, code]) => code === login.error?.code)?.[0]
     return (
       <>
@@ -609,9 +610,14 @@ function SignInRows({ login, device, sending, send, who = null }: StepsProps) {
           <button type="button" className="button" disabled={sending} onClick={() => void send('account/cancel')}>
             {t.common.close}
           </button>
-          <button type="button" className="button button--primary" disabled={sending} onClick={() => void send(...retryBody(login))}>
+          <button type="button" className={`button${here === null ? ' button--primary' : ''}`} disabled={sending} onClick={() => void send(...retryBody(login))}>
             {refused ? t.addAccount.otherAccount : t.common.retry}
           </button>
+          {here !== null && (
+            <button type="button" className="button button--primary" disabled={sending} onClick={() => void send('account/tokenKeep')}>
+              {t.addAccount.keepFor(here.account)}
+            </button>
+          )}
         </div>
         {login.output !== '' && <Output text={login.output} label={refused ? t.addAccount.outputBeforeCheck : undefined} />}
       </>

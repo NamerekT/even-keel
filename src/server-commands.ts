@@ -251,7 +251,9 @@ export const COMMANDS: Record<string, Command> = {
       ...(typeof body.name === 'string' && { name: body.name }),
       ...(body.replace === true && { replace: true }),
     }),
-  'machines/sharedToken': ({ machines }, body) => machines?.sharedToken(textOf(body.machine, 'machine'), textOf(body.from, 'from')),
+  'machines/sharedToken': ({ machines }, body) =>
+    machines?.sharedToken(textOf(body.machine, 'machine'), textOf(body.from, 'from'), ...(typeof body.folder === 'string' && body.folder !== '' ? [body.folder] : [])),
+  'machines/tokenKeep': ({ machines }, body) => machines?.tokenKeep(textOf(body.machine, 'machine')),
   'machines/cancel': ({ machines }, body) => machines?.cancel(textOf(body.machine, 'machine')),
   'machines/installCli': ({ machines }, body) => machines?.installCli(textOf(body.machine, 'machine'), textOf(body.agent, 'agent')),
   'machines/checkClis': ({ machines }, body) => machines?.checkClis(textOf(body.machine, 'machine')),
@@ -307,6 +309,7 @@ export const COMMANDS: Record<string, Command> = {
     // The account's folder may have been on a token already: the new one shows in nothing the cards read.
     if (sameAs !== undefined) sessions.secretReplaced(sameAs)
   },
+  'account/tokenKeep': ({ account }) => account.keepRefusedToken(),
   'account/setupToken': ({ account }, body) => {
     const given = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined)
     const replaced = body.replace === true ? textOf(body.folder, 'folder') : undefined

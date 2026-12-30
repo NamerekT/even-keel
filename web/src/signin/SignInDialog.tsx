@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import type { AccountLogin } from '../../../src/account/model.js'
 import { NO_SIGN_IN } from '../../../src/agent/providers.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import { addDepth, cliShown, dirty, sameChoices, onToken, tokenBody, WAYS, type CliSignIn, type Draft, type Drafts, type Way } from '../accountAdd.js'
+import { addDepth, cliShown, dirty, sameChoices, onToken, tokenBody, tokenHere, WAYS, type CliSignIn, type Draft, type Drafts, type Way } from '../accountAdd.js'
 import { accountName, agentLabel } from '../accountName.js'
 import { cliMissing, loginStage, type Provider } from '../accounts.js'
 import { cloudBody, EMPTY_CLOUD } from '../cloudDraft.js'
@@ -26,6 +26,7 @@ import { ProviderTiles } from '../layout/wayCards.js'
 import { ChooseStep, HubClaudeStep, KeyStep, leadOf, SignStep, TerminalStep, TokenStep } from './AgainSteps.js'
 import { machineSend, signCommand } from './commands.js'
 import { CloudAdded, HubWays } from './HubAdd.js'
+import { KeepToken } from './SecretField.js'
 import { LoginBody } from './LoginBody.js'
 import { MachineClaudeSign } from './MachineClaudeSign.js'
 import { MachineKeyForm } from './MachineKey.js'
@@ -270,6 +271,11 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
         </>
       )
     }
+    const here = tokenHere(failure)
+    const keepHere = async (folder: string) => {
+      const { token, ...asked } = tokenBody(draftOf(drafts, of), sameChoices(account.accounts))
+      if (await send('account/token', { ...asked, token, sameAs: folder })) done()
+    }
     return (
       <HubWays
         provider={of}
@@ -280,6 +286,7 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
         back={back}
         sending={sending}
         failure={refusal}
+        {...(here !== null && { keep: <KeepToken account={here.account} disabled={sending} onKeep={() => void keepHere(here.folder)} /> })}
         aws={account.aws}
         readAws={() => void send('account/aws')}
         gcloud={account.gcloud}

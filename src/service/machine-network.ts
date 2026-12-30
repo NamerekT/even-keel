@@ -383,8 +383,12 @@ export class MachineNetwork {
     return accounts.token(this.host, machine, token, owner)
   }
 
-  sharedToken(machine: string, from: string) {
-    return accounts.sharedToken(this.host, machine, from)
+  sharedToken(machine: string, from: string, folder?: string) {
+    return accounts.sharedToken(this.host, machine, from, folder)
+  }
+
+  tokenKeep(machine: string) {
+    return accounts.tokenKeep(this.host, machine)
   }
 
   setupToken(machine: string, owner: MachineTokenOwner & { replace?: boolean }) {

@@ -35,4 +35,20 @@ describe('a long token added from the page', { timeout: scaled(60_000) }, () => 
     const settings = JSON.parse(readFileSync(join(folder, 'settings.json'), 'utf8')) as { env: Record<string, string> }
     expect(settings.env).toMatchObject({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN })
   })
+
+  it('of an account already here is kept only once said to go to its folder (BTN-2711)', async () => {
+    run.agent.oneTurn = async (_home, turn) => {
+      turn.organization?.(ORG)
+      return { text: 'ok', spend }
+    }
+    const folder = join(run.dir, 'accounts', 'john')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'uuid-john', organizationUuid: ORG } }))
+    await run.start()
+    const refused = await run.refused('account/token', { name: 'Spare', token: TOKEN })
+    expect(refused).toMatchObject({ code: 'account.tokenAccountHere', params: { folder: 'john' } })
+    await run.post('account/token', { name: 'Spare', token: TOKEN, sameAs: 'john' })
+    const settings = JSON.parse(readFileSync(join(folder, 'settings.json'), 'utf8')) as { env: Record<string, string> }
+    expect(settings.env).toMatchObject({ CLAUDE_CODE_OAUTH_TOKEN: TOKEN })
+  })
 })

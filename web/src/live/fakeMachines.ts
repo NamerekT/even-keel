@@ -843,6 +843,10 @@ export function fakeMachineCommand(state: EvenKeelState, name: string, body: Rec
   if (name === 'machines/token') {
     const hub = state.account.accounts.find((entry) => entry.key === body.account)
     const given = String(body.name ?? '').trim()
+    // A token of nobody's containing "known" is of an account the machine has (BTN-2711).
+    const known = body.account === undefined && body.folder === undefined && String(body.token).includes('known')
+    const there = state.machineSignIns?.find((each) => each.machine === machine)?.accounts.find((entry) => entry.agent === 'claude' && entry.longToken !== true)
+    if (known && there !== undefined) throw fail('account.tokenAccountHere', { account: there.email ?? there.key, folder: there.key })
     return change(machine, (each) => {
       const own = each.accounts.find((entry) => entry.key === body.folder)
       const email = hub?.status?.email ?? own?.email ?? null

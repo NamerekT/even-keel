@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
 import type { MachineSignIn } from '../../../src/state.js'
-import type { Sign } from '../accountAdd.js'
+import { tokenHere, type Sign } from '../accountAdd.js'
 import { say, t } from '../i18n/index.js'
 import { HelpTip } from '../pages/settingsParts.js'
 import { useCommand } from '../live/useCommand.js'
@@ -9,7 +9,7 @@ import { sharedTokens, tokenOwners, type TokenOwner } from '../machineAdd.js'
 import { DialogFailure } from '../ui/DialogFailure.js'
 import { KeyIcon } from '../ui/icons.js'
 import { Select } from '../ui/Select.js'
-import { TokenFields } from './SecretField.js'
+import { KeepToken, TokenFields } from './SecretField.js'
 import { SignWays } from './SignFields.js'
 import '../layout/machineAccounts.css'
 
@@ -54,16 +54,25 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
   const [token, setToken] = useState('')
   const nameId = useId()
   const [via, setVia] = useState<'shared' | 'paste' | null>(null)
+  const [sharedFrom, setSharedFrom] = useState('')
   const { send, sending, failure: refused } = useCommand()
   const working = busy || sending
   const owner = fixed ? owners[0] : owners.find((each) => valueOf(each) === picked)
   const pasting = sign === 'token'
   const issuing = machine.issuesToken === true && token.trim() === ''
 
-  const share = async (from: string) => {
+  const share = async (from: string, folder?: string) => {
     setVia('shared')
-    if (await send('machines/sharedToken', { machine: machine.machine, from })) onAdded()
+    setSharedFrom(from)
+    if (await send('machines/sharedToken', { machine: machine.machine, from, ...(folder !== undefined && { folder }) })) onAdded()
   }
+  const here = tokenHere(refused)
+  // The same token again, into the folder the machine named as its account's.
+  const keep = async (folder: string) => {
+    if (via === 'shared') return share(sharedFrom, folder)
+    if (await send('machines/token', { machine: machine.machine, folder, token })) onAdded()
+  }
+  const keeping = here !== null && <KeepToken account={here.account} disabled={working} onKeep={() => void keep(here.folder)} />
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (working) return
@@ -129,11 +138,13 @@ export function MachineClaudeSign({ head, machine, accounts, busy, failure, back
               value={token}
               onChange={setToken}
               error={via === 'paste' && refused !== null ? say(refused) : null}
+              keep={via === 'paste' && keeping}
             />
           </>
         )}
       </div>
       <DialogFailure>{band}</DialogFailure>
+      {via === 'shared' && keeping}
       <footer className="add-package__foot">
         {back !== undefined && (
           <button type="button" className="button" disabled={working} onClick={back}>

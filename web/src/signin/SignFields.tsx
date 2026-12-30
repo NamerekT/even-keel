@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { AccountEntry } from '../../../src/account/model.js'
 import { intoFolder, SIGNS, type Draft, type Sign } from '../accountAdd.js'
 import { accountName } from '../accountName.js'
@@ -68,6 +68,8 @@ interface Props {
   choices: AccountEntry[]
   accounts: AccountEntry[]
   failure: string | null
+  /** The refusal's own way on (`TokenFields`). */
+  keep?: ReactNode
   /** What the sign-in needs next, in the "?" of its heading. */
   hint?: string
   /** The token is being checked while its own folder is picked: there is no name field to say so under. */
@@ -80,7 +82,7 @@ interface Props {
  * How a new Claude subscription signs in (BTN-1005): the CLI's full sign-in with what it gives, or a long token with only
  * what it lacks; for the token — the command that issues it, the field to paste it and the account it is of.
  */
-export function SignFields({ draft, onDraft, choices, accounts, failure, hint, checking = false, issues = false }: Props) {
+export function SignFields({ draft, onDraft, choices, accounts, failure, keep, hint, checking = false, issues = false }: Props) {
   const words = t.addAccount.sign
   const sign: Sign = draft.sign ?? 'full'
   const same = choices.find((entry) => entry.key === draft.sameAs)
@@ -99,6 +101,7 @@ export function SignFields({ draft, onDraft, choices, accounts, failure, hint, c
             note={words.commandNote}
             value={draft.token ?? ''}
             error={failure}
+            keep={keep}
             onChange={(token) => onDraft({ ...draft, token })}
           />
           {choices.length > 0 && (

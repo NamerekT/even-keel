@@ -169,6 +169,12 @@ function checkToken(value: string): void {
   if (value.includes('rejected')) throw fail('account.tokenRejected', { reason: 'Invalid bearer token' })
 }
 
+/** A token containing "known", said to be of no account, is of one that is here (BTN-2711). */
+export function knownToken(accounts: AccountEntry[]) {
+  const here = accounts.find((entry) => entry.agent === CLAUDE && entry.longToken === undefined && !entry.apiKey && entry.cloud === undefined)
+  return here === undefined ? null : { account: here.status?.email ?? here.key, folder: here.key }
+}
+
 const OPENCODE_STATUS = { loggedIn: true, authMethod: 'none', email: null, orgName: null, subscriptionType: null }
 
 const FAKE_AWS: AwsProfiles = {
@@ -676,6 +682,12 @@ export function accountCommand(account: AccountView, name: string, body: Record<
     }
     return { ...account, login: { ...(FAKE_LOGINS[agent] ?? FAKE_LOGIN), agent, ...(method !== undefined && { method }), target, startedAt: ago(0) } }
   }
+  if (name === 'account/tokenKeep') {
+    const { login } = account
+    if (login?.error?.code !== 'account.tokenAccountHere' || login.token === undefined) throw fail('login.none', {})
+    const { folder } = login.error.params as { folder: string }
+    return accountCommand({ ...account, login: null }, 'account/token', { ...login.token, sameAs: folder, token: 'sk-ant-oat01-issued-here' })
+  }
   if (name === 'account/setupToken') {
     if (account.login !== null && account.login.error === null) throw fail('login.running', {})
     const target = body.replace === true ? String(body.folder) : null
@@ -696,6 +708,8 @@ export function accountCommand(account: AccountView, name: string, body: Record<
     const given = String(body.name ?? '').trim()
     const folder = folderName(given || 'token', account.accounts.map((entry) => entry.key))
     const sameAs = typeof body.sameAs === 'string' ? body.sameAs : undefined
+    const here = sameAs === undefined && String(body.token).includes('known') ? knownToken(account.accounts) : null
+    if (here !== null) throw fail('account.tokenAccountHere', here)
     // The token goes into the picked account's own folder (BTN-2564), which keeps its name; the shared one takes none.
     const into = account.accounts.find((entry) => entry.key === sameAs && !entry.global)
     if (into !== undefined) {
@@ -814,13 +828,16 @@ export function accountCommand(account: AccountView, name: string, body: Record<
   if (name === 'account/code') {
     const { login } = account
     if (login === null) throw fail('login.none', {})
-    // The window sends only `code#state`: "fail#1" is refused, "check#1" stays on a token run's check turn.
+    // The window sends only `code#state`: "fail#1" is refused, "check#1" stays on a token run's check turn, "known#1"
+    // gets a token of an account already here.
     const [typed] = String(body.code).trim().split('#')
     if (typed === 'fail') {
       return { ...account, login: { ...login, error: notice('login.exited', { code: '1' }, { detail: 'Invalid code' }) } }
     }
     if (login.token !== undefined) {
       if (typed === 'check') return { ...account, login: { ...login, codeSent: true, checking: true } }
+      const here = typed === 'known' ? knownToken(account.accounts) : null
+      if (here !== null) return { ...account, login: { ...login, error: notice('account.tokenAccountHere', here) } }
       const made = 'sk-ant-oat01-issued-here'
       return login.target === null
         ? accountCommand({ ...account, login: null }, 'account/token', { ...login.token, token: made })

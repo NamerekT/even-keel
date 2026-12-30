@@ -4,7 +4,7 @@ import type { AccountAgent, AccountWatcherOptions, Known, Running } from './watc
 import { TerminalScreen } from '../terminal-screen.js'
 import { CLAUDE } from '../claude/name.js'
 import { CODEX } from '../codex/name.js'
-import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
+import { fail, notice, noticeOf, type Notice, type NoticeParams } from '../notice/notice.js'
 import type { AccountHome } from './homes.js'
 import { loginLogLine, stopLogin, type TokenEvents, type TokenOutcome, type TokenProcess } from './login-run.js'
 import { otherSignIn, sameAccountMark, type AccountMark } from './sign-in-check.js'
@@ -13,6 +13,7 @@ import { loginCode, loginUrls, missingNotice, needsLogin, secondFreeProblem, typ
 const MAX_OUTPUT_CHARS = 16 * 1024
 const SHOWN_OUTPUT_CHARS = 2 * 1024
 
+type KeepToken = (token: string, wanted: () => boolean, folder?: string) => Promise<void>
 /** A folder signed in, or to be, with the account's own full sign-in: not a key, a cloud or a long token. */
 export const fullFolder = ({ keyHeld, cloud, longToken }: Known): boolean => !keyHeld && cloud === null && longToken === null
 
@@ -39,6 +40,8 @@ export class SignInRun {
   current: AccountLogin | null = null
   private output = ''
   private screen = new TerminalScreen()
+  /** An issued token refused as of an account already here, in memory until kept or the refusal is closed. */
+  private refused: { running: Running; keep: (wanted: () => boolean) => Promise<void> } | undefined
 
   constructor(private readonly options: AccountWatcherOptions, private readonly host: SignInHost) {}
 
@@ -58,6 +61,7 @@ export class SignInRun {
     if (running !== undefined && running.finishing !== true && this.current !== null) this.logEnd('cancelled')
     this.running = undefined
     this.current = null
+    this.refused = undefined
     if (running !== undefined) stopLogin(running.child)
     if (running?.adding) this.discard(running.home)
     if (running?.renewal !== undefined && running.exited !== true) this.discard(running.renewal)
@@ -79,9 +83,10 @@ export class SignInRun {
     }
     const running: Running = { child, home, adding, ...(own !== undefined && { own }), ...(renewal !== undefined && { renewal }) }
     this.running = running
+    this.refused = undefined
     this.output = ''
     this.screen = new TerminalScreen()
-    const as = own?.identity.email ?? null
+    const as =own?.identity.email ?? null
     this.current = {
       agent: home.agent,
       ...(method !== undefined && { method }),
@@ -135,9 +140,9 @@ export class SignInRun {
   /**
    * A long token the CLI issues (BTN-2562), run in `scratch`, a folder of its own removed once the CLI is done. Nothing of
    * its output is kept: the page gets the link and the steps, the token goes to `keep` alone, which asks `wanted` before
-   * it writes, so a cancel during its check turn adds nothing.
+   * it writes, so a cancel during its check turn adds nothing. `folder` — the one a refusal named (`keepRefused`).
    */
-  beginToken(scratch: AccountHome, target: string | null, goes: Pick<AccountLogin, 'into' | 'intoShared'>, token: TokenAsk, keep: (token: string, wanted: () => boolean) => Promise<void>): void {
+  beginToken(scratch: AccountHome, target: string | null, goes: Pick<AccountLogin, 'into' | 'intoShared'>, token: TokenAsk, keep: KeepToken): void {
     const issue = this.options.agentOf(scratch).issueToken
     if (issue === undefined) {
       this.discard(scratch)
@@ -170,7 +175,8 @@ export class SignInRun {
     }
     running.child = child
     this.running = running
-    this.current = { agent: scratch.agent, token, target, ...goes, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
+    this.refused = undefined
+    this.current ={ agent: scratch.agent, token, target, ...goes, startedAt: this.options.now().toISOString(), urls: [], deviceCode: null, output: '', error: null, codeSent: false }
     timeout = setTimeout(() => {
       const minutes = Math.round(this.options.loginTimeoutMs / 60_000)
       if (this.running === running) this.logEnd(`timed out after ${minutes} min`)
@@ -180,7 +186,18 @@ export class SignInRun {
     this.options.onChange()
   }
 
-  private async issued(running: Running, outcome: TokenOutcome, keep: (token: string, wanted: () => boolean) => Promise<void>): Promise<void> {
+  /** The held token goes into the folder its refusal named, checked again as any token. */
+  keepRefused(): void {
+    const held = this.refused
+    if (held === undefined || this.current === null) throw fail('login.none', {})
+    this.requireIdle()
+    this.refused = undefined
+    this.running = held.running
+    this.current = { ...this.current, error: null }
+    void this.take(held.running, held.keep)
+  }
+
+  private async issued(running: Running, outcome: TokenOutcome, keep: KeepToken): Promise<void> {
     if (this.running !== running || this.current === null) return
     this.discard(running.home)
     running.adding = false
@@ -190,14 +207,25 @@ export class SignInRun {
       return
     }
     running.finishing = true
+    const { token } = outcome
+    await this.take(running, (wanted) => keep(token, wanted), (folder) => (wanted) => keep(token, wanted, folder))
+  }
+
+  private async take(running: Running, keep: (wanted: () => boolean) => Promise<void>, into?: (folder: string) => (wanted: () => boolean) => Promise<void>): Promise<void> {
+    if (this.current === null) return
     this.current = { ...this.current, checking: true }
     this.options.onChange()
     const wanted = () => this.running === running
     try {
-      await keep(outcome.token, wanted)
+      await keep(wanted)
     } catch (error) {
-      if (wanted()) this.logEnd('its token was not taken')
-      this.fail(running, noticeOf(error))
+      if (!wanted()) return
+      this.logEnd('its token was not taken')
+      const refusal = noticeOf(error)
+      if (into !== undefined && refusal.code === 'account.tokenAccountHere') {
+        this.refused = { running, keep: into((refusal.params as NoticeParams<'account.tokenAccountHere'>).folder) }
+      }
+      this.fail(running, refusal)
       return
     }
     const changed = await this.host.reread()
