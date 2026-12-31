@@ -7,6 +7,7 @@ import { COPILOT } from '../../../src/copilot/name.js'
 import { limitSpans } from '../../../src/limits/model.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { OPENCODE } from '../../../src/opencode/name.js'
+import { copilotOff } from '../../../src/opencode/support.js'
 import type { AccountSpend, AccountTokens } from '../../../src/stats/model.js'
 import { accountRefused, loginRow, pastedCodeProblem, providerHint, tokenHere, type LoginRow, type PastedCodeProblem } from '../accountAdd.js'
 import { FieldStrip } from '../ui/FieldStrip.js'
@@ -185,7 +186,8 @@ export function ProviderHint({ provider, className }: { provider: Provider; clas
 
 /** Why an account without limits has none, as one sentence; null when it has them or pays from a key. */
 export function staleText(entry: AccountEntry): string | null {
-  if (spendsByKey(entry) || entry.limits !== null || entry.usage.state !== 'stale') return null
+  // A folder whose Copilot is off says so in its own line.
+  if (spendsByKey(entry) || entry.limits !== null || entry.usage.state !== 'stale' || copilotOff(entry)) return null
   return `${t.account.noLimits}${staleNote(entry.usage.reason)}`
 }
 
@@ -369,7 +371,7 @@ export function AccountNotes({ entry, view, now, sending, send, bare = false, qu
           {!left.renew && actions(<RenewButton entry={entry} view={view} sending={sending} send={send} again />)}
         </div>
       )}
-      {(held?.code === 'account.extraFree' || held?.code === 'account.planLapsed') && <p className="accounts__problem">{say(held)}</p>}
+      {(held?.code === 'account.extraFree' || held?.code === 'account.planLapsed' || held?.code === 'account.copilotOff') && <p className="accounts__problem">{say(held)}</p>}
       {(entry.usage.reason?.code === 'usage.chatGptSpendCap' || entry.usage.reason?.code === 'usage.claudeSpendLimit') && <p className="accounts__problem">{say(entry.usage.reason)}</p>}
       {entry.spendingLimit != null && (
         <Tipped className="accounts__problem" tip={t.session.spendWait(spendAt)} align="start" focusable>

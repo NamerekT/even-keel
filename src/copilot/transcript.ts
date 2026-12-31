@@ -29,6 +29,8 @@ import {
   type TranscriptSummary,
 } from '../sessions/transcript.js'
 import { RunningShells } from './running-shells.js'
+import { copilotOffText } from './errors.js'
+import { notice } from '../notice/notice.js'
 
 /**
  * A Copilot session's transcript: `session-state/<id>/events.jsonl` of the account folder (Copilot CLI 1.0.98), a line
@@ -438,10 +440,11 @@ export class CopilotFold {
     const brief = flatten(message, TEXT_LIMIT)
     const known = typeof data.errorType === 'string' ? ERROR_KINDS[data.errorType] : undefined
     const transient = isTransientError(`${message} ${data.errorType ?? ''} ${data.errorCode ?? ''}`)
-    const kind = data.errorCode === 'billing_not_configured' || CREDIT_TEXT.test(brief) ? 'credit' : transient ? 'transient' : (known ?? (LIMIT_TEXT.test(brief) ? 'limit' : 'error'))
-    this.apiError = { kind, text: brief, at }
+    const off = copilotOffText(message) ? { notice: notice('account.copilotOff', {}) } : undefined
+    const kind = off !== undefined ? 'plan' : data.errorCode === 'billing_not_configured' || CREDIT_TEXT.test(brief) ? 'credit' : transient ? 'transient' : (known ?? (LIMIT_TEXT.test(brief) ? 'limit' : 'error'))
+    this.apiError = { kind, text: brief, at, ...off }
     this.endCalls()
-    this.addAction({ at, kind: 'error', text: brief })
+    this.addAction({ at, kind: 'error', text: brief, ...off })
   }
 
   /** The chat's messages handed to the session, as the user's prompts, each id once; whether `text` held any. */

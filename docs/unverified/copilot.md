@@ -46,3 +46,13 @@ To check, on a paid Copilot plan or OpenCode signed in to one, while a new model
 A shell command Copilot leaves running is told by the words that end the tool's result, and its end by the event `system.notification` or a later `read_bash` or `stop_bash` ([the words](../sessions/copilot.md)). They were read from the bundle of CLI 1.0.73 and are covered by unit tests on made-up events: no live transcript had such a command. Even Keel runs a process a turn, so an attached background command should die with it, and its check then turns "unknown"; this was not seen either.
 
 To check: a Copilot chat told to run the tests with `mode: "async"`, once read by `read_bash` to its end, once left to the notice, once stopped, once with the turn ended before the run. **If it is wrong:** the check shows as ended within seconds with an unknown outcome, as before the task, or stays "running" until the turn's process ends.
+
+## Copilot turned off or without a plan (BTN-2729)
+
+The two refusal texts were seen live on 2026-12-31 (a session of Copilot CLI and one of OpenCode, on an account with Copilot off); unit tests run on them ([limits](../sessions/limits.md#other-agents-limits-btn-341)). Not seen:
+
+- what `copilot_internal/user` answers for an account without Copilot. The fields `chat_enabled`, `cli_enabled` and `can_signup_for_limited` were read on a Free account with Copilot on (2026-12-31: `true`, `true`, `false`), and their values with it off are assumed;
+- the words of the refused `session/new`, so whether the model list tells it before a session;
+- the pause lifting by itself once Copilot is turned on again.
+
+To check: turn Copilot off for a GitHub account without a plan (or use one that never had it), add it as a Copilot folder and give a project's chain to it. Read the card within 10 minutes, start the chain, turn Copilot on and wait. **If it is wrong:** the account looks fine until the first session is refused, the pause holds for up to an hour after Copilot is back, or a working account is shown as off.

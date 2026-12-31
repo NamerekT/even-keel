@@ -8,7 +8,7 @@ import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
 import { issueLink, projectOfPath, projectPath, taskProject } from '../state.js'
 import { launchPlace } from './launchChoice.js'
-import { type NoticeFix, noticeFixOf } from './noticeFix.js'
+import { COPILOT_SETTINGS, type NoticeFix, noticeFixOf } from './noticeFix.js'
 import { cardAddress } from './OpenCard.js'
 import { openTab, projectScope, SETTINGS_HASH, SHARED_SCOPE, SHARED_SETTINGS, sourceScope } from './settingsStore.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -39,7 +39,8 @@ export function FixButton({ project, fix, className = 'button button--small noti
     return url === null ? null : <a className={className} href={url} target="_blank" rel="noreferrer">{t.card.openIn(null)}</a>
   }
   if (fix.to === 'guide') return <a className={className} href={fix.href} target="_blank" rel="noreferrer">{t.fix.guide}</a>
-  if (fix.to === 'resume') return project === null ? null : <ResumeButton project={project} className={className} />
+  if (fix.to === 'copilotSettings') return <a className={className} href={COPILOT_SETTINGS} target="_blank" rel="noreferrer">{t.account.copilotSettings}</a>
+  if (fix.to === 'resume')return project === null ? null : <ResumeButton project={project} className={className} />
   if (fix.to === 'signIn') return <SignInButton fix={fix} className={className} />
   if (fix.to === 'gitOn') return project === null ? null : <GitOnButton state={state} project={project} className={className} />
   if (fix.to === 'takeOver') {

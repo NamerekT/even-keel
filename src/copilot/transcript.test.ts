@@ -114,6 +114,11 @@ describe('foldEvents', () => {
     expect(other.apiError?.kind).toBe('error')
   })
 
+  it('takes Copilot turned off for the account as a refusal of its plan (BTN-2729)', () => {
+    const off = foldEvents([start, prompt, event(2, 'session.error', { errorType: 'authorization', message: 'Access denied by policy settings (Request ID: 0000:1111)' })].join('\n'))
+    expect(off.apiError).toMatchObject({ kind: 'plan', notice: { code: 'account.copilotOff' } })
+  })
+
   it('adds the commands and the failed results to the whole feed', () => {
     const summary = foldEvents(
       [

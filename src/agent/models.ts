@@ -17,6 +17,8 @@ export interface ModelCatalogDeps {
   name: (home: AccountHome) => string
   now: () => number
   log: (line: string) => void
+  /** Each read of an account's list from its agent: `error` — it did not answer. */
+  answered?: (home: AccountHome, error?: Error) => void
 }
 
 interface Kept {
@@ -86,9 +88,15 @@ export class ModelCatalog {
   private read(home: AccountHome): Promise<ModelList | null> {
     const running = this.reading.get(home.key)
     if (running !== undefined) return running
-    const read = this.listed(home, this.kept(home)).catch(
+    const read = this.listed(home, this.kept(home)).then(
+      (list) => {
+        this.deps.answered?.(home)
+        return list
+      },
       (error: unknown) => {
-        this.deps.log(`models: ${home.key} did not list its models: ${error instanceof Error ? error.message : String(error)}`)
+        const failure = error instanceof Error ? error : new Error(String(error))
+        this.deps.log(`models: ${home.key} did not list its models: ${failure.message}`)
+        this.deps.answered?.(home, failure)
         return null
       },
     )

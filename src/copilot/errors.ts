@@ -13,6 +13,11 @@ const SIGN_IN_REFUSAL = 'Copilot can be authenticated with GitHub using '
 /** The first Error line the CLI exits with when it cannot fetch the model list from the Copilot API. */
 const MODELS_REFUSAL = 'Error: Failed to load models'
 
+/** Copilot turned off or without a subscription (BTN-2729): the CLI's refusal by policy, and the licence one OpenCode gets. */
+const OFF_REFUSAL = /Access denied by policy settings|not licensed to use Copilot/i
+
+export const copilotOffText = (text: string): boolean => OFF_REFUSAL.test(text)
+
 /**
  * stdout also contains JSON events and warnings; a CLI refusal is the Error lines of the plain-text block after the
  * last event, which may go on with advice (EKR-113), and the sign-in refusal, which has no Error line of its own, is
@@ -27,8 +32,9 @@ export function outputError(output: string): string | undefined {
   return errors.length === 0 ? undefined : errors.join('\n')
 }
 
-/** The notice of a refusal the page can fix: a model the account cannot use, no sign-in, or no way to the Copilot API. */
+/** The notice of a refusal the user can fix: Copilot off, a model the account cannot use, no sign-in, no way to the API. */
 export function refusalNotice(text: string): Notice | undefined {
+  if (copilotOffText(text)) return notice('account.copilotOff', {})
   if (text.startsWith(SIGN_IN_REFUSAL)) return notice('copilot.notSignedIn', {})
   if (text.startsWith(MODELS_REFUSAL)) return notice('copilot.apiUnreachable', {})
   const model = /^Error: Model "([^"\r\n]+)" from --model flag is not available\.$/m.exec(text)?.[1]
@@ -54,7 +60,8 @@ export function withTurnError(summary: TranscriptSummary, error: TurnError | und
     ...summary,
     firstActivityAt: summary.firstActivityAt ?? error.at,
     lastActivityAt: error.at,
-    apiError: { kind: 'error', ...error, ...(diagnostic === undefined ? {} : { notice: diagnostic }) },
+    // `plan` holds the account's folder (`PlanHolds`).
+    apiError: { kind: copilotOffText(error.text) ? 'plan' : 'error', ...error, ...(diagnostic === undefined ? {} : { notice: diagnostic }) },
     feed: [...summary.feed, { at: error.at, kind: 'error' as const, text: error.text, ...(diagnostic === undefined ? {} : { notice: diagnostic }) }].slice(-feedSize),
   }
 }

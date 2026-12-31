@@ -640,6 +640,8 @@ export const en = {
     `${p.account === undefined ? 'claude: not signed in; sign in on the Accounts page' : `${p.account} is not signed in; sign in to it`}, and a paused chain goes on by itself`,
   'account.planLapsed': (p: { account: string }) =>
     `Claude Code can't use the plan of ${p.account}: it ran out or is unpaid. Renew it on claude.ai or switch the project to another account or an API key; the chain retries within an hour`,
+  'account.copilotOff': (p: { account?: string }) =>
+    `GitHub refuses Copilot${p.account === undefined ? '' : ` for ${p.account}`}: it is turned off or there is no subscription. Check Copilot's settings on GitHub; a paused chain goes on by itself`,
   'account.loginExpired': (p: { account: string; agent?: string; folder?: string }) => `the login of ${p.account} has run out; sign in to it again, and a paused chain goes on by itself`,
   'account.keyRejected': (p: { account: string; agent?: string; folder?: string }) =>
     `the provider doesn't accept the API key of ${p.account}; replace it on the Accounts page, then resume`,

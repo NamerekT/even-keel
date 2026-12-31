@@ -158,6 +158,8 @@ export const accountRu = {
     signInRevoked: 'ChatGPT отозвал этот вход, например после смены тарифа',
     planLapsed: 'План закончился',
     renewPlan: 'Продлить на claude.ai',
+    copilotOff: 'Copilot выключен',
+    copilotSettings: 'Copilot на GitHub',
     terminalLogin: (shell: string) => `Вход не выполнен. Выполните в ${shell} от пользователя службы или добавьте аккаунт с токеном:`,
     authUnknown: 'Не удалось проверить',
     authUnknownNote: 'Не удалось проверить вход.',

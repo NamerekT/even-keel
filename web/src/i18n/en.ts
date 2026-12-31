@@ -281,7 +281,10 @@ export const en: Messages = {
     sources: { usage: 'from /usage', statusline: 'from the statusline', sdk: 'from an SDK session', api: "from the provider's API" },
     /** The same sources as the value after the caption "Source" of a tip. */
     origins: { usage: '/usage', statusline: 'the statusline', sdk: 'an SDK session', api: "the provider's API" },
-    facts: { resets: 'Resets in', left: 'Left', used: 'Used', free: 'Free', source: 'Source' },
+    facts: { resets: 'Resets in', left: 'Left', used: 'Used', spent: 'Spent this month', free: 'Free', source: 'Source' },
+    spentMonth: (count: string) => `${count} spent, left unknown`,
+    spentShort: (count: string) => `${count} spent`,
+    leftUnknown: (count: string) => `${count}, what is left is unknown`,
     notGiven: 'not given',
     noData: 'no data',
     left: (count: number) => `${count} left`,

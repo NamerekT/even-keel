@@ -625,6 +625,8 @@ export const noticesRu: NoticeTexts = {
     `${p.account === undefined ? 'вход не выполнен — войдите на странице «Аккаунты»' : `в ${p.account} не выполнен вход — войдите в него`}, и цепочка на паузе продолжит сама`,
   'account.planLapsed': (p) =>
     `Claude Code не может работать на плане ${p.account}: он закончился или не оплачен. Продлите его на claude.ai или переключите проект на другой аккаунт или API-ключ; цепочка попробует снова в течение часа`,
+  'account.copilotOff': (p) =>
+    `GitHub не даёт Copilot${p.account === undefined ? '' : ` аккаунту ${p.account}`}: он выключен или нет подписки. Проверьте настройки Copilot на GitHub; цепочка на паузе продолжит сама`,
   'account.loginExpired': (p) => `вход в ${p.account} истёк — войдите в него заново, и цепочка на паузе продолжит сама`,
   'account.keyRejected': (p) => `провайдер не принимает API-ключ ${p.account} — замените его на странице «Аккаунты» и снимите с паузы`,
   'account.keyRejectedOutside': (p) =>

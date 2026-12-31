@@ -129,6 +129,11 @@ describe('foldSession', () => {
     expect(other.apiError).toMatchObject({ kind: 'error', text: 'UnknownError' })
   })
 
+  it('takes "not licensed to use Copilot" as a refusal of the plan (BTN-2729)', () => {
+    const error = { name: 'APIError', data: { message: 'Forbidden: unauthorized: not licensed to use Copilot', statusCode: 403 } }
+    expect(foldSession([prompt], [promptText], 30, false, [{ at: T0 + 2000, error }]).apiError).toMatchObject({ kind: 'plan', notice: { code: 'account.copilotOff' } })
+  })
+
   it('keeps the Go relative reset anchored to the refusal from the database or terminal', () => {
     const text = 'weekly usage limit reached. It will reset in 5 days 10 hours. To continue using this model now, enable usage from your available balance'
     const error = { name: 'APIError', data: { message: JSON.stringify({ error: { type: 'GoUsageLimitError', message: text } }) } }

@@ -41,6 +41,24 @@ describe('ModelCatalog', () => {
     expect(calls).toBe(2)
   })
 
+  it('tells whether each read of a list was answered (BTN-2729)', async () => {
+    const told: (string | undefined)[] = []
+    const answers = [new Error('session/new was refused'), FREE]
+    const models = new ModelCatalog({
+      list: async () => {
+        const answer = answers.shift()!
+        if (answer instanceof Error) throw answer
+        return answer
+      },
+      title: () => 'Demo', name: () => 'Demo', now: () => 0, log: () => {},
+      answered: (_home, error) => void told.push(error?.message),
+    })
+    await models.of(home)
+    models.invalidate(home.key)
+    await models.of(home)
+    expect(told).toEqual(['session/new was refused', undefined])
+  })
+
   it('drops a refused account catalogue without affecting another account', async () => {
     const { models, asked } = catalog([FREE, FREE, { models: ['openai/allowed'], complete: true }])
     await models.of(home)

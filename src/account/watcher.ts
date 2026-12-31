@@ -5,6 +5,9 @@ import { appSwitchProblem, type AppId } from './apps.js'
 import { assertApiKey, keyProvider, type AccountHome } from './homes.js'
 import { consoleKey, readAuth } from '../opencode/home.js'
 import { OPENCODE } from '../opencode/name.js'
+import { COPILOT } from '../copilot/name.js'
+import { copilotOffText } from '../copilot/errors.js'
+import { copilotOff, onlyCopilot } from '../opencode/support.js'
 import { heldKeyOf } from './key-print.js'
 import { PlanHolds } from './planHolds.js'
 import type { KeyLimit } from './keycheck.js'
@@ -140,6 +143,16 @@ export class AccountWatcher {
     if (home !== undefined && this.plans.note(key, at, this.options.homes.times(home).loginExpiresAt)) this.options.onChange()
   }
 
+  /**
+   * A Copilot folder's model list was read, or the read failed (BTN-2729): the CLI refuses it too while Copilot is off,
+   * which holds the folder before any session, and its answer afterwards lets the folder go.
+   */
+  modelsRead(key: string, error?: Error): void {
+    if (this.options.homes.find(key)?.agent !== COPILOT) return
+    if (error !== undefined && copilotOffText(error.message)) this.planRefused(key, this.options.now().toISOString())
+    if (this.plans.answered(key, error === undefined)) this.options.onChange()
+  }
+
   /** A session's request was refused as not signed in: on a long token the account needs a new one, as after a sign-out. */
   tokenRefused(key: string, at: string): void {
     const home = this.options.homes.find(key)
@@ -176,6 +189,9 @@ export class AccountWatcher {
       const worksIn = this.worksIn(home.key)
       const terminalLogin = signedOut && !paysPerToken(status) ? this.options.agentOf(home).terminalLogin?.(home) : undefined
       const plan = this.plans.of(home.key, now, times.loginExpiresAt)
+      // An OpenCode folder with another provider besides Copilot runs on that one: its Copilot's refusal holds nothing.
+      const held = home.agent !== OPENCODE || onlyCopilot({ agent: home.agent, status }) ? plan : undefined
+      const usage = this.options.usage(home.key)
       return {
         key: home.key,
         name: this.options.nameOf(home.key),
@@ -205,12 +221,13 @@ export class AccountWatcher {
         ...(this.checkedModels.has(home.key) && { checkedModel: this.checkedModels.get(home.key) ?? null }),
         ...(this.spentTokens.has(home.key) && { tokenSpent: this.spentTokens.get(home.key)! }),
         ...(transport !== null && { transport }),
-        limits: this.options.limits(home.key),
-        usage: this.options.usage(home.key),
+        // A folder whose Copilot is off shows no numbers: the month's spend read by billing would pass for an allowance.
+        limits: copilotOff({ agent: home.agent, status, usage, ...(held !== undefined && { planLapsed: held }) }) ? null : this.options.limits(home.key),
+        usage,
         ...(this.options.limitsOutdated?.(home.key) === true && { limitsOutdated: true }),
         lastLimitAt: this.options.lastLimit?.(home.key) ?? null,
         spendingLimit: this.money.spendingLimit(home.key, now),
-        ...(plan !== undefined && { planLapsed: plan }),
+        ...(held !== undefined && { planLapsed: held }),
         ...(this.money.limit(home.key) !== null && { keyLimit: this.money.limit(home.key)! }),
         ...(openRouter && { managementKey: this.options.managementKeys.of(home.key) !== undefined }),
         ...(openRouter && this.money.balance(home.key) !== undefined && { balance: this.money.balance(home.key)! }),

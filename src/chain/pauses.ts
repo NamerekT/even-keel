@@ -7,7 +7,7 @@ import type { ActiveChain, ChainState, DispatcherDeps } from './model.js'
 /** Launch blocks Start and Resume go in paused on and the chain lifts by itself once they are gone (`cleared`). */
 const SELF_CLEARING: readonly string[] = [
   'review.notReady', 'agent.copyMissing', 'machines.copyMissing', 'chain.noTrackerMcp', 'chain.packagesNotReady', 'chain.profileAgent', 'machines.profileAgent', 'chain.noAccount',
-  'account.planLapsed', 'account.signedOut', 'account.loginExpired', 'machines.accountSignedOut', 'machines.accountAbsent',
+  'account.planLapsed', 'account.copilotOff', 'account.signedOut', 'account.loginExpired', 'machines.accountSignedOut', 'machines.accountAbsent',
 ]
 
 /** What keeps a chain's new sessions from starting, and the pauses on it that lift by themselves. */

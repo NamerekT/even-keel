@@ -57,7 +57,8 @@ export function readCopilotModels({ bin, env, cwd, home, timeoutMs }: AcpRun): P
           if (reply.error !== undefined) return finish(new Error('initialize was refused'))
           send(2, 'session/new', { cwd, mcpServers: [] })
         } else if (reply.id === 2) {
-          if (reply.error !== undefined) return finish(new Error('session/new was refused'))
+          // The CLI's own words: they tell Copilot turned off from another failure.
+          if (reply.error !== undefined) return finish(new Error(`session/new was refused: ${JSON.stringify(reply.error).slice(0, 300)}`))
           const result = reply.result as { sessionId?: unknown; models?: unknown } | undefined
           return finish(null, modelListOfAcp(result?.models), typeof result?.sessionId === 'string' && /^[\w-]+$/.test(result.sessionId) ? result.sessionId : undefined)
         }

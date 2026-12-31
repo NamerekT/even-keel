@@ -15,9 +15,11 @@ describe('windowValue', () => {
     expect(windowValue({ ...window, left: 192 }, 4, true)).toBe('192')
   })
 
-  it('keeps the word for a spent count of unknown size, so it is not read as what is left', () => {
+  it('says a count of unknown size is spent this month and what is left is unknown, not read as what is left (BTN-2729)', () => {
     setLanguage('ru')
-    expect(windowValue({ ...window, used: 12 }, 4, true)).toBe('исп. 12')
+    expect(windowValue({ ...window, used: 12 }, 4, true)).toBe('потр. 12')
+    expect(windowValue({ ...window, used: 1499.94 }, 0)).toBe('потрачено 1500, остаток неизвестен')
+    expect(windowFact({ used: 12 })).toEqual(['Потрачено за месяц', '12, остаток неизвестен'])
   })
 
   it('gives a count of a known size as spent of the size, the narrow column as the share', () => {

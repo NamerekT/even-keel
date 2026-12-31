@@ -124,8 +124,17 @@ export async function askCopilotToken(token: string, at: string, timeoutMs: numb
   return { kind: 'missing', reason: notice('usage.copilotBillingEmpty', {}) }
 }
 
+/**
+ * A 200 answer that says there is no Copilot to use (BTN-2729): the chat switched off together with the CLI or with no
+ * sign-up yet. Only explicit fields, so a failed or cut answer never closes a working account.
+ */
+function saysNoCopilot(body: unknown): boolean {
+  return isRecord(body) && body.chat_enabled === false && (body.cli_enabled === false || body.can_signup_for_limited === true)
+}
+
 function quotaAnswer(body: unknown, at: string): UsageAnswer {
   const limits = copilotLimits(body, at)
+  if (typeof limits !== 'object' && saysNoCopilot(body)) return { kind: 'missing', reason: notice('account.copilotOff', {}) }
   if (limits === 'unlimited') return { kind: 'missing', reason: notice('usage.copilotUnlimited', {}) }
   if (limits === 'no-quota') return { kind: 'missing', reason: notice('usage.copilotNoQuota', {}) }
   return limits === undefined ? { kind: 'unknown', reason: notice('usage.copilotUnread', {}) } : { kind: 'limits', limits }

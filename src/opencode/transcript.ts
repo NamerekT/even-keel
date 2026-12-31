@@ -8,6 +8,7 @@ import { isTransientError } from '../sessions/transient.js'
 import { withResetIn } from '../limits/reset.js'
 import { isSpendingLimit } from '../limits/spending.js'
 import { englishOf, notice } from '../notice/notice.js'
+import { copilotOffText } from '../copilot/errors.js'
 import { secretLineOf } from '../secret-requests/outcome.js'
 import {
   callFacts,
@@ -350,9 +351,9 @@ class SessionFold {
   private pushError(at: string, error: Json): void {
     const brief = flatten(errorText(error), TEXT_LIMIT)
     const full = JSON.stringify(error)
-    const kind = MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full) || refusalOf(error) === 'credit') ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
+    const kind = copilotOffText(full) ? 'plan' : MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full) || refusalOf(error) === 'credit') ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
     const refused = /The '([^']+)' model is not supported/i.exec(full)?.[1]
-    const diagnostic = kind === 'model' ? notice('chain.modelUnavailable', { model: this.model ?? (refused === undefined ? 'OpenAI' : `openai/${refused}`), agent: 'OpenCode' }) : error.evenKeelStreamError === true && kind === 'error' ? notice('opencode.streamError', {}) : undefined
+    const diagnostic = kind === 'plan' ? notice('account.copilotOff', {}) : kind === 'model' ? notice('chain.modelUnavailable', { model: this.model ?? (refused === undefined ? 'OpenAI' : `openai/${refused}`), agent: 'OpenCode' }) : error.evenKeelStreamError === true && kind === 'error' ? notice('opencode.streamError', {}) : undefined
     const resetsAt = record(error.data)?.resetsAt
     const text = diagnostic !== undefined ? englishOf(diagnostic) : kind === 'limit' && typeof resetsAt === 'string' ? withResetIn(brief, at, resetsAt) : brief
     this.apiError = { kind, text, at, ...(diagnostic === undefined ? {} : { notice: diagnostic }) }

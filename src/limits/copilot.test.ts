@@ -145,4 +145,22 @@ describe('askCopilotToken', () => {
     const fetchImpl = routes({ [USER]: { status: 401, body: {} } })
     expect(await askCopilotToken('github_pat_x', AT, 1000, fetchImpl)).toEqual({ kind: 'missing', reason: notice('usage.copilotSignIn', {}) })
   })
+
+  it.each([
+    { login: 'octocat', chat_enabled: false, cli_enabled: false },
+    { login: 'octocat', chat_enabled: false, can_signup_for_limited: true },
+  ])('shows no month’s spend as what is left when GitHub says there is no Copilot: %o (BTN-2729)', async (body) => {
+    const fetchImpl = routes({ [COPILOT_USER_URL]: { status: 200, body }, [USER]: { status: 200, body: { login: 'octocat' } }, [USAGE]: { status: 200, body: BILLING } })
+    const off = { kind: 'missing', reason: notice('account.copilotOff', {}) }
+    expect(await askCopilotToken('github_pat_x', AT, 1000, fetchImpl)).toEqual(off)
+    expect(await askCopilot('gho_fake', AT, 1000, fetchImpl)).toEqual(off)
+    expect(fetchImpl).not.toHaveBeenCalledWith(USAGE, expect.anything())
+  })
+
+  it('keeps a working account open: a readable allowance or one switch off is not "no Copilot" (BTN-2729)', async () => {
+    for (const body of [{ ...PRO, chat_enabled: false, cli_enabled: false }, { login: 'octocat', chat_enabled: true, cli_enabled: false }]) {
+      const answer = await askCopilot('gho_fake', AT, 1000, routes({ [COPILOT_USER_URL]: { status: 200, body } }))
+      expect(answer.kind === 'missing' && answer.reason.code === 'account.copilotOff').toBe(false)
+    }
+  })
 })

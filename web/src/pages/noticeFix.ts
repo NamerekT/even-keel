@@ -20,13 +20,14 @@ type SharedTab = 'chain' | 'trackers' | 'models' | 'launch' |'sessions' | 'ci' |
  * dialog of the project it is shown at (BTN-1025); `takeOver` — the project's folder taken over, once confirmed, from
  * the machine `owner` (`name`) whose mark holds it, on `machine` (none — the hub's own) (BTN-1261); `signIn` — the
  * sign-in window with what the notice tells (`signin/target.ts`, BTN-2599); `guide` — fixed outside Even Keel, the
- * guide's section at `href` says how (BTN-1844); `launch` — where the launch of `task` is chosen: its card, the settings
+ * guide's section at `href` says how (BTN-1844); `copilotSettings` — Copilot's settings on GitHub (BTN-2729); `launch` — where the launch of `task` is chosen: its card, the settings
  * of its project or the shared ones (`launchPlace`, BTN-2113).
  */
 export type NoticeFix =
   | { to: 'launch'; task: string }
   | { to: 'gitOn' }
   | { to: 'guide'; href: string }
+  | { to: 'copilotSettings' }
   | ({ to: 'signIn' } & SignTarget)
   | { to: 'takeOver'; owner: string; name: string; machine?: string }
   | { to: 'enableProfile'; profile: string }
@@ -42,6 +43,7 @@ export type NoticeFix =
   | { to: 'milestoneOrder' }
 
 export const PROFILES: NoticeFix = { to: 'shared', tab: 'trackers' }
+export const COPILOT_SETTINGS = 'https://github.com/settings/copilot'
 /** The guide's section on a proxy between a machine and its hub: buffering off and a long read timeout. */
 export const PROXY_GUIDE = guideUrl('hub-machine', 'behind-a-proxy')
 const PAGE: NoticeFix = { to: 'shared', tab: 'page' }
@@ -84,6 +86,7 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'changelog.limitSpent': { to: 'project', tab: 'sessions' },
   'usage.goKeyExpired': ACCOUNTS,
   'account.planLapsed': ACCOUNTS,
+  'account.copilotOff': { to: 'copilotSettings' },
   'account.activeGone': ACCOUNTS,
   'account.sharedPool': { to: 'shared', tab: 'launch' },
   'profiles.paused': PROFILES,

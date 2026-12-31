@@ -9,6 +9,8 @@ import { tokenState } from '../longToken.js'
 import { goKeyExpired } from '../../../src/limits/usage.js'
 import { chatGptRevoked } from '../machineSignIn.js'
 import { openTab, SHARED_SCOPE } from '../pages/settingsStore.js'
+import { COPILOT_SETTINGS } from '../pages/noticeFix.js'
+import { copilotOff } from '../../../src/opencode/support.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence, FoldSlot } from '../ui/Fold.js'
 import { stillMotion } from '../ui/landing.js'
@@ -28,7 +30,7 @@ const CLAUDE_BILLING = 'https://claude.ai/settings/billing'
 export function problemTone(entry: AccountEntry, view: AccountView, now: Date): ProblemTone | null {
   const end = endTone(entry, now)
   const runOut = runOutShown(entry, view.accounts, now) ? signInTone(entry) : null
-  if (entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null || goKeyExpired(entry.usage) || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null ||
+  if (entry.needsLogin || entry.planLapsed !== undefined || copilotOff(entry) || entry.error !== null ||goKeyExpired(entry.usage) || chatGptRevoked(entry) || signInMixup(entry, view.accounts) !== null ||
     end === 'error' || runOut === 'error') return 'error'
   if (entry.removing || entry.spendingLimit != null || launchBlock(view, entry.key)?.code === 'account.extraFree' || end === 'warn' || runOut === 'warn') return 'warn'
   return null
@@ -134,6 +136,8 @@ export function AccountProblem({ entry, view, now, send, sending }: ProblemProps
     {entry.error !== null && !entry.needsLogin && <a className="button button--small" href="/status">{t.account.checkConnection}</a>}
     {launchBlock(view, entry.key)?.code === 'account.planLapsed' &&
       <a className="button button--small" href={CLAUDE_BILLING} target="_blank" rel="noreferrer">{t.account.renewPlan}</a>}
+    {launchBlock(view, entry.key)?.code === 'account.copilotOff' &&
+      <a className="button button--small" href={COPILOT_SETTINGS} target="_blank" rel="noreferrer">{t.account.copilotSettings}</a>}
     {launchBlock(view, entry.key)?.code === 'account.extraFree' && <Link className="button button--small" to="/settings" onClick={() => openTab(SHARED_SCOPE, 'launch')}>{t.shared.launch}</Link>}
   </>}>
     {tone === 'note' ? <SignInLeft expiresAt={entry.loginExpiresAt!} now={now} />

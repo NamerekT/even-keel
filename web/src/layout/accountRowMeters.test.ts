@@ -38,6 +38,16 @@ describe('the narrow account row (BTN-1043)', () => {
   })
 })
 
+describe('a folder whose Copilot is off (BTN-2729)', () => {
+  it('shows no numbers in its row, the tokens its sessions spent included', () => {
+    const off = fakeAccount('copilotOff', false, FAKE_LIMITS)
+    const entries = off.accounts.filter((entry) => entry.key === 'github')
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AccountGroups, { view: off, entries, now,
+      send: async () => true, sending: false, spend: null, tokens: { github: { day: 1200, month: 5600 } } })))
+    expect(html).not.toContain('account-sum')
+  })
+})
+
 describe("the row menu's counters (BTN-1043)", () => {
   const render = (index: number) => renderToStaticMarkup(createElement(MenuMeters, { entry: view.accounts[index]!, now }))
 

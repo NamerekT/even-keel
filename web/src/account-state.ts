@@ -1,4 +1,5 @@
 import type { AccountEntry, AccountLogin, AccountView } from '../../src/account/model.js'
+import { copilotOff } from '../../src/opencode/support.js'
 import { accountName, shortAccountName } from './accountName.js'
 import { formatMoment } from './format.js'
 import { t } from './i18n/index.js'
@@ -21,6 +22,7 @@ export function entryBadge(entry: AccountEntry, login: AccountLogin | null, acco
   }
   if (entry.status == null) return { kind: 'unknown', label: accountName(entry, accounts) }
   if (entry.needsLogin) return { kind: 'out', label: t.account.needsLogin }
+  if (copilotOff(entry)) return { kind: 'out', label: t.account.copilotOff }
   if (entry.planLapsed !== undefined) return { kind: 'out', label: t.account.planLapsed }
   return { kind: 'in', label: shortAccountName(entry, accounts) }
 }
@@ -70,7 +72,7 @@ export function limitedUntil(entry: AccountEntry, now: Date): string | null {
 }
 
 export function canWork(entry: AccountEntry, now: Date): boolean {
-  return entry.status?.loggedIn === true && !entry.needsLogin && entry.planLapsed === undefined && !entry.removing && limitedUntil(entry, now) === null
+  return entry.status?.loggedIn === true && !entry.needsLogin && entry.planLapsed === undefined && !copilotOff(entry) && !entry.removing && limitedUntil(entry, now) === null
 }
 
 export function accountOrder(entries: AccountEntry[], now: Date): AccountEntry[] {

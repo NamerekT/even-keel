@@ -447,7 +447,7 @@ describe('Dispatcher', () => {
     expect(launched).toEqual([])
   })
 
-  it.each(['account.signedOut', 'account.loginExpired', 'machines.accountSignedOut', 'machines.accountAbsent'] as const)(
+  it.each(['account.signedOut', 'account.loginExpired', 'account.copilotOff', 'machines.accountSignedOut', 'machines.accountAbsent'] as const)(
     'goes on by itself once the sign-in of a pause on %s works (BTN-2560)', async (code) => {
       const options: SetupOptions = { blocked: notice(code, { account: 'john.doe@example.com', machine: 'm-1', name: 'Example box' }) }
       const { dispatcher, launched } = setup(options)

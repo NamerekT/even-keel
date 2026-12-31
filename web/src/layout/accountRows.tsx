@@ -30,7 +30,7 @@ import { MachineTokenNote } from './MachineTokenNote.js'
 import { useLive } from '../live/context.js'
 import { OverageChip, OverageValue, OverageWarning } from './Overage.js'
 import './accountRows.css'
-import { copilotFree, copilotFreeNote } from '../../../src/opencode/support.js'
+import { copilotFree, copilotFreeNote, copilotOff } from '../../../src/opencode/support.js'
 import { InfoIcon } from '../ui/icons.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
 import type { MachineUse } from '../machineAccountView.js'
@@ -238,7 +238,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
       {page && roles}
       {props.machines === true && <div className="account-detail account-machine-cell"><AccountMachines entry={entry} sending={sending} /></div>}
       <div className="account-windows">
-        {spendsByKey(entry) || counted ? <>
+        {copilotOff(entry) ? <span className="account-compact__none">—</span> : spendsByKey(entry) || counted ? <>
           {(['day', 'month'] as const).map((period) => <Tipped key={period} className="account-sum" tip={tip} align="start" focusable>
             {named && <span className="account-meter__name">{period === 'day' ? t.account.tokensToday : t.account.tokensMonth}</span>}
             <strong>{measured === undefined ? '…' : !loaded ? '—' : spendsByKey(entry) ? formatUsd(sums?.[period] ?? 0) : formatTokens(sums?.[period] ?? 0)}</strong>

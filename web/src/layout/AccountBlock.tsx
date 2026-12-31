@@ -6,6 +6,7 @@ import { limitSpans, type LimitWindow, type RateLimits } from '../../../src/limi
 import { formatSpan, formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { accountBadge } from '../state.js'
+import { copilotOff } from '../../../src/opencode/support.js'
 import { AccountPanel, ViewAccountPanel } from './Account.js'
 import { useMachineFilter } from './MachineFilter.js'
 import { spendsByKey, spendText, useSpend, useTokens, type Spend, type Tokens } from './accountParts.js'
@@ -83,6 +84,7 @@ function BlockLimits({ entry, now, spend, tokens }: { entry: AccountEntry | unde
   if (spans.length > 0) {
     return spans.map((span) => <LimitSegment key={span} window={entry.limits![span]!} now={now} outdated={entry.limitsOutdated === true} />)
   }
+  if (copilotOff(entry)) return null
   const text = spendsByKey(entry) ? spendText(spend, entry.key) : tokens === undefined ? '…' : tokens === null ? null : formatTokens(tokens[entry.key]?.day ?? 0)
   return text === null ? null : <span className="hblock__seg limit"><span className="limit__text"><span className="limit__value">{text}</span></span></span>
 }
@@ -112,7 +114,7 @@ export function AccountSheet({ account, now }: BlockProps) {
   return <div ref={rootRef}>
     <button type="button" className="gear__item account-sheet-button" aria-expanded={open} aria-controls="account-panel" onClick={() => setOpen(!open)}>
       {t.account.title}<OverageChip entry={active} now={now} plain /><CompactLimit entry={active} now={now} />
-      {account.accounts.some((entry) => entry.needsLogin || entry.planLapsed !== undefined || entry.error !== null) && <span className="account-problem-dot" aria-label={t.account.checkFailedShort} />}
+      {account.accounts.some((entry) => entry.needsLogin || entry.planLapsed !== undefined || copilotOff(entry) || entry.error !== null) && <span className="account-problem-dot" aria-label={t.account.checkFailedShort} />}
       <span className="sheet__chevron" aria-hidden="true">›</span>
     </button>
     {mounted && <ViewAccountPanel leaving={leaving}account={account} card={selected} onClose={() => setOpen(false)} />}

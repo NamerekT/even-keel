@@ -37,4 +37,14 @@ describe('PlanHolds (BTN-2013)', () => {
     holds.note('work', AT, LOGIN)
     expect(holds.of('work', after(PLAN_RETRY_MS * 3), LOGIN)).toBeUndefined()
   })
+
+  it('lets go once the account answers again after going silent, not on an answer it never stopped giving (BTN-2729)', () => {
+    const holds = new PlanHolds()
+    holds.note('work', AT, LOGIN)
+    expect(holds.answered('work', true)).toBe(false)
+    expect(holds.of('work', after(1), LOGIN)).toBe(AT)
+    expect(holds.answered('work', false)).toBe(false)
+    expect(holds.answered('work', true)).toBe(true)
+    expect(holds.of('work', after(2), LOGIN)).toBeUndefined()
+  })
 })

@@ -88,4 +88,14 @@ describe('startFailure', () => {
     expect(startFailure(failure, '', 'copilot', Object.assign(new Error('spawn EACCES'), { code: 'EACCES' }))).toEqual({ ...failure, detail: 'spawn EACCES' })
     expect(startFailure(failure, text, 'copilot')).toEqual(notice('copilot.modelUnavailable', { model: 'missing-model' }))
   })
+
+  it.each([
+    'Error: Access denied by policy settings (Request ID: 0000:1111)\n\nSee https://github.com/settings/copilot',
+    'Error: Forbidden: unauthorized: not licensed to use Copilot',
+  ])('reads Copilot turned off or without a plan as one refusal of the plan: %s (BTN-2729)', (output) => {
+    const error = outputError(`{"type":"session.start"}\n${output}\n`)!
+    expect(refusalNotice(error)).toEqual(notice('account.copilotOff', {}))
+    expect(withTurnError(foldEvents(''), { at: '2026-01-01T00:00:00Z', text: error }).apiError)
+      .toMatchObject({ kind: 'plan', notice: { code: 'account.copilotOff' } })
+  })
 })

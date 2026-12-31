@@ -223,6 +223,7 @@ export function wireModels(ctx: MachineContext): ModelCatalog {
     name: (home) => folderNameOf(ctx.account.view.accounts, home.key),
     now: () => Date.now(),
     log: (line) => console.warn(line),
+    answered: (home, error) => ctx.account.modelsRead(home.key, error),
   })
 }
 

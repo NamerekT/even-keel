@@ -20,10 +20,12 @@ export function usualSpans(limits: RateLimits | null | undefined): boolean {
 /**
  * A window's number: what is left of a counted allowance, what was spent of one of a known size (a ChatGPT seat's credits)
  * or of unknown size, else the share used. A narrow column gets what is left as the bare number, the share of a known size.
+ * A bare count of unknown size is the month's spend (Copilot by billing), said so lest it be read as what is left.
  */
 export function windowValue(window: Counted, percent: number, short = false): string {
   if (window.left !== undefined) return short ? String(window.left) : t.limits.left(window.left)
   if (window.used !== undefined && window.limit !== undefined) return short ? `${percent}%` : t.limits.usedOf(amount(window, window.used), amount(window, window.limit))
+  if (window.used !== undefined && window.currency === undefined) return short ? t.limits.spentShort(amount(window, window.used)) : t.limits.spentMonth(amount(window, window.used))
   if (window.used !== undefined) return short ? t.limits.usedShort(amount(window, window.used, false)) : t.limits.used(amount(window, window.used, false))
   return `${percent}%`
 }
@@ -32,7 +34,8 @@ export function windowValue(window: Counted, percent: number, short = false): st
 export function windowFact(window: Counted): readonly [string, string] | null {
   if (window.left !== undefined) return [t.limits.facts.left, String(window.left)]
   if (window.used !== undefined && window.limit !== undefined) return [t.limits.facts.used, t.limits.usedOf(amount(window, window.used), amount(window, window.limit))]
-  return window.used === undefined ? null : [t.limits.facts.used, amount(window, window.used, false)]
+  if (window.used === undefined) return null
+  return window.currency === undefined ? [t.limits.facts.spent, t.limits.leftUnknown(amount(window, window.used))] : [t.limits.facts.used, amount(window, window.used, false)]
 }
 
 type Counted = Pick<LimitWindow, 'left' | 'used' | 'limit' | 'currency'>

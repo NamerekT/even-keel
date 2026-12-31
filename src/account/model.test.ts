@@ -414,6 +414,17 @@ describe('launchBlock', () => {
     expect(say(lapsed)).not.toMatch(/sign in on the Accounts page/)
   })
 
+  it('holds a folder whose Copilot GitHub refuses, by a session or by the limits, unless it runs on another provider too (BTN-2729)', () => {
+    const held = notice('account.copilotOff', { account: 'john.doe@example.com' })
+    const off: UsageHealth = { state: 'stale', reason: notice('account.copilotOff', {}), since: null }
+    const opencode = (providers: string) => ({ agent: 'opencode', status: { ...signedIn(), subscriptionType: providers } })
+    expect(launchBlock(view({ accounts: [entry({ agent: 'copilot', planLapsed: '2026-12-31T10:00:00Z' })] }))).toEqual(held)
+    expect(launchBlock(view({ accounts: [entry({ agent: 'copilot', usage: off })] }))).toEqual(held)
+    expect(launchBlock(view({ accounts: [entry({ ...opencode('github-copilot'), usage: off })] }))).toEqual(held)
+    expect(launchBlock(view({ accounts: [entry({ ...opencode('github-copilot,openrouter'), usage: off })] }))).toBeUndefined()
+    expect(say(held)).toMatch(/Copilot/)
+  })
+
   it('holds sessions back when the active folder is gone', () => {
     expect(say(launchBlock(view({ active: 'gone' })))).toMatch(/gone/)
   })

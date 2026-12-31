@@ -497,6 +497,7 @@ export function launchBlock(view: AccountView, key = view.active): Notice | unde
   // The agent and the folder let the page open this very sign-in (BTN-2560).
   const folder = { agent: active.agent, folder: active.key }
   if (active.status?.loggedIn === false) return notice('account.signedOut', { account: tokenNameOf(active, view.accounts) ?? active.name ?? active.lastEmail ?? active.key, ...folder })
+  if (copilotOff(active)) return notice('account.copilotOff', { account: tokenNameOf(active, view.accounts) ?? active.status?.email ?? active.name ?? active.key })
   if (active.planLapsed !== undefined) return notice('account.planLapsed', { account: active.status?.email ?? active.name ?? active.key })
   if (active.needsLogin) {
     const account = tokenNameOf(active, view.accounts) ?? active.status?.email ?? active.key
@@ -586,4 +587,4 @@ function sameEmail(left: AccountStatus, right: AccountStatus): boolean {
 function stringOf(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null
 }
-import { copilotFree, copilotFreeNote, copilotFreeRefused } from '../opencode/support.js'
+import { copilotFree, copilotFreeNote, copilotFreeRefused, copilotOff } from '../opencode/support.js'

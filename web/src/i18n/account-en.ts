@@ -157,6 +157,8 @@ export const accountEn = {
     signInRevoked: 'ChatGPT revoked this sign-in, for example after a plan change',
     planLapsed: 'Plan ended',
     renewPlan: 'Renew on claude.ai',
+    copilotOff: 'Copilot off',
+    copilotSettings: 'Copilot on GitHub',
     terminalLogin: (shell: string) => `Not signed in. Run in ${shell} as the service user, or add an account with a token:`,
     authUnknown: 'Could not check',
     authUnknownNote: 'Could not check sign-in.',

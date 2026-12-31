@@ -403,6 +403,13 @@ export function fakeAccount(mode: string | null, idle: boolean, limits: RateLimi
   if (mode === 'expired') return { ...signedIn, accounts: [{ ...global, loginExpiresAt: ago(60), needsLogin: true, limits: null }, work] }
   // BTN-2013: still signed in on its plan, which the CLI refused to a session.
   if (mode === 'planLapsed') return { ...signedIn, accounts: [{ ...global, planLapsed: ago(10) }, work] }
+  // BTN-2729: one Copilot folder GitHub refuses, another with only the month's spend known.
+  if (mode === 'copilotOff') {
+    const base = fakeAccount('copilot', idle, limits)
+    const spent = { fiveHour: null, sevenDay: null, month: { usedPercentage: 0, resetsAt: new Date(Date.now() + 9 * 86_400_000).toISOString(), used: 1499.94 }, updatedAt: ago(2), source: 'api' as const }
+    return { ...base, accounts: base.accounts.map((entry): AccountEntry => entry.key === 'github' ? { ...entry, limits: null, usage: { state: 'stale', reason: notice('account.copilotOff', {}), since: ago(5) } }
+      : entry.key === 'copilot' ? { ...entry, limits: spent } : entry) }
+  }
   if (mode === 'login') return { ...signedIn, login: FAKE_LOGIN, loginBlock: null }
   if (mode === 'loginWait') return { ...signedIn, login: { ...FAKE_LOGIN, urls: [], output: '' }, loginBlock: null }
   if (mode === 'failed') {
