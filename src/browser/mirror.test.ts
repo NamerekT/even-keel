@@ -1,9 +1,10 @@
 import type { ServerResponse } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { secretInput } from '../../web/src/ui/secret.js'
 import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, type Caller } from './host.js'
 import type { TabFrame, TabInput, TabSink } from './live.js'
@@ -28,6 +29,13 @@ const CANVAS = `${DRIVEN}<title>Canvas</title><style>body{margin:0;height:3000px
 const pen = document.querySelector('canvas').getContext('2d'); let n = 0
 setInterval(() => { pen.fillStyle = n++ % 2 ? 'red' : 'blue'; pen.fillRect(0, 0, 200, 100) }, 30)
 </script>`
+
+/** Fields a page draws as dots: a key field as Even Keel's own page draws it, and two by their style alone. */
+const DOTTED = `${DRIVEN}<title>Dotted</title><style>${readFileSync(new URL('../../web/src/ui/secret.css', import.meta.url), 'utf8')}</style>
+<input id="key" value="sk-own-field" ${Object.entries(secretInput(true, true))
+  .map(([name, value]) => `${name}="${value}"`)
+  .join(' ')}><textarea id="note" style="-webkit-text-security: disc">note-styled-field</textarea>
+<input id="typed" style="-webkit-text-security: disc"><input id="open" value="plain-name"><p id="room"></p>`
 
 /** Chromium gives these rules back without their values: a longhand follows a shorthand with a variable. */
 const LOSSY = `.a{padding:var(--one);padding-top:0}.b .a{padding:var(--two);padding-top:0}
@@ -73,6 +81,7 @@ describe.skipIf(engine === undefined)('a mirrored tab', { timeout: 30_000 }, () 
       '/next': '<title>Next</title><h1 id="n">second page</h1>',
       '/scheme': `<title>Scheme</title><h1></h1><script>document.querySelector('h1').textContent = 'dark is ' + matchMedia('(prefers-color-scheme: dark)').matches</script>`,
       '/canvas': CANVAS,
+      '/dotted': DOTTED,
       '/framed': `${DRIVEN}<title>Framed</title><style>body{margin:0}</style><iframe src="/canvas" style="position:absolute;left:100px;top:50px;width:300px;height:80px;border:5px solid"></iframe>`,
       '/shadow': `${DRIVEN}<title>Shadow</title><style>body{margin:0}</style><div id="host"></div><script>const at = document.querySelector('#host').attachShadow({ mode: 'open' }); at.innerHTML = '<canvas width="60" height="40" style="position:absolute;left:7px;top:9px"></canvas>'; at.querySelector('canvas').getContext('2d').fillRect(0, 0, 60, 40)</script>`,
       '/nested': `${DRIVEN}<title>Nested</title><iframe srcdoc="<p>outer words</p><iframe srcdoc='<p>inner words</p>'></iframe>"></iframe>`,
@@ -252,6 +261,22 @@ const { style } = document.querySelector('#stood'); style.padding = 'var(--room)
     channel.cast!({ ...MIRROR, full: true })
     await vi.waitFor(() => expect(batches.filter((batch) => batch!.full)).toHaveLength(2), 5_000)
     for (const batch of batches) expect(inflateSync(batch!.body).toString('utf8')).not.toContain('hunter-secret-9')
+  })
+
+  it('never carries what a field drawn as dots holds: at first, typed, or after it is shown (BTN-2718)', async () => {
+    const { channel, batches, idOf, nodes } = await watched('/dotted')
+    channel.input([...press(idOf('typed'), 5, 5), { kind: 'text', text: 'hand-typed-field' }])
+    await run(`document.querySelector('#room').append('you typed ' + document.querySelector('#typed').value)`)
+    await vi.waitFor(() => expect(nodes().some(({ textContent }) => textContent?.startsWith('you typed'))).toBe(true), 5_000)
+    await run(`document.querySelector('#key').removeAttribute('data-secret'); document.querySelector('#typed').removeAttribute('style'); document.querySelector('#note').removeAttribute('style')`)
+    await run(`document.querySelector('#key').value = 'sk-own-after'; document.querySelector('#note').value = 'note-after-field'`)
+    await run(`document.querySelector('#room').append(['shown', 'sk-own-after', 'note-after-field'].join(' '))`)
+    await vi.waitFor(() => expect(nodes().some(({ textContent }) => textContent === 'shown ••• •••')).toBe(true), 5_000)
+    channel.cast!({ ...MIRROR, full: true })
+    await vi.waitFor(() => expect(batches.filter((batch) => batch!.full)).toHaveLength(2), 5_000)
+    const all = batches.map((batch) => inflateSync(batch!.body).toString('utf8')).join('\n')
+    expect(all).not.toMatch(/own-field|own-after|styled-field|after-field|hand-typed/)
+    expect(all).toContain('plain-name')
   })
 
   it('does not take the beginnings of a password typed key by key for passwords of their own', async () => {

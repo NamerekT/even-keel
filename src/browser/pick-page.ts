@@ -1,5 +1,4 @@
 import { SCROLL_HASH, type Box, type PlaceAnchor, type PlaceBlockAround, type PlaceMark, type PlaceSpot } from './place.js'
-import { PASSWORD } from './in-page.js'
 import { NAMED } from './person-page.js'
 import { WHERE } from './where-page.js'
 
@@ -197,9 +196,8 @@ const PICKED = `
   const RAW = 5000
   const wordsOf = (element) => {
     if (!isField(element)) return (tidy(element.innerText) || nameOf(element) || '').slice(0, RAW)
-    mark(element)
     const held = element.localName === 'select' ? [...element.selectedOptions].map((each) => each.text).join(', ') : element.isContentEditable ? element.innerText : element.value
-    const value = element.hasAttribute('${PASSWORD}') ?(held ? '\\u2022\\u2022\\u2022' : '') : tidy(held)
+    const value = isPassword(element) ? (held ? '\\u2022\\u2022\\u2022' : '') : tidy(held)
     return [nameOf(element) || '', value].filter((each) => each !== '').join(': ').slice(0, RAW)
   }
   const stepsTo = (element) => ({ path: pathOf(element, shortWay).path, whole: pathOf(element, wholeWay).path, tag: element.localName })

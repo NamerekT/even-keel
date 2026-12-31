@@ -76,7 +76,7 @@ While the parts move fast (10 frames in half a second), every fourth frame of th
 
 ## Passwords
 
-What a password field holds never reaches the person's browser: the recorder masks it, and the page tells its value to the machine beside each batch. The machine then takes that value, half typed too, out of every text of the events, together with the kept secrets of the project (`scrubbed`, `Hidden`). A field once of the type `password`, or one marked for a password or a one-time code by `autocomplete`, counts as one after a "show" button too. The page's names for elements and types are left alone, so a password that happens to be `div` does not break the mirror.
+What a password field holds never reaches the person's browser: the recorder masks it, and the page tells its value to the machine beside each batch. The machine then takes that value, half typed too, out of every text of the events, together with the kept secrets of the project (`scrubbed`, `Hidden`). A password field is what it is for the agent ([../browser.md](../browser.md#passwords)): of the type `password`, named so by `autocomplete`, or drawn as dots by the page; it stays one after a "show" button. The recorder knows the type alone, so it asks about every `input` and `textarea` (`maskInputFn`). The page's names for elements and types are left alone, so a password that happens to be `div` does not break the mirror.
 
 ## A large redraw
 

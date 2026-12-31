@@ -17,6 +17,32 @@ const WALK = `
 /** The mark of a password field: an attribute, since the code that sets and reads it runs in more than one world. */
 export const PASSWORD = 'data-even-keel-password'
 
+/** On a field for the length of one look at its own style: no cover of ours holds on such a one. */
+const PEEK = 'data-even-keel-peek'
+
+/**
+ * The source of `isPassword(element)`: a field of type `password`, one named so by `autocomplete`, or one whose text the
+ * page draws as dots (`data-secret` is Even Keel's own such field). Marks it: what was a password once stays one.
+ */
+export const IS_PASSWORD = `
+  const dotted = (element) => {
+    if (element.localName === 'input' && /^(submit|button|image|reset|checkbox|radio|file|color|range|hidden)$/.test(element.type)) return false
+    const view = element.ownerDocument.defaultView
+    const drawn = () => !!view && !/^(|none)$/.test(view.getComputedStyle(element).getPropertyValue('-webkit-text-security'))
+    if (!drawn()) return false
+    element.setAttribute('${PEEK}', '')
+    const own = drawn()
+    element.removeAttribute('${PEEK}')
+    return own
+  }
+  const isPassword = (element) => {
+    if (!element || (element.localName !== 'input' && element.localName !== 'textarea')) return false
+    if (element.hasAttribute('${PASSWORD}')) return true
+    if (!(element.type === 'password' || /current-password|new-password|one-time-code/.test(element.getAttribute('autocomplete') || '') || element.hasAttribute('data-secret') || dotted(element))) return false
+    element.setAttribute('${PASSWORD}', '')
+    return true
+  }`
+
 /**
  * Marks the password fields of a frame and gives their values, and whether the document is a new one. A marked field
  * stays marked after the page's "show password" turned it into a text field.
@@ -25,10 +51,9 @@ export const COLLECT = `(() => {
   const seen = Symbol.for('even-keel.seen')
   const values = []
   ${WALK}
+  ${IS_PASSWORD}
   each(document, (element) => {
-    if (element.localName !== 'input' && element.localName !== 'textarea') return
-    if (element.type === 'password' || /current-password|new-password|one-time-code/.test(element.getAttribute('autocomplete') || '')) element.setAttribute('${PASSWORD}', '')
-    if (element.hasAttribute('${PASSWORD}') && element.value) values.push(element.value)
+    if (isPassword(element) && element.value) values.push(element.value)
   })
   const fresh = !document[seen]
   document[seen] = true
@@ -119,7 +144,9 @@ export const UNCOVER = `(() => {
   each(document, (element) => element.removeAttribute('${COVERED}'))
 })()`
 
-export const coverStyle = (blind: boolean) => `${blind ? 'input, textarea' : `[${COVERED}]`} { -webkit-text-security: disc !important; }`
+const EVERY_FIELD = `input:not([${PEEK}]), textarea:not([${PEEK}])`
+
+export const coverStyle = (blind: boolean) => `${blind ? EVERY_FIELD : `[${COVERED}]:not([${PEEK}])`} { -webkit-text-security: disc !important; }`
 
 const HELD = 'data-even-keel-held'
 const MOVED = 'data-even-keel-moved'
@@ -264,7 +291,7 @@ export const UNCOVER_LIVE = `(() => { const end = window[Symbol.for('even-keel.u
 export const coverGrab = (blind: boolean) => `(async () => {
   ${WALK}
   const sheet = new CSSStyleSheet()
-  sheet.replaceSync(${JSON.stringify(`${blind ? 'input, textarea' : `[${PASSWORD}]`}, [autocomplete*="current-password"], [autocomplete*="new-password"], [autocomplete*="one-time-code"] { -webkit-text-security: disc !important; }`)})
+  sheet.replaceSync(${JSON.stringify(`${blind ? EVERY_FIELD : `[${PASSWORD}]`},[autocomplete*="current-password"], [autocomplete*="new-password"], [autocomplete*="one-time-code"] { -webkit-text-security: disc !important; }`)})
   const roots = [document]
   each(document, (element) => { if (element.shadowRoot) roots.push(element.shadowRoot) })
   for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]

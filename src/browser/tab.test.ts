@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Browser, BrowserContext } from 'playwright-core'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { secretInput } from '../../web/src/ui/secret.js'
 import { launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { NO_GATE } from './gate.js'
 import { Hidden } from './hidden.js'
+import { coverLive, UNCOVER_LIVE } from './in-page.js'
 import { stepsOf } from './steps.js'
 import { addressOf, CHANGES_CHARS, LIST_CHARS, Tab } from './tab.js'
 
@@ -17,11 +20,23 @@ const FORM = `<title>Sign up</title><h1>Sign up</h1>
 const OWN_GLOBALS = `<script>window.Symbol = window.Set = window.CSSStyleSheet = undefined
 new MutationObserver(() => { if (document.querySelector('[data-even-keel-covered]')) window.wasCovered = true }).observe(document, { subtree: true, attributes: true })</script>`
 const revealed = (value: string) => `<input id="p" type="password" value="${value}"><button type="button" onclick="p.type = 'text'; out.textContent = 'You typed ' + p.value">Show</button><p id="out"></p>`
+/** A key field as Even Keel's own page draws it, with that page's style. */
+const KEY_FIELD = `<style>${readFileSync(new URL('../../web/src/ui/secret.css', import.meta.url), 'utf8')}</style><input id="key" aria-label="API key" value="sk-own-field" ${Object.entries(
+  secretInput(true, true),
+)
+  .map(([name, value]) => `${name}="${value}"`)
+  .join(' ')}>`
+/** Fields a page draws as dots by its style alone, beside ordinary ones. */
+const DOTTED = `<title>Dotted</title>${KEY_FIELD}<input id="token" aria-label="Token" style="-webkit-text-security: disc" value="tok-styled-field">
+<textarea id="note" aria-label="Note" style="-webkit-text-security: disc">note-styled-field</textarea><input aria-label="Name" value="plain-name">
+<div style="-webkit-text-security: disc"><input type="submit" value="Send it"></div>
+<button onclick="key.removeAttribute('data-secret'); token.removeAttribute('style'); note.removeAttribute('style'); out.textContent = 'Shown ' + [key.value, token.value, note.value].join(' ')">Reveal</button><p id="out"></p>`
 
 const PAGES = {
   '/': `<title>Start</title><h1>Start</h1><button onclick="late()">Add</button><button disabled>Off</button><a href="/form">To the form</a>
     <script>function late() { setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<p>Added line</p>'), 60) }</script>`,
   '/form': FORM,
+  '/dotted': DOTTED,
   '/done': '<title>Done</title><h1>Thank you</h1>',
   '/secret': `<title>Secret</title><form><label>Password <input id="p" type="password" value="hunter2-old"></label>
     <button type="button" onclick="p.type = 'text'">Show</button>
@@ -140,6 +155,26 @@ describe.skipIf(engine === undefined)('Tab', { timeout: 30_000 }, () => {
     expect(typed.text).toContain('You typed •••')
     expect(typed.text).toContain('console error: login •••')
     expect(all.replace('with "hunter2"', '')).not.toMatch(/hunter2/)
+  })
+
+  it('holds a field the page draws as dots as a password, after it is shown too (BTN-2718)', async () => {
+    const opened = await tab.open(`${local.origin}/dotted`)
+    for (const name of ['API key', 'Token', 'Note']) expect(opened).toContain(`textbox "${name}" = "•••"`)
+    expect(opened).toContain('textbox "Name" = "plain-name"')
+    expect(opened).toContain('button "Send it"')
+    const typed = await act({ do: 'type', on: await refOf('API key'), text: 'sk-own-typed' }, { do: 'click', on: 'text=Reveal' })
+    expect(typed.text).toContain('Shown ••• ••• •••')
+    expect([typed.text, await tab.look({})].join('\n')).not.toMatch(/own-|styled-field/)
+  })
+
+  it('takes no ordinary field for a password under its own cover (BTN-2718)', async () => {
+    await tab.open(`${local.origin}/dotted`)
+    await tab.page.evaluate(coverLive(true))
+    await tab.page.evaluate(`document.body.insertAdjacentHTML('beforeend', '<input aria-label="City" value="plain-city"><input aria-label="Pin" style="-webkit-text-security: circle" value="pin-late-field">')`)
+    const list = await tab.look({})
+    expect(list).toContain('textbox "City" = "plain-city"')
+    expect(list).toContain('textbox "Pin" = "•••"')
+    await tab.page.evaluate(UNCOVER_LIVE)
   })
 
   it('tells new console errors, page errors and failed requests once', async () => {
