@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import type { Page } from 'playwright-core'
@@ -13,16 +12,17 @@ import { fileInside, NO_FOLDER, withFiles } from './folder.js'
 import type { GateTab } from './gate.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { callerOfOwner, freeName, gateOwner, missing, nameFor, ownerOf, PROJECT, readTheme, shutKey, tabShowing, tabsOf } from './host-helpers.js'
-import { closedUnder, CUT_SHORT, fileNameOf, followAddress, lostLine, reopened } from './host-kept.js'
+import { closedUnder, CUT_SHORT, fileNameOf, lostLine, reopened } from './host-kept.js'
+import { keepTab, type TabHost } from './host-tab.js'
 import { KeptTabs, type KeptTab } from './kept-tabs.js'
 import { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller, type Engine, type Running } from './host-types.js'
 import { Launcher, StartClock } from './launch.js'
 import { bringIn, leftOf, type LeftTab } from './left-tab.js'
-import { killBrowser, RunningBrowsers } from './left.js'
+import { RunningBrowsers } from './left.js'
 import { settleOsPassword } from './local-state.js'
 import type { Cast } from './mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from './live.js'
-import { CLOSE_MS, COOKIES_FILE, startBrowser, type StartHost } from './host-start.js'
+import { keepCookies, shutBrowser, startBrowser, type StartHost } from './host-start.js'
 import { paintTabs, watchTabOf, type WatchHost } from './host-watch.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { Patience } from './patience.js'
@@ -38,8 +38,6 @@ export { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller }
 const SWEEP_MS = 30_000
 /** A session missing from two looks in a row has ended: one look may fall into its restart. */
 const MISSED_LOOKS = 2
-/** A browser that dies is known to be gone this long after its pages closed. */
-const DEATH_MS = 1_000
 /** The CLIs give a call about a minute; the rest of a download goes on without it. */
 const ENGINE_WAIT_MS = 40_000
 /** `dark` or `light`, in the project's profile. */
@@ -695,85 +693,27 @@ export class Browsers {
     }
   }
 
-  private keep(browser: Running, caller: Caller, name: string, page: Page, { opener, lasts = false }: { opener?: GateTab; lasts?: boolean } = {}): Tab {
-    const owner = ownerOf(caller)
-    const guard = browser.gate.add(page, gateOwner(caller, owner, name), opener)
-    const tab: Tab = new Tab(name, page, browser.hidden, undefined, guard, {
-      folder: () => this.deps.folder(caller),
-      staging: join(this.filesOf(caller.project), 'uploads', randomUUID()),
-      downloads: browser.downloads,
-      limit: this.fileLimit,
-      downloadLimit: this.deps.downloadLimit ?? this.fileLimit,
+  private keep(browser: Running, caller: Caller, name: string, page: Page, more?: { opener?: GateTab; lasts?: boolean }): Tab {
+    return keepTab(this.tabHost, browser, caller, name, page, more)
+  }
+
+  private get tabHost(): TabHost {
+    return {
+      deps: this.deps,
       records: this.records,
-      whose: { project: caller.project, chat: caller.task ?? caller.chat ?? '' },
-      // `tab` is there by the time a page gives a file.
-      by: (): 'agent' | 'person' => (tab.drive.driver === 'person' ? 'person' : 'agent'),
-      keeps: this.deps.context !== undefined,
-      ...(this.deps.own !== undefined && { own: this.deps.own }),
-    })
-    tab.lasts = lasts
-    tab.usedAt = this.now()
-    const dark = this.dark.get(caller.project)
-    if (dark !== undefined) void tab.paint(dark)
-    if (opener !== undefined) tab.openedBy = opener.persons ? 'person' : 'agent'
-    const tabs = tabsOf(browser, owner)
-    tabs.set(name, tab)
-    const key = shutKey(caller.project, owner, name)
-    this.shutByPerson.delete(key)
-    if (this.deps.context === undefined) {
-      this.kept.put({ project: caller.project, owner, name, url: '', ...(lasts && { lasts }), ...(tab.openedBy !== null && { opener: tab.openedBy }) })
-      followAddress(page, browser.hidden, (url) => {
-        if (tabs.get(name) === tab) this.kept.change(key, { url })
-      })
+      kept: this.kept,
+      shutByPerson: this.shutByPerson,
+      dark: this.dark,
+      filesOf: (project) => this.filesOf(project),
+      now: () => this.now(),
+      say: (caller, name, event) => this.say(caller, name, event),
+      taken: (project, owner, tabs) => this.taken(project, owner, tabs),
+      known: (project) => this.known(project),
     }
-    page.on('close', () => {
-      if (tabs.get(name) !== tab) return
-      tabs.delete(name)
-      if (browser.closing) return
-      this.say(caller, name, 'closed: its page closed by itself, by the app or in a crash')
-      const kept = this.kept.get(key)
-      this.kept.delete(key)
-      if (kept !== undefined) setTimeout(() => void this.diedWith(browser, kept), DEATH_MS).unref()
-    })
-    page.on('popup', (popup) => {
-      if (tabs.size >= TABS_EACH) {
-        tab.note(`the page opened one more tab, which was closed: at most ${TABS_EACH} are open at once`)
-        tab.person.noRoom(TABS_EACH)
-        return void popup.close().catch(() => {})
-      }
-      const taken = this.taken(caller.project, owner, tabs)
-      let number = 1
-      while (taken.has(`popup-${number}`)) number++
-      this.keep(browser, caller, `popup-${number}`, popup, { opener: guard, lasts })
-      this.say(caller, `popup-${number}`, `opened ${this.where} by the page, from tab ${name}`)
-      tab.note(`the page opened a new tab: popup-${number}`)
-    })
-    this.deps.onTab?.(caller, tab, tabs)
-    return tab
   }
 
-  /**
-   * A browser that dies closes its pages too: such a tab was not closed on purpose, and is to be there again. One
-   * closed here since (`closing`: a stop of the service, an idle end) was alive when the page closed.
-   */
-  private async diedWith(browser: Running, tab: KeptTab): Promise<void> {
-    if ((await this.known(tab.project)) === browser || browser.closing || this.kept.get(shutKey(tab.project, tab.owner, tab.name)) !== undefined) return
-    this.kept.put(tab)
-  }
-
-  private async keepCookies(project: string, browser: Running): Promise<void> {
-    if (this.deps.context !== undefined) return
-    try {
-      // Chromium drops these when it closes, and with them the sign-ins made without "remember me".
-      const cookies = JSON.stringify((await browser.context.cookies()).filter((each) => each.expires === -1))
-      if (cookies === browser.cookies) return
-      const file = join(this.profileOf(project), COOKIES_FILE)
-      writeFileSync(file, cookies, { mode: 0o600 })
-      chmodSync(file, 0o600)
-      browser.cookies = cookies
-    } catch {
-      // The browser is gone or its profile is: the cookies of the last look stay.
-    }
+  private keepCookies(project: string, browser: Running): Promise<void> {
+    return keepCookies(this.deps, this.profileOf(project), browser)
   }
 
   /** Closes the project's browser, then runs `after`; a start meanwhile waits for both. */
@@ -797,15 +737,7 @@ export class Browsers {
   private async shut(project: string, browser: Running): Promise<void> {
     browser.closing = true
     for (const [owner, tabs] of browser.tabs) for (const name of tabs.keys()) this.say(callerOfOwner(project, owner), name, 'closed: the browser was closed')
-    await within(this.keepCookies(project, browser), CLOSE_MS)
-    const closed = await within(browser.context.close().then(() => true, () => true), CLOSE_MS)
-    if (closed !== true && browser.pid !== undefined) {
-      this.deps.log(`browser: ${project}: it did not close in ${CLOSE_MS / 1000} s, ending pid ${browser.pid}`)
-      await killBrowser({ pid: browser.pid }, this.deps.log)
-    }
-    await browser.recorded
-    this.left.drop(project)
-    this.deps.log(`browser: ${project}: closed`)
+    await shutBrowser({ deps: this.deps, left: this.left }, project, this.profileOf(project), browser)
   }
 
   /** It crashed, or someone ended its process: the next call starts another. */

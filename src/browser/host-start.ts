@@ -1,3 +1,4 @@
+import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Capture, captureRoom } from './capture.js'
 import { captureFlags } from './capture-page.js'
@@ -8,7 +9,7 @@ import { Hidden } from './hidden.js'
 import { readCookies } from './host-helpers.js'
 import type { BrowsersDeps, Running } from './host-types.js'
 import { pidOf, type Launcher, type StartClock } from './launch.js'
-import type { RunningBrowsers } from './left.js'
+import { killBrowser, type RunningBrowsers } from './left.js'
 import { KEEP_PROPERTIES } from './mirror-states.js'
 import { guardPipe, LIMITS } from './pipe.js'
 import { reasonOf } from './steps.js'
@@ -28,6 +29,35 @@ export interface StartHost {
   downloadLimit: number
   /** The browser is closed, by itself or not. */
   closed(project: string, browser: Running): void
+}
+
+/** Writes the cookies the browser would drop as it closes into its profile. */
+export async function keepCookies(deps: BrowsersDeps, profile: string, browser: Running): Promise<void> {
+  if (deps.context !== undefined) return
+  try {
+    // Chromium drops these when it closes, and with them the sign-ins made without "remember me".
+    const cookies = JSON.stringify((await browser.context.cookies()).filter((each) => each.expires === -1))
+    if (cookies === browser.cookies) return
+    const file = join(profile, COOKIES_FILE)
+    writeFileSync(file, cookies, { mode: 0o600 })
+    chmodSync(file, 0o600)
+    browser.cookies = cookies
+  } catch {
+    // The browser is gone or its profile is: the cookies of the last look stay.
+  }
+}
+
+/** Closes the project's browser, killing one that does not close by itself. */
+export async function shutBrowser({ deps, left }: { deps: BrowsersDeps; left: RunningBrowsers }, project: string, profile: string, browser: Running): Promise<void> {
+  await within(keepCookies(deps, profile, browser), CLOSE_MS)
+  const closed = await within(browser.context.close().then(() => true, () => true), CLOSE_MS)
+  if (closed !== true && browser.pid !== undefined) {
+    deps.log(`browser: ${project}: it did not close in ${CLOSE_MS / 1000} s, ending pid ${browser.pid}`)
+    await killBrowser({ pid: browser.pid }, deps.log)
+  }
+  await browser.recorded
+  left.drop(project)
+  deps.log(`browser: ${project}: closed`)
 }
 
 /** Launches the project's browser, or takes the given one, and stands its guard over it. */
