@@ -33,7 +33,9 @@ import { handoffsOf } from '../chain/launches.js'
 import { withAskUser, withUnattended } from '../chain/relay.js'
 import { isChatSession } from '../chats/model.js'
 import { isPlain, localUrlOf, type EvenKeelConfig, ownerOf, poolEntries, projectLabel, projectsByAccount, providersInUse, readerIds, runSettings } from '../config.js'
+import { AccountIdentities } from '../limits/identity.js'
 import { saveLimits } from '../limits/saved.js'
+import { tokenLimitsFolder, type TokenLimitsFolders } from '../limits/token-folder.js'
 import { runOf } from './demo.js'
 import { claudeVersions } from './model-names.js'
 import { LimitsWatcher } from '../limits/watcher.js'
@@ -311,6 +313,14 @@ function withTrust(ctx: MachineContext, start: SessionStart, project: string | u
 }
 
 export function wireLimits(ctx: MachineContext): LimitsWatcher {
+  const identities = new AccountIdentities()
+  const tokenFolders: TokenLimitsFolders = {
+    homes: () => ctx.homes.list(),
+    signed: (home) => identities.of(ctx.homes.configFile(home)),
+    onToken: (key) => ctx.account.longToken(key) !== undefined,
+    apiKey: (key) => ctx.spendsByKey(key),
+    needsLogin: (key) => ctx.account.needsLogin(key),
+  }
   return new LimitsWatcher({
     file: ctx.limitsFile,
     intervalMs: ctx.LIMITS_POLL_MS,
@@ -338,10 +348,7 @@ export function wireLimits(ctx: MachineContext): LimitsWatcher {
     needsLogin: (key) => ctx.account.needsLogin(key),
     longToken: (key) => {
       const token = ctx.account.longToken(key)
-      if (token === undefined) return undefined
-      // A folder since removed or put on a token itself is no source of limits any more.
-      const same = token.sameAs === undefined ? undefined : ctx.homes.find(token.sameAs)
-      return { sameAs: same !== undefined && ctx.account.longToken(same.key) === undefined ? same.key : undefined }
+      return token === undefined ? undefined : { sameAs: tokenLimitsFolder(tokenFolders, token) }
     },
     saved: ctx.savedLimits,
     save: (key, limits) => ctx.writes.add(`the limits of ${key}`, saveLimits(ctx.machineDb, key, limits)),

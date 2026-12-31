@@ -217,7 +217,10 @@ async function readNewest(homes: string[], repo: string) {
   return latestStarted(received)
 }
 
-/** Every Claude transcript of the repository and its task worktrees in the config folders `homes`, with its mtime. */
+/**
+ * Every Claude transcript of the repository and its task worktrees in the config folders `homes`, with its mtime. A run
+ * from a worktree's `.temp` is left out: a probe past Even Keel is no session of the project.
+ */
 export function projectTranscripts(homes: string[], repo: string): { file: string; worktree: boolean; at: number }[] {
   const base = projectDirName(repo).toLowerCase()
   const found: { file: string; worktree: boolean; at: number }[] = []
@@ -226,7 +229,8 @@ export function projectTranscripts(homes: string[], repo: string): { file: strin
     for (const dir of dirNames(projects)) {
       const name = dir.toLowerCase()
       const worktree = name.startsWith(base + WORKTREE_DIR)
-      if (name !== base && !worktree) continue
+      // `\.temp` reads `--temp` in the name of a transcript folder.
+      if (name !== base && (!worktree || /--temp(-|$)/.test(name.slice(base.length + WORKTREE_DIR.length)))) continue
       for (const file of fileNames(join(projects, dir)).filter((each) => each.endsWith('.jsonl'))) {
         const path = join(projects, dir, file)
         found.push({ file: path, worktree, at: mtime(path) })

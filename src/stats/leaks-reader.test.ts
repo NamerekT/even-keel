@@ -122,6 +122,28 @@ beforeAll(async () => {
       call('mc4', 's4', 'm4a', '13:00:01', 'mcp__plugin_tasks_tasks__task_read', 'hm', 'mcp__plugin_tasks_tasks__task_read'),
       call('mcc', 'chat', 'mc', '14:00:01', 'mcp__docs__search', 'hd', 'mcp__docs__search'),
     ].join(',\n')}`)
+  // BTN-2725: runs of `claude` from temp folders, past Even Keel. No figure below may count them.
+  const probes = [
+    ['p1', 'C:\\abc\\.temp\\probe'],
+    ['p2', 'C:/Users/John Doe/.claude/jobs/0a1b2c3d/tmp'],
+    ['p3', '/srv/even-keel/state/cli-check/work'],
+  ] as const
+  for (const [session, dir] of probes) {
+    const id = `m-${session}`
+    await db.query(`insert into sessions (session_id, account, project_dir) values ($1, 'a', $2)`, [session, dir])
+    await db.exec(`insert into messages (message_id, session_id, agent_id, account, project_dir, task, at, model, effort, input, cache_write_5m, cache_write_1h, cache_read, output) values
+      ${message(id, session, 'ABC-1', '16:00:00', 500_000, { effort: 'high' })}`)
+    const read = (n: number) => call(`${session}-r${n}`, session, id, `16:00:0${n}`, 'Read', 'hp', 'Read src/a.ts')
+    const fail = (n: number) => call(`${session}-b${n}`, session, id, `16:00:1${n}`, 'Bash', 'hf', 'Bash probe', 'error', 'no')
+    await db.exec(`insert into tool_calls (tool_use_id, session_id, message_id, name, input_hash, brief, at, is_error, error_kind, error_text) values
+      ${[read(1), read(2), fail(1), fail(2), fail(3), call(`${session}-e`, session, id, '16:00:20', 'Edit', 'he', 'Edit src/a.ts')].join(', ')}`)
+    await db.exec(`update tool_calls set result_chars = 100000 where session_id = '${session}'`)
+    await db.exec(`insert into hook_texts (uuid, session_id, at, event, hook, chars, text) values
+      ('hook-${session}', '${session}', '2026-11-02T16:00:30Z', 'Stop', 'Stop', 90000, 'A personal hook')`)
+    await db.exec(`insert into session_loads (session_id, kind, name) values ('${session}', 'mcp', 'mail'), ('${session}', 'mcp', 'docs')`)
+  }
+  // A session Even Keel started counts wherever its folder is.
+  await db.exec(`update sessions set project_dir = 'C:/abc/.temp/repo' where session_id = 's4'`)
   await syncPrices(db)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc', XYZ: 'C:/xyz' }), () => parseConfig({ projects: [] }).stats,

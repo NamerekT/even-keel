@@ -84,6 +84,9 @@ describe('readLeaksHere', { timeout: 30_000 }, () => {
         .join('\n')
     write(join(folder, 'old.jsonl'), session('old', '2026-12-01T10:00:00.000Z', 5000))
     write(join(folder, 'new.jsonl'), session('new', '2026-12-07T10:00:00.000Z', 7000))
+    // A run of `claude` from a task worktree's .temp is no session of the project (BTN-2725).
+    const probe = join(globalDir, 'projects', projectDirName(join(repo, '.claude', 'worktrees', 'abc-1', '.temp', 'probe')))
+    write(join(probe, 'probe.jsonl'), session('probe', '2026-12-08T10:00:00.000Z', 9000))
     const here = await readLeaksHere(places(true))
     expect(here.start).toMatchObject({ sessionId: 'new', tokens: 7000, parts: [{ kind: 'system', tokens: 100 }, { kind: 'other', tokens: 6900 }] })
   })

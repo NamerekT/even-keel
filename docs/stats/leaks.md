@@ -152,6 +152,11 @@ Every session of the project counts, the chain's and hand ones (`scope` is alway
 reading habits that leak are the same. Project chats do not count. Each finding is one SQL query over the period's
 messages of the project (`SCOPED`) and a `map*` function that judges it against the norm.
 
+Probe runs of `claude` do not count either (BTN-2725): a session Even Keel did not start (no `launch_reason`) whose
+folder is under a `.temp`, a `jobs/<id>/tmp` or `state/cli-check` (`PROBE_DIRS`). It goes past Even Keel with the
+person's own settings, so it would list MCP servers, skills and hooks the project's sessions never had, and nothing in
+the project could turn them off. `/stats` keeps their spend: it is real.
+
 - **Session start** (`mapStart`) — the median context of the first request of each session's main thread.
 - **Rereads** (`mapReread`) — a `Read` with the same `input_hash` as one before it in the same stretch: session,
   agent and compaction number. The hash includes `offset`/`limit`, so reading a file in parts is no repeat; a read
@@ -259,7 +264,7 @@ says "only Workstation".
   on events no text came from are a group of their own. Without Tally the hooks row counts those on every message or tool call
   (`EVERY_MESSAGE_EVENTS`) and is never over its norm: how much they add needs `hook_texts`.
 - **What the start is made of** — the head of the project's newest transcript on each machine (of the eight last
-  touched, `projectTranscripts`); the hub takes the newest of all. Its tokens are the first assistant answer's
+  touched, `projectTranscripts`, a run from a task worktree's `.temp` left out); the hub takes the newest of all. Its tokens are the first assistant answer's
   `usage`; its parts are `prompt_snapshot.systemPrompt`, the snapshot's built-in tools, MCP (the `mcp__*` schemas and
   `deferred_tools_delta.addedLines`) by server, `skill_listing.content` by skill and `instructions.files` by file, at
   four characters a token; "other" is the rest. The project's packages show here, as MCP servers and plugin skills,

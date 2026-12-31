@@ -26,6 +26,18 @@ it('tells of a tab once, and again only when it is another one', () => {
   expect([goes(FILE), goes(FILE), goes(PAGE), goes(PAGE), goes(FILE)]).toEqual([true, false, true, false, true])
 })
 
+const at = (url: string): ChatTab => ({ ...PAGE, url })
+
+it('tells of a tab again when it holds another page, a place within the page aside (BTN-2723)', () => {
+  const pay = 'http://localhost:4761/pay'
+  expect([goes(PAGE), goes(at(pay)), goes(at(pay)), goes(at(`${pay}#total`)), goes(at(`${pay}?step=2`)), goes(PAGE)]).toEqual([true, true, false, false, true, true])
+})
+
+it('takes a file in a page of the browser for the same one at any address (BTN-2723)', () => {
+  const file = { ref: 'r', path: '/srv/repo/out/b.html' }
+  expect([goes({ ...at('http://a.example.com/b.html'), file }), goes({ ...at('http://b.example.com/b.html'), file })]).toEqual([true, false])
+})
+
 it('says nothing with the panel shut, and does not repeat the tab once it is open again', () => {
   expect([goes(null), goes(FILE), goes(null), goes(FILE)]).toEqual([false, true, false, false])
 })
