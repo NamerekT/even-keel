@@ -684,3 +684,11 @@ Assumed: the git of the machine with the project reaches the address with the ac
 
 To check, on the benches: a project only on a machine elsewhere with no remote — turn the hub on with an empty repository over SSH and over HTTPS, then one that needs a sign-in; a project with an address whose main branch was never pushed; a long history; Cancel after the send. A row in `docs/verified/machines.md`.
 
+## A new project sent to a git server by the wizard (BTN-2728)
+
+The project wizard on several machines shows the same block "Git server", asks the main machine about a folder that is no project yet and sends it before the other machines clone ([a project's git server](../machines/git-server.md#the-wizard)). Covered by the service on a real git with a local repository as the server and a machine joined over the link (`src/e2e/elsewhere-main.test.ts`), the plan's steps (`away-project.test.ts`, `machine-pool.test.ts`), the wizard's rules (`wizardGitServer.test.ts`) and `dev:fake`; never run between two installations or against a forge.
+
+Assumed: what the entry above assumes, and that the reader of a remote's branches, which may still hold the empty repository from before the send, does not stop the clone that follows it on a forge. If not: the job fails at the send or the clone, and Retry or a second run of the wizard does not pass.
+
+To check, on the benches: a new folder on a machine elsewhere with another machine ticked and an empty repository over SSH; the same from a folder of the hub; Cancel after the send and the wizard again with the same address. A row in `docs/verified/machines.md`.
+

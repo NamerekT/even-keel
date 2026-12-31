@@ -262,6 +262,8 @@ export function withAddedJob(before: EvenKeelState, after: EvenKeelState, draft:
   const made = after.projects.find((each) => !before.projects.includes(each))
   const source = draft.git === false ? 'plain' : (draft.source ?? 'existing')
   const ids = [...(draft.repo.trim() === '' && source !== 'existing' ? ['folder'] : []), ...(source === 'clone' ? ['clone'] : source === 'new' ? ['init'] : []), 'project', 'packages']
+  // The send to a git server (BTN-2728): before the hub's clone with a main machine elsewhere, else after the entry.
+  if (draft.send === true) ids.splice(draft.main === undefined ? ids.indexOf('project') + 1 : 0, 0, 'machine-send')
   const subject = after.config.projects[made ?? '']?.repo ?? draft.repo
   return { ...after, jobs: [job(upTo(ids, ids.length), { id: `job-${Date.now()}`, subject, done: true, undoable: false, ...(made === undefined ? {} : { result: made }) })] }
 }

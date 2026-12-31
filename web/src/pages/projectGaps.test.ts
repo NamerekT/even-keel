@@ -46,6 +46,12 @@ describe('gapsOf', () => {
     expect(spots(fields({}), 'key', null)).toEqual(['profile'])
   })
 
+  it('puts the git server under the machines, in the repository step (BTN-2728)', () => {
+    const entered = fields({ profile: 'p-1' })
+    expect(gapsOf(entered, 'place', null, { own: true }, { own: true }).map((gap) => gap.spot)).toEqual(['machine', 'server', 'project', 'key'])
+    expect(gapsOf(ready, 'key', passed, null, { own: false })).toEqual([{ spot: 'server', own: false }])
+  })
+
   it('finds nothing once the fields are filled, whatever is still being checked', () => {
     expect(spots(ready, 'key', passed)).toEqual([])
     expect(spots(ready, 'key', null)).toEqual([])

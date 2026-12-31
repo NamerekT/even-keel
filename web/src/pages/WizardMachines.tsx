@@ -141,8 +141,9 @@ export function MainMachineBlock({ state, fields, set, machines, main }: Pick<Ma
 /**
  * The wizard's block "Also on machines" (BTN-1297, BTN-2092), under the field: every machine but the main one with a
  * box, the ticked ones open with their folder and what is there now; the hub among them while the main machine is
- * elsewhere, with no folder to type — it clones its own copy. Shown only while the project has a remote; without one
- * it is hidden and its ticks are kept. A machine off the link is connected later in the project's "Machines" tab.
+ * elsewhere, with no folder to type — it clones its own copy. Shown once the folder is read, with or without an
+ * address on a git server (the block "Git server" asks for one, BTN-2728); hidden, its ticks are kept. A machine off
+ * the link is connected later in the project's "Machines" tab.
  */
 export function AlsoMachinesBlock({ state, fields, set, machines, hubName, probes, lack }: Omit<MachinesBlockProps, 'main' | 'remote'>) {
   const words = t.pool.wizard

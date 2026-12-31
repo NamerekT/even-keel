@@ -106,8 +106,9 @@ export function draftOf(body: Record<string, unknown>): ProjectDraft {
   const { source } = body
   if (source !== undefined && source !== 'clone' && source !== 'new' && source !== 'existing') throw fail('request.required', { field: 'source' })
   // The one field of BTN-1093 is read by the service; a page from before it sends the source instead.
-  const optional = (field: 'remote' | 'folder' | 'target' | 'main' | 'mainRoot') => (body[field] === undefined ? {} : { [field]: textOf(body[field], field) })
+  const optional = (field: 'remote' | 'folder' | 'target' | 'main' | 'mainRoot' | 'address') => (body[field] === undefined ? {} : { [field]: textOf(body[field], field) })
   if (body.here !== undefined && typeof body.here !== 'boolean') throw fail('request.required', { field: 'here' })
+  if (body.send !== undefined && typeof body.send !== 'boolean') throw fail('request.required', { field: 'send' })
   return {
     ...fields,
     profile,
@@ -124,7 +125,14 @@ export function draftOf(body: Record<string, unknown>): ProjectDraft {
     ...(typeof body.here === 'boolean' ? { here: body.here } : {}),
     ...optional('main'),
     ...optional('mainRoot'),
+    ...(body.send === true ? { send: true } : {}),
+    ...optional('address'),
   }
+}
+
+/** The folder of a project not made yet on its main machine, as `machines/source` and `machines/address` take it. */
+export function draftFolderOf(body: Record<string, unknown>): { from: string; folder: string; branch: string } {
+  return { from: textOf(body.from, 'from'), folder: textOf(body.folder, 'folder'), branch: textOf(body.branch, 'branch') }
 }
 
 /** The wizard's machines elsewhere (BTN-1297): each an id and, if named, its folder there. */

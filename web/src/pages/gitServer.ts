@@ -1,6 +1,7 @@
 /**
- * The git server of a project's folder as the windows that connect a machine see it (BTN-2726): asked of the machine
- * that has the folder, and an address typed for a project without one, checked from there while it is typed.
+ * The git server of a project's folder as the windows that connect a machine and the project wizard see it (BTN-2726,
+ * BTN-2728): asked of the machine that has the folder, and an address typed for a project without one, checked from
+ * there while it is typed.
  */
 import { useEffect, useState } from 'react'
 import { noticeOf } from '../../../src/notice/notice.js'
@@ -19,32 +20,42 @@ export interface GitServer {
   recheck: () => void
 }
 
-/** `machine` — the one being connected, `null` — nothing to ask about. */
-export function useGitServer(project: string, machine: string | null, address: string): GitServer {
+/**
+ * What is asked about: a project and the machine being connected to it, or the folder of a project the wizard has not
+ * made yet on its main machine `from`; `noRemote` — that folder has no address, which needs no asking.
+ */
+export type GitServerOf = { project: string; machine: string } | { from: string; folder: string; branch: string; noRemote: boolean }
+
+/** `of` `null` — nothing to ask about. */
+export function useGitServer(of: GitServerOf | null, address: string): GitServer {
   const { read } = useLive()
   const [round, setRound] = useState(0)
-  const asked = `${machine} ${round}`
+  const key = of === null ? '' : JSON.stringify(of)
+  const asked = `${key} ${round}`
+  const known: GitSource | null = of !== null && 'noRemote' in of && of.noRemote ? { state: 'noRemote', from: '', branch: of.branch } : null
+  const body = of === null || !('noRemote' in of) ? of : { from: of.from, folder: of.folder, branch: of.branch }
   const [answer, setAnswer] = useState<{ asked: string; source: GitSource } | null>(null)
-  const source = answer !== null && answer.asked === asked ? answer.source : null
+  const source = known ?? (answer !== null && answer.asked === asked ? answer.source : null)
   useEffect(() => {
-    if (machine === null) return
+    if (body === null || known !== null) return
     let live = true
     const take = (next: GitSource) => live && setAnswer({ asked, source: next })
-    read<GitSource>('machines/source', { project, machine }).then(take, (error: unknown) => take({ state: 'unreachable', from: '', branch: '', notice: noticeOf(error) }))
+    read<GitSource>('machines/source', body).then(take, (error: unknown) => take({ state: 'unreachable', from: '', branch: '', notice: noticeOf(error) }))
     return () => {
       live = false
     }
-  }, [project, asked])
+  }, [asked])
 
   const url = source?.state === 'noRemote' ? address.trim() : ''
   const [checks, setChecks] = useState<Record<string, AddressState>>({})
-  const checked = url === '' ? undefined : checks[url]
+  const probe = `${key} ${url}`
+  const checked = url === '' ? undefined : checks[probe]
   useEffect(() => {
-    if (url === '' || checked !== undefined || machine === null) return
+    if (url === '' || checked !== undefined || body === null) return
     let live = true
     const timer = setTimeout(() => {
-      const take = (state: AddressState) => live && setChecks((before) => ({ ...before, [url]: state }))
-      read<{ state: AddressState }>('machines/address', { project, machine, url }).then(
+      const take = (state: AddressState) => live && setChecks((before) => ({ ...before, [probe]: state }))
+      read<{ state: AddressState }>('machines/address', { ...body, url }).then(
         (found) => take(found.state),
         () => take('denied'),
       )
@@ -53,7 +64,7 @@ export function useGitServer(project: string, machine: string | null, address: s
       live = false
       clearTimeout(timer)
     }
-  }, [project, machine, url, checked])
+  }, [probe, checked])
 
   const recheck = () => {
     setChecks({})

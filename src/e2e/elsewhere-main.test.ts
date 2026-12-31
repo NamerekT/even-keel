@@ -31,32 +31,37 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
 
   const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe' }).toString().trim()
 
-  /** The bench with the machine joined and `solo` of its folder of projects made the project SOLO: the machine and the job, done or failed. */
-  async function added(solo: string, prepared?: () => void): Promise<{ machine: string; job: StepJob }> {
+  /** The bench with the machine joined: its id. */
+  async function joined(prepared?: () => void): Promise<string> {
     run.forge = true
     run.project.tracker = 'builtin'
     await run.start(() => {
       elsewhere.prepare()
       prepared?.()
     })
-    run.checkouts.push(solo)
     // The tasks package on the hub, so that the new project's packages step finds it installed.
     await run.post('packages/plugin', { plugin: 'tasks', marketplace: 'even-keel', project: PROJECT_ID })
     await run.until(() => run.service.packages.view().packages.some((each) => each.name === TASKS && each.installed), 'the tasks package installed on the hub')
-    const machine = await elsewhere.join()
-    return { machine, job: await addSolo(solo, machine) }
+    return elsewhere.join()
   }
 
-  /** The wizard's job that makes `solo` on the machine the project SOLO, done or failed. */
-  async function addSolo(solo: string, machine: string): Promise<StepJob> {
+  /** The bench with the machine joined and `solo` of its folder of projects made the project SOLO: the machine and the job, done or failed. */
+  async function added(solo: string, prepared?: () => void): Promise<{ machine: string; job: StepJob }> {
+    const machine = await joined(prepared)
+    return { machine, job: await addSolo(solo, { main: machine, here: false }) }
+  }
+
+  /** The wizard's job that makes `solo` the project SOLO, on the machines `where` names; done or failed. */
+  async function addSolo(solo: string, where: Record<string, unknown>): Promise<StepJob> {
+    run.checkouts.push(solo)
     await run.post('project/add', {
       repo: '', target: solo, branch: '', key: 'SOLO', name: 'Solo', tracker: 'builtin', trackerProject: '',
-      profile: null, slot: 0, milestones: [], provider: null, main: machine, here: false,
+      profile: null, slot: 0, milestones: [], provider: null, ...where,
     })
     let job: StepJob | undefined
     await run.until(() => {
-      // A folder already there is named as git names it: a Mac's temporary folder is written through a link.
-      job = run.service.getState().jobs?.find((each) => each.kind === 'project' && samePath(each.subject, solo))
+      // One project is made at a time; its job is about the hub's folder, which is not `solo` with a main machine elsewhere.
+      job = run.service.getState().jobs?.find((each) => each.kind === 'project')
       return job !== undefined && (job.done || job.failure !== null)
     }, `the project's job: ${JSON.stringify(job)}`, { step: 500, limitMs: 3 * 60_000 })
     return job!
@@ -78,8 +83,45 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     const [removed] = projects()
     await run.post('project/remove', { project: removed })
     await run.until(() => !run.service.getState().jobs?.some((each) => samePath(each.subject, solo)), 'the job gone with its project')
-    expect(await addSolo(solo, machine)).toMatchObject({ done: true, failure: null })
+    expect(await addSolo(solo, { main: machine, here: false })).toMatchObject({ done: true, failure: null })
     expect(projects()).toEqual([expect.not.stringMatching(removed!)])
+  })
+
+  /** An empty repository on a git server, its default branch not the project's (BTN-2728). */
+  function gitServer(): string {
+    const bare = join(elsewhere.root, '..', 'server.git')
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'other', bare], { stdio: 'pipe' })
+    return bare
+  }
+
+  const soloProject = () => Object.entries(run.service.configStore.current.keys).find(([, key]) => key === 'SOLO')![0]
+  const soloHub = () => run.service.configStore.current.projects[soloProject()]!
+
+  it('is sent from the machine to the git server it was given, and the hub clones it from there (BTN-2728)', async () => {
+    const solo = join(elsewhere.root, 'solo')
+    let server = ''
+    const machine = await joined(() => (server = gitServer()))
+    const job = await addSolo(solo, { main: machine, here: false, send: true, address: server })
+    expect(job).toMatchObject({ done: true, failure: null })
+    expect(job.steps.slice(0, 2).map((step) => step.id)).toEqual([`machine-init@${machine}`, 'machine-send'])
+    expect(git(server, 'rev-parse', 'main')).toBe(git(solo, 'rev-parse', 'main'))
+    expect(git(solo, 'remote', 'get-url', 'origin')).toBe(server)
+    expect(git(soloHub(), 'symbolic-ref', '--short', 'HEAD')).toBe('main')
+    const pool = await run.answer<ProjectPool>('machines/pool', { project: soloProject() })
+    expect(pool.machines.find((each) => each.id === run.service.machineLink.own())?.enabled).toBe(false)
+    expect(pool.machines.find((each) => each.id === machine)?.enabled).toBe(true)
+  })
+
+  it('made on the hub, is sent to the git server after its entry, and the other machine clones it from there (BTN-2728)', async () => {
+    let server = ''
+    const machine = await joined(() => (server = gitServer()))
+    const solo = join(run.dir, 'solo')
+    const job = await addSolo(solo, { send: true, address: server, machines: [{ machine }] })
+    expect(job).toMatchObject({ done: true, failure: null })
+    const steps = job.steps.map((step) => step.id)
+    expect(steps.indexOf('machine-send')).toBe(steps.indexOf('project') + 1)
+    expect(git(server, 'rev-parse', 'main')).toBe(git(solo, 'rev-parse', 'main'))
+    expect(git(join(elsewhere.root, 'solo'), 'remote', 'get-url', 'origin')).toBe(server)
   })
 
   it('is made on the machine with no hub folder, and its chain merges there and cleans up after Done without a push', async () => {

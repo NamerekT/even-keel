@@ -3,7 +3,7 @@ import { cloneTyped, draftOfFields, entryField, keyTyped, pathTyped, repoBlank, 
 import { isRemoteRefusal } from './remoteRefusal.js'
 
 /** A place of the wizard that can hold "Add": a field and the line under it. */
-export type Spot = 'target' | 'folder' | 'branch' | 'machine' | 'profile' | 'team' | 'project' | 'key' | 'milestones' | 'slots'
+export type Spot = 'target' | 'folder' | 'branch' | 'machine' | 'server' | 'profile' | 'team' | 'project' | 'key' | 'milestones' | 'slots'
 
 export interface Gap {
   spot: Spot
@@ -27,9 +27,9 @@ export function repoSpot(fields: Pick<WizardFields, 'git' | 'target' | 'other'>,
 
 /**
  * Every field that holds "Add", from the top of the page down; `machine` — the folder on a machine elsewhere that holds
- * it (`blockedMachine`). Empty while only a check is waited for.
+ * it (`blockedMachine`), `server` — the block "Git server" does (`serverHold`). Empty while only a check is waited for.
  */
-export function gapsOf(fields: WizardFields, shape: TrackerShape, check: ProjectCheck | null, machine: { own: boolean } | null): Gap[] {
+export function gapsOf(fields: WizardFields, shape: TrackerShape, check: ProjectCheck | null, machine: { own: boolean } | null, server: { own: boolean } | null = null): Gap[] {
   const gaps: Gap[] = []
   const add = (spot: Spot, own: boolean) => {
     if (!gaps.some((gap) => gap.spot === spot)) gaps.push({ spot, own })
@@ -38,6 +38,7 @@ export function gapsOf(fields: WizardFields, shape: TrackerShape, check: Project
   if (repoBlank(fields)) add(fields.git && fields.target === '' ? 'target' : 'folder', true)
   else if (check?.repo.notice != null) add(repoSpot(fields, check.repo), false)
   if (machine !== null) add('machine', machine.own)
+  if (server !== null) add('server', server.own)
 
   const refused = entryField(fields, shape, check?.entry ?? null)
   // Without a profile the tracker project's field is closed: nothing can be typed there yet.

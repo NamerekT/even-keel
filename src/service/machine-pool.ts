@@ -117,6 +117,25 @@ export interface ConnectRequest {
   send?: { url?: string }
 }
 
+/** The step a project goes to the git server by (BTN-2726), in a job's window too. */
+export const SEND_STEP = 'machine-send'
+
+/** Where a project is sent to: `url` — the address of an empty repository; absent — the remote its folder has. */
+export type SendTo = NonNullable<ConnectRequest['send']>
+
+/** Sends the project from where it lives to the git server; `machine` — the one being connected, no source of its own. */
+function sendStep(deps: ConnectDeps, project: () => string, machine: string, { url }: SendTo): StepDef {
+  return {
+    id: SEND_STEP,
+    run: async () => {
+      const facts = await deps.factsOf(project())
+      const source = sourceOf(deps, facts, machine)
+      if (source === undefined) throw new NoticeError(noHubRepository(facts, machine))
+      await (await source.folders()).send({ project: project(), folder: source.folder, branch: facts.branch, ...(url !== undefined && { url }) })
+    },
+  }
+}
+
 /** What the connection's steps do where the machine differs from the hub's own. */
 interface Place {
   folders: () => MachineFolders
@@ -172,16 +191,6 @@ export function connectSteps(deps: ConnectDeps, project: () => string, target: P
     if (facts.remotes === null && (facts.away ?? []).every((each) => each.id === target.id)) spec.lone = true
     return spec
   }
-  const send: StepDef = {
-    id: 'machine-send',
-    run: async () => {
-      const read = await deps.factsOf(project())
-      const source = sourceOf(deps, read, target.id)
-      if (source === undefined) throw new NoticeError(noHubRepository(read, target.id))
-      const url = request.send?.url
-      await (await source.folders()).send({ project: project(), folder: source.folder, branch: read.branch, ...(url !== undefined && { url }) })
-    },
-  }
   const clone: StepDef = {
     id: 'machine-clone',
     run: async ({ progress }) => {
@@ -235,7 +244,7 @@ export function connectSteps(deps: ConnectDeps, project: () => string, target: P
     },
   }
   return {
-    steps: [...(request.send === undefined ? [] : [send]), ...(request.clone !== false ? [clone] : []), join, ...checks, enable],
+    steps: [...(request.send === undefined ? [] : [sendStep(deps, project, target.id, request.send)]), ...(request.clone !== false ? [clone] : []), join, ...checks, enable],
     // A project already connected stays: in a job over several, Cancel takes back only the rest.
     undo: async () => {
       if (!enabled) await back?.()
@@ -286,9 +295,10 @@ export async function connectPlan(deps: ConnectDeps, project: string, request: C
  * The wizard's project made to run on machines elsewhere (BTN-1297): after the project's own steps, each machine is
  * connected in turn, the folder deciding between a clone and a clone already there. Each machine's steps are a group:
  * one machine failing leaves the rest to go on, and Retry takes it up again. `here` false turns the hub's own machine
- * off as soon as a machine elsewhere is on. Cancel before the project is kept takes back all.
+ * off as soon as a machine elsewhere is on. Cancel before the project is kept takes back all. `send` — the project,
+ * once made, goes from the hub's folder to the git server the machines clone it from (BTN-2728).
  */
-export async function onMachines(deps: ConnectDeps, plan: JobPlan, machines: DraftMachine[], here: boolean, clone: boolean | 'auto' = 'auto'): Promise<JobPlan> {
+export async function onMachines(deps: ConnectDeps, plan: JobPlan, machines: DraftMachine[], here: boolean, clone: boolean | 'auto' = 'auto', send?: SendTo): Promise<JobPlan> {
   const project = () => {
     const made = plan.result?.()
     if (made === undefined) throw new Error('the project is not made yet')
@@ -301,9 +311,12 @@ export async function onMachines(deps: ConnectDeps, plan: JobPlan, machines: Dra
       return { steps: made.steps.map((step) => ({ ...step, id: `${step.id}@${machine}`, group: machine })), undo: made.undo }
     }),
   )
+  // Right after the project's entry, which may be what makes its main branch.
+  const steps = [...plan.steps]
+  if (send !== undefined) steps.splice(steps.findIndex((step) => step.id === plan.keptAfter) + 1, 0, sendStep(deps, project, deps.own(), send))
   return {
     ...plan,
-    steps: [...plan.steps, ...each.flatMap((part) => part.steps)],
+    steps: [...steps, ...each.flatMap((part) => part.steps)],
     undo: async () => {
       for (const part of each) await part.undo()
       await plan.undo()
@@ -319,8 +332,14 @@ export async function probeOn(network: Pick<PoolNetwork, 'target' | 'folders'>, 
   const target = await network.target(machine)
   const outside = outsideRoots(folder, target)
   if (outside !== undefined) return { state: 'taken', notice: outside }
-  // The wizard's one address: git's name for a clone's remote.
-  return network.folders(target).probe({ project, folder, remotes: typeof remote === 'string' ? [{ name: 'origin', url: remote }] : remote })
+  // The wizard's one address: git's name for a clone's remote; blank — the project has none yet (BTN-2728).
+  const remotes = remote === '' ? [] : typeof remote === 'string' ? [{ name: 'origin', url: remote }] : remote
+  return noRemoteYet(await network.folders(target).probe({ project, folder, remotes }), folder)
+}
+
+/** A project without a remote: the page asks for its address, so a folder with a repository is only "not empty". */
+function noRemoteYet(probe: FolderProbe, folder: string): FolderProbe {
+  return probe.state === 'taken' && probe.notice.code === 'pool.hubNoRemote' ? { state: 'taken', notice: notice('pool.folderNotEmpty', { folder }) } : probe
 }
 
 /** The hub's folder against the project's remotes (BTN-2726): another project's one is taken. */
@@ -338,10 +357,8 @@ export async function probeProject(deps: Pick<ConnectDeps, 'network' | 'factsOf'
   const facts = await factsFor(deps, project, machine)
   const probe = machine === deps.own() && deps.hub !== undefined ? await probeHub(deps.hub, project, folder, facts.remotes) : await probeOn(deps.network, machine, folder, facts.remotes, project)
   if (probe.state === 'free' && facts.remotes === null) return { state: 'taken', notice: noHubRepository(facts, machine) }
-  // A project without a remote: the window asks for its address, so a folder with a repository is only "not empty".
-  if (probe.state === 'taken' && probe.notice.code === 'pool.hubNoRemote') return { state: 'taken', notice: notice('pool.folderNotEmpty', { folder }) }
   const noRemote = probe.state === 'taken' && probe.notice.code === 'pool.folderNoRemote'
-  return noRemote && otherHome(facts, machine) !== undefined ? { state: 'taken', notice: noHubRepository(facts, machine) } : probe
+  return noRemote && otherHome(facts, machine) !== undefined ? { state: 'taken', notice: noHubRepository(facts, machine) } : noRemoteYet(probe, folder)
 }
 
 /**
@@ -351,10 +368,13 @@ export async function probeProject(deps: Pick<ConnectDeps, 'network' | 'factsOf'
 export async function gitSource(deps: Pick<ConnectDeps, 'network' | 'factsOf' | 'hub'>, project: string, machine: string): Promise<GitSource> {
   const facts = await deps.factsOf(project)
   const source = sourceOf(deps, facts, machine)
-  if (source === undefined) return { state: 'none' }
-  const said = { from: source.name, branch: facts.branch }
+  return source === undefined ? { state: 'none' } : askSource(source, project, facts.branch)
+}
+
+async function askSource(source: Source, project: string, branch: string): Promise<GitSource> {
+  const said = { from: source.name, branch }
   try {
-    const { remotes, published } = await (await source.folders()).source({ project, folder: source.folder, branch: facts.branch })
+    const { remotes, published } = await (await source.folders()).source({ project, folder: source.folder, branch })
     const main = mainRemote(remotes)
     if (main === undefined) return { ...said, state: 'noRemote' }
     return { ...said, state: published === false ? 'notPushed' : 'ready', address: shownAddress(main.url) }
@@ -370,6 +390,35 @@ export async function addressOf(deps: Pick<ConnectDeps, 'network' | 'factsOf' | 
   const source = sourceOf(deps, facts, machine)
   if (source === undefined) throw new NoticeError(noHubRepository(facts, machine))
   return (await source.folders()).checkAddress({ project, folder: source.folder, branch: facts.branch }, url)
+}
+
+/** The folder a project not made yet has on its main machine `from`, with its main branch, as the wizard has them. */
+export interface DraftFolder {
+  from: string
+  folder: string
+  branch: string
+}
+
+type DraftDeps = Pick<ConnectDeps, 'network' | 'own' | 'hub'>
+
+/** The main machine as the source of the wizard's project (BTN-2728): elsewhere, inside its folders of projects alone. */
+async function draftSpot(deps: DraftDeps, { from, folder }: DraftFolder): Promise<Source> {
+  const { hub } = deps
+  if (from === deps.own() && hub !== undefined) return { name: hub.name(), folder, folders: async () => hub.folders() }
+  const target = await deps.network.target(from)
+  throwOf(outsideRoots(folder, target) ?? null)
+  return { name: target.name, folder, folders: async () => deps.network.folders(target) }
+}
+
+/** `machines/source` of a project not made yet: what the git server of its folder holds. */
+export async function draftSource(deps: DraftDeps, of: DraftFolder): Promise<GitSource> {
+  return askSource(await draftSpot(deps, of), DRAFT_PROJECT, of.branch)
+}
+
+/** `machines/address` of a project not made yet, asked with the git access of its main machine. */
+export async function draftAddress(deps: DraftDeps, of: DraftFolder, url: string): Promise<AddressState> {
+  const source = await draftSpot(deps, of)
+  return (await source.folders()).checkAddress({ project: DRAFT_PROJECT, folder: source.folder, branch: of.branch }, url)
 }
 
 /**
@@ -411,6 +460,8 @@ export function poolControl(deps: PoolControlDeps) {
       'project' in of ? probeProject(deps, of.project, machine, folder) : probeOn(deps.network, machine, folder, of.remote),
     source: (project: string, machine: string) => gitSource(deps, project, machine),
     address: (project: string, machine: string, url: string) => addressOf(deps, project, machine, url),
+    draftSource: (of: DraftFolder) => draftSource(deps, of),
+    draftAddress: (of: DraftFolder, url: string) => draftAddress(deps, of, url),
     addRemotes: (project: string, machine: string, folder: string) => addRemotesOn(deps, project, machine, folder),
     run: deps.run,
   }

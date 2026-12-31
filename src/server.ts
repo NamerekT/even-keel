@@ -21,7 +21,7 @@ import { isReportKind } from './reports/model.js'
 import { APP_BODY_LIMITS, appRoute, appTunnel, writerOf } from './server-app.js'
 import { guardedServer } from './server-guard.js'
 import { LAUNCH_QUERIES } from './service/launch-profiles.js'
-import { commandTarget, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, taskOf, textOf } from './server-request.js'
+import { commandTarget, draftFolderOf, draftOf, listOf, optionalProjectOf, optionalText, projectOf, recordingDetailsOf, taskOf, textOf } from './server-request.js'
 import { eventWriter, readerGone, readJsonBody, sendFailure, sendFile, sendJson } from './server-response.js'
 import { DICTATION_SETUP_QUERIES, LIVE_BODY_LIMITS, liveDictationRoute } from './server-dictation.js'
 import { tabRoute } from './server-tab.js'
@@ -110,10 +110,15 @@ export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unk
     const of = body.project === undefined ? { remote: textOf(body.remote, 'remote') } : { project: projectOf(body) }
     return pool.probe(textOf(body.machine, 'machine'), textOf(body.folder, 'folder'), of)
   },
-  'machines/source': async ({ pool }, body) => (await pool?.source(projectOf(body), textOf(body.machine, 'machine'))) ?? { state: 'none' },
+  'machines/source': async ({ pool }, body) => {
+    if (body.project === undefined) return (await pool?.draftSource(draftFolderOf(body))) ?? { state: 'none' }
+    return (await pool?.source(projectOf(body), textOf(body.machine, 'machine'))) ?? { state: 'none' }
+  },
   'machines/address': async ({ pool }, body) => {
     if (pool === undefined) throw fail('machines.unknown', {})
-    return { state: await pool.address(projectOf(body), textOf(body.machine, 'machine'), textOf(body.url, 'url')) }
+    const url = textOf(body.url, 'url')
+    if (body.project === undefined) return { state: await pool.draftAddress(draftFolderOf(body), url) }
+    return { state: await pool.address(projectOf(body), textOf(body.machine, 'machine'), url) }
   },
   'machines/view': async ({ machinePage }, body) => {
     if (machinePage === undefined) throw fail('machines.unknown', {})
