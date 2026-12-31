@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { FilesState, PageState, TabFrame as Frame, TabInput, TabVideo } from '../../../src/browser/live.js'
 import { bareAddress } from '../../../src/browser/mirror-look.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
 import { agentTabs, useAgentTab } from '../desktop/agentTabs.js'
-import { appTabs, watchAppTab } from '../desktop/tabs.js'
+import { appSites, appTabs, watchAppTab } from '../desktop/tabs.js'
+import { appSignIns, machineSignIns, type SignInsSource } from '../live/signIns.js'
+import { SignIns } from './SignIns.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useLive } from '../live/context.js'
 import { chooseView, siteOf, useChosenView } from '../live/tabViews.js'
@@ -133,6 +136,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const [seen, setSeen] = useState(app !== null)
   const [goesOn] = useState(() => takesLoader(session, tab.ref))
   const [keys, setKeys] = useState(false)
+  /** The window of sign-ins is open over the browser it was opened for. */
+  const [signIns, setSignIns] = useState<SignInsSource | null>(null)
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   /** Why the tab did not open: nothing is watched until it does. */
   const [refused, setRefused] = useState<Notice | null>(() => (inApp === null ? takeRefusal(session, tab.ref) : null))
@@ -432,7 +437,8 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
           download={onFile && file.source !== null && file.url !== null && <DownloadButton name={file.source.name} url={file.url} />}
           onHub={host.onHub}
           {...(home !== null && live && !blank && { onHere: () => void openHere() })}
-          {...(app !== null && { onSignOut: () => void app.signOut(project ?? '') })}
+          inApp={app !== null}
+          onSignIns={() => setSignIns(app === null ? machineSignIns(session) : appSignIns(session, project ?? '', appSites()))}
           onInput={input}
           onGo={go}
           onKeyboard={() => {
@@ -544,6 +550,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
             )}
           </FoldPresence>
         </div>
+        {signIns !== null && createPortal(<SignIns source={signIns} project={project ?? null} onClose={() => setSignIns(null)} />, document.body)}
         {source && (
           <div className="file-view__over">
             <TabFrame status={fileStatus(file.read, file.again)} onClose={onClose} foot={file.read.is === 'read' && <CutLine start={file.read.start} raw />}>
@@ -570,8 +577,10 @@ interface ToolsProps {
   onHub: boolean
   /** Moves the session's tab into this app. */
   onHere?: () => void
-  /** Forgets the project's sign-ins in the tabs of the app. */
-  onSignOut?: () => void
+  /** The tab stands in this app, which has its keyboard itself. */
+  inApp: boolean
+  /** Opens the window of the browser's sign-ins (BTN-2704). */
+  onSignIns: () => void
   onInput: (input: TabInput) => void
   onGo: (url: string) => void
   onKeyboard: () => void
@@ -589,7 +598,7 @@ interface ToolsProps {
 
 const MODES = ['element', 'area'] as const
 
-function Tools({ session, chat, page, address, live, file, download, onHub, onHere, onSignOut, onInput, onGo, onKeyboard, asVideo, onAsVideo, sound, onSound, takes, mode, onMode }: ToolsProps) {
+function Tools({ session, chat, page, address, live, file, download, onHub, onHere, inApp, onSignIns, onInput, onGo, onKeyboard, asVideo, onAsVideo, sound, onSound, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
   const { copied, press } = useCopied(COPIED_MS)
@@ -602,7 +611,7 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
     pick: () => {},
   }
   // A tab of a file has its download in the row and no address of its own to open.
-  const rare: MoreItem[] = [...(download ? [] : [open]), ...(onSignOut === undefined ? [] : [{ label: words.signOut, icon: <SignOutIcon />, pick: onSignOut }])]
+  const rare: MoreItem[] = [...(download ? [] : [open]), { label: words.signIns.item, icon: <SignOutIcon />, pick: onSignIns }]
   return (
     <>
       <div className="live-tools__ways turn-strip">
@@ -649,7 +658,7 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
             </button>
           </Tipped>
         )}
-        {coarse && onSignOut === undefined && asVideo !== false && (
+        {coarse && !inApp && asVideo !== false && (
           <ToolButton tip={words.keyboard} off={!live} onPress={onKeyboard}>
             <KeyboardIcon />
           </ToolButton>

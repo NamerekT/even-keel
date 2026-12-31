@@ -1,0 +1,166 @@
+/* A window over a list (`ListWindow`). The dialog is its own backdrop; the height of the box is the same whatever the search finds. */
+.list-window {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  place-items: center;
+}
+
+.list-window[open] {
+  display: grid;
+}
+
+.list-window::backdrop {
+  background: var(--scrim);
+  backdrop-filter: var(--scrim-blur);
+}
+
+.list-window__box {
+  --list-window-width: 760px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(var(--list-window-width), calc(100vw - 48px));
+  height: min(840px, calc(100dvh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+  font: var(--text-14)/1.45 var(--font);
+  text-align: left;
+}
+
+.list-window__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 var(--space-12) 0 var(--space-24);
+}
+
+.list-window__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+
+.list-window__close {
+  width: 32px;
+  height: 32px;
+}
+
+.list-window__about {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--space-24) var(--space-12);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.list-window__find {
+  flex: none;
+  padding: 0 var(--space-24) var(--space-12);
+}
+
+.list-window__find input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.list-window__find input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* It scrolls only in a window lower than one row. */
+.list-window__list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-12) var(--space-8);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--border);
+}
+
+.list-window__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-window__foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-16) 0 var(--space-24);
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.list-window__none {
+  margin: 0;
+  padding: var(--space-24) var(--space-12);
+  color: var(--fg-muted);
+}
+
+/* On a phone: bigger targets and a window over the whole screen. */
+@media (max-width: 760px) {
+  .list-window__box {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .list-window__head {
+    padding: 0 var(--space-4) 0 var(--space-16);
+  }
+
+  .list-window__close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .list-window__about {
+    padding-inline: var(--space-16);
+  }
+
+  .list-window__foot {
+    padding: 0 var(--space-8) 0 var(--space-16);
+  }
+
+  .list-window__find {
+    padding: 0 var(--space-12) var(--space-12);
+  }
+
+  .list-window__find input {
+    height: 44px;
+    font-size: var(--text-16);
+  }
+
+  .list-window__list {
+    padding-inline: var(--space-4);
+  }
+}

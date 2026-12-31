@@ -7,12 +7,12 @@ import { appDownloads, folderName, useAppDownloads } from '../desktop/downloads.
 import { language, say, t } from '../i18n/index.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { downloadWays, pageEnd, pageStart, useDownloads, useSeen, type PageRoom } from '../live/downloadList.js'
-import { useBackdropClose } from '../ui/backdrop.js'
 import { Band } from '../ui/blocks.js'
 import { BottomSheet } from '../ui/BottomSheet.js'
 import { CheckIcon, CloseIcon, DownloadIcon, FileIcon, FolderIcon, OpenOutIcon, PhotoIcon, RefreshIcon } from '../ui/icons.js'
 import { keepBeside, standBeside } from '../ui/keepBeside.js'
 import { fromLayerAbove } from '../ui/layers.js'
+import { ListWindow } from '../ui/ListWindow.js'
 import { Pager } from '../ui/Pager.js'
 import { Tipped } from '../ui/Tipped.js'
 import './chatDownloads.css'
@@ -425,15 +425,9 @@ interface AllProps {
 /** Every file of the chat by days: a page is as many as the window holds whole. */
 function AllDownloads({ view, from, search, onSearch, turned, onTurn, ways, failed, app, onClose }: AllProps) {
   const text = words()
-  const dialog = useRef<HTMLDialogElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const narrow = useNarrow()
-  const backdrop = useBackdropClose(dialog, onClose)
   const [sizes, setSizes] = useState<PageRoom>({ room: 640, day: 36, row: narrow ? 60 : 36 })
-
-  useEffect(() => {
-    if (dialog.current?.open === false) dialog.current.showModal()
-  }, [])
 
   const measure = () => {
     const box = list.current
@@ -473,47 +467,27 @@ function AllDownloads({ view, from, search, onSearch, turned, onTurn, ways, fail
   const count = found === 0 || shown.length === 0 ? '' : whole ? text.count(found) : text.range(first + 1, last, found)
 
   return (
-    <dialog
-      ref={dialog}
+    <ListWindow
       className="dlw"
-      aria-label={text.all}
-      // The chat's window around is above it in React's tree: neither its close request nor its Escape may reach it.
-      onCancel={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') event.stopPropagation()
-      }}
-      {...backdrop}
+      label={text.all}
+      title={text.title}
+      find={text.find}
+      search={search}
+      onSearch={onSearch}
+      notes={<Notes rows={shown} failed={failed} app={app} />}
+      list={list}
+      foot={whole ? <span role="status">{count}</span> : <Pager label={text.all} text={count} page={page} last={last >= found} touch onPage={(next) => (next > page ? older() : newer())} />}
+      onClose={onClose}
     >
-      <div className="dlw__box">
-        <header className="dlw__head">
-          <h2 className="dlw__title">{text.title}</h2>
-          <button type="button" className="icon-button dlw__close" aria-label={t.common.close} onClick={onClose}>
-            <CloseIcon />
-          </button>
-        </header>
-        <div className="dlw__find">
-          <input type="search" value={search} placeholder={text.find} aria-label={text.find} autoFocus={!narrow} onChange={(event) => onSearch(event.target.value)} />
-        </div>
-        <Notes rows={shown} failed={failed} app={app} />
-        <div ref={list} className="dlw__list">
-          {view !== null && from !== null && found === 0 && <p className="dlw__none">{view.total === 0 ? text.empty : text.none(search.trim())}</p>}
-          {shown.map((file, index) => (
-            <section key={file.id}>
-              {(index === 0 || dayOf(shown[index - 1]!.at) !== dayOf(file.at)) && <h3 className="dlw__day">{dayName(file.at)}</h3>}
-              <ul>
-                <FileRow file={file} dated={false} {...ways(file)} />
-              </ul>
-            </section>
-          ))}
-        </div>
-        <footer className="dlw__foot">
-          {whole ? <span role="status">{count}</span> : <Pager label={text.all} text={count} page={page} last={last >= found} touch onPage={(next) => (next > page ? older() : newer())} />}
-        </footer>
-      </div>
-    </dialog>
+      {view !== null && from !== null && found === 0 && <p className="list-window__none">{view.total === 0 ? text.empty : text.none(search.trim())}</p>}
+      {shown.map((file, index) => (
+        <section key={file.id}>
+          {(index === 0 || dayOf(shown[index - 1]!.at) !== dayOf(file.at)) && <h3 className="dlw__day">{dayName(file.at)}</h3>}
+          <ul>
+            <FileRow file={file} dated={false} {...ways(file)} />
+          </ul>
+        </section>
+      ))}
+    </ListWindow>
   )
 }

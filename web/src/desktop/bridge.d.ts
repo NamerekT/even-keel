@@ -1,5 +1,6 @@
 import type { PageOf } from '../../../src/browser/page-shape.js'
 import type { Box, PickedPlace } from '../../../src/browser/place.js'
+import type { SignOut, SiteRow } from '../../../src/browser/site-book.js'
 import type { TabInput } from '../../../src/browser/tab-input.js'
 
 /**
@@ -9,7 +10,7 @@ import type { TabInput } from '../../../src/browser/tab-input.js'
  *
  * The app is built with what this file imports and without the service's packages: nothing here may lead to `src/notice/`.
  */
-export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme' | 'downloads' | 'tabKeys'
+export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme' | 'downloads' | 'tabKeys' | 'sites'
 
 /** Where the person's downloads go on the app's computer (`docs/desktop/tabs.md`). */
 export interface AppDownloadsState {
@@ -138,7 +139,9 @@ export interface AppTabs {
   keys?(id: string, keys: AppPickKeys): void
   /** Saves a file of `files` where the person says, in the system's dialog. */
   /** Forgets the project's sign-ins and loads its tabs anew; whether the person agreed. */
-  signOut(project: string): Promise<boolean>
+  /** With the ability `sites`: the sites of the app's browser for the project that keep something (BTN-2704). */
+  sites(project: string): Promise<SiteRow[]>
+  signOutSites(project: string, what: SignOut): Promise<void>
   onNews(listener: (id: string, news: AppTabNews) => void): void
 }
 

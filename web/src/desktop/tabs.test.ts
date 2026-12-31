@@ -11,7 +11,7 @@ function app() {
   let news: (id: string, news: AppTabNews) => void = () => {}
   const note = (name: string) => (...args: unknown[]) => void did.push(`${name} ${JSON.stringify(args)}`)
   const tabs: AppTabs = {
-    open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), signOut: async () => true,
+    open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), sites: async () => [], signOutSites: async () => {},
     onNews: (listener) => {
       did.push('listens')
       news = listener

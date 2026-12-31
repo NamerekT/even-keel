@@ -1,0 +1,91 @@
+/* The window of sign-ins: what is its own over `ListWindow`. */
+.sign-ins .list-window__box {
+  --list-window-width: 620px;
+}
+
+.sign-ins__band {
+  margin: 0 var(--space-24) var(--space-12);
+}
+
+.sign-ins__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 var(--space-12);
+}
+
+.sign-ins__site {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.sign-ins__site .icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.sign-ins__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sign-ins__when {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+  white-space: nowrap;
+}
+
+.sign-ins__keep[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.sign-ins__keep:disabled,
+.sign-ins__row[data-out] .sign-ins__site {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sign-ins .list-window__foot {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-12);
+  padding: var(--space-8) var(--space-16) var(--space-8) var(--space-24);
+}
+
+.sign-ins__all {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 760px) {
+  .sign-ins__band {
+    margin-inline: var(--space-12);
+  }
+
+  .sign-ins__row {
+    gap: var(--space-8);
+    height: 60px;
+  }
+
+  .sign-ins__keep {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sign-ins__out,
+  .sign-ins__all {
+    min-height: 44px;
+  }
+
+  .sign-ins .list-window__foot {
+    padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
+  }
+}

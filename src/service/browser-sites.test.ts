@@ -63,7 +63,7 @@ describe('the sites of a session’s browser (BTN-2704)', () => {
     expect(await routes().kept(SESSION)).toEqual(['example.com'])
     await routes().keep(SESSION, 'example.com', false)
     expect(await routes().kept(SESSION)).toEqual([])
-    expect(await said(routes().sites(SESSION))).toEqual({ code: 'browser.machineOffline', params: { name: 'laptop' } })
+    expect(await said(routes().sites(SESSION))).toEqual({ code: 'browser.sitesOffline', params: { name: 'laptop' } })
   })
 
   it('says a machine of an older build is to be updated', async () => {

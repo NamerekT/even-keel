@@ -6,6 +6,9 @@ import type { AppTabNews, AppTabs } from './bridge.js'
 /** The tabs of the desktop app this page is open in; `null` — a browser, or an app older than them. */
 export const appTabs = (): AppTabs | null => appThat('tabs', window.evenKeelApp)?.tabs ?? null
 
+/** Those tabs, of an app that lists its browser's sign-ins (BTN-2704); `null` — one older than that. */
+export const appSites = (): AppTabs | null => appThat('sites', window.evenKeelApp)?.tabs ?? null
+
 type Listener = (news: AppTabNews) => void
 
 const listeners = new Map<string, Set<Listener>>()
