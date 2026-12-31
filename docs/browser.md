@@ -42,7 +42,7 @@ The list of the opened page is 3,459 characters of it, against 12,122 of the tre
 
 ### Docker
 
-The image carries the libraries of Chromium and two fonts, which a container cannot add by itself; the engine is downloaded into the state folder in the volume, so an install without the package stays without its 400 MB and an update of the image does not lose it. A container usually refuses Chromium's sandbox (below).
+The image carries the libraries of Chromium and two fonts, which a container cannot add by itself; the engine is downloaded into the state folder in the volume, so an install without the package stays without its 400 MB and an update of the image does not lose it. A container usually refuses Chromium's sandbox (below). The image's `/etc/fonts/local.conf` names the Liberation fonts as `sans-serif`, `serif` and `monospace`: without it `system-ui` comes out monospace.
 
 Seen on 2026-12-22 in an image of this build, as its user `node`: the engine downloaded and a form filled ([verified/packages.md](verified/packages.md)).
 

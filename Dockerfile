@@ -15,6 +15,17 @@ RUN apt-get update \
         libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
     && rm -rf /var/lib/apt/lists/* \
     && touch /etc/even-keel-container
+# Nothing else says which font a generic family is: fontconfig then takes the monospace one for `system-ui`.
+# The Liberation fonts have the widths of Arial, Times New Roman and Courier New.
+COPY <<EOF /etc/fonts/local.conf
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <alias><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias>
+  <alias><family>serif</family><prefer><family>Liberation Serif</family></prefer></alias>
+  <alias><family>monospace</family><prefer><family>Liberation Mono</family></prefer></alias>
+</fontconfig>
+EOF
 RUN --mount=type=bind,from=build,source=/package,target=/package \
     npm install --global /package/even-keel-*.tgz --no-audit --no-fund && npm cache clean --force
 
