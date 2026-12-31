@@ -73,6 +73,26 @@ describe('copilotLimits', () => {
     expect(copilotLimits(free, AT)).toMatchObject({ freePlan: true })
   })
 
+  it('reads the chat quota of Free on token billing, which has no premium requests (BTN-2732)', () => {
+    const free = {
+      copilot_plan: 'individual',
+      access_type_sku: 'free_limited_copilot',
+      token_based_billing: true,
+      quota_reset_date: '2026-11-01',
+      quota_snapshots: {
+        chat: { entitlement: 200, remaining: 200, unlimited: false, has_quota: true, token_based_billing: true },
+        premium_interactions: { entitlement: 0, remaining: 0, unlimited: false, has_quota: false, token_based_billing: true },
+      },
+    }
+    expect(copilotLimits(free, AT)).toMatchObject({ month: { left: 200, usedPercentage: 0, resetsAt: NEXT_MONTH }, freePlan: true })
+    const { has_quota: _, ...unflagged } = free.quota_snapshots.premium_interactions
+    expect(copilotLimits({ ...free, quota_snapshots: { ...free.quota_snapshots, premium_interactions: unflagged } }, AT))
+      .toMatchObject({ month: { left: 200 } })
+    expect(copilotLimits({ ...free, access_type_sku: 'monthly_subscriber_quota' }, AT)).toBe('no-quota')
+    const { chat: _chat, ...noChat } = free.quota_snapshots
+    expect(copilotLimits({ ...free, quota_snapshots: noChat }, AT)).toBe('no-quota')
+  })
+
   it('tells an unlimited plan from an answer it cannot read', () => {
     const unlimited = { quota_snapshots: { chat: { unlimited: true }, premium_interactions: { unlimited: true } } }
     expect(copilotLimits(unlimited, AT)).toBe('unlimited')

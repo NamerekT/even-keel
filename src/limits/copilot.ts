@@ -14,6 +14,7 @@ const SKIPPED_QUOTA = 'completions'
  * The monthly allowance of a Copilot answer (BTN-341): the first limited `quota_snapshots` entry — premium requests, else
  * another one such as AI credits — or the free plan's `limited_user_quotas.chat` out of `monthly_quotas.chat`, as one
  * month window that counts what is left. AI credits without `remaining` use `entitlement - credits_used`.
+ * Premium requests with no allowance mean the account has none, except on Free, which is read from the other quotas.
  * `unlimited` — every quota is, by a flag nothing contradicts (`spentDespiteFlag`); `no-quota` — the provider gives no allowance; `undefined` — nothing readable.
  */
 export function copilotLimits(body: unknown, at: string): RateLimits | 'unlimited' | 'no-quota' | undefined {
@@ -41,11 +42,14 @@ function allowanceOf(body: unknown, at: string): RateLimits | 'unlimited' | 'no-
   if (!isRecord(body)) return undefined
   const resetsAt = resetOf(body.quota_reset_date_utc ?? body.quota_reset_date ?? body.limited_user_reset_date, at)
   const snapshots = isRecord(body.quota_snapshots) ? body.quota_snapshots : undefined
+  const premium = snapshots?.[PREFERRED_QUOTA]
+  const noPremium = isRecord(premium) && (premium.has_quota === false ||
+    (premium.token_based_billing === true && !(nonnegative(premium.entitlement) && premium.entitlement > 0)))
+  // Free on token billing has no premium requests at all, its allowance is another quota (BTN-2732).
+  if (noPremium && !isFree(body)) return 'no-quota'
   if (snapshots !== undefined) {
-    const premium = snapshots[PREFERRED_QUOTA]
-    if (isRecord(premium) && (premium.has_quota === false ||
-      (premium.token_based_billing === true && !(nonnegative(premium.entitlement) && premium.entitlement > 0)))) return 'no-quota'
-    const quotas = Object.entries(snapshots).filter((entry): entry is [string, Record<string, unknown>] => entry[0] !== SKIPPED_QUOTA && isRecord(entry[1]))
+    const quotas = Object.entries(snapshots).filter((entry): entry is [string, Record<string, unknown>] =>
+      entry[0] !== SKIPPED_QUOTA && !(noPremium && entry[0] === PREFERRED_QUOTA) && isRecord(entry[1]))
     const limited = quotas.filter(([, quota]) => quota.unlimited !== true || spentDespiteFlag(quota))
       .sort(([a], [b]) => Number(b === PREFERRED_QUOTA) - Number(a === PREFERRED_QUOTA))
     for (const [, quota] of limited) {
@@ -63,7 +67,8 @@ function allowanceOf(body: unknown, at: string): RateLimits | 'unlimited' | 'no-
   const left = isRecord(body.limited_user_quotas) ? body.limited_user_quotas.chat : undefined
   const total = isRecord(body.monthly_quotas) ? body.monthly_quotas.chat : undefined
   const window = counted(total, left, resetsAt)
-  return window === undefined ? undefined : { ...monthOnly(window, at), freePlan: true }
+  if (window === undefined) return noPremium ? 'no-quota' : undefined
+  return { ...monthOnly(window, at), freePlan: true }
 }
 
 /**
