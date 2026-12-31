@@ -16,12 +16,12 @@ const PAGE = `<title>Shop</title><style>body{margin:0;height:3000px}body>*{margi
 <label style="top:60px">Name <input id="name"></label>
 <label style="top:100px">Password <input id="pw" type="password"></label>
 <button style="top:140px" onclick="n.textContent = 'said ' + pw.value">Tell</button>
-<p id="n" style="top:180px"></p><p style="top:220px">Some words here</p><script>let count = 0</script>`
+<p id="n" style="top:180px"></p><p style="top:220px">Some words here</p><label style="top:260px">Key <input style="-webkit-text-security: disc"></label><script>let count = 0</script>`
 
 const press = (x: number, y: number): TabInput[] => [{ kind: 'mouse', type: 'move', x, y }, { kind: 'mouse', type: 'down', x, y, clicks: 1 }, { kind: 'mouse', type: 'up', x, y, clicks: 1 }]
 const type = (text: string): TabInput[] =>
   [...text].flatMap((key): TabInput[] => [{ kind: 'key', type: 'down', key, code: '', keyCode: 0, text: key }, { kind: 'key', type: 'up', key, code: '', keyCode: 0 }])
-const [ADD, NAME, PASSWORD, TELL, WORDS] = [press(60, 35), press(160, 70), press(160, 110), press(60, 155), press(60, 235)]
+const [ADD, NAME, PASSWORD, TELL, WORDS, KEY] = [press(60, 35), press(160, 70), press(160, 110), press(60, 155), press(60, 235), press(120, 270)]
 
 describe.skipIf(engine === undefined)('the person in a tab', { timeout: 30_000 }, () => {
   let local: Site
@@ -115,6 +115,11 @@ describe.skipIf(engine === undefined)('the person in a tab', { timeout: 30_000 }
     channel.input([...NAME, ...type('Ann'), { kind: 'key', type: 'down', key: 'a', code: 'KeyA', keyCode: 65, primary: true }, { kind: 'key', type: 'up', key: 'a', code: 'KeyA', keyCode: 65, primary: true }])
     await saw({ selection: 'Ann' })
     channel.input([...PASSWORD, ...type('secret-word'), { kind: 'key', type: 'down', key: 'a', code: 'KeyA', keyCode: 65, primary: true }, { kind: 'key', type: 'up', key: 'a', code: 'KeyA', keyCode: 65, primary: true }])
+    await saw({ selection: '' })
+    channel.input([...NAME, { kind: 'key', type: 'down', key: 'a', code: 'KeyA', keyCode: 65, primary: true }])
+    await saw({ selection: 'Ann' })
+    // A field the page draws as dots by its style alone (BTN-2718).
+    channel.input([...KEY, ...type('dotted-word'), { kind: 'key', type: 'down', key: 'a', code: 'KeyA', keyCode: 65, primary: true }, { kind: 'key', type: 'up', key: 'a', code: 'KeyA', keyCode: 65, primary: true }])
     await saw({ selection: '' })
   })
 

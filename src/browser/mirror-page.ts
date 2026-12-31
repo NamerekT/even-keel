@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { ADDRESS, CARET, DEFINED, FOCUS, FULLSCREEN, POPOVER, ROOM } from './mirror-shape.js'
 import { FILLS } from './mirror-filled.js'
-import { PASSWORD } from './in-page.js'
+import { IS_PASSWORD } from './in-page.js'
 import { LOOK_SCRIPT } from './mirror-look-page.js'
 import { ROOMS } from './mirror-rooms.js'
 import { STATES } from './mirror-states.js'
@@ -62,7 +62,7 @@ export const recording = (name: string): string => `(() => {
   /** Something has changed since the elements were asked last. */
   let stale = false
   const secret = new Set()
-  const isSecret = (each) => each && each.localName === 'input' && (each.type === 'password' || each.hasAttribute('${PASSWORD}') || /current-password|new-password|one-time-code/.test(each.getAttribute('autocomplete') || ''))
+  ${IS_PASSWORD}
   /** The batches that wait for the style files asked for. */
   let held = []
   const asked = new Set()
@@ -451,7 +451,7 @@ export const recording = (name: string): string => `(() => {
   }
   const typed = (event) => {
     const [at] = event.composedPath()
-    if (isSecret(at)) secret.add(at)
+    if (isPassword(at)) secret.add(at)
     caret()
   }
   /** Or failed: the mirror fails to load it too, and shows its words as the page does. */
@@ -562,7 +562,13 @@ export const recording = (name: string): string => `(() => {
       collectFonts: true,
       inlineImages: false,
       recordCanvas: false,
-      maskInputOptions: { password: true },
+      // Every field is asked about: one drawn as dots is of type text to the recorder.
+      maskInputOptions: { password: true, input: true, textarea: true },
+      maskInputFn: (text, element) => {
+        if (!isPassword(element)) return text
+        secret.add(element)
+        return '*'.repeat(text.length)
+      },
       sampling: { mousemove: false, mouseInteraction: false, scroll: 50, media: 1000 },
       errorHandler: (error) => { console.debug('even keel: the mirror', error); return true },
     })

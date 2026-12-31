@@ -1,5 +1,5 @@
 /** What is read in a page about a person's input and the agent's cursor, as text for the reason of `in-page.ts`. */
-import { PASSWORD } from './in-page.js'
+import { IS_PASSWORD } from './in-page.js'
 import { PICKED_FIELDS } from './page-shape.js'
 import { MAX_PICK } from './tab-input.js'
 
@@ -7,9 +7,7 @@ import { MAX_PICK } from './tab-input.js'
 export const NAMED = `
   const tidy = (value) => (typeof value === 'string' ? value.replace(/\\s+/g, ' ').trim() : '')
   const isField = (element) => element.isContentEditable || element.localName === 'textarea' || element.localName === 'select' || (element.localName === 'input' && !/^(submit|button|image|reset|checkbox|radio|file|color|range)$/.test(element.type))
-  const mark = (element) => {
-    if (element.localName === 'input' && (element.type === 'password' || /current-password|new-password|one-time-code/.test(element.getAttribute('autocomplete') || ''))) element.setAttribute('${PASSWORD}', '')
-  }
+  ${IS_PASSWORD}
   const labelsOf = (element) => {
     const root = element.getRootNode()
     const by = (element.getAttribute('aria-labelledby') || '').split(/\\s+/).map((id) => (id && root.getElementById ? root.getElementById(id) : null)).map((each) => (each && !isField(each) ? each.textContent : ''))
@@ -71,7 +69,7 @@ export const FOCUSED = `(() => {
   let element = document.activeElement
   while (element && element.shadowRoot && element.shadowRoot.activeElement) element = element.shadowRoot.activeElement
   if (!element || element === document.body || element.localName === 'iframe' || !isField(element)) return null
-  mark(element)
+  isPassword(element)
   return { name: nameOf(element), field: true }
 })()`
 
@@ -180,10 +178,11 @@ export const MAX_SELECTION = 100_000
 
 /** The text selected in a frame, a password's aside. */
 export const SELECTED = `(() => {
+  ${IS_PASSWORD}
   let element = document.activeElement
   while (element && element.shadowRoot && element.shadowRoot.activeElement) element = element.shadowRoot.activeElement
   if (element && (element.localName === 'textarea' || element.localName === 'input')) {
-    if (element.type === 'password' || element.hasAttribute('${PASSWORD}')) return ''
+    if (isPassword(element)) return ''
     try {
       if (element.selectionEnd > element.selectionStart) return element.value.slice(element.selectionStart, element.selectionEnd).slice(0, ${MAX_SELECTION})
     } catch {}
