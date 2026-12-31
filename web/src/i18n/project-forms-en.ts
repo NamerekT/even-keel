@@ -107,7 +107,7 @@ export const wizardEN: Messages['wizard'] = {
       profile: 'Choose the tracker profile.',
       field: (label: string) => `Fill in "${label}".`,
       machinePath: 'Type the path of the folder.',
-      slots: 'Type a whole number of folders, at least 1.',
+      slots: 'Type a whole number, at least 1.',
     },
     add: 'Add project',
     checking: 'Checking…',
