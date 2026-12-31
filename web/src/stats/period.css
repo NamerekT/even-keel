@@ -32,6 +32,12 @@
   white-space: nowrap;
 }
 
+.period__shift {
+  display: grid;
+  place-items: center;
+  padding-inline: var(--space-6);
+}
+
 .period__shift:disabled {
   color: var(--fg-muted);
   opacity: 0.4;
@@ -188,6 +194,12 @@
   background: none;
   color: var(--fg);
   cursor: pointer;
+}
+
+.calendar__nav {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
 }
 
 .calendar__title {

@@ -12,6 +12,18 @@
   gap: var(--space-6);
 }
 
+/* An icon alone, centred; the height is that of a small button with a text. */
+.pager__arrows .button {
+  display: inline-grid;
+  place-items: center;
+  height: calc(1.5em + 6px);
+  padding: 0 var(--space-8);
+}
+
+.pager__arrows .button > .icon:only-child {
+  margin: 0;
+}
+
 /* A short page of a list whose top is scrolled away (`useHeldHeight`). `align-content` keeps the box a block: another
    `display` made WebKit let go of the held height. No scroll anchoring: the list moves down the box, and the anchor on it
    dragged the scroll after it. */

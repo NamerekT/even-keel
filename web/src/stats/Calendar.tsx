@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { t } from '../i18n/index.js'
+import { NextIcon, PrevIcon } from '../ui/icons.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
 import { formatUsd } from './format.js'
 import { heatLevel } from './history.js'
@@ -83,7 +84,7 @@ function CalendarView({ range, today, firstDay, heat, onPick, latest, mode, setM
       <div className="calendar">
         <div className="calendar__head turn-strip">
           <button type="button" className="calendar__nav" aria-label={t.stats.period.previousYear} onClick={() => setMode({ kind: 'months', year: mode.year - 1 })}>
-            ‹
+            <PrevIcon />
           </button>
           <button type="button" className="calendar__title" onClick={() => setMode({ kind: 'years' })}>
             {mode.year}
@@ -95,7 +96,7 @@ function CalendarView({ range, today, firstDay, heat, onPick, latest, mode, setM
             disabled={mode.year >= Number(today.slice(0, 4))}
             onClick={() => setMode({ kind: 'months', year: mode.year + 1 })}
           >
-            ›
+            <NextIcon />
           </button>
         </div>
         <div className="calendar__grid calendar__grid--wide">
@@ -128,7 +129,7 @@ function CalendarView({ range, today, firstDay, heat, onPick, latest, mode, setM
           <div className="calendar__head turn-strip">
             {index === 0 ? (
               <button type="button" className="calendar__nav" aria-label={t.stats.period.previousMonth} onClick={() => setMode({ kind: 'days', month: addMonths(mode.month, -1) })}>
-                ‹
+                <PrevIcon />
               </button>
             ) : (
               <span className="calendar__nav-gap" />
@@ -144,7 +145,7 @@ function CalendarView({ range, today, firstDay, heat, onPick, latest, mode, setM
                 disabled={mode.month >= latest}
                 onClick={() => setMode({ kind: 'days', month: addMonths(mode.month, 1) })}
               >
-                ›
+                <NextIcon />
               </button>
             ) : (
               <span className="calendar__nav-gap" />
