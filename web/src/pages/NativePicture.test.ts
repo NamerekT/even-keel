@@ -139,7 +139,7 @@ it('offers the window of sign-ins in the menu of rare actions, saying an app wit
   await does(() => find('[aria-haspopup="menu"]')!.click())
   const item = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === 'Site sign-ins…')!
   await does(() => item.click())
-  expect(document.querySelector('.sign-ins [role="alert"]')?.textContent).toContain('update the app')
+  expect(document.querySelector('.site-logins [role="alert"]')?.textContent).toContain('update the app')
 })
 
 it('tells the app which keys are ours, and switches the mode on a press of one in the site (BTN-2701)', async () => {

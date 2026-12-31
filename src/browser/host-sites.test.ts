@@ -32,7 +32,7 @@ const SHOW = `<script>
   })()
 </script>`
 
-describe.skipIf(engine === undefined)('the sign-ins of a real browser', () => {
+describe.skipIf(engine === undefined)('the sign-ins of a real browser', { timeout: 60_000 }, () => {
   let web: Site
   let dir: string
   let browsers: Browsers
@@ -86,7 +86,7 @@ describe.skipIf(engine === undefined)('the sign-ins of a real browser', () => {
     await browsers.openFor({ ...TARGET, name: 'b' }, `${two}/`)
     await titleShows('b', ALL_SAVED)
     expect(await names()).toEqual(['localhost'])
-  }, 60_000)
+  })
 
   it('keeps the kept site through a sign-out of all and a restart, and lists it with no browser running', async () => {
     await signIn('a', one)
@@ -101,5 +101,5 @@ describe.skipIf(engine === undefined)('the sign-ins of a real browser', () => {
     await titleShows('a', 'nothing')
     await browsers.openFor({ ...TARGET, name: 'b' }, `${two}/`)
     await titleShows('b', ALL_SAVED)
-  }, 60_000)
+  })
 })
