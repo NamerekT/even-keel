@@ -202,7 +202,8 @@ function start(): void {
   ipcMain.on('page:agent', (event, ask: AgentAsk) => fromHub(event) && agentEnd.handle(event.sender, ask))
   ipcMain.on('page:downloads', (event, ask: DownloadsAsk) => fromHub(event) && downloads.handle(event.sender, ask))
   ipcMain.handle('page:downloads-show', (event, id: unknown) => fromHub(event) && typeof id === 'string' && downloads.person.show(id))
-  ipcMain.handle('page:tabs-sign-out', (event, project: unknown) => fromHub(event) && siteTabs.signOut(project))
+  ipcMain.handle('page:tabs-sites', (event, project: unknown) => (fromHub(event) ? siteTabs.sites(project) : []))
+  ipcMain.handle('page:tabs-sign-out', (event, project: unknown, what: unknown) => (fromHub(event) ? siteTabs.signOutSites(project, what) : undefined))
   // The app's own tabs answer a site with this one (BTN-2441).
   ipcMain.on('page:theme', (event, choice: unknown) => {
     if (fromHub(event) && (choice === 'system' || choice === 'light' || choice === 'dark')) nativeTheme.themeSource = choice

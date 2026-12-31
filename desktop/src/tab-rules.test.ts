@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { boxOf, broughtCookies, coverOf, cssCursor, hubClosed, markAt, marksOf, MouseRoute, originsOf, scaled, siteKeys, siteMayUse, toForget } from './tab-rules.js'
+import { boxOf, broughtCookies, coverOf, cssCursor, hubClosed, markAt, marksOf, MouseRoute, originsOf, scaled, signOutOf, siteKeys, siteMayUse, toForget } from './tab-rules.js'
+
+describe('what the page asks to sign out', () => {
+  it('takes named sites or all but the kept ones, and nothing else', () => {
+    expect(signOutOf({ sites: ['example.com'] })).toEqual({ sites: ['example.com'] })
+    expect(signOutOf({ keep: [] })).toEqual({ keep: [] })
+    // A broken ask must not turn into "sign out of everything".
+    expect([undefined, null, {}, 'example.com', { sites: 'example.com' }, { keep: [1] }, { keep: null }].map(signOutOf)).toEqual(Array(7).fill(undefined))
+  })
+})
 
 const place = { x: 400, y: 100, width: 400, height: 400 }
 const tip = { x: 500, y: 90, width: 100, height: 40 }

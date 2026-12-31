@@ -137,10 +137,9 @@ export interface AppTabs {
   close(id: string): void
   /** With the ability `tabKeys`: the combinations (`Alt+E`) the site does not get, each pointing at a place. */
   keys?(id: string, keys: AppPickKeys): void
-  /** Saves a file of `files` where the person says, in the system's dialog. */
-  /** Forgets the project's sign-ins and loads its tabs anew; whether the person agreed. */
   /** With the ability `sites`: the sites of the app's browser for the project that keep something (BTN-2704). */
   sites(project: string): Promise<SiteRow[]>
+  /** The page has asked the person; the tabs of the signed-out sites load anew. */
   signOutSites(project: string, what: SignOut): Promise<void>
   onNews(listener: (id: string, news: AppTabNews) => void): void
 }

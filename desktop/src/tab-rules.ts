@@ -1,5 +1,6 @@
 /** The rules of the app's own tabs (docs/desktop/tabs.md) that need no Electron. */
 import { isPlaceId, MAX_MARKS, type Box, type PlaceSpot } from '../../src/browser/place.js'
+import type { SignOut } from '../../src/browser/site-book.js'
 import { comboOf, parseCombo } from '../../src/hotkeys.js'
 import type { AppPickKeys, AppTabCover, AppTabMark } from '../../web/src/desktop/bridge.js'
 
@@ -151,6 +152,13 @@ export function broughtCookies<T extends SiteCookie>(own: readonly SiteCookie[],
     const site = bare(cookie)
     return site !== '' && !has.some((each) => each === site || each.endsWith(`.${site}`) || site.endsWith(`.${each}`))
   })
+}
+
+/** A page's ask to sign out, as the hub's page may be of another version: a broken one signs out of nothing. */
+export function signOutOf(asked: unknown): SignOut | undefined {
+  const { sites, keep } = (asked ?? {}) as { sites?: unknown; keep?: unknown }
+  const names = (list: unknown): list is string[] => Array.isArray(list) && list.every((each) => typeof each === 'string')
+  return names(sites) ? { sites } : names(keep) ? { keep } : undefined
 }
 
 /** Where the sites of the cookies may keep a sign-in in their storage as well; not `localhost`, which is another site on each port. */

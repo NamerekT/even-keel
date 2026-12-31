@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
-import { pickSites, SiteBook, siteName } from './site-book.js'
+import { originsToClear, pickSites, SiteBook, siteName } from './site-book.js'
 
 const made: string[] = []
 afterEach(() => made.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
@@ -115,5 +115,26 @@ describe('pickSites', () => {
   test('names the sites to sign out, or all but the kept ones', () => {
     expect(['a.example', 'b.example'].filter(pickSites({ sites: ['a.example'] }))).toEqual(['a.example'])
     expect(['a.example', 'b.example'].filter(pickSites({ keep: ['a.example'] }))).toEqual(['b.example'])
+  })
+})
+
+describe('originsToClear', () => {
+  test('clears what a tab or a frame was at, the named sites themselves and where their cookies were', () => {
+    const { book: sites } = book()
+    sites.opened('http://localhost:3000/')
+    sites.framed('https://login.example.com/')
+    sites.opened('https://shop.example/')
+
+    expect(originsToClear(sites, { sites: ['example.com'] }, ['.api.example.com']).sort()).toEqual([
+      'http://api.example.com',
+      'http://example.com',
+      'https://api.example.com',
+      'https://example.com',
+      'https://login.example.com',
+    ])
+  })
+
+  test('writes an IPv6 address as an origin has it', () => {
+    expect(originsToClear(book().book, { keep: [] }, ['::1'])).toEqual(['https://[::1]', 'http://[::1]'])
   })
 })

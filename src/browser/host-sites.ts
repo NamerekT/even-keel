@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from 'playwright-core'
 import type { Running } from './host-types.js'
-import { pickSites, SAVED_PROBE, siteName, type SignOut, type SiteBook } from './site-book.js'
+import { originsToClear, pickSites, SAVED_PROBE, siteName, type SignOut, type SiteBook } from './site-book.js'
 import { within } from './wait.js'
 
 export const SITES_FILE = 'sites.json'
@@ -42,9 +42,7 @@ export async function signOutIn(browser: Running, book: SiteBook, what: SignOut)
   await Promise.all(back.map(({ page }) => page.goto('about:blank').catch(() => {})))
   const domains = [...new Set((await context.cookies()).map(({ domain }) => domain))].filter((domain) => wanted(siteName(domain)))
   for (const domain of domains) await context.clearCookies({ domain })
-  // A page no tab opened may keep something too: what is known of the site, its own address and where a cookie was.
-  const hosts = [...('sites' in what ? what.sites : []), ...domains.map((domain) => domain.replace(/^\./, ''))]
-  const origins = new Set([...book.origins(wanted), ...hosts.flatMap((host) => [`https://${bracketed(host)}`, `http://${bracketed(host)}`])])
+  const origins = originsToClear(book, what, domains)
   const anchor = browser.anchor ?? (await context.newPage())
   const cdp = await context.newCDPSession(anchor)
   try {
@@ -56,5 +54,3 @@ export async function signOutIn(browser: Running, book: SiteBook, what: SignOut)
   book.cleared(wanted)
   for (const { page, url } of back) void page.goto(url).catch(() => {})
 }
-
-const bracketed = (host: string): string => (host.includes(':') ? `[${host}]` : host)

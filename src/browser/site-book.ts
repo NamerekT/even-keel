@@ -21,6 +21,18 @@ export type SignOut = { sites: readonly string[] } | { keep: readonly string[] }
 export const pickSites = (what: SignOut): ((site: string) => boolean) =>
   'sites' in what ? (site) => what.sites.includes(site) : (site) => !what.keep.includes(site)
 
+/**
+ * The origins whose storage a sign-out clears: a page no tab opened may keep something too, so besides what `book` knows
+ * of the sites there are the named sites' own addresses and the `domains` their cookies were at.
+ */
+export function originsToClear(book: SiteBook, what: SignOut, domains: readonly string[]): string[] {
+  const hosts = [...('sites' in what ? what.sites : []), ...domains.map((domain) => domain.replace(/^\./, ''))]
+  const own = hosts.flatMap((host) => [`https://${bracketed(host)}`, `http://${bracketed(host)}`])
+  return [...new Set([...book.origins(pickSites(what)), ...own])]
+}
+
+const bracketed = (host: string): string => (host.includes(':') ? `[${host}]` : host)
+
 /** Run in a page: whether its origin keeps anything besides cookies. */
 export const SAVED_PROBE = `(async () => {
   try { if (localStorage.length > 0) return true } catch {}

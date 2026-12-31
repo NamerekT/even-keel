@@ -47,7 +47,7 @@ export type ShellAsk =
   | { do: 'choose' | 'again' | 'startDocker' | 'ways' | 'address' | 'back' | 'cancel' }
   | { do: 'retry' | 'update' | 'later' | 'ready' }
 
-/** `page:tabs`: the calls of `AppTabs` but `signOut`, which is answered. */
+/** `page:tabs`: the calls of `AppTabs` but `sites` and `signOutSites`, which are answered. */
 export type TabsAsk =
   | { do: 'open'; tab: AppTab }
   | { do: 'input'; id: string; input: TabInput }
