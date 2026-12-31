@@ -12,7 +12,8 @@ import {
   lastFolder,
   machineFolder,
   machinesDraft,
-  machinesMissing,
+  blockedMachine,
+  probingMachines,
   mainId,
   mainOf,
   mainRootOf,
@@ -194,13 +195,24 @@ describe("the wizard's machines (BTN-1297)", () => {
     })
   })
 
-  it('wants a ticked machine with a folder that is not taken', () => {
+  it('wants a ticked machine with a folder that is not taken, and says whose the reason is', () => {
     const remote = 'https://example.com/a.git'
-    expect(machinesMissing(fields({}), [hub, mini], remote, {})).toBeNull()
+    expect(blockedMachine(fields({}), [hub, mini], remote, {})).toBeNull()
     const on = fields({ machines: { mini: { on: true, folder: '', other: false, path: '' } } })
-    expect(machinesMissing(on, [hub, mini], remote, {})).toBeNull()
-    expect(machinesMissing(on, [hub, mini], remote, { mini: { state: 'taken', notice: { code: 'pool.foreignRepo', params: { folder: '/home/dev/projects/shop', remote } } } })).toBe('machineFolder')
+    expect(blockedMachine(on, [hub, mini], remote, {})).toBeNull()
+    const taken = { state: 'taken', notice: { code: 'pool.foreignRepo', params: { folder: '/home/dev/projects/shop', remote } } } as const
+    expect(blockedMachine(on, [hub, mini], remote, { mini: taken })).toEqual({ id: 'mini', own: false })
     const blank = fields({ machines: { mini: { on: true, folder: '', other: true, path: ' ' } } })
-    expect(machinesMissing(blank, [hub, mini], remote, {})).toBe('machineFolder')
+    expect(blockedMachine(blank, [hub, mini], remote, {})).toEqual({ id: 'mini', own: true })
+  })
+
+  it('counts a ticked folder as asked about until its machine answers', () => {
+    const remote = 'https://example.com/a.git'
+    const on = fields({ machines: { mini: { on: true, folder: '', other: false, path: '' } } })
+    expect(probingMachines(on, [hub, mini], remote, 'shop', {})).toBe(true)
+    expect(probingMachines(on, [hub, mini], remote, 'shop', { mini: { state: 'free' } })).toBe(false)
+    expect(probingMachines(fields({}), [hub, mini], remote, 'shop', {})).toBe(false)
+    const blank = fields({ machines: { mini: { on: true, folder: '', other: true, path: '' } } })
+    expect(probingMachines(blank, [hub, mini], remote, 'shop', {})).toBe(false)
   })
 })

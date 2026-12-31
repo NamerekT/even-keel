@@ -51,6 +51,8 @@ interface TrackerFieldsProps {
   soon?: string
   /** The strip under the tracker project while the tracker's own answer has nothing wrong to say: a check's. */
   status?: StripLine | null
+  /** What is missing in a field, in red under it instead of its own line. */
+  lacks?: Partial<Record<FieldName, string>>
   /** Under the profile: what its change answered. */
   profileNote?: ReactNode
   /**
@@ -130,7 +132,10 @@ export function TrackerFields(props: TrackerFieldsProps) {
   )
 }
 
-function ProfilePick({ ids, profiles, fields, profileHint, profileLocked = false, soon, profileNote, profileMark, keyFixed = false, builtin, line, onChange, onAdd }: TrackerFieldsProps & { line: StripLine | null; onAdd: () => void }) {
+/** A field's line: what is missing in it goes before everything else it has to say. */
+const lineOf = (lack: string | undefined, line: StripLine | null): StripLine | null => (lack === undefined ? line : { tone: 'error', text: lack })
+
+function ProfilePick({ ids, profiles, fields, profileHint, profileLocked = false, soon, profileNote, profileMark, keyFixed = false, builtin, line, lacks, onChange, onAdd }: TrackerFieldsProps & { line: StripLine | null; onAdd: () => void }) {
   const own = builtin === undefined ? [] : [{ value: BUILTIN_PICK, label: t.wizard.builtin, icon: <TrackerIcon kind={BUILTIN} />, unavailable: builtin.unavailable }]
   const options = [
     ...own,
@@ -166,8 +171,8 @@ function ProfilePick({ ids, profiles, fields, profileHint, profileLocked = false
   return (
     <div className="settings__field">
       <FieldHead label={builtin === undefined ? t.profiles.field : t.wizard.trackerPick} hint={profileHint} htmlFor={ids('profile')} soon={profileLocked ? soon : undefined} mark={profileMark} />
-      <FieldStrip line={line}>
-        <Select id={ids('profile')} className="settings__text tracker-fields__wide" value={fields.tracker === BUILTIN ? BUILTIN_PICK : fields.profile} options={options} disabled={profileLocked} onChange={pick} />
+      <FieldStrip line={lineOf(lacks?.profile, line)}>
+        <Select id={ids('profile')} className="settings__text tracker-fields__wide" value={fields.tracker === BUILTIN ? BUILTIN_PICK : fields.profile} options={options} disabled={profileLocked} invalid={lacks?.profile !== undefined} onChange={pick} />
       </FieldStrip>
       {profileNote}
     </div>
@@ -191,10 +196,11 @@ interface ProjectFieldsProps extends TrackerFieldsProps {
 }
 
 function ProjectFields(props: ProjectFieldsProps) {
-  const { ids, shape, title, choice, fields, disabled, list, line, onChange, keyFixed = false, projectLocked = false } = props
+  const { ids, shape, title, choice, fields, disabled, list, onChange, keyFixed = false, projectLocked = false, lacks } = props
   const kind = fields.tracker
   const label = t.settings.trackerProject(kind, title)
-  const owned = { disabled: projectLocked, box: props.projectBox, invalid: props.projectInvalid, mark: props.projectMark, children: props.projectNote }
+  const line = lineOf(lacks?.project, props.line)
+  const owned = { disabled: projectLocked, box: props.projectBox, invalid: props.projectInvalid || lacks?.project !== undefined, mark: props.projectMark, children: props.projectNote }
   const options = list.map((each) => ({ value: each.key, label: each.name }))
   if (disabled) return <TextField id={ids('project')} label={t.wizard.trackerField} value={placeOf(fields)} disabled onChange={() => {}} />
   if (shape === 'key') {
@@ -246,6 +252,8 @@ function ProjectFields(props: ProjectFieldsProps) {
         upper
         options={teams.map((each) => ({ value: each.key, label: each.name }))}
         disabled={projectLocked}
+        line={lineOf(lacks?.team, null)}
+        invalid={lacks?.team !== undefined}
         onChange={(value) => onChange((before) => teamIn(before, value.toUpperCase()))}
       />
       <TextField

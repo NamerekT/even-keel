@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { BUILTIN } from '../../../src/builtin/model.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState, ProjectCheck, ProjectDraft } from '../../../src/state.js'
-import { say, t } from '../i18n/index.js'
+import { say, sayAtField, t } from '../i18n/index.js'
 import { requestCli } from '../layout/CliCopies.js'
 import { useLive } from '../live/context.js'
 import { useCommand } from '../live/useCommand.js'
 import { ownProjects, projectPath } from '../state.js'
 import { Segmented } from '../stats/common.js'
+import { FieldStrip } from '../ui/FieldStrip.js'
 import { Glide } from '../ui/Glide.js'
+import { revealElement } from '../ui/landing.js'
 import { Select } from '../ui/Select.js'
 import { agentCheck, AgentReady } from './AgentReady.js'
 import { JobWindow } from './JobWindow.js'
@@ -18,7 +21,6 @@ import {
   entryField,
   keyOfTyped,
   keyTyped,
-  missingOf,
   readyToAdd,
   repoBlank,
   shapeOf,
@@ -27,10 +29,12 @@ import {
   trackerBasis,
   typedIn,
   WIZARD_STEPS,
-  type Missing,
+  type TrackerShape,
   type WizardFields,
   type WizardStepId,
 } from './projectWizard.js'
+import { gapsOf, type Spot } from './projectGaps.js'
+import { fieldOf, jumpTo } from './projectJump.js'
 import { firstFields, keepFields } from './projectWizardDraft.js'
 import { ProjectSummary } from './ProjectSummary.js'
 import { FieldHead, Row, Section, SwitchField } from './settingsParts.js'
@@ -48,7 +52,7 @@ import { checkMarks } from './wizard.js'
 import { StepDot, WizardFoot, WizardFrame } from './WizardFrame.js'
 import { RepoStep } from './WizardRepo.js'
 import { useFolderProbes, useWizardMachines } from './WizardMachines.js'
-import { blockShown, machinesDraft, machinesMissing, mainId, mainOf, mainRootOf, remoteOf } from './machinePicks.js'
+import { blockedMachine, blockShown, machinesDraft, mainId, mainOf, mainRootOf, probingMachines, remoteOf } from './machinePicks.js'
 import { stepOf } from '../../../src/jobs/model.js'
 import { TrackerStep } from './WizardTracker.js'
 import { AddRefusal, WizardRefusal } from './WizardRefusal.js'
@@ -68,6 +72,8 @@ let keptTables: Draft = { base: {}, edit: {} }
 interface Checked {
   draft: ProjectDraft
   result: ProjectCheck
+  /** The round of checks it answers: a press of "Add" may want a later one. */
+  round: number
 }
 
 /** The tracker's last answer and the `trackerBasis` it was asked for. */
@@ -79,8 +85,9 @@ interface HeldTracker {
 /**
  * Adding a project: the agent, the repository, the tracker's profile and project, the key and the name where the
  * tracker leaves them free, and the tasks' folders, each a card whose dot says what the service's check of it answered
- * as it is typed; "Add" writes the project once the repository, the entry and the tracker pass, and says what is
- * missing while it cannot. Without a project yet it is the first run's last step, under the first run's line (BTN-344).
+ * as it is typed; "Add" writes the project once the repository, the entry and the tracker pass, and else takes the
+ * person to the first field that holds it, asking a failed check anew first (BTN-2727). Without a project yet it is the
+ * first run's last step, under the first run's line (BTN-344).
  */
 export function ProjectAddPage({ state }: { state: EvenKeelState }) {
   const { checkProject } = useLive()
@@ -93,6 +100,11 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
   const [checkFailure, setCheckFailure] = useState<Notice | null>(null)
   const [checking, setChecking] = useState(false)
   const [round, setRound] = useState(0)
+  // "Add" was pressed: blank fields say so from now on. `waiting` — that press waits for the fields to be asked again.
+  const [pressed, setPressed] = useState(false)
+  const [waiting, setWaiting] = useState(false)
+  const [asked, setAsked] = useState(0)
+  const steps = useRef<HTMLDivElement>(null)
   const [branchOpen, setBranchOpen] = useState(false)
   const [milestonesOpen, setMilestonesOpen] = useState(false)
   // The demo goes once the person's own project is in (BTN-776): on by default, never by itself.
@@ -106,7 +118,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
   const onMain = { main: mainId(fields, machines), mainRoot: mainRootOf(fields, machines) }
   const draft = draftOfFields({ ...fields, ...onMain, milestones: tableDraft.adding?.milestones?.value ?? fields.milestones }, profile?.isDefault === true)
   const draftText = JSON.stringify(draft ?? null)
-  const fresh = checked !== null && JSON.stringify(checked.draft) === draftText
+  const fresh = checked !== null && checked.round >= asked && JSON.stringify(checked.draft) === draftText
   // The tracker's answer depends on its own fields only (`trackerBasis`, BTN-737): it holds while the key or the name is
   // typed, and the service is not sent to the tracker for it again.
   const basis = draft === undefined ? null : trackerBasis(draft, shape)
@@ -143,17 +155,19 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
       checkProject(draft, askTracker).then(
         (result) => {
           if (!live) return
-          setChecked({ draft, result })
+          setChecked({ draft, result, round })
           // Not asked when a step before it fails: nothing to hold then.
           if (askTracker) setHeldTracker(result.tracker === null ? null : { basis, answer: result.tracker })
           setCheckFailure(null)
         },
         (error: unknown) => live && setCheckFailure(noticeOf(error)),
       ).finally(() => live && setChecking(false))
-    }, CHECK_DELAY_MS)
+    }, waiting ? 0 : CHECK_DELAY_MS)
     return () => {
       live = false
       clearTimeout(timer)
+      // A check dropped here never ends it, and no later one may start: "Add" would stay closed.
+      setChecking(false)
     }
     // The draft's text stands for the draft: a new object of the same fields asks nothing again.
   }, [draftText, round])
@@ -192,7 +206,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
 
   // A tracker project another project has opens the milestones, and they stay open while they are typed (BTN-306).
   const trackerShared = check?.entry?.code === 'wizard.trackerShared'
-  // The key is red only with its reason under it: an empty key is said once, by what is missing at the bottom.
+  // The key is red only with its reason under it: an empty key waits for a press of "Add".
   const keyRefused = entryField(fields, shape, check?.entry ?? null) === 'key'
   useEffect(() => {
     if (trackerShared) setMilestonesOpen(true)
@@ -204,13 +218,50 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
   const probes = useFolderProbes(fields, machines, remote, hubName)
   const block = blockShown(fields, machines) && main !== undefined ? { machines, main, remote, hubName, probes } : null
 
+  const blocked = blockedMachine(fields, machines, remote, probes.answers)
+  const gaps = gapsOf(fields, shape, check, blocked)
+  const ready = gaps.length === 0 && readyToAdd(check)
+  // A check of what is typed is due or running: "Add" waits for its answer.
+  const pending =
+    (draft !== undefined && !repoBlank(fields) && checkFailure === null && (check === null || (check.tracker === null && check.entry === null && check.repo.notice === null))) ||
+    probingMachines(fields, machines, remote, hubName, probes.answers)
+  const busy = checking || pending || waiting
   // "Add" starts the service's job (BTN-1048): its window shows the steps, and opens the project once it is made.
   const job = state.jobs?.find((each) => each.kind === 'project')
-  const add = async () => {
-    if (!tablesValid(document.querySelector<HTMLElement>('.project-add__steps')!)) return
-    if (draft === undefined || !ready) return
-    await send('project/add', { ...draft, ...machinesDraft(fields, machines, remote, hubName) })
+  /** Creates the project, or takes the person to what holds it. */
+  const addOrShow = () => {
+    const first = gaps[0]
+    if (first === undefined && ready && draft !== undefined) {
+      void send('project/add', { ...draft, ...machinesDraft(fields, machines, remote, hubName) })
+      return
+    }
+    const field = first === undefined ? null : fieldOf(steps.current!, first.spot, blocked?.id ?? null)
+    if (field !== null) return jumpTo(field)
+    // Only a check that failed again is left: it says so above the foot.
+    const failed = document.querySelector('.project-add .notice--error')
+    if (failed !== null) revealElement(failed)
   }
+  const press = () => {
+    if (!tablesValid(steps.current!)) return
+    // Drawn at once, so the focus follows the press itself: a phone opens its keyboard for no later one.
+    flushSync(() => setPressed(true))
+    const first = gaps[0]
+    if (checkFailure === null && first?.own !== false) return addOrShow()
+    // What the check refused may have been fixed outside the page: everything is asked again, the tracker too.
+    if (first?.spot === 'machine' && blocked !== null) probes.again(blocked.id)
+    setHeldTracker(null)
+    setCheckFailure(null)
+    setAsked(round + 1)
+    setRound(round + 1)
+    setWaiting(true)
+  }
+  useEffect(() => {
+    if (!waiting || checking || pending) return
+    setWaiting(false)
+    addOrShow()
+  }, [waiting, checking, pending])
+  // A field touched meanwhile takes the press back: nothing is created under the person's hands.
+  const takeBack = () => setWaiting(false)
   const open = (made: string | undefined) => {
     if (dropDemo && state.demo !== null) void send('demo/remove')
     kept = {}
@@ -220,9 +271,8 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
     if (made !== undefined) void navigate(projectPath(made))
   }
 
-  const machineGap = machinesMissing(fields, machines, remote, probes.answers)
-  const ready = readyToAdd(check) && machineGap === null
-  const missing = ready ? null : (missingOf(fields, shape, check) ?? machineGap)
+  const lacks: Partial<Record<Spot, string>> = pressed ? Object.fromEntries(gaps.filter((gap) => gap.own).map((gap) => [gap.spot, lackText(gap.spot, fields, shape, state)])) : {}
+  const keyLine = keyRefused ? sayAtField(check!.entry!) : lacks.key
   const branchShown = fields.git && (branchOpen || badBranch || moves || (root !== null && current === null))
   const checks = stepChecks(fields, shape, check, repoCheck, agentCheck(state, agent), tracker)
   const marks = checkMarks(WIZARD_STEPS.map((step) => checks[step]))
@@ -243,7 +293,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
         className="project-add__frame"
       >
         {first && <p className="project-add__lead">{t.wizard.hint}</p>}
-        <div className="settings__form project-add__steps">
+        <div ref={steps} className="settings__form project-add__steps" onPointerDownCapture={takeBack} onKeyDownCapture={takeBack}>
           <Section title={t.wizard.stepAgent} mark={dot('agent')} className="project-add__step">
             <Row
               className="settings__field"
@@ -283,10 +333,11 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
               onBranchOpen={() => setBranchOpen(true)}
               onRecheck={() => setRound((count) => count + 1)}
               block={block}
+              lacks={lacks}
             />
           </Section>
           <Section title={t.wizard.stepTracker} mark={dot('tracker')} className="project-add__step">
-            <TrackerStep state={state} fields={fields} shape={shape} check={check} tracker={tracker} onChange={changeFields} />
+            <TrackerStep state={state} fields={fields} shape={shape} check={check} tracker={tracker} onChange={changeFields} lacks={lacks} />
           </Section>
           <Section title={t.wizard.stepProject} mark={dot('project')} className="project-add__step">
             <Glide className="glide--wide">
@@ -297,19 +348,20 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
                   hint={shape === 'place' ? t.wizard.prefixHint : t.wizard.ownKeyHint}
                   htmlFor="wizard-key"
                   control={
-                    <input
-                      id="wizard-key"
-                      className="settings__text settings__text--mono project-add__key"
-                      autoComplete="off"
-                      spellCheck={false}
-                      maxLength={5}
-                      value={fields.key}
-                      placeholder="ABC"
-                      aria-invalid={keyRefused || undefined}
-                      onChange={(event) => changeFields((before) => typedIn(before, 'key', keyOfTyped(event.target.value)))}
-                    />
+                    <FieldStrip line={keyLine === undefined ? null : { tone: 'error', text: keyLine }} fold>
+                      <input
+                        id="wizard-key"
+                        className="settings__text settings__text--mono project-add__key"
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={5}
+                        value={fields.key}
+                        placeholder="ABC"
+                        aria-invalid={keyLine !== undefined || undefined}
+                        onChange={(event) => changeFields((before) => typedIn(before, 'key', keyOfTyped(event.target.value)))}
+                      />
+                    </FieldStrip>
                   }
-                  error={keyRefused ? check!.entry! : null}
                 />
               )}
             </Glide>
@@ -326,7 +378,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
             </div>
             <Glide className="glide--wide">
               {(milestonesOpen || trackerShared || fields.milestones.trim() !== '' || tableDraft.adding?.milestones !== undefined) && (
-                <div className="settings__field">
+                <div id="wizard-milestones" className="settings__field">
                   <FieldHead label={t.settings.rule.requiredMilestones} hint={t.wizard.milestonesHint} count={tagsOf(fields.milestones).length} />
                   <TagList
                     field="milestones"
@@ -372,18 +424,20 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
                   label={t.wizard.placeCount}
                   htmlFor="wizard-slots"
                   control={
-                    <input
-                      id="wizard-slots"
-                      className="settings__text"
-                      autoComplete="off"
-                      type="number"
-                      min={1}
-                      step={1}
-                      inputMode="numeric"
-                      value={fields.slots}
-                      aria-invalid={draft === undefined}
-                      onChange={(event) => set({ slots: event.target.value })}
-                    />
+                    <FieldStrip line={lacks.slots === undefined ? null : { tone: 'error', text: lacks.slots }} fold>
+                      <input
+                        id="wizard-slots"
+                        className="settings__text"
+                        autoComplete="off"
+                        type="number"
+                        min={1}
+                        step={1}
+                        inputMode="numeric"
+                        value={fields.slots}
+                        aria-invalid={lacks.slots !== undefined || (draft === undefined && fields.slots.trim() !== '') || undefined}
+                        onChange={(event) => set({ slots: event.target.value })}
+                      />
+                    </FieldStrip>
                   }
                 />
               )}
@@ -398,30 +452,8 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
         <AddRefusal notice={failure} onRecheck={recheck} />
         <WizardFoot
           back={first ? { to: stepPath(lastSetupStep(state)), label: t.setup.back } : { to: '/', label: t.wizard.back }}
-          next={{ label: t.wizard.add, onNext: () => void add(), disabled: sending || job !== undefined || !ready }}
-          note={
-            <span className="project-add__state">
-              {checking || missing === 'checking' ? (
-                <span className="project-add__missing">{t.wizard.checking}</span>
-              ) : (
-                missing !== null && <span className="project-add__missing">{missingText(missing, fields, state)}</span>
-              )}
-              {draft !== undefined && !repoBlank(fields) && (
-                <button
-                  type="button"
-                  className="wizard__skip"
-                  disabled={checking}
-                  onClick={() => {
-                    // Asked by hand: the tracker too.
-                    setHeldTracker(null)
-                    recheck()
-                  }}
-                >
-                  {t.wizard.checkAgain}
-                </button>
-              )}
-            </span>
-          }
+          next={{ label: t.wizard.add, onNext: press, disabled: sending || job !== undefined || busy }}
+          note={busy && <span className="project-add__checking">{t.wizard.checking}</span>}
         />
       </WizardFrame>
       </TableDraft>
@@ -443,13 +475,18 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
 
 const lastPart = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? ''
 
-function missingText(missing: Exclude<Missing, 'checking'>, fields: WizardFields, state: EvenKeelState): string {
-  if (fields.tracker === BUILTIN && missing === 'project') return t.wizard.missing.field(t.wizard.ownKey)
-  const choice = state.config.trackers.find((each) => each.name === fields.tracker)
-  const title = choice?.title ?? fields.tracker
-  if (missing === 'project' && shapeOf(choice) === 'within') return t.wizard.missing.field(t.wizard.team)
-  if (missing === 'place' || missing === 'project') return t.wizard.missing.field(t.settings.trackerProject(fields.tracker, title))
-  if (missing === 'key') return t.wizard.missing.field(t.wizard.prefix)
-  if (missing === 'repoError' && !fields.git) return t.wizard.missing.folderError
-  return t.wizard.missing[missing]
+/** What a field the page finds blank or wrong says under itself. */
+function lackText(spot: Spot, fields: WizardFields, shape: TrackerShape, state: EvenKeelState): string {
+  const words = t.wizard.missing
+  if (spot === 'team') return words.field(t.wizard.team)
+  if (spot === 'key') return words.field(shape === 'place' ? t.wizard.prefix : t.wizard.ownKey)
+  if (spot === 'project') {
+    if (fields.tracker === BUILTIN) return words.field(t.wizard.ownKey)
+    const title = state.config.trackers.find((each) => each.name === fields.tracker)?.title ?? fields.tracker
+    return words.field(t.settings.trackerProject(fields.tracker, title))
+  }
+  if (spot === 'folder') return words.repo
+  if (spot === 'machine') return words.machinePath
+  // A branch and the milestones are never the page's own to say.
+  return words[spot as 'target' | 'profile' | 'slots']
 }

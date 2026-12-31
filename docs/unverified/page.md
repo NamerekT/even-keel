@@ -594,3 +594,9 @@ A finger's hold, scroll and carry out of a folder's sheet ran in Playwright's Ch
 Unit and end-to-end tests cover the waiting, its waking, the fix of a red `main` over it and Stop; `dev:fake` shows the page ([how it works](../chain/projects.md#waiting-for-new-tasks-btn-2666)). Not seen on a running service with a real tracker: a task filed hours later starting by itself, the wait through a restart of the service, and the one "queue is empty" notice.
 
 **What to check:** turn **Wait for new tasks** on in a sandbox project with no task, press Start, restart the service, then file a task in a status the chain takes. **If it is wrong:** the task stays unstarted; press Stop and Start, and turn the setting off.
+
+## The wizard's jump to a field over a phone keyboard (BTN-2727)
+
+A press of "Add project" that cannot create the project focuses the first field that holds it and, on a touch screen, scrolls its block right under the header ([how it works](../web/project-wizard.md#adding-and-removing)). Tests and shots in Chromium with a phone's size and touches showed where the field stands. Not seen: a real Android phone or iPhone, where the keyboard opens over the page, iOS scrolls on its own at a focus, and a focus after a check asked anew comes too late for a keyboard.
+
+**What to check:** on a phone open "Add project", press it empty; then fill all but one field far up or down and press again; then give a folder that is refused and press. **If it is wrong:** the field or its reason is hidden by the header or the keyboard; scroll to it by hand.

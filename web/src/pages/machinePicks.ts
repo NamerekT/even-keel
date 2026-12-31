@@ -182,15 +182,25 @@ export function machinesDraft(fields: Pick<WizardFields, 'git' | 'main' | 'machi
   return { ...(list.length > 0 && { machines: list }), ...(hubAlso(fields, machines, remote) && { here: true }) }
 }
 
-/** Why "Add" waits for the block: a ticked machine's folder blank or taken. */
-export type MachinesMissing = 'machineFolder'
-
-export function machinesMissing(
+/**
+ * The first ticked machine whose folder holds "Add": blank or taken. `own` — the path is just blank; else the machine
+ * refused the folder and says why under it.
+ */
+export function blockedMachine(
   fields: Pick<WizardFields, 'git' | 'main' | 'machines'>,
   machines: WizardMachine[],
   remote: string | null,
   probes: Record<string, FolderProbe | undefined>,
-): MachinesMissing | null {
-  const bad = pickedMachines(fields, machines, remote).some((machine) => folderBlocked(fields.machines[machine.id]!, machine, probes[machine.id]))
-  return bad ? 'machineFolder' : null
+): { id: string; own: boolean } | null {
+  const bad = pickedMachines(fields, machines, remote).find((machine) => folderBlocked(fields.machines[machine.id]!, machine, probes[machine.id]))
+  return bad === undefined ? null : { id: bad.id, own: probes[bad.id]?.state !== 'taken' }
 }
+
+/** A ticked machine's folder is still being asked about. */
+export const probingMachines = (
+  fields: Pick<WizardFields, 'git' | 'main' | 'machines'>,
+  machines: WizardMachine[],
+  remote: string | null,
+  hubName: string,
+  probes: Record<string, FolderProbe | undefined>,
+): boolean => pickedMachines(fields, machines, remote).some((machine) => machineFolder(fields.machines[machine.id]!, machine, hubName) !== null && probes[machine.id] === undefined)

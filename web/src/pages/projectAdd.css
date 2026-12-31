@@ -141,15 +141,8 @@
   border-top: 0;
 }
 
-/* What the foot's button still waits for: a state, not an explanation. */
-.project-add__state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4) var(--space-12);
-}
-
-.project-add__missing {
+/* While the check runs, beside the button it holds closed: a state, not an explanation. */
+.project-add__checking {
   color: var(--fg-muted);
   font-size: var(--text-13);
 }
@@ -266,9 +259,8 @@
     width: auto;
   }
 
-  /* The state and the button wrap apart: both stay at the right, where the button stands without "Check again". */
-  .project-add .wizard__onward,
-  .project-add__state {
+  /* "Checking…" and the button wrap apart: both stay at the right. */
+  .project-add .wizard__onward {
     justify-content: flex-end;
   }
 }

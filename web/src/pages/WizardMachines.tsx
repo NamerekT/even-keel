@@ -62,6 +62,8 @@ export interface MachinesBlockProps {
   /** The main machine's folder name, a machine's folder name while its own is blank. */
   hubName: string
   probes: FolderAnswers
+  /** Said under a ticked machine's full path left blank, once "Add" was pressed. */
+  lack?: string
 }
 
 const agentName = (agent: string): string => t.account.agents[agent as keyof typeof t.account.agents] ?? agent
@@ -142,7 +144,7 @@ export function MainMachineBlock({ state, fields, set, machines, main }: Pick<Ma
  * elsewhere, with no folder to type — it clones its own copy. Shown only while the project has a remote; without one
  * it is hidden and its ticks are kept. A machine off the link is connected later in the project's "Machines" tab.
  */
-export function AlsoMachinesBlock({ state, fields, set, machines, hubName, probes }: Omit<MachinesBlockProps, 'main' | 'remote'>) {
+export function AlsoMachinesBlock({ state, fields, set, machines, hubName, probes, lack }: Omit<MachinesBlockProps, 'main' | 'remote'>) {
   const words = t.pool.wizard
   const now = useNow(60_000)
   const pickOf = (id: string): MachinePick => fields.machines[id] ?? NEW_PICK
@@ -165,7 +167,7 @@ export function AlsoMachinesBlock({ state, fields, set, machines, hubName, probe
             />
           )
           return (
-            <li key={machine.id} className={rowClass(why === 'open')}>
+            <li key={machine.id} data-machine={machine.id} className={rowClass(why === 'open')}>
               <MachineHead machine={machine} control={box} why={why === 'open' ? null : why === 'offline' ? words.offlineNote : words.noRoot} now={now} />
               {on && !machine.own && (
                 <div className="wizard-machines__body">
@@ -175,6 +177,7 @@ export function AlsoMachinesBlock({ state, fields, set, machines, hubName, probe
                     pick={pick}
                     hubName={hubName}
                     probe={probes.answers[machine.id]}
+                    lack={lack}
                     onChange={(patch) => change(machine.id, patch)}
                     onRecheck={() => probes.again(machine.id)}
                   />

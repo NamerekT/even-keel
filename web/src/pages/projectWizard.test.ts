@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BUILTIN } from '../../../src/builtin/model.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import type { ProjectCheck, ProjectDraft } from '../../../src/state.js'
+import { gapsOf } from './projectGaps.js'
 import {
   draftOfFields,
   entryField,
@@ -9,7 +10,6 @@ import {
   folderView,
   keyOfFolder,
   keyOfTyped,
-  missingOf,
   pickProject,
   placeFields,
   placeOf,
@@ -158,8 +158,8 @@ describe('a project without git', () => {
   })
 
   it('needs no folder: Even Keel makes one', () => {
-    expect(missingOf(fields({ git: false }), 'key', null)).toBe('profile')
-    expect(missingOf(plain, 'key', check)).toBeNull()
+    expect(gapsOf(fields({ git: false }), 'key', null, null)).toEqual([{ spot: 'profile', own: true }])
+    expect(gapsOf(plain, 'key', check, null)).toEqual([])
     expect(stepChecks(plain, 'key', check, check, 'passed').repo).toBe('passed')
     expect(stepChecks(plain, 'key', null, null, 'passed').repo).toBe('empty')
   })
@@ -252,13 +252,13 @@ describe('stepChecks', () => {
     expect(entryField(typed, 'key', entry)).toBe('tracker')
   })
 
-  it.each(['place', 'alias', 'within', 'key'] as const)('leaves a blank tracker project empty on %s and names it in the footer', (shape) => {
+  it.each(['place', 'alias', 'within', 'key'] as const)("leaves a blank tracker project empty on %s: it is the page's own to say", (shape) => {
     const entered = { ...typed, repo: 'D:/Projects/shop', key: shape === 'key' ? '' : 'CC' }
     const entry: Notice = { code: 'wizard.trackerPlace', params: { example: 'group/subgroup/project' } }
     const refused = { ...passed, entry, tracker: null }
     expect(stepChecks(entered, shape, refused, refused, 'passed')).toMatchObject({ tracker: 'empty', project: 'empty' })
     expect(entryField(entered, shape, entry)).toBeNull()
-    expect(missingOf(entered, shape, refused)).toBe(shape === 'place' ? 'place' : 'project')
+    expect(gapsOf(entered, shape, refused, null)).toContainEqual({ spot: shape === 'within' ? 'team' : 'project', own: true })
   })
 
   it('keeps blank keys quiet, shared milestones on Project, and other entry failures away from the prefix', () => {
@@ -443,40 +443,10 @@ describe('the built-in tracker', () => {
   it('is chosen without a profile', () => {
     expect(trackerChosen(builtin)).toBe(true)
     expect(trackerChosen(fields({}))).toBe(false)
-    expect(missingOf({ ...builtin, key: '' }, 'key', null)).toBe('project')
-    expect(missingOf(builtin, 'key', passed)).toBeNull()
+    expect(gapsOf({ ...builtin, key: '' }, 'key', null, null)).toEqual([{ spot: 'project', own: true }])
+    expect(gapsOf(builtin, 'key', passed, null)).toEqual([])
     expect(stepChecks(builtin, 'key', passed, passed, 'passed').tracker).toBe('passed')
     expect(draftOfFields(builtin)).toMatchObject({ tracker: BUILTIN, profile: null, key: 'SHOP' })
-  })
-})
-
-describe('missingOf', () => {
-  const ready = fields({ repo: 'D:/Projects/shop', profile: 'p-1', key: 'SHOP' })
-
-  it('names the first thing missing, in the order of the steps', () => {
-    expect(missingOf(fields({ target: '' }), 'key', null)).toBe('target')
-    expect(missingOf(fields({ target: 'D:/x' }), 'key', null)).toBe('profile')
-    expect(missingOf(fields({ target: 'D:/x', profile: 'p-1' }), 'place', null)).toBe('place')
-    expect(missingOf(fields({ target: 'D:/x', profile: 'p-1', trackerProject: 'o/n' }), 'place', null)).toBe('key')
-    expect(missingOf(fields({ target: 'D:/x', profile: 'p-1' }), 'key', null)).toBe('project')
-    expect(missingOf(ready, 'key', null)).toBe('checking')
-  })
-
-  it('needs a path only behind "another folder" of a clone or a folder without git (BTN-1093)', () => {
-    expect(missingOf(fields({ target: 'https://git.example.com/a/b.git' }), 'key', null)).toBe('profile')
-    expect(missingOf(fields({ target: 'https://git.example.com/a/b.git', other: true }), 'key', null)).toBe('repo')
-    expect(missingOf(fields({ target: 'shop', other: true }), 'key', null)).toBe('profile')
-    expect(missingOf(fields({ git: false, target: '', other: true }), 'key', null)).toBe('repo')
-    expect(missingOf(fields({ git: false, target: '' }), 'key', null)).toBe('profile')
-  })
-
-  it("names the check's failures, and nothing once it passed", () => {
-    const repoNotice = { code: 'wizard.repoTaken', params: { project: 'ABC' } } as const
-    expect(missingOf(fields({ repo: 'D:/x' }), 'key', { ...passed, repo: { ...passed.repo, notice: repoNotice } })).toBe('repoError')
-    expect(missingOf(ready, 'key', { ...passed, entry: { code: 'config.projectKey', params: { where: 'k', value: 'x' } } })).toBe('entry')
-    expect(missingOf(ready, 'key', { ...passed, tracker: { ok: false, missing: [], open: null, openToAll: false, notice: null } })).toBe('tracker')
-    expect(missingOf(ready, 'key', { ...passed, tracker: null })).toBe('checking')
-    expect(missingOf(ready, 'key', passed)).toBeNull()
   })
 })
 

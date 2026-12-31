@@ -19,7 +19,9 @@ The wizard checks:
 - **Claude Code's trust in the folder.** It is needed even when the project runs on another agent, since a single task can be set to run on Claude Code on its card ([A task's own run](sessions.md#a-tasks-own-run));
 - **where tasks run** — **Own folder per task** (a git worktree made for the task and removed after Done) or **Permanent folders**, the chain's *slots*: a few folders a task switches the branch in, so a heavy build is redone only for what changed ([Slots](chain.md#slots)).
 
-All the steps are on one page. Each is marked once its check passes; when one fails, the reason is under its field and the step turns red. Empty required fields are named at the bottom of the form, and **What will be created** there sums the project up before **Add project**. When you add the project, Even Keel checks the repository again before saving it.
+All the steps are on one page. Each is marked once its check passes; when one fails, the reason is under its field and the step turns red. **What will be created** at the bottom sums the project up before **Add project**.
+
+You can press **Add project** at any time. If something is missing or wrong, the page takes you to the first such field and says the reason under it; what a check refused is checked again first, so after fixing something outside the page just press the button again. When you add the project, Even Keel checks the repository again before saving it.
 
 ![The wizard filled in for a clone: every step marked, the line "Clone from github.com" under Folder or repository address, and What will be created above Add project](images/project-wizard.webp)
 

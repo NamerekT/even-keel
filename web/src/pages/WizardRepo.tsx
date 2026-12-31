@@ -12,6 +12,7 @@ import { Glide } from '../ui/Glide.js'
 import { BranchIcon, ClonesIcon, PlusIcon } from '../ui/icons.js'
 import { BranchField, branchStrip } from './BranchField.js'
 import { NoticeFixButton } from './FixButtons.js'
+import { repoSpot, type Spot } from './projectGaps.js'
 import { cloneTyped, folderView, pathTyped, type WizardFields } from './projectWizard.js'
 import { presentRoots, separatorOf, type WizardMachine } from './machinePicks.js'
 import { RefusalWords } from './RefusalWords.js'
@@ -100,6 +101,8 @@ interface RepoStepProps {
    * or the hub has no machine elsewhere.
    */
   block: Pick<MachinesBlockProps, 'machines' | 'main' | 'remote' | 'hubName' | 'probes'> | null
+  /** What a blank field says under itself after a press of "Add". */
+  lacks: Partial<Record<Spot, string>>
 }
 
 /**
@@ -109,7 +112,7 @@ interface RepoStepProps {
  * line under it saying how it was read. A clone has its own folder line under the branch; a project without git only
  * the folder line. Git that does not start closes git, with the way to the setup's Git step.
  */
-export function RepoStep({ state, fields, set, repoCheck, repoPending, current, branches, branchShown, badBranch, onBranchOpen, onRecheck, block }: RepoStepProps) {
+export function RepoStep({ state, fields, set, repoCheck, repoPending, current, branches, branchShown, badBranch, onBranchOpen, onRecheck, block, lacks }: RepoStepProps) {
   const ready = gitReadiness(state)
   // The lines under the field hold the last answer, dimmed, while the next letters are checked; the other mode's is not theirs.
   const last = useRef<{ git: boolean; check: ProjectCheck } | null>(null)
@@ -122,8 +125,9 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
   const read = fields.git ? (repo?.read ?? null) : null
   // A main machine elsewhere (BTN-2092): the field is read in its way of writing paths; the hub's "Make the first commit" is not its.
   const away = block !== null && !block.main.own ? block.main : undefined
-  // A clone's folder answers under its own line; everything else is the one field's answer.
-  const folderRefusal = clone && read?.as === 'clone' && repo?.place !== undefined && !remoteRefused
+  // A refusal stands under its field: a clone's folder, the branch, else the one field.
+  const spot = refusal === null ? null : repoSpot(fields, repo!)
+  const folderRefusal = spot === 'folder'
   const branchLine = !branchShown && (
     <ReadRow caption={t.wizard.mainBranch}>
       <bdi className="project-add__path">{fields.branch || current || 'main'}</bdi>{' '}
@@ -134,13 +138,14 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
   )
   // A clone's field offers its remote's branches and says which one the clone takes, never a move of a checkout (BTN-1096).
   const remote = clone && !remoteRefused ? repo?.remoteBranches : undefined
+  const branchSays: StripLine | null = badBranch ? { tone: 'error', text: say(repoCheck!.repo.notice!) } : branchStrip(clone ? null : branches, remote, fields.branch)
   const branchRow = fields.git && branchShown && (
     <Row
       className="settings__field"
       label={t.settings.branch}
       hint={t.settings.branchHint}
       htmlFor="wizard-branch"
-      control={<BranchField id="wizard-branch" value={fields.branch} repo={clone ? null : branches} remote={remote} placeholder={current ?? 'main'} invalid={badBranch} onChange={(branch) => set({ branch })} line={branchStrip(clone ? null : branches, remote, fields.branch)} />}
+      control={<BranchField id="wizard-branch" value={fields.branch} repo={clone ? null : branches} remote={remote} placeholder={current ?? 'main'} invalid={badBranch} onChange={(branch) => set({ branch })} line={branchSays} />}
     />
   )
   return (
@@ -175,22 +180,23 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
             ref={focusInPlace}
             value={fields.target}
             placeholder={t.creation.targetPlaceholder(away?.os?.split(' ')[0] ?? state.platform)}
-            aria-invalid={(refusal !== null && !folderRefusal && !stale) || undefined}
+            aria-invalid={(spot === 'target' && !stale) || lacks.target !== undefined || undefined}
             onChange={(event) => set({ target: event.target.value })}
           />
           <Glide stale={stale}>
-            {read !== null && (refusal === null || folderRefusal) && <ReadLine read={read} repo={repo!} current={current} branchLine={branchLine} />}
-            {remoteRefused ? <GitRefusal refusal={refusal} /> : !folderRefusal && <TargetRefusal refusal={refusal} set={set} onRecheck={onRecheck} />}
+            {lacks.target !== undefined && <Status>{lacks.target}</Status>}
+            {read !== null && spot !== 'target' && <ReadLine read={read} repo={repo!} current={current} branchLine={branchLine} />}
+            {spot === 'target' && (remoteRefused ? <GitRefusal refusal={refusal!} /> : <TargetRefusal refusal={refusal} set={set} onRecheck={onRecheck} />)}
             {refusal?.code === 'wizard.noCommits' && repo?.root != null && away === undefined && <MakeRepository repo={repo.root} branch={fields.branch.trim()} exists onMade={onRecheck} />}
           </Glide>
         </div>
       )}
       <Glide className="glide--wide">{branchRow}</Glide>
       <Glide className="glide--wide">
-        {(!fields.git || clone) && <FolderLine state={state} fields={fields} set={set} repo={repoCheck?.repo ?? null} pending={repoPending} hideRefusal={fields.git && !folderRefusal} away={away} onRecheck={onRecheck} />}
+        {(!fields.git || clone) && <FolderLine state={state} fields={fields} set={set} repo={repoCheck?.repo ?? null} pending={repoPending} hideRefusal={fields.git && !folderRefusal} away={away} onRecheck={onRecheck} lack={lacks.folder} />}
       </Glide>
       <Glide className="glide--wide">
-        {block !== null && block.remote !== null && <AlsoMachinesBlock state={state} fields={fields} set={set} machines={block.machines} hubName={block.hubName} probes={block.probes} />}
+        {block !== null && block.remote !== null && <AlsoMachinesBlock state={state} fields={fields} set={set} machines={block.machines} hubName={block.hubName} probes={block.probes} lack={lacks.machine} />}
       </Glide>
       <Glide className="glide--wide" stale={stale}>
         {answer?.trusted === false && <Status plain>{trustTexts().pending}</Status>}
@@ -356,6 +362,7 @@ function FolderLine({
   hideRefusal,
   away,
   onRecheck,
+  lack,
 }: {
   state: EvenKeelState
   fields: WizardFields
@@ -365,6 +372,8 @@ function FolderLine({
   hideRefusal: boolean
   away: WizardMachine | undefined
   onRecheck: () => void
+  /** A full path asked for and left blank, once "Add" was pressed. */
+  lack: string | undefined
 }) {
   const place = repo?.place
   const refusal = hideRefusal ? null : (repo?.notice ?? null)
@@ -382,8 +391,9 @@ function FolderLine({
   if (!view.shown) return null
   const holds = fields.git && place?.state === 'filled' ? place.holds : undefined
   // The folder's state glued under it; what the first commit takes in stays a paragraph of its own under the field.
-  const stripLine: StripLine | null =
-    view.note === 'checking'
+  const stripLine: StripLine | null = lack !== undefined
+    ? { tone: 'error', text: lack }
+    : view.note === 'checking'
       ? { tone: 'plain', text: t.wizard.checking }
       : place === undefined || refusal !== null
         ? null
@@ -406,7 +416,7 @@ function FolderLine({
           spellCheck={false}
           value={fields.repo}
           placeholder={t.creation.folderOtherPlaceholder}
-          aria-invalid={refusal !== null || undefined}
+          aria-invalid={refusal !== null || lack !== undefined || undefined}
           onChange={(event) => set({ repo: event.target.value })}
         />
       ) : (

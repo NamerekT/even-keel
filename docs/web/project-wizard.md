@@ -30,11 +30,11 @@ The steps (BTN-197) are Agent → Repository → Tracker → Project → Tasks' 
 ### "What will be created" and the foot
 
 - Under the cards `ProjectSummary.tsx` (a `Card` with a `FactList`) shows, live, the name and key, the tracker and its place (`trackerPlace`), the main branch, the folder, a task and its branch (`taskExample`: `KEY-12 → key-12/task`) and the folders. On a narrow screen (760 px) the boxes become lines, the name at the left and the value beside it (BTN-2261): most values are a dash at first, and six boxes pushed "Add project" off the screen. A value too long for the rest of its line goes under the name whole; the machines always do.
-- The foot: what the add still misses (`missingOf`, the first reason in the order of the steps, naming its card) with "Check again", and "Add project".
+- The foot: "← Back" and "Add project", with "Checking…" while a check is due or running. What holds the add is said under its field, not here ("Adding and removing").
 
 ## The check
 
-600 ms after the last keystroke, and on "Check again", the page sends the draft (`ProjectDraft`: repo, branch, key, name, tracker, tracker project, profile — `null` for the kind's default profile, slot count — 0 is a worktree per task, milestones, provider — `null` for the shared one) to `POST /api/project/check` (`checkDraft` in `src/projects/check.ts`). It checks that:
+600 ms after the last keystroke, and at once when a press of "Add project" asks it anew, the page sends the draft (`ProjectDraft`: repo, branch, key, name, tracker, tracker project, profile — `null` for the kind's default profile, slot count — 0 is a worktree per task, milestones, provider — `null` for the shared one) to `POST /api/project/check` (`checkDraft` in `src/projects/check.ts`). It checks that:
 
 - the folder is a git repository and not another project's, and the branch exists (`docs/web/wizard-repository.md`);
 - the entry passes `parseConfig` as the project would be added;
@@ -47,13 +47,13 @@ BTN-737: each card changes only with what it depends on.
 
 - The folder's lines hold while the folder and the branch do (`repoCheck`). While the next letters are checked they show the last answer, dimmed and out of reach (`heldAnswer` in `wizard.ts`), never of the other mode; an empty room between two answers would throw everything below up and down with each letter.
 - Every line a check brings or takes stands in a `Glide` (`docs/design/blocks.md`): the fields below ride along. A new line of this kind goes into one too.
-- The tracker's answer holds while its `trackerBasis` (`projectWizard.ts`) does — the tracker, the profile, the tracker project as the adapter reads it (Linear: the team from the value or else the key) and the milestones; the key counts only for the `key` shape, where it is the tracker project. While it holds, the page sends the next check with `askTracker: false`, `checkDraft` gets `{ tracker: false }` and does not reach the tracker, and the page keeps the answer it has, its dot and its strip included. So the name, a free prefix, the folder, the branch, the agent and the slots never re-ask the tracker. "Check again" drops the held answer and asks it anew; a return to the page does not.
+- The tracker's answer holds while its `trackerBasis` (`projectWizard.ts`) does — the tracker, the profile, the tracker project as the adapter reads it (Linear: the team from the value or else the key) and the milestones; the key counts only for the `key` shape, where it is the tracker project. While it holds, the page sends the next check with `askTracker: false`, `checkDraft` gets `{ tracker: false }` and does not reach the tracker, and the page keeps the answer it has, its dot and its strip included. So the name, a free prefix, the folder, the branch, the agent and the slots never re-ask the tracker. A press of "Add project" on a failed check drops the held answer and asks it anew; a return to the page does not.
 - The Project card still waits for the fresh check: its entry depends on the key and the name.
 
 ### Where a refusal shows
 
 - Entry refusals are routed by code (`entryField` in `projectWizard.ts`), shared by the field messages and step dots. Only `wizard.keyShape` and `wizard.keyTaken` belong to the key (Tracker for the `key` shape, Project otherwise); `wizard.trackerPlace` belongs under the tracker project's field, and `wizard.trackerShared` under milestones.
-- Blank required keys and tracker projects remain neutral: the footer's `missingOf` names what is missing.
+- A blank or impossible value is neutral until "Add project" is pressed; from then on it is red under its field (`gapsOf` in `projectGaps.ts`, `own`; the words are `lackText`) until it is typed.
 - A failed check and a refusal of `project/add` show above the foot (`WizardRefusal.tsx`) with their `NoticeFixButton`, whose save checks the fields again. A refusal of `project/add` also checks the fields again at once, keeping the tracker's held answer (a check refused before the tracker would leave its dot waiting) (BTN-1861): the service read the field anew and may refuse what the last check passed — git's name and e-mail removed in between — and the field's line must not keep the old answer. Such a refusal fixed from its own button goes; the next "Add project" asks the service anew.
 
 ### A shared tracker project
@@ -70,7 +70,10 @@ The trust check runs for a project on any agent, since a task's run can give it 
 
 ## Adding and removing
 
-- "Add" is open once the repository, the entry and the tracker pass (`readyToAdd`). It sends `project/add`, which starts the creation job (`docs/web/wizard-repository.md`, "The creation job"), and the job's window opens the project once it is made.
+- "Add project" is closed only while a check, a `project/add` or the creation job is on. A press creates the project once the repository, the entry and the tracker pass (`readyToAdd`): it sends `project/add`, which starts the creation job (`docs/web/wizard-repository.md`, "The creation job"), and the job's window opens the project once it is made.
+- A press that cannot create takes the person to the first field that holds it (BTN-2727), from the top of the page down (`gapsOf`; `jumpTo` in `projectJump.ts`): the field gets the focus, smoothly scrolled unless motion is reduced, and on a touch screen stands right under the header, above the keyboard. A field that would be hidden (the branch, the milestones) is open by the same refusal. With nothing to type into, the failed check above the foot is shown instead. Enter on the page itself presses the button; Enter in a field does what that field does.
+- Where the check refused (or failed), the press first asks everything anew, the tracker and the blocking machine's folder too, then creates by the same press or goes to the field: what was refused may have been fixed outside the page. A key or pointer in the cards meanwhile takes the press back.
+- "Check again" stands only under a folder git will not read, where the person runs a command outside the page, and where `RootSelect` shows the command for a folder outside a machine's list.
 - `project/add` rechecks the repository through the same `checkRepo` as `project/check` before writing anything (`src/projects/add.ts`). A repository refusal returns its notice and leaves the config and profile links unchanged; a folder inside a repository is stored as the repository root. Config validation still checks the key and tracker fields; adding does not repeat the tracker's network check.
 - Removal is `ProjectRemove.tsx` at the bottom of the project settings' Repository tab: a confirm, then `project/remove`. `removalBlock` (`src/projects/removal.ts`) refuses while the project's chain runs or waits in the queue, a live session was launched for its tasks or works in its folders, a task holds a place (`held`) or cleanup leftovers remain, and the notice lists each reason.
 

@@ -3,7 +3,7 @@ import { targetKind } from '../../../src/projects/target.js'
 import type { ProjectCheck, ProjectDraft, TrackerChoice } from '../../../src/state.js'
 import type { TrackerProject } from '../../../src/tracker/source.js'
 import type { StepCheck } from './wizard.js'
-import type { MachinePick, MachinesMissing } from './machinePicks.js'
+import type { MachinePick } from './machinePicks.js'
 
 /** The fields a suggestion fills while the user has not typed them. */
 type Suggested = 'key' | 'name' | 'trackerProject'
@@ -92,7 +92,7 @@ export function shapeOf(choice: TrackerChoice | undefined): TrackerShape {
 /** Whether the wizard shows the key as a field of its own, not only what the picked project fills. */
 export const keyTyped = (shape: TrackerShape) => shape !== 'key'
 
-/** The field named by an entry refusal; blank required values are explained by the footer instead. */
+/** The field named by an entry refusal; blank required values are the page's own to say (`gapsOf`). */
 export function entryField(fields: WizardFields, shape: TrackerShape, entry: ProjectCheck['entry']): 'key' | 'tracker' | 'milestones' | null {
   if (entry === null) return null
   if (entry.code === 'wizard.trackerShared') return 'milestones'
@@ -291,23 +291,6 @@ export function readyToAdd(check: ProjectCheck | null): boolean {
   return check !== null && check.repo.root !== null && check.repo.notice === null && check.entry === null && check.tracker?.ok === true
 }
 
-
-/** Why "Add" is closed, the first reason in the order of the steps; `null` — it is open. */
-export type Missing = 'target' | 'repo' | 'profile' | 'place' | 'project' | 'key' | 'checking' | 'repoError' | 'entry' | 'tracker' | MachinesMissing
-
-export function missingOf(fields: WizardFields, shape: TrackerShape, check: ProjectCheck | null): Missing | null {
-  if (repoBlank(fields)) return fields.git && fields.target === '' ? 'target' : 'repo'
-  if (check?.repo.notice != null) return 'repoError'
-  if (!trackerChosen(fields)) return 'profile'
-  if (shape === 'place' && fields.trackerProject.trim() === '') return 'place'
-  if (shape === 'alias' && fields.trackerProject.trim() === '') return 'project'
-  if (shape === 'within' && fields.team.trim() === '') return 'project'
-  if (fields.key.trim() === '') return keyTyped(shape) ? 'key' : 'project'
-  if (check === null) return 'checking'
-  if (check.entry !== null) return 'entry'
-  if (check.tracker?.ok !== true) return check.tracker === null ? 'checking' : 'tracker'
-  return null
-}
 
 /** What the project's twelfth task will be called and its branch (none without git); `null` — no key to name it by yet. */
 export function taskExample(shape: TrackerShape, fields: WizardFields): string | null {

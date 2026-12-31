@@ -195,7 +195,8 @@ export function SuggestField({ value, options, onChange, id, className = '', lab
         }}
         onFocus={(event) => {
           event.target.select()
-          show()
+          // A focus the page gives to show a reason under the field opens no list over it (`jumpTo`).
+          if (event.target.dataset.quietFocus === undefined) show()
         }}
         onClick={() => !open && show()}
         onBlur={() => {
