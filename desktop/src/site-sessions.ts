@@ -23,11 +23,15 @@ export interface SiteSessionsDeps {
   agent(): string
   /** The file of what the person let the sites use. */
   permissions: string
+  /** The setting: the window of a passkey a site opens by itself is held back. */
+  holdPasskeys(): boolean
   tabOf(contents: WebContents): SiteTab | undefined
   /** The machine of the session whose tab the page is, by `WebContents.id`. */
   machineOf(contents: number | undefined): string | undefined
   /** A way to the `localhost` of the session's machine. */
   tunnel(place: AgentPlace): Promise<Duplex>
+  /** Whether a tab left to the person, by `WebContents.id`, may not open the address: no gate stands over it. */
+  barred(contents: number | undefined, url: string): Promise<boolean>
   /** A page gives a file; `contents` — none for a page that has gone. */
   download(item: DownloadItem, contents: WebContents | undefined): void
 }
@@ -41,6 +45,8 @@ interface Known {
 
 const PROXY_HOST = '127.0.0.1'
 const FOLDER = 'site-'
+/** The preload of `site.cts`, the answers about passkeys. */
+const PASSKEYS = 'passkeys'
 
 const storeOf = (project: string): string => `${FOLDER}${project}`
 
@@ -73,6 +79,19 @@ export class SiteSessions {
   /** Another hub, or a new sign-in there: the ways to the machines are made again. */
   anew(): void {
     for (const { proxy } of this.known.values()) proxy.anew()
+  }
+
+  /** The setting has changed: a page goes by it once loaded anew. */
+  passkeys(): void {
+    for (const { session: site } of this.known.values()) this.passkeysOf(site)
+  }
+
+  /** With the setting off nothing of ours is in the site's own world. */
+  private passkeysOf(made: Session): void {
+    const held = this.deps.holdPasskeys()
+    if (held === made.getPreloadScripts().some(({ id }) => id === PASSKEYS)) return
+    if (held) made.registerPreloadScript({ id: PASSKEYS, type: 'frame', filePath: join(import.meta.dirname, 'site.cjs') })
+    else made.unregisterPreloadScript(PASSKEYS)
   }
 
   /** `open` — the pages of the project's tabs now. */
@@ -117,7 +136,7 @@ export class SiteSessions {
 
   private guard(made: Session, project: string, proxy: LocalProxy): void {
     made.setUserAgent(this.deps.agent())
-    made.registerPreloadScript({ type: 'frame', filePath: join(import.meta.dirname, 'site.cjs') })
+    this.passkeysOf(made)
     made.registerPreloadScript({ type: 'frame', filePath: listPreload() })
     made.setPermissionRequestHandler((contents, permission, answer, details) => {
       // Our own capture of the tab (`capture-room.ts`), not a thing the site asks for.
@@ -137,12 +156,12 @@ export class SiteSessions {
     // What a session's own browser never opens (`Addresses`): Even Keel itself, a cloud's metadata, the files of the disk.
     const urls = ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*']
     made.webRequest.onBeforeRequest({ urls: [...urls, 'file:///*'] }, ({ url, webContentsId }, answer) => {
-      void this.addresses.placeOf(url, { own: [], allowed: [] }).then(
-        (place) => {
+      void Promise.all([this.addresses.placeOf(url, { own: [], allowed: [] }), this.deps.barred(webContentsId, url)]).then(
+        ([place, barred]) => {
           const asked = new URL(url)
           const machine = this.deps.machineOf(webContentsId)
           if (machine !== undefined && isLed(asked.hostname)) proxy.asks(asked, machine)
-          answer({ cancel: place === 'closed' })
+          answer({ cancel: place === 'closed' || barred })
         },
         () => answer({ cancel: true }),
       )

@@ -44,7 +44,7 @@ describe('BrowserMcp', () => {
     const nobody: TasksScope = { project: 'p1', task: null }
     expect(await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, nobody)).toMatchObject({ result: { serverInfo: { name: 'even-keel-browser' } } })
     const { result } = (await mcp.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, nobody)) as { result: { tools: { name: string }[] } }
-    expect(result.tools.map((each) => each.name)).toEqual(['tab_open', 'tab_act', 'tab_look', 'tab_shot', 'tab_motion', 'tab_grid', 'tab_list', 'tab_close'])
+    expect(result.tools.map((each) => each.name)).toEqual(['tab_open', 'tab_act', 'tab_look', 'tab_shot', 'tab_motion', 'tab_grid', 'tab_leave', 'tab_list', 'tab_close'])
     expect(await mcp.handle({ jsonrpc: '2.0', method: 'notifications/initialized' }, nobody)).toBeNull()
   })
 
@@ -65,6 +65,16 @@ describe('BrowserMcp', () => {
     expect(first).toContain('tab_open')
     expect(open).not.toContain('headless')
     for (const command of ['Start-Process', 'start', 'open', 'xdg-open']) expect(instructions).toContain(command)
+  })
+
+  it('leaves a tab to the user, and tells the agent to wait for their word (BTN-2714)', async () => {
+    const left: unknown[][] = []
+    const { call } = server({ handOver: async (...args) => void left.push(args) })
+    const said = await call('tab_leave', { tab: 'docs' })
+    expect(left).toEqual([[{ project: 'p1', task: 'ABC-1' }, 'docs']])
+    expect(said.error).toBe(false)
+    expect(said.text).toContain('tab docs is left to the user')
+    expect(said.text).toContain('any call of it takes it back')
   })
 
   it('opens an address or a file of the session, one of them', async () => {

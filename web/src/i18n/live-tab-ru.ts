@@ -86,6 +86,7 @@ export const liveTabRu: typeof liveTabEn = {
     confirm: (sites) => `Выйти с сайтов: ${sites.toLocaleString('ru')}?`,
     confirmText: 'Их открытые вкладки загрузятся заново, уже без входа. Агент эти входы тоже потеряет.',
   },
+  browserSettings: 'Настройки браузера…',
   leaveTip: 'Shift+Escape забирает клавиатуру у страницы.',
   acts: {
     click: named('Нажимаю'),

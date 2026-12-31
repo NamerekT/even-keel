@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { Duplex } from 'node:stream'
 import { shell, type ContextMenuParams, type DownloadItem, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
+import type { BrowserContext, Page } from 'playwright-core'
+import { BrowserRefused } from '../../src/browser/engine.js'
+import type { AsideDownload, AsideHooks, AsideView } from '../../src/browser/host-types.js'
 import type { Box } from '../../src/browser/place.js'
 import { pickSites, siteName, type SiteRow } from '../../src/browser/site-book.js'
 import type { Tab } from '../../src/browser/tab.js'
@@ -31,6 +34,8 @@ export interface SiteTabsDeps {
   stageOf(contents: WebContents): Stage | null
   /** The file of what the person let the sites use. */
   permissions: string
+  /** The setting: the window of a passkey a site opens by itself is held back. */
+  holdPasskeys(): boolean
   /** A way to the `localhost` of a session's machine. */
   tunnel(place: AgentPlace): Promise<Duplex>
   /** The tabs of the sessions here are others now. */
@@ -47,6 +52,37 @@ interface Live {
   /** The browser of the session's code. */
   browser: AgentBrowser
   named: AgentTab | null
+  aside: Aside | null
+}
+
+/** A tab left to the person with no debugger, or a window its page has opened since (BTN-2714). */
+interface Aside {
+  hooks: AsideHooks
+  closed(): void
+  /** Of a window: its `OpenTab.id` and name, and the tab whose page opened it. */
+  window?: { id: string; name: string; from: Live }
+}
+
+/** A page is taken back within this, or a dialog of it stands before the person. */
+const BACK_MS = 10_000
+
+/** A file the person takes in a left view, as the browser code keeps it. */
+function personsFile(item: DownloadItem, tab: SiteTab): AsideDownload {
+  const url = item.getURL()
+  return {
+    url,
+    name: item.getFilename(),
+    save: (path) => item.setSavePath(path),
+    cancel: () => item.cancel(),
+    again: () => tab.contents.downloadURL(url),
+    onProgress: (listener) =>
+      void item.on('updated', (_event, state) => {
+        // Nobody is there to resume it.
+        if (state === 'interrupted') return item.cancel()
+        listener(item.getReceivedBytes(), item.getTotalBytes())
+      }),
+    onDone: (listener) => void item.once('done', (_event, state) => listener(state === 'completed')),
+  }
 }
 
 /** The app's own tabs: they belong to the app, and a page of the hub finds them by their ids however many times it is loaded. */
@@ -55,7 +91,14 @@ export class SiteTabs {
   private readonly sessions: SiteSessions
 
   constructor(private readonly deps: SiteTabsDeps) {
-    this.sessions = new SiteSessions({ ...deps, tabOf: (contents) => this.liveOf(contents)?.tab, machineOf: (id) => (id === undefined ? undefined : [...this.live].find(({ tab }) => tab.contents.id === id)?.place.machine), download: (item, contents) => this.download(item, contents) })
+    const atContents = (id: number | undefined) => (id === undefined ? undefined : [...this.live].find(({ tab }) => tab.contents.id === id))
+    this.sessions = new SiteSessions({
+      ...deps,
+      tabOf: (contents) => this.liveOf(contents)?.tab,
+      machineOf: (id) => atContents(id)?.place.machine,
+      barred: async (id, url) => (await atContents(id)?.aside?.hooks.barred(url)) ?? false,
+      download: (item, contents) => this.download(item, contents),
+    })
   }
 
   /** What a page of the hub asks; the page is new to an older app, so each thing is looked at. */
@@ -105,6 +148,11 @@ export class SiteTabs {
     return [...this.live].filter(({ place, tab }) => place.project === project && !tab.isClosed).map(({ tab }) => tab)
   }
 
+  /** The setting `holdPasskeys` has changed. */
+  passkeys(): void {
+    this.sessions.passkeys()
+  }
+
   /** Another hub has other projects. */
   closeAll(): void {
     for (const each of [...this.live]) this.close(each)
@@ -143,9 +191,50 @@ export class SiteTabs {
     const live = [...this.live].find(({ tab }) => tab.agent.target === target)
     if (live === undefined) return
     live.named = named
+    live.aside = null
     await live.tab.named(named)
     this.tellList()
     if (named.tab.lasts) this.forget(live)
+  }
+
+  /** `BrowsersDeps.leaves` of the sessions' tabs. */
+  leave(asked: Tab, hooks: AsideHooks): AsideView {
+    const live = [...this.live].find(({ named }) => named?.tab === asked)
+    if (live === undefined) throw new BrowserRefused('the app is still taking this tab in: call again')
+    live.named = null
+    live.browser.bridge.gone(live.tab.agent.target)
+    const view = this.viewAside(live, hooks)
+    live.tab.release()
+    return view
+  }
+
+  private viewAside(live: Live, hooks: AsideHooks): AsideView {
+    const aside: Aside = { hooks, closed: () => {} }
+    live.aside = aside
+    return {
+      url: () => live.tab.url,
+      title: () => live.tab.title,
+      label: () => live.tab.ownLabel,
+      back: (context) => this.back(live, context),
+      close: () => this.close(live),
+      onClosed: (listener) => (aside.closed = listener),
+    }
+  }
+
+  /** Puts the debugger back on a left page as it stands: the library sees a new page, which is no window of any. */
+  private async back({ tab, browser }: Live, context: BrowserContext): Promise<Page> {
+    tab.agent.attach()
+    const added = addTab(browser.bridge, tab, undefined, true)
+    const page = context.waitForEvent('page', { predicate: async (each) => (await targetOf(each)) === (await added), timeout: BACK_MS })
+    try {
+      await added
+      return await page
+    } catch (error) {
+      page.catch(() => {})
+      browser.bridge.gone(tab.agent.target)
+      tab.agent.release()
+      throw error
+    }
   }
 
   /** Makes room among the tabs the person opened. */
@@ -174,9 +263,9 @@ export class SiteTabs {
     return [...this.live].find(({ named }) => named?.tab === asked)?.tab.rests ?? false
   }
 
-  /** The tabs of the sessions, by `agentTabId`. */
+  /** The tabs of the sessions, by `agentTabId`, those left to the person too. */
   agents(): string[] {
-    return [...new Set([...this.live].filter(({ named }) => named !== null).map(({ tab }) => tab.id))]
+    return [...new Set([...this.live].filter(({ named, aside }) => named !== null || aside !== null).map(({ tab }) => tab.id))]
   }
 
   /** The newest: a task's session may have gone on to another machine, and its tab of the same name is there still. */
@@ -205,13 +294,14 @@ export class SiteTabs {
     tab.tellAll((news) => this.tellTo(from, tab.id, news))
   }
 
-  private make(options: WebContentsViewConstructorOptions, browser: AgentBrowser): Live {
+  private make(options: WebContentsViewConstructorOptions, browser: AgentBrowser, bare = false): Live {
     const live: Live = {
       place: browser.place,
       viewers: new Set(),
       stage: null,
       browser,
       named: null,
+      aside: null,
       tab: new SiteTab(
         {
           id: `page:${randomUUID()}`,
@@ -238,8 +328,11 @@ export class SiteTabs {
             this.tell(live, { kind: 'gone', why })
             this.close(live)
           },
+          windows: () => [...this.live].flatMap(({ aside, tab }) => (aside?.window?.from === live ? [{ id: aside.window.id, name: aside.window.name, opener: 'person' as const, label: tab.ownLabel, url: tab.url }] : [])),
+          barred: async (url) => (await live.aside?.hooks.barred(url)) ?? false,
         },
         options,
+        bare,
       ),
     }
     this.live.add(live)
@@ -270,7 +363,9 @@ export class SiteTabs {
     live.stage?.take(live.tab)
     live.stage = null
     live.browser.bridge.gone(live.tab.agent.target)
-    if (live.named !== null) this.tellList()
+    if (live.named !== null || live.aside !== null) this.tellList()
+    live.aside?.closed()
+    live.aside?.window?.from.tab.changed()
   }
 
   /** A new window of the site is a tab beside it; the site keeps its `window.opener`, which a sign-in in a window needs. */
@@ -279,6 +374,7 @@ export class SiteTabs {
       if (by.tab.byPerson && siteMayUse('openExternal', url)) void shell.openExternal(url)
       return { action: 'deny' }
     }
+    if (by.aside !== null && !by.aside.hooks.room()) return { action: 'deny' }
     return {
       action: 'allow',
       outlivesOpener: true,
@@ -291,9 +387,12 @@ export class SiteTabs {
     }
   }
 
-  private openBy({ tab: by, browser }: Live, url: string | null, webContents?: WebContents): SiteTab {
+  private openBy(opener: Live, url: string | null, webContents?: WebContents): SiteTab {
+    const { tab: by, browser, aside } = opener
     const webPreferences = this.preferences(browser.place.project)
-    const { tab } = this.make(webContents === undefined ? { webPreferences } : { webPreferences, webContents }, browser)
+    const options = webContents === undefined ? { webPreferences } : { webPreferences, webContents }
+    if (aside !== null) return this.openAside(opener, aside.hooks, options, url)
+    const { tab } = this.make(options, browser)
     // Before its first request: the gate of the session's code holds it from there.
     const begun = url === null ? Promise.resolve() : begin(tab.contents)
     void begun
@@ -303,8 +402,22 @@ export class SiteTabs {
     return tab
   }
 
+  /** A window of a page left to the person: born with no debugger, as its opener stands, and no page of the library's. */
+  private openAside(by: Live, hooks: AsideHooks, options: WebContentsViewConstructorOptions, url: string | null): SiteTab {
+    const live = this.make(options, by.browser, true)
+    const view = this.viewAside(live, hooks)
+    const { id, name, tabId } = hooks.window(view)
+    live.tab.id = tabId
+    live.aside!.window = { id, name, from: by }
+    if (url !== null) live.tab.load(url)
+    this.tellList()
+    by.tab.changed()
+    return live.tab
+  }
+
   private menu(live: Live, params: ContextMenuParams): void {
     const openTab = (url: string) => {
+      if (live.aside !== null && !live.aside.hooks.room()) return
       live.tab.agent.took()
       this.openBy(live, url)
     }
@@ -335,6 +448,7 @@ export class SiteTabs {
     const { tab, browser } = live
     // The system asks the person where to: they asked for it by the menu.
     if (tab.isSaved(item.getURL())) return
+    if (live.aside !== null) return live.aside.hooks.download(personsFile(item, tab))
     carryDownload(browser, tab.agent.target, item)
   }
 

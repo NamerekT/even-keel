@@ -49,6 +49,7 @@ async function look(): Promise<object> {
     agent: () => app.userAgentFallback,
     stageOf: () => null,
     permissions: join(app.getPath('userData'), 'permissions.json'),
+    holdPasskeys: () => false,
     tunnel: async () => {
       const [here, there] = duplexPair()
       serveLocal(there, { placeOf: async () => 'free' })

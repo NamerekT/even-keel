@@ -69,6 +69,8 @@ export interface AgentTabsDeps {
   sizeOf(tab: Tab): { width: number; height: number } | undefined
   /** `BrowsersDeps.paints`. */
   paints(tab: Tab): boolean
+  /** `BrowsersDeps.leaves`. */
+  leaves?: NonNullable<BrowsersDeps['leaves']>
   /** `BrowsersDeps.captures`. */
   captures?: () => Promise<CaptureRoom>
   /** A tab has its name. */
@@ -223,8 +225,7 @@ export class AgentTabs {
     for (const [machine, { browsers, callers }] of this.machines) {
       for (const { caller, tabs: own } of callers.values()) {
         const names: string[] = []
-        for (const tab of [...(own?.values() ?? [])]) {
-          if (tab.closed) continue
+        for (const tab of [...[...(own?.values() ?? [])].filter((each) => !each.closed), ...browsers.asideOf(caller)]) {
           if (tab.lasts) names.push(tab.name)
           else void browsers.closeTab(caller, tab.name, 'by the app: the hub started anew').catch(() => {})
         }
@@ -261,7 +262,7 @@ export class AgentTabs {
     whose.calls++
     try {
       const answer = down.kind === 'move' ? await this.move(machine, whose, caller, down) : down.kind === 'watch' ? await this.show(machine, whose, caller, down) : await this.call(machine, whose, down)
-      const tabs = [...(whose.tabs ?? [])].filter(([, tab]) => !tab.closed).map(([name]) => name)
+      const tabs = [...[...(whose.tabs ?? [])].filter(([, tab]) => !tab.closed).map(([name]) => name), ...machine.browsers.asideOf(caller).map(({ name }) => name)]
       if (this.machines.get(down.machine) === machine) this.deps.say({ kind: 'answer', id: down.id, tabs, ...answer })
     } finally {
       whose.calls--
@@ -362,6 +363,7 @@ export class AgentTabs {
       resize: (tab, size) => this.deps.resize(tab, size),
       sizeOf: (tab) => this.deps.sizeOf(tab),
       paints: (tab) => this.deps.paints(tab),
+      ...(this.deps.leaves !== undefined && { leaves: this.deps.leaves }),
       ...(this.deps.captures !== undefined && { captures: this.deps.captures }),
       onTab: (caller, tab, tabs) => {
         const machine = this.machines.get(id)
@@ -393,7 +395,7 @@ export class AgentTabs {
   /** With its last tab a caller leaves nothing behind: until then a page may still read a file it was given. */
   private leave(machine: Machine, caller: Caller): void {
     const whose = machine.callers.get(callerKey(caller))
-    if (whose === undefined || whose.calls > 0 || [...(whose.tabs?.values() ?? [])].some((tab) => !tab.closed)) return
+    if (whose === undefined || whose.calls > 0 || [...(whose.tabs?.values() ?? [])].some((tab) => !tab.closed) || machine.browsers.asideOf(caller).length > 0) return
     machine.callers.delete(callerKey(caller))
     void rm(whose.folder, { recursive: true, force: true }).catch(() => {})
   }

@@ -25,6 +25,9 @@ const LOST =
   "this tab was in the user's desktop app, and the app went away in the middle of the call: what the call did is not known, and it was not repeated. The tab is gone. Open its address again with tab_open, which opens it on this machine, and look at the page before you repeat a step"
 const GONE = "this tab was in the user's desktop app, and the app is not connected any more: nothing was done, and the tab is gone. Open its address again with tab_open: it opens on this machine"
 const HUB_AWAY = "this tab is in the user's desktop app, and Even Keel's hub, which leads there, does not answer: what the call did is not known, and it was not repeated. Look at the page in a minute, or open its address on this machine: tab_open with where machine"
+/** How the browser server of an app before BTN-2714 refuses the call. */
+const NO_LEAVE = 'there is no tool tab_leave'
+const OLD_APP = "the user's desktop app is of a version that cannot leave them a tab, so nothing was changed: ask them to update the app, or to sign in in the tab as it stands"
 const MOVED = "The user moved this tab into their desktop app, on their computer: its address was opened anew there, so the fields are empty and the refs you had point at nothing."
 const NOT_DONE = 'Nothing of this call was done. What is on the page now:'
 const IN_APP = "The tab is open in the user's desktop app, on their computer."
@@ -246,7 +249,7 @@ export class BrowserRoad {
   private async known(message: Message, scope: TasksScope, caller: Caller, args: Message): Promise<Message> {
     const { args: carried, files } = await this.attached(caller, args)
     const answer = await this.ask(caller, { scope, message: withArguments(message, carried), want: 'known', files })
-    if (answer?.at === 'app') return this.taken(caller, answer)
+    if (answer?.at === 'app') return textOfReply(answer.reply) === NO_LEAVE ? toolReply(message.id, OLD_APP, true) : this.taken(caller, answer)
     return toolReply(message.id, answer === undefined ? HUB_AWAY : answer.at === 'lost' ? LOST : GONE, true)
   }
 

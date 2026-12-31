@@ -69,6 +69,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     agent: () => app.userAgentFallback,
     stageOf: () => stage,
     permissions: join(app.getPath('userData'), 'permissions.json'),
+    holdPasskeys: () => false,
     // The other machine has nothing at the address of the site.
     tunnel: async ({ machine }) => {
       const [here, there] = duplexPair()
@@ -97,6 +98,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     resize: (tab, size) => siteTabs.resize(tab, size),
     sizeOf: (tab) => siteTabs.sizeOf(tab),
     paints: (tab) => siteTabs.paints(tab),
+    leaves: (tab, hooks) => siteTabs.leave(tab, hooks),
     log: () => {},
   })
   const answered = (id: string) => until(id, () => heard.find((each): each is Extract<AppUp, { kind: 'answer' }> => each.kind === 'answer' && each.id === id))

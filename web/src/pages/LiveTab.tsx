@@ -16,7 +16,9 @@ import type { TabMirror, TabWatch, TabWatchOptions, TabWatchState } from '../liv
 import { useTheme } from '../theme.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
-import { CheckIcon, CloseIcon, CopyIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PrevIcon, RefreshIcon, SignOutIcon, SoundIcon, VideoIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon, CopyIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PrevIcon, RefreshIcon, SignOutIcon, SlidersIcon, SoundIcon, VideoIcon } from '../ui/icons.js'
+import { useNavigate } from 'react-router'
+import { SETTING_PARAM } from '../search/settings.js'
 import { MoreMenu, type MoreItem } from '../ui/MoreMenu.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
@@ -601,6 +603,7 @@ const MODES = ['element', 'area'] as const
 function Tools({ session, chat, page, address, live, file, download, onHub, onHere, inApp, onSignIns, onInput, onGo, onKeyboard, asVideo, onAsVideo, sound, onSound, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
   const coarse = useCoarsePointer()
+  const navigate = useNavigate()
   const { copied, press } = useCopied(COPIED_MS)
   const loading = page?.loading === true
   const here = opensHere(address, { page: location.hostname, onHub })
@@ -611,7 +614,11 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
     pick: () => {},
   }
   // A tab of a file has its download in the row and no address of its own to open.
-  const rare: MoreItem[] = [...(download ? [] : [open]), { label: words.signIns.item, icon: <SignOutIcon />, pick: onSignIns }]
+  const rare: MoreItem[] = [
+    ...(download ? [] : [open]),
+    { label: words.signIns.item, icon: <SignOutIcon />, pick: onSignIns },
+    { label: words.browserSettings, icon: <SlidersIcon />, pick: () => void navigate(`/settings?${SETTING_PARAM}=browser`) },
+  ]
   return (
     <>
       <div className="live-tools__ways turn-strip">

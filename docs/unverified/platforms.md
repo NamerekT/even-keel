@@ -183,11 +183,12 @@ If it is wrong: the phone shows an old or empty page, or the tab in the app stay
 
 The real Electron ran the app's tabs with a made-up authenticator: the quiet request opens nothing, the button's gets its passkey ([how](../desktop/tabs.md#what-a-site-may-do)). Assumed:
 
-- on a sign-in page with passkeys the window of Windows Hello does not open by itself, opens once by the button, and the sign-in goes through;
+- with the setting "Block the passkey pop-up window" off (the default, BTN-2710) the window of Windows Hello opens by itself on a sign-in page, as through Google from Claude's sign-in;
+- with it on, after a reload, the window does not open by itself, opens once by the button, and the sign-in goes through;
 - the same in a session's tab when the agent presses the button, also while nobody looks at the tab and its window stands past the screen's edge;
 - a site that is told there is no quiet request still shows its button.
 
-**Check:** in a tab of the app open a sign-in page with a passkey, wait 10 s, press its button and confirm; then the same on GitHub or Google, and once with the agent pressing the button.
+**Check:** first with the setting off: through Google from Claude's sign-in page the window opens by itself. Then turn it on, in a tab of the app open a sign-in page with a passkey, wait 10 s, press its button and confirm; then the same on GitHub or Google, and once with the agent pressing the button.
 
 If it is wrong: the window opens by itself, or the button says that the sign-in failed. Load the page anew and confirm the window that opens by itself, or press "Open in your browser" over the site.
 
@@ -356,3 +357,15 @@ The app gives Alt+E and Alt+A pressed in a site back to the page ([the keys](../
 **Check** (BTN-2741): in an app built with BTN-2701, click in a site in a tab, press Alt+E and Escape, then Alt+A and frame an area; repeat under a Russian layout; open ⋯ over the site.
 
 If it is wrong: the site gets the keys, or the window's menu takes the keyboard, or the menu is hidden under the site; the buttons of the row still work, and a tab watched from a browser has both.
+
+## A sign-in in a tab left to the person (BTN-2714)
+
+`tab_leave` takes the debugger off a tab of the app and loads the page again ([how](../browser/app.md#left-to-the-person)). A test in the real Electron covers the debugger, the reload, the windows and what the person can do, with presses made by the page's own code: a test's window has no focus of the system, and an input event sent to it does not arrive. Never run with a person and a real sign-in. Assumed:
+
+- the same sign-in page loaded again shows no captcha (the trial of 2026-12-30 saw a clean one only on the page after), nor does the sign-in through Google in its window;
+- the person's own mouse and keyboard work in the left tab and in the windows it opens;
+- the agent takes the tab back with the person signed in.
+
+**Check** (BTN-2743): in the installed app, have a session open `claude.ai/login` in the app and leave it, sign in through Google, answer in the chat, and let the session look at the tab.
+
+If it is wrong: the captcha comes all the same, or the page does not take the presses and the typing. Sign in in your own browser.

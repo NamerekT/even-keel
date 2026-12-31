@@ -1,4 +1,5 @@
 import { WebContentsView, type BaseWindow, type ContextMenuParams, type HandlerDetails, type NativeImage, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
+import { readAddress } from '../../src/browser/address.js'
 import { Hidden } from '../../src/browser/hidden.js'
 import { COLLECT, coverGrab, UNCOVER_GRAB, type Collected } from '../../src/browser/in-page.js'
 import { reachesCode } from '../../src/browser/pick-page.js'
@@ -7,7 +8,7 @@ import type { Box, NoShot, PlaceAnchor } from '../../src/browser/place.js'
 import type { Grab } from '../../src/browser/tab.js'
 import type { TabInput } from '../../src/browser/tab-input.js'
 import { VIEWPORT } from '../../src/browser/launch.js'
-import { glideMs } from '../../src/browser/live.js'
+import { glideMs, type OpenTab } from '../../src/browser/live.js'
 import { pause, within } from '../../src/browser/wait.js'
 import type { AppPickKeys, AppTabMark, AppTabNews, AppTabNotice } from '../../web/src/desktop/bridge.js'
 import { AgentSide } from './agent-side.js'
@@ -51,6 +52,10 @@ export interface SiteTabDeps {
   seen(on: boolean): void
   /** A line of the tab's log. */
   log(event: string): void
+  /** The windows its page has opened while the tab is left to the person. */
+  windows(): OpenTab[]
+  /** Whether the address is closed to the tab while it is left to the person. */
+  barred(url: string): Promise<boolean>
 }
 
 /** A tab of the app itself (docs/desktop/tabs.md): a site in a native view, told to the hub's page as a watched tab of a session is. */
@@ -65,6 +70,14 @@ export class SiteTab {
   /** Off view since; `null` — on view. */
   hiddenSince: number | null = Date.now()
   private places: Places
+  /** The person's own name for the tab while it is left to them; the session's code keeps it otherwise. */
+  private label: string | null = null
+  /** Why the address they wrote did not open, while the tab is left to them. */
+  private failed: AppTabNotice | null = null
+  /** The load on its way asks nobody whether to leave the page. */
+  private freeing = false
+  /** The person chose to stay on the page that asked. */
+  private stayed = false
   /** The window where it is drawn unseen; `null` — it is not there. */
   private parked: Parked | null = null
   /** The file the person saves by the menu: the system asks them where. */
@@ -93,21 +106,18 @@ export class SiteTab {
   /** Who waits for the person to look at it (`inSight`). */
   private waiting: ((seen: boolean) => void)[] = []
 
+  /** `bare` — a window a page opened while left to the person: it has no debugger from its birth (BTN-2714). */
   constructor(
     private readonly deps: SiteTabDeps,
     options: WebContentsViewConstructorOptions,
+    bare = false,
   ) {
     this.id = deps.id
     this.view = new WebContentsView(options)
     this.contents = this.view.webContents
     this.view.setBackgroundColor('#ffffff')
     this.view.setBounds({ x: 0, y: 0, ...VIEWPORT })
-    this.places = this.told(new Places({
-      page: { isClosed: () => this.isClosed, evaluate: (code) => this.evaluate(code), reaches: (selector, id) => this.reaches(selector, id) },
-      hidden: this.hidden,
-      collect: () => this.collect(),
-      shot: (clip) => this.shot(clip),
-    }))
+    this.places = this.ownPlaces()
     this.listen()
     this.agent = new AgentSide({
       contents: this.contents,
@@ -121,7 +131,7 @@ export class SiteTab {
       close: () => deps.close(),
       handedOver: () => this.closeLists(),
       hold: () => deps.hold(),
-    })
+    }, bare)
     this.park()
   }
 
@@ -133,10 +143,43 @@ export class SiteTab {
   /** The session's code has the tab, and names it. */
   async named(tab: AgentTab): Promise<void> {
     this.id = tab.id
+    this.label = null
+    this.failed = null
     // They look through the kept secrets, and give the agent's own selectors.
     this.places = this.told(tab.tab.places)
+    this.takeMarks()
     tab.tab.grabs = () => this.grabs()
     await this.agent.named(tab)
+  }
+
+  /**
+   * Goes to the person as a page of Electron's own (BTN-2714, `docs/browser/app.md`): the debugger leaves, and the page
+   * loads again without it, for a load with it on has already told the site.
+   */
+  release(): void {
+    this.label = this.agent.tab?.tab.person.label ?? null
+    this.agent.release()
+    this.places = this.ownPlaces()
+    this.takeMarks()
+    this.pointer = null
+    this.freeing = true
+    const loaded = () => {
+      this.freeing = false
+      this.contents.off('did-navigate', loaded)
+      this.contents.off('did-fail-load', loaded)
+    }
+    this.contents.on('did-navigate', loaded)
+    this.contents.on('did-fail-load', loaded)
+    this.contents.reload()
+    this.changed()
+  }
+
+  get title(): string {
+    return this.contents.getTitle()
+  }
+
+  get ownLabel(): string | null {
+    return this.label
   }
 
   /** The person saves a picture of the site for themselves. */
@@ -279,7 +322,9 @@ export class SiteTab {
       case 'go':
         return this.go(input.to)
       case 'name':
-        return this.agent.person(input)
+        if (!this.agent.left) return this.agent.person(input)
+        this.label = input.name === '' ? null : input.name
+        return this.changed()
       case 'wheel':
         return this.contents.sendInputEvent({ type: 'mouseWheel', x: Math.round(input.x), y: Math.round(input.y), deltaX: -input.dx, deltaY: -input.dy, canScroll: true })
       case 'marks':
@@ -302,14 +347,50 @@ export class SiteTab {
 
   go(to: 'back' | 'forward' | 'reload' | 'stop'): void {
     this.agent.here()
-    this.agent.person({ kind: 'go', to })
+    if (!this.agent.left) return this.agent.person({ kind: 'go', to })
+    this.failed = null
+    const { navigationHistory } = this.contents
+    if (to === 'back') {
+      if (this.behind) navigationHistory.goBack()
+    } else if (to === 'forward') navigationHistory.goForward()
+    else if (to === 'reload') this.contents.reload()
+    else this.contents.stop()
+    this.changed()
   }
 
   private goTo(url: string): void {
     this.agent.here()
-    this.agent.person({ kind: 'url', url })
+    if (this.agent.left) void this.visit(url)
+    else this.agent.person({ kind: 'url', url })
     // The person goes on in the site, as in any browser.
     if (this.window !== null) this.contents.focus()
+  }
+
+  /** The address the person wrote for a tab left to them; `Person.does` does it with the debugger on. */
+  private async visit(raw: string): Promise<void> {
+    const read = readAddress(raw)
+    if ('wrong' in read) return this.fail({ code: 'browser.badAddress', params: { address: raw.trim() } })
+    this.fail(null)
+    this.stayed = false
+    const failure = await this.contents.loadURL(read.url).then(
+      () => undefined,
+      (error: unknown) => error as { code?: string },
+    )
+    // A page they chose to stay on, a file that comes instead of a page and one more address are no failure.
+    if (failure === undefined || failure.code === 'ERR_ABORTED' || this.stayed) return
+    const closed = await this.deps.barred(read.url).catch(() => false)
+    this.fail({ code: closed ? 'browser.addressClosed' : 'browser.addressFailed', params: { address: read.url } })
+  }
+
+  private fail(notice: AppTabNotice | null): void {
+    this.failed = notice
+    this.changed()
+  }
+
+  /** There is a page to go back to; the blank one a tab is born on is none. */
+  private get behind(): boolean {
+    const { navigationHistory } = this.contents
+    return navigationHistory.canGoBack() && !(navigationHistory.getActiveIndex() === 1 && navigationHistory.getEntryAtIndex(0)?.url === 'about:blank')
   }
 
   private news(): AppTabNews {
@@ -324,19 +405,19 @@ export class SiteTab {
       page: {
         url,
         title: contents.getTitle(),
-        label: null,
-        back: contents.navigationHistory.canGoBack(),
+        label: this.label,
+        back: this.behind,
         forward: contents.navigationHistory.canGoForward(),
         loading: contents.isLoadingMainFrame(),
         driver: null,
         waits: false,
         cursor: null,
         selection: '',
-        failed: null,
+        failed: this.failed,
         picker: null,
         under: this.places.under,
         spots: this.places.spots,
-        tabs: [],
+        tabs: this.deps.windows(),
       },
       size: { width, height },
     }
@@ -395,7 +476,8 @@ export class SiteTab {
     })
     contents.on('will-prevent-unload', (event) => {
       // The prevented event is the site's wish to stay.
-      if (this.emptied || this.agent.leaves()) event.preventDefault()
+      if (this.emptied || this.freeing || this.agent.leaves()) event.preventDefault()
+      else this.stayed = true
     })
     contents.on('render-process-gone', () => this.lose('crashed'))
     contents.on('destroyed', () => this.lose('closed'))
@@ -444,6 +526,21 @@ export class SiteTab {
     this.parked?.end()
     this.parked = null
     this.looked()
+  }
+
+  /** The places of a tab no session's code looks at: with its own words of the page and no debugger. */
+  private ownPlaces(): Places {
+    return this.told(new Places({
+      page: { isClosed: () => this.isClosed, evaluate: (code) => this.evaluate(code), reaches: (selector, id) => this.reaches(selector, id) },
+      hidden: this.hidden,
+      collect: () => this.collect(),
+      shot: (clip) => this.shot(clip),
+    }))
+  }
+
+  /** Other places hear of the marks the page of the hub wants followed. */
+  private takeMarks(): void {
+    if (this.anchors.size > 0) this.places.take({ kind: 'marks', marks: [...this.anchors].map(([id, anchor]) => ({ id, anchor })) })
   }
 
   private told(places: Places): Places {
@@ -547,7 +644,12 @@ export class SiteTab {
     try {
       await this.evaluate(showLayer(false))
       const [left, top] = [Math.floor(x), Math.floor(y)]
-      const picture = await this.contents.capturePage({ x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top })
+      const rect = { x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top }
+      // The first picture of a page with no debugger fails now and then, before the view has a frame for it.
+      const picture = await this.contents.capturePage(rect).catch(async () => {
+        await pause(SETTLE_MS)
+        return this.contents.capturePage(rect)
+      })
       if (picture.isEmpty()) throw new Error('the view gave an empty picture')
       return picture.toJPEG(JPEG_QUALITY)
     } finally {

@@ -24,6 +24,9 @@ const QUIET = `(async () => {
   return { ...can, first, aborted: await asked }
 })()`
 
+/** The answers alone: with the setting off a quiet request would open the system's window. */
+const SAYS = `(async () => ({ available: await PublicKeyCredential.isConditionalMediationAvailable(), capability: (await PublicKeyCredential.getClientCapabilities()).conditionalGet }))()`
+
 /** A page's usual way: the quiet request at load, stopped by the press of the button. */
 const BUTTON = `(async () => {
   const user = { id: new Uint8Array([1]), name: 'john', displayName: 'John Doe' }
@@ -53,7 +56,9 @@ const loaded = async (contents: WebContents) => {
 }
 
 async function look(): Promise<Record<string, unknown>> {
+  let held = false
   const tabs = new SiteTabs({
+    holdPasskeys: () => held,
     hub: () => null,
     texts: () => textsOf('en'),
     agent: () => app.userAgentFallback,
@@ -85,7 +90,20 @@ async function look(): Promise<Record<string, unknown>> {
   const insecure = await run(plain.mainFrame, `[location.host.split(':')[0], isSecureContext, typeof PublicKeyCredential, typeof navigator.credentials].join()`)
 
   const top = await open(`http://localhost:${port}/`)
-  const frames = new Map(top.mainFrame.framesInSubtree.map((frame) => [frame.name, frame]))
+  const framesOf = () => new Map(top.mainFrame.framesInSubtree.map((frame) => [frame.name, frame]))
+  const says = async () => [await run(top.mainFrame, SAYS), await run(framesOf().get('other')!, SAYS)]
+  /** The setting changed under an open page, and the page loaded anew. */
+  const hold = async (on: boolean) => {
+    held = on
+    tabs.passkeys()
+    await new Promise<void>((done) => {
+      top.once('did-finish-load', () => done())
+      top.reload()
+    })
+  }
+  const before = await says()
+  await hold(true)
+  const frames = framesOf()
   const quiet: Record<string, unknown> = { top: await run(top.mainFrame, QUIET) }
   for (const name of ['same', 'other', 'inner']) quiet[name] = await run(frames.get(name)!, QUIET)
 
@@ -107,7 +125,9 @@ async function look(): Promise<Record<string, unknown>> {
   const driven = await made
   await driven.goto('https://site.test/')
   quiet.agent = await driven.evaluate(QUIET)
-  return { insecure, quiet, button }
+  await hold(false)
+  const after = await says()
+  return { insecure, quiet, button, before, after }
 }
 
 void app.whenReady().then(async () => {

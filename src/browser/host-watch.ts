@@ -24,6 +24,7 @@ export async function watchTabOf(host: WatchHost, caller: Caller, name: string, 
   const tab = tabs?.get(name)
   if (browser === undefined || tabs === undefined || tab === undefined || tab.closed) throw fail('browser.noTab', { name })
   tab.watchers++
+  tab.channels++
   const viewer = Symbol()
   let left = false
   const ends: Array<() => void> = []
@@ -32,6 +33,7 @@ export async function watchTabOf(host: WatchHost, caller: Caller, name: string, 
     left = true
     for (const end of ends) end()
     tab.watchers--
+    tab.channels--
     // With another at the tab still: a button this one held would keep it from the agent for good.
     tab.drive.left()
     tab.places.left(viewer)

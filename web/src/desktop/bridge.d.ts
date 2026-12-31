@@ -10,7 +10,7 @@ import type { TabInput } from '../../../src/browser/tab-input.js'
  *
  * The app is built with what this file imports and without the service's packages: nothing here may lead to `src/notice/`.
  */
-export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme' | 'downloads' | 'tabKeys' | 'sites'
+export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme' | 'downloads' | 'tabKeys' | 'sites' | 'passkeys'
 
 /** Where the person's downloads go on the app's computer (`docs/desktop/tabs.md`). */
 export interface AppDownloadsState {
@@ -48,6 +48,14 @@ export interface AppDownloads {
   stay(): void
   /** Shows a file of `here` or of a news in its folder; `false` — it is not there any more. */
   show(id: string): Promise<boolean>
+}
+
+/** The window of a passkey a site opens by itself in the app's tabs, a setting of the app's computer (`docs/desktop/tabs.md`). */
+export interface AppPasskeys {
+  /** Whether it is held back. */
+  held(): Promise<boolean>
+  /** Answers with how it is now. A page already open goes by it once loaded anew. */
+  hold(on: boolean): Promise<boolean>
 }
 
 export interface AppNotification {
@@ -172,6 +180,8 @@ export interface EvenKeelApp {
   theme?(choice: 'system' | 'light' | 'dark'): void
   /** With the ability `downloads`. */
   readonly downloads?: AppDownloads
+  /** With the ability `passkeys`. */
+  readonly passkeys?: AppPasskeys
 }
 
 declare global {

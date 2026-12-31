@@ -90,6 +90,7 @@ export const liveTabEn = {
     confirm: (sites: number) => `Sign out of sites: ${sites.toLocaleString('en')}?`,
     confirmText: 'Their open tabs load again, signed out. The agent loses these sign-ins too.',
   },
+  browserSettings: 'Browser settings…',
   leaveTip: 'Shift+Escape takes the keyboard back from the page.',
   acts: {
     click: named('Pressing'),

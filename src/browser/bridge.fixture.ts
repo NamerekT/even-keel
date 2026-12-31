@@ -14,6 +14,11 @@ export interface BridgedBrowser {
   stranger(url: string): Promise<string>
   /** What the browser itself says of its pages. */
   targets(): Promise<{ targetId: string; url: string }[]>
+  /** Takes a page the bridge has off it with its debugger, as a tab left to the person: the page itself stays. */
+  release(target: string): Promise<void>
+  /** Gives such a page back, or a `stranger`: the library sees a new page of it. */
+  regain(target: string): Promise<void>
+  closeTarget(target: string): Promise<void>
   close(): Promise<void>
 }
 
@@ -109,6 +114,21 @@ export async function bridgedBrowser(engine: string, downloads?: string): Promis
       return targetId
     },
     targets: async () => ((await send('Target.getTargets')) as { targetInfos: { targetId: string; url: string }[] }).targetInfos,
+    release: async (target) => {
+      const [session] = [...roots].find(([, each]) => each.target === target)!
+      bridge.gone(target)
+      roots.delete(session)
+      await send('Target.detachFromTarget', { sessionId: session })
+    },
+    regain: async (target) => {
+      bridging = false
+      const { sessionId } = (await send('Target.attachToTarget', { targetId: target, flatten: true })) as { sessionId: string }
+      bridging = true
+      strangers.delete(target)
+      roots.set(sessionId, { target, heard: () => {}, early: [] })
+      await bridge.add(pageOf(sessionId, target), { apart: true })
+    },
+    closeTarget: async (target) => void (await send('Target.closeTarget', { targetId: target })),
     close: async () => {
       bridge.close()
       socket.close()

@@ -127,6 +127,8 @@ export const SHARED_ENTRIES: readonly SettingEntry<SharedGroup>[] = [
   entry('dictation', 'dictationFixes', () => t.dictation.words.fixes, () => t.dictation.words.fixesHint),
   entry('sessions', 'trim', () => t.status.trim, () => t.status.trimHint),
   entry('sessions', 'hiddenSkills', () => t.shared.hiddenSkills, () => t.shared.hiddenSkillsHint),
+  // The whole section: the menu of a tab leads to it.
+  entry('sessions', 'browser', () => t.shared.sections.browser, () => t.shared.browserHint),
   entry('sessions', 'browserAskForeign', () => t.shared.browserAskForeign, () => t.shared.browserAskForeignHint),
   entry('sessions', 'browserAskRisky', () => t.shared.browserAskRisky, () => t.shared.browserAskRiskyHint),
   entry('sessions', 'browserRisky', () => t.shared.browserRisky, () => t.shared.browserRiskyHint),

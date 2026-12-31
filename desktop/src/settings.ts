@@ -32,6 +32,8 @@ export interface Settings {
   downloadsFolder: string | null
   /** The person has answered where their downloads go, or chosen it in the settings. */
   downloadsAsked: boolean
+  /** The window of a passkey a site opens by itself is held back in the app's tabs. */
+  holdPasskeys: boolean
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -54,6 +56,7 @@ function settingsFrom(value: unknown): Settings {
     updateLater: typeof kept.updateLater === 'string' ? kept.updateLater : null,
     downloadsFolder: typeof kept.downloadsFolder === 'string' && kept.downloadsFolder !== '' ? kept.downloadsFolder : null,
     downloadsAsked: kept.downloadsAsked === true,
+    holdPasskeys: kept.holdPasskeys === true,
   }
 }
 

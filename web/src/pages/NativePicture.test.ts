@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AppTabCover, AppTabNews, AppTabs } from '../desktop/bridge.js'
 import type { LiveSource } from '../live/connection.js'
@@ -42,14 +43,18 @@ const places = new ChatPlaces()
 const show = () =>
   act(async () =>
     root.render(
-      createElement(LiveProvider, {
-        source,
-        children: createElement(
-          ChatPlacesLink,
-          { value: places },
-          createElement(TabHost.Provider, { value: { session: 's-1', chat: 'p-1/ABC-5', onHub: true, project: 'p-1' } }, createElement(LiveTab, { tab: { kind: 'page', ref: 'tab', app: true, title: 'New tab', url: 'https://example.com/' }, onClose })),
-        ),
-      }),
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(LiveProvider, {
+          source,
+          children: createElement(
+            ChatPlacesLink,
+            { value: places },
+            createElement(TabHost.Provider, { value: { session: 's-1', chat: 'p-1/ABC-5', onHub: true, project: 'p-1' } }, createElement(LiveTab, { tab: { kind: 'page', ref: 'tab', app: true, title: 'New tab', url: 'https://example.com/' }, onClose })),
+          ),
+        }),
+      ),
     ),
   )
 

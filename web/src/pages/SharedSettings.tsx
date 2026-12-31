@@ -81,6 +81,7 @@ import { browserOnly, savedOf } from './dictationForm.js'
 import { DictationSettings } from './DictationSettings.js'
 import { DictationWords } from './DictationWords.js'
 import { DownloadsFolderField } from './DownloadsFolderField.js'
+import { PasskeysField } from './PasskeysField.js'
 import { SignInSettings } from './SignInSettings.js'
 import { TallySettings } from './TallyChoice.js'
 import { TagList } from './TagList.js'
@@ -506,6 +507,7 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
           {check('browserAskSend', t.shared.browserAskSend, t.shared.browserAskSendHint)}
           {check('browserAskFiles', t.shared.browserAskFiles, t.shared.browserAskFilesHint)}
           <DownloadsFolderField />
+          <PasskeysField />
         </Section>
         <SharedRuleFiles />
         <ProtectionSettings value={text('protection')} onChange={value => edit('protection', value)} error={errorOf('protection')} />

@@ -109,7 +109,7 @@ In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page
 - **To show it a place**, press **Element** or **Area** (Alt+E, Alt+A) and write a remark: the picture and the words go to the session with your message.
 - **A site that you want to keep to yourself** is better opened in your usual browser.
 - **Sign-ins** are kept for each project apart and stay after the app is closed. A site you signed in to in one tab is signed in in all the tabs of the project here, those the sessions open too. **Sign out of every site** in the **⋯** menu over the site forgets all of them for this project, together with what you let its sites use.
-- **Passkeys** work by the site's own button: press it, and Windows asks you to confirm. The login field offers no passkey by itself, as Chrome's does.
+- **Passkeys** work by the site's own button: press it, and Windows asks you to confirm. A sign-in page may also open that window by itself, and then a press on its button before the window shows can fail the sign-in. If that gets in your way, turn on **Block the passkey pop-up window** in **Settings → Sessions** (only the app shows it, kept on this computer) and load the page again: only the button opens the window then. **Browser settings…** in the tab's ⋯ menu leads there.
 - **Keys** go to the site while you work in it, but for Alt+E and Alt+A. Shift+Escape brings the keyboard back to Even Keel.
 - **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
 
@@ -127,6 +127,7 @@ A tab the session opens can stand in the app too, so that you and the session wo
 - **Open again** and a page's **Show the tab** card, pressed in the app, bring the tab into the app.
 - **Open here** over a tab that runs on the session's machine moves it into the app. The page loads anew, so what was typed on it is lost; your sign-in to that site comes along. A few sites ask to sign in again.
 - **You take the page over** with a click, a key or a scroll and give it back by doing nothing for a few seconds, [as in a browser](browser-tab.md#taking-the-page-over).
+- **A sign-in or a captcha** is yours to pass: the session [leaves the tab to you](browser-tab.md#signing-in-for-the-session) and waits for your word in the chat.
 - **A file the session downloaded** goes to the session and stands under the download button beside the address; press it to put a copy in your [downloads folder](#downloads). A file you download yourself is saved there at once, and the session does not get it.
 - **From a browser or a phone** you see such a tab live and can work in it, as in any tab of the session. While it is not in sight in the app, its page takes the size of your phone. A file you choose there comes from the phone. Other people of the project do not see your tab: it has your sign-ins. They only read that it stands in the app, and so do you while the app is an older version.
 - **If you quit the app**, or the computer falls asleep, the session is told that the tab is gone and opens the page on its own machine.

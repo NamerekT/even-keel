@@ -133,6 +133,7 @@ function start(): void {
     texts,
     agent: () => app.userAgentFallback,
     permissions: join(app.getPath('userData'), 'site-permissions.json'),
+    holdPasskeys: () => settings.current.holdPasskeys,
     stageOf: (contents) => {
       const window = AppWindow.of(contents)
       return window !== null && window.page === contents ? window.stage : null
@@ -163,6 +164,7 @@ function start(): void {
     resize: (tab, size) => siteTabs.resize(tab, size),
     sizeOf: (tab) => siteTabs.sizeOf(tab),
     paints: (tab) => siteTabs.paints(tab),
+    leaves: (tab, hooks) => siteTabs.leave(tab, hooks),
     captures: () => siteTabs.captures(),
     list: (page) => sendList(page, siteTabs.agents()),
   })
@@ -204,6 +206,14 @@ function start(): void {
   ipcMain.handle('page:downloads-show', (event, id: unknown) => fromHub(event) && typeof id === 'string' && downloads.person.show(id))
   ipcMain.handle('page:tabs-sites', (event, project: unknown) => (fromHub(event) ? siteTabs.sites(project) : []))
   ipcMain.handle('page:tabs-sign-out', (event, project: unknown, what: unknown) => (fromHub(event) ? siteTabs.signOutSites(project, what) : undefined))
+  ipcMain.handle('page:passkeys', (event, on: unknown) => {
+    if (!fromHub(event)) return false
+    if (typeof on === 'boolean' && on !== settings.current.holdPasskeys) {
+      settings.save({ holdPasskeys: on })
+      siteTabs.passkeys()
+    }
+    return settings.current.holdPasskeys
+  })
   // The app's own tabs answer a site with this one (BTN-2441).
   ipcMain.on('page:theme', (event, choice: unknown) => {
     if (fromHub(event) && (choice === 'system' || choice === 'light' || choice === 'dark')) nativeTheme.themeSource = choice
