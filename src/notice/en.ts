@@ -519,6 +519,7 @@ export const en = {
   'copilot.modelUnavailable': (p: { model: string }) => `Copilot cannot use the model “${p.model}”. Change its launch profile's model, or pick another profile in the session settings or in Launch on the task’s card, then choose “New session”.`,
   'copilot.apiUnreachable': () => 'Copilot could not reach the Copilot API to load its models. Check the network of Even Keel’s machine and, behind a proxy, HTTPS_PROXY in its environment, then choose “New session”.',
   'copilot.notSignedIn': () => 'Copilot is not signed in on this machine. Run “gh auth login” as the user Even Keel runs as, or add a Copilot account with its own token on the Accounts page, then choose “New session”.',
+  'copilot.turnFailed': (p: { exitCode: number }) => `Copilot ended its turn with exit code ${p.exitCode} and did not say why. Check that the account may use Copilot CLI (its plan and the organization’s policy), then choose “New session”.`,
   'copilot.resumeFailed': (p: { task: string; cwd: string }) => `copilot: could not resume ${p.task} in ${p.cwd}`,
   'copilot.unknownSession': (p: { session: string }) => `copilot: Even Keel did not start the session ${p.session}`,
   'copilot.stillRunning': (p: { session: string }) => `copilot: the turn of ${p.session} was killed but is still running`,

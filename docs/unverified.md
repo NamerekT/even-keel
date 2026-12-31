@@ -570,6 +570,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | BTN-2729 | [Copilot turned off or without a plan](unverified/copilot.md#copilot-turned-off-or-without-a-plan-btn-2729) | Copilot folders, and OpenCode signed in to Copilot alone, on an account GitHub refuses | the account looks fine until a session is refused, the pause holds up to an hour after Copilot is back, or a working account is shown as off | — |
 | EKR-271 | [A reply after a reboot whose old pid a service took](unverified/sessions.md#a-reply-after-a-reboot-whose-old-pid-a-service-took-ekr-271) | Windows users writing after a reboot to a chat that was live before it | the chat hangs at the launch and fails with a stop error | — |
 | EKR-274 | [The name of another account's Jira MCP grant](unverified/trackers.md#the-name-of-another-accounts-jira-mcp-grant-ekr-274) | Jira profiles connected through OAuth whose grant is another account's | the warning names no one, "another Atlassian account", though the site shows the name | — |
+| EKR-275 | [A Copilot refusal written before the result line](unverified/copilot.md#a-copilot-refusal-written-before-the-result-line-ekr-275) | Copilot sessions refused by a policy or a plan before the first model call | the session stands as waiting for a reply with an empty feed, or shows only the exit code | — |
 
 ### Waiting for the event / not checked by choice
 

@@ -56,3 +56,9 @@ The two refusal texts were seen live on 2026-12-31 (a session of Copilot CLI and
 - the pause lifting by itself once Copilot is turned on again.
 
 To check: turn Copilot off for a GitHub account without a plan (or use one that never had it), add it as a Copilot folder and give a project's chain to it. Read the card within 10 minutes, start the chain, turn Copilot on and wait. **If it is wrong:** the account looks fine until the first session is refused, the pause holds for up to an hour after Copilot is back, or a working account is shown as off.
+
+## A Copilot refusal written before the result line (EKR-275)
+
+CLI 1.0.114 on a Linux hub printed "Error: Access denied by policy settings", its advice and then a `result` line with `exitCode: 1`; the same minute a Windows turn got no `result`. Both shapes are read in tests from that output. The fix was not seen on a page with a real policy refusal, which needs an organization that bars the CLI; a model call refused by a stand-in was ([verified](../verified/copilot.md)). If the reading is wrong, the session stands as waiting for a reply, or shows only the exit code: the reason is at the end of the newest file in `state/copilot/turns/`.
+
+To check: a project on a Copilot account whose organization disables the CLI. The page shows the `Error:` line.
