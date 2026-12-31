@@ -532,7 +532,7 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       adoptBranch: (project, machine) => ctx.branches.adopt(project, machine),
       restoreBranch: (project, machine) => ctx.branches.restore(project, machine),
       add: async (whole) => {
-        const { machines, here, main: _main, ...draft } = whole
+        const { machines, here, main: _main, send, address, ...draft } = whole
         const creation: CreationDeps = {
           git: runGit,
           clone: cloner(wizardRemote.git),
@@ -561,7 +561,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
         }
         // The wizard's one field read into the source the steps take (BTN-1093).
         const plan = await creationPlan(creation, await sourcedDraft(runGit, draft, ctx.configStore.raw()))
-        stepJobs.start(machines === undefined || machines.length === 0 ? plan : await onMachines(pool.deps, plan, machines, here !== false))
+        const sendTo = send === true ? { ...(address !== undefined && { url: address }) } : undefined
+        stepJobs.start(machines === undefined || machines.length === 0 ? plan : await onMachines(pool.deps, plan, machines, here !== false, 'auto', sendTo))
       },
       remove: (project) => {
         const repo = ctx.configStore.current.projects[project]

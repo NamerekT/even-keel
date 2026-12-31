@@ -18,6 +18,10 @@ The answer's `repo.read` (`SourceRead`) is a block under the field (`ReadLine`):
 | a path not there | `make` | "No such folder — Even Keel makes it and a new repository in it" | the full path, the main branch |
 | a bare name (no `/`, `\`, `~`, `:`, not `.`/`..`) | `name` | "New folder with a repository" | its full path in the projects folder, numbered past a taken one by the disk; the main branch |
 
+### The git server
+
+BTN-2728. With a machine ticked besides the main one, a project that is not on a git server yet has the block "Git server" under "Also on machines": a field for the address of an empty repository, or, with an address that lacks the main branch, a line that says it will be sent. A blank or unfit address holds "Add project", which jumps to the field ("The wizard", [`git-server.md`](../machines/git-server.md)).
+
 ### Refusals of the field
 
 Refused by code, without git's output:

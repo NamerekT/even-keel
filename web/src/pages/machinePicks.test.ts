@@ -56,12 +56,14 @@ describe("the wizard's machines (BTN-1297)", () => {
     expect(blockShown(fields({ git: false }), [hub, mini])).toBe(false)
   })
 
-  it('takes the remote from an address, or from an existing checkout that has one', () => {
+  it('takes the remote from an address or an existing checkout, blank where the project has none yet (BTN-2728)', () => {
     expect(remoteOf(fields({}), null)).toBe('https://git.example.com/acme/shop.git')
     const existing = fields({ target: '/home/node/shop' })
     expect(remoteOf(existing, { as: 'existing', remote: { name: 'origin', url: 'git@example.com:acme/shop.git' } })).toBe('git@example.com:acme/shop.git')
-    expect(remoteOf(existing, { as: 'existing', remote: null })).toBeNull()
-    expect(remoteOf(fields({ target: 'shop' }), { as: 'name' })).toBeNull()
+    expect(remoteOf(existing, { as: 'existing', remote: null })).toBe('')
+    for (const as of ['name', 'here', 'make'] as const) expect(remoteOf(fields({ target: 'shop' }), { as })).toBe('')
+    expect(remoteOf(existing, null)).toBeNull()
+    expect(remoteOf(fields({ git: false, target: 'shop' }), { as: 'name' })).toBeNull()
   })
 
   it('opens a machine elsewhere only online and with a folder of projects', () => {

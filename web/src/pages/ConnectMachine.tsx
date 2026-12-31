@@ -81,7 +81,7 @@ export function ConnectMachineDialog({
   const folderPlace = hubFolder?.place ?? chosen ?? { root: null }
   const hubName = hubFolder?.name ?? lastFolder(chosen?.folder ?? '')
   const folder = fields ? machineFolder(place, folderPlace, hubName) : null
-  const server = useGitServer(project, fields ? machine : null, address)
+  const server = useGitServer(fields ? { project, machine } : null, address)
   const state = server.source?.state
   // The folder is checked against the addresses read where the project lives: with that machine off the link there is
   // nothing to check it against, and the block "Git server" says so.

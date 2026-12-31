@@ -52,6 +52,7 @@ import { checkMarks } from './wizard.js'
 import { StepDot, WizardFoot, WizardFrame } from './WizardFrame.js'
 import { RepoStep } from './WizardRepo.js'
 import { useFolderProbes, useWizardMachines } from './WizardMachines.js'
+import { useWizardGitServer } from './wizardGitServer.js'
 import { blockedMachine, blockShown, machinesDraft, mainId, mainOf, mainRootOf, probingMachines, remoteOf } from './machinePicks.js'
 import { stepOf } from '../../../src/jobs/model.js'
 import { TrackerStep } from './WizardTracker.js'
@@ -212,19 +213,21 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
     if (trackerShared) setMilestonesOpen(true)
   }, [trackerShared])
 
-  // The machines elsewhere take the project through its remote, into a folder of their own named as the main one's.
+  // The machines elsewhere take the project from a git server, into a folder of their own named as the main one's.
   const remote = remoteOf(fields, repoCheck?.repo.read ?? null)
   const hubName = lastPart(repoCheck?.repo.root ?? '')
   const probes = useFolderProbes(fields, machines, remote, hubName)
   const block = blockShown(fields, machines) && main !== undefined ? { machines, main, remote, hubName, probes } : null
 
+  const git = useWizardGitServer(fields, machines, repoCheck?.repo ?? null)
   const blocked = blockedMachine(fields, machines, remote, probes.answers)
-  const gaps = gapsOf(fields, shape, check, blocked)
+  const gaps = gapsOf(fields, shape, check, blocked, git.gap)
   const ready = gaps.length === 0 && readyToAdd(check)
   // A check of what is typed is due or running: "Add" waits for its answer.
   const pending =
     (draft !== undefined && !repoBlank(fields) && checkFailure === null && (check === null || (check.tracker === null && check.entry === null && check.repo.notice === null))) ||
-    probingMachines(fields, machines, remote, hubName, probes.answers)
+    probingMachines(fields, machines, remote, hubName, probes.answers) ||
+    git.pending
   const busy = checking || pending || waiting
   // "Add" starts the service's job (BTN-1048): its window shows the steps, and opens the project once it is made.
   const job = state.jobs?.find((each) => each.kind === 'project')
@@ -232,7 +235,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
   const addOrShow = () => {
     const first = gaps[0]
     if (first === undefined && ready && draft !== undefined) {
-      void send('project/add', { ...draft, ...machinesDraft(fields, machines, remote, hubName) })
+      void send('project/add', { ...draft, ...machinesDraft(fields, machines, remote, hubName), ...git.send })
       return
     }
     const field = first === undefined ? null : fieldOf(steps.current!, first.spot, blocked?.id ?? null)
@@ -249,6 +252,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
     if (checkFailure === null && first?.own !== false) return addOrShow()
     // What the check refused may have been fixed outside the page: everything is asked again, the tracker too.
     if (first?.spot === 'machine' && blocked !== null) probes.again(blocked.id)
+    if (first?.spot === 'server') git.server.recheck()
     setHeldTracker(null)
     setCheckFailure(null)
     setAsked(round + 1)
@@ -334,6 +338,7 @@ export function ProjectAddPage({ state }: { state: EvenKeelState }) {
               onRecheck={() => setRound((count) => count + 1)}
               block={block}
               lacks={lacks}
+              server={git.shown && main !== undefined ? { server: git.server, from: main.name } : null}
             />
           </Section>
           <Section title={t.wizard.stepTracker} mark={dot('tracker')} className="project-add__step">
@@ -487,6 +492,7 @@ function lackText(spot: Spot, fields: WizardFields, shape: TrackerShape, state: 
   }
   if (spot === 'folder') return words.repo
   if (spot === 'machine') return words.machinePath
+  if (spot === 'server') return t.pool.source.blank
   // A branch and the milestones are never the page's own to say.
   return words[spot as 'target' | 'profile' | 'slots']
 }

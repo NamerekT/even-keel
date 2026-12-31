@@ -38,8 +38,10 @@ export interface WizardFields {
   milestones: string
   /** The agent the project runs on (BTN-310); blank — the shared provider. */
   provider: string
-  /** The rows of "Also on machines" by machine (BTN-1297), the hub's too, kept as typed while unticked or without a remote. */
+  /** The rows of "Also on machines" by machine (BTN-1297), the hub's too, kept as typed while unticked. */
   machines: Record<string, MachinePick>
+  /** The address typed in the block "Git server" (BTN-2728), kept while the block is hidden. */
+  serverAddress: string
   /**
    * The project's main machine picked under "Machine" (BTN-2092), the id of a machine elsewhere; blank — the hub. The
    * field is read there; the page sends it as the draft's `main` only while that machine can take it (`mainId`).
@@ -69,6 +71,7 @@ export const EMPTY_FIELDS: WizardFields = {
   milestones: '',
   provider: '',
   machines: {},
+  serverAddress: '',
   main: '',
   mainRoot: '',
   typed: { key: false, name: false, trackerProject: false },

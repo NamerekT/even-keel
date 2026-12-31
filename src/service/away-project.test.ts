@@ -42,6 +42,7 @@ function depsOf(read: FolderRead) {
   const calls: string[] = []
   const reads: FolderReadSpec[] = []
   const added: ProjectDraft[] = []
+  const branches: Array<string | null> = []
   let hubRemotes: Remote[] | null = null
   const targets: Record<string, PoolTarget> = {
     [LAPTOP]: { id: LAPTOP, name: 'Example laptop', root: ROOT, roots: [ROOT, '/mnt/disk'], cli: 'even-keel' },
@@ -62,6 +63,7 @@ function depsOf(read: FolderRead) {
       },
       clone: async (spec: { folder: string }) => void calls.push(`clone@${target.id} ${spec.folder}`),
       addRemotes: async () => {},
+      send: async (spec: { folder: string; branch: string; url?: string }) => void calls.push(`send@${target.id} ${spec.folder} ${spec.branch} ${spec.url ?? '-'}`),
     }),
     watchClone: () => () => {},
     place: async (target: PoolTarget, project: string, folder: string) => {
@@ -74,6 +76,7 @@ function depsOf(read: FolderRead) {
   const creation: CreationDeps = {
     git: async (): Promise<GitResult> => ({ code: 0, out: '' }),
     clone: async (request) => {
+      branches.push(request.branch)
       calls.push(`hub clone ${request.remote} ${request.path}`)
       hubRemotes = [{ name: 'origin', url: request.remote }]
     },
@@ -107,7 +110,7 @@ function depsOf(read: FolderRead) {
       return PROJECT
     },
   }
-  return { deps, calls, reads, added }
+  return { deps, calls, reads, added, branches }
 }
 
 const run = async (plan: JobPlan) => {
@@ -186,5 +189,30 @@ describe('a project whose main machine is a machine elsewhere (BTN-2091)', () =>
     expect(calls).toContain(`place@${LAPTOP} ${PROJECT} ${SOLO}`)
     expect(calls.some((call) => call.endsWith(' lone'))).toBe(false)
     expect(calls).toContain(`enable ${PROJECT} ${OWN} false`)
+  })
+
+  it('without a remote, given an address: the repository, then the send from the machine, then the hub and the other machines clone (BTN-2728)', async () => {
+    const { deps, calls, added, branches } = depsOf(readOf())
+    // The server was empty when the check read it; the reader holds that answer for a minute.
+    deps.creation.readRemote = async () => ({ head: null, branches: [] })
+    const plan = await awayPlan(deps, { ...base, repo: 'solo', main: LAPTOP, here: false, machines: [{ machine: MINI }], send: true, address: ` ${REMOTE} ` })
+    expect(plan.steps.map((step) => step.id).slice(0, 5)).toEqual([`machine-init@${LAPTOP}`, 'machine-send', 'folder', 'clone', 'lfs'])
+    expect(await run(plan)).toMatchObject({ done: true, failure: null })
+    expect(calls.slice(0, 3)).toEqual([`init@${LAPTOP} ${SOLO} main true`, `send@${LAPTOP} ${SOLO} main ${REMOTE}`, `hub clone ${REMOTE} ${join(ownDir, 'solo')}`])
+    expect(branches).toEqual(['main'])
+    expect(added).toEqual([{ ...base, repo: join(ownDir, 'solo'), branch: 'main' }])
+    expect(calls).toContain(`place@${LAPTOP} ${PROJECT} ${SOLO}`)
+    expect(calls).toContain(`clone@${MINI} /Users/example/projects/solo`)
+    expect(calls.some((call) => call.endsWith(' lone'))).toBe(false)
+    expect(calls).toContain(`enable ${PROJECT} ${OWN} false`)
+  })
+
+  it('with a remote that lacks the main branch sends it first, to the address the folder has (BTN-2728)', async () => {
+    const { deps, calls } = depsOf(readOf({ source: 'existing', remote: REMOTE }, { current: 'trunk' }))
+    const plan = await awayPlan(deps, { ...base, repo: SOLO, main: LAPTOP, here: true, send: true })
+    expect(plan.steps.slice(0, 3).map((step) => step.id)).toEqual(['machine-send', 'folder', 'clone'])
+    expect(await run(plan)).toMatchObject({ done: true, failure: null })
+    expect(calls.slice(0, 2)).toEqual([`send@${LAPTOP} ${SOLO} trunk -`, `hub clone ${REMOTE} ${join(ownDir, 'solo')}`])
+    expect(calls).not.toContain(`enable ${PROJECT} ${OWN} false`)
   })
 })

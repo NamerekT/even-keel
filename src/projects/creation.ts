@@ -96,8 +96,9 @@ export async function creationPlan(deps: CreationDeps, draft: ProjectDraft): Pro
         await deps.clone({
           remote,
           path: path!,
-          // A branch the remote lacks is created when the entry is written, as for a repository already there.
-          branch: heads.branches.includes(branch) ? branch : null,
+          // A branch the remote lacks is created when the entry is written, as for a repository already there. One
+          // the job has just sent is there, whatever the reader held from before the send (BTN-2728).
+          branch: draft.send === true || heads.branches.includes(branch) ? branch : null,
           signal: tools.signal,
           onProgress: (progress) => {
             if (progress.stage === 'lfs') tools.begin('lfs')
@@ -132,7 +133,7 @@ export async function creationPlan(deps: CreationDeps, draft: ProjectDraft): Pro
   const entry: StepDef = {
     id: 'project',
     run: async () => {
-      const { source: _source, remote: _remote, folder: _folder, ...rest } = draft
+      const { source: _source, remote: _remote, folder: _folder, send: _send, ...rest } = draft
       project = await deps.add(path === null ? rest : { ...rest, repo: path })
       deps.packages.turnOnTasks(project)
     },

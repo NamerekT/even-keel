@@ -107,7 +107,9 @@ export class FakeNetwork {
       if (folder.includes('outside')) return { state: 'taken', notice: outsideRoots(folder, this.aboutOf(String(body.machine))) } satisfies FolderProbe
       return folderProbe(folder, String(body.remote ?? body.project ?? ''), this.completed.has(folder))
     }
-    if (name === 'machines/source') return this.sourceOf(String(body.project))
+    if (name === 'machines/source') {
+      return body.project === undefined ? this.draftSourceOf(String(body.from), String(body.folder), String(body.branch)) : this.sourceOf(String(body.project))
+    }
     if (name === 'machines/address') return { state: addressState(String(body.url)) }
     if (name !== 'machines/invite') return undefined
     const id = `machine-${this.machines.length + 1}`
@@ -208,6 +210,17 @@ export class FakeNetwork {
     if (this.mode === 'homeOffline') return { ...said, state: 'unreachable', notice: notice('pool.offline', { name: said.from }) }
     if (this.mode === 'homeAway') return { ...said, state: 'noRemote' }
     return { ...said, state: this.mode === 'homeNotPushed' ? 'notPushed' : 'ready', address: 'ssh://git@git.example.com:2222/acme/abc.git' }
+  }
+
+  /**
+   * The same of the wizard's folder with an address (BTN-2728): a path with `notpushed` lacks the main branch there, one
+   * with `offline` has its machine off the link.
+   */
+  private draftSourceOf(from: string, folder: string, branch: string): GitSource {
+    const said = { from: this.machines.find((machine) => machine.id === from)?.name ?? OWN_NAME, branch }
+    if (folder.includes('offline')) return { ...said, state: 'unreachable', notice: notice('pool.offline', { name: said.from }) }
+    const address = `https://git.example.com/acme/${folder.split(/[\\/]/).pop()}.git`
+    return { ...said, state: folder.includes('notpushed') ? 'notPushed' : 'ready', address }
   }
 
   /** Tells the page's machine readers to read again, as a machine's new snapshot does. */

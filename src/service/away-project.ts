@@ -7,7 +7,7 @@ import { creationPlan, type CreationDeps } from '../projects/creation.js'
 import type { ProjectDraft } from '../projects/state.js'
 import { pathsOf } from '../paths.js'
 import { freeName } from '../projects/target-read.js'
-import { onMachines, type ConnectDeps } from './machine-pool.js'
+import { onMachines, SEND_STEP, type ConnectDeps } from './machine-pool.js'
 import { outsideRoots } from './machine-roots.js'
 
 /** What the hub reads and makes of a project whose main machine is a machine elsewhere (BTN-2091). */
@@ -65,7 +65,8 @@ export interface AwayPlanDeps extends AwayDeps {
  * The job that creates a project on its main machine elsewhere (BTN-2091). With a remote the hub clones its own copy
  * and the main machine is connected as a ticked machine of the wizard is (`onMachines`), the hub off unless `here`.
  * Without one the hub makes no folder: a new folder is made a repository on the machine first, then the project is
- * written and the machine connected to its folder as the project's only one.
+ * written and the machine connected to its folder as the project's only one. With `send` (BTN-2728) the machine sends
+ * its folder to the git server before anything else, and a project given an address there is one with a remote.
  */
 export async function awayPlan(deps: AwayPlanDeps, draft: ProjectDraft): Promise<JobPlan> {
   const checked = await awayCheck(deps, draft)
@@ -75,24 +76,34 @@ export async function awayPlan(deps: AwayPlanDeps, draft: ProjectDraft): Promise
   const folder = read.repo.root
   if (folder === null || hub === null) throw fail('request.required', { field: 'target' })
   const main = draft.main!
-  const { machines = [], here, main: _main, mainRoot: _mainRoot, target: _target, source: _source, remote: _remote, folder: _folder, ...rest } = draft
+  const { machines = [], here, main: _main, mainRoot: _mainRoot, target: _target, source: _source, remote: _remote, folder: _folder, send, address, ...rest } = draft
+  const url = send === true ? address?.trim() || undefined : undefined
+  const remote = read.remote ?? url
   const branch = rest.branch.trim() || read.repo.current || ''
-  if (read.remote !== null) {
-    const name = pathsOf(deps.platform).basename(hub)
-    const plan = await creationPlan(deps.creation, { ...rest, branch, repo: '', source: 'clone', remote: read.remote, folder: name })
-    const others = machines.filter((each) => each.machine !== main)
-    return onMachines(deps.connect, plan, [{ machine: main, folder }, ...others], here === true)
-  }
+  // A branch there is one to push: blank only for a project whose remote's default is taken.
+  const made = branch || DEFAULT_BRANCH
   const target = await deps.connect.network.target(main)
+  const claude = deps.creation.trustFiles(rest).length > 0
+  const init: StepDef[] = read.source !== 'new' ? [] : [{
+    id: `machine-init@${main}`,
+    run: () => deps.connect.network.folders(target).init({ project: DRAFT_PROJECT, folder, branch: made, claude }),
+  }]
+  const sent: StepDef[] = send !== true ? [] : [{
+    id: SEND_STEP,
+    run: () => deps.connect.network.folders(target).send({ project: DRAFT_PROJECT, folder, branch: made, ...(url !== undefined && { url }) }),
+  }]
+  if (remote !== undefined) {
+    const name = pathsOf(deps.platform).basename(hub)
+    const clone: ProjectDraft = { ...rest, branch: send === true ? made : branch, repo: '', source: 'clone', remote, folder: name, ...(send === true && { send }) }
+    const plan = await creationPlan(deps.creation, clone)
+    const others = machines.filter((each) => each.machine !== main)
+    const connected = await onMachines(deps.connect, plan, [{ machine: main, folder }, ...others], here === true)
+    return { ...connected, steps: [...init, ...sent, ...connected.steps] }
+  }
   if (machines.length > 0 || here === true) throw fail('pool.addRemoteFirst', { name: target.name })
-  const lone = { ...rest, repo: hub, branch: branch || DEFAULT_BRANCH }
+  const lone = { ...rest, repo: hub, branch: made }
   const unmade = { root: hub, current: null, suggested: null, branches: null, notice: null }
   const plan = await creationPlan({ ...deps.creation, check: async () => unmade, add: deps.addAway, trustFiles: () => [] }, lone)
-  const claude = deps.creation.trustFiles(lone).length > 0
-  const init: StepDef = {
-    id: `machine-init@${main}`,
-    run: () => deps.connect.network.folders(target).init({ project: DRAFT_PROJECT, folder, branch: lone.branch, claude }),
-  }
   const connected = await onMachines(deps.connect, plan, [{ machine: main, folder }], false, false)
-  return { ...connected, subject: folder, steps: [...(read.source === 'new' ? [init] : []), ...connected.steps] }
+  return { ...connected, subject: folder, steps: [...init, ...connected.steps] }
 }

@@ -66,12 +66,14 @@ export const blockShown = (fields: Pick<WizardFields, 'git'>, machines: WizardMa
 
 /**
  * The remote a machine elsewhere takes the project through: the address typed, or the remote of a checkout already
- * there; `null` — a new folder or a checkout without one, so the project stays on its main machine alone.
+ * there; blank — a new folder or a checkout without one, which is sent to a git server first (BTN-2728); `null` —
+ * without git, or the folder is not read yet.
  */
 export function remoteOf(fields: Pick<WizardFields, 'git' | 'target'>, read: SourceRead | null): string | null {
   if (!fields.git) return null
   if (cloneTyped(fields)) return fields.target.trim() || null
-  return read?.as === 'existing' ? (read.remote?.url ?? null) : null
+  if (read === null || read.as === 'clone') return null
+  return read.as === 'existing' ? (read.remote?.url ?? '') : ''
 }
 
 /** Whether a machine's row can be picked, and why not. */
@@ -100,7 +102,7 @@ export function mainId(fields: Pick<WizardFields, 'git' | 'main'>, machines: Wiz
   return main === undefined || main.own ? '' : main.id
 }
 
-/** "Also on machines" shows only while the project has a remote: the other machines take it through it alone. */
+/** "Also on machines" shows once the folder is read: the other machines take the project from a git server. */
 export const alsoShown = (fields: Pick<WizardFields, 'git'>, machines: WizardMachine[], remote: string | null): boolean => remote !== null && blockShown(fields, machines)
 
 /** The machines "Also on machines" lists: all but the main one, the hub among them while it is not the main one. */

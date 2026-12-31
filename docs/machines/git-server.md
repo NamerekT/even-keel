@@ -1,6 +1,14 @@
 # A project's git server
 
-A project that is only on one machine reaches another one through a git server. The windows that connect a machine ask for the folder and send the project there themselves (BTN-2726): nobody types a git command. Even Keel does not make the repository on the server, the person does.
+A project that is only on one machine reaches another one through a git server. The windows that connect a machine (BTN-2726) and the project wizard (BTN-2728) send it there themselves: nobody types a git command. Even Keel does not make the repository on the server, the person does.
+
+## The wizard
+
+- **When** (`serverAsk`, `web/src/pages/wizardGitServer.ts`): a git project, its field read as a folder, and a machine ticked besides the main one (the hub among them). An address typed in the field comes from a server already.
+- **The same block** `GitServerField` (`wizard`), its field `#wizard-server`. A folder with no remote needs no asking (`noRemote`). Otherwise `machines/source` and `machines/address` are asked without `project`, about `{from, folder, branch}` of the main machine (`draftSource`, `draftAddress`); a folder outside that machine's folders of projects is refused.
+- **"Add project"** is held while the address is blank or not `empty`, or the source is not reached; a press jumps to the block (the spot `server` of `gapsOf`).
+- **The draft** carries `send`, and `address` for a folder without a remote. The send's place in the job: "A project's main machine", `landings.md`. With the hub as main machine a failed send leaves the project written: "Retry", or connect the others later from the tab "Machines".
+- **Cancel** after a send leaves the repository with its address, so the wizard run again takes it as a project with a remote.
 
 ## The two windows
 
@@ -50,4 +58,4 @@ The service commands `folders.source`, `folders.checkAddress` and `folders.send`
 
 ## Checks
 
-`src/machine/git-source.test.ts` (a real git with a local server), `src/service/machine-pool.test.ts`, `web/src/pages/gitServer.test.ts`, `web/src/pages/projectHomeAway.test.ts`. The send and the clone have not been seen live ([unverified](../unverified/machines.md)). In `dev:fake` the modes are in [`fake-states/machines-header.md`](../web/fake-states/machines-header.md).
+`src/machine/git-source.test.ts` (a real git with a local server), `src/service/machine-pool.test.ts`, `src/service/away-project.test.ts`, `web/src/pages/gitServer.test.ts`, `web/src/pages/wizardGitServer.test.ts`, `web/src/pages/projectHomeAway.test.ts`; the wizard's send through to the clones, `src/e2e/elsewhere-main.test.ts`. The send and the clone have not been seen live ([unverified](../unverified/machines.md)). In `dev:fake` the modes are in [`fake-states/machines-header.md`](../web/fake-states/machines-header.md).

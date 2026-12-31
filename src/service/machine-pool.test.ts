@@ -6,7 +6,7 @@ import type { FolderProbe, FolderSpec, FolderStep } from '../machine/folder-chec
 import { fail, notice, type Notice } from '../notice/notice.js'
 import type { PoolTarget } from './machine-network.js'
 import { JOIN_KIND, stepOf } from '../jobs/model.js'
-import { addRemotesOn, addressOf, connectPlan, gitSource, joinPlan, onMachines, probeOn, probeProject, type ConnectDeps, type PoolNetwork } from './machine-pool.js'
+import { addRemotesOn, addressOf, connectPlan, draftAddress, draftSource, gitSource, joinPlan, onMachines, probeOn, probeProject, type ConnectDeps, type PoolNetwork } from './machine-pool.js'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
 const LAPTOP = '99999999-9999-4999-8999-999999999999'
@@ -172,6 +172,19 @@ describe("the wizard's machines (BTN-1297)", () => {
     const { network, calls } = fakeNetwork()
     await run(await onMachines(depsOf(network), creationOf(calls), [{ machine: LAPTOP }], false))
     expect(calls.slice(-2)).toEqual([`enable ${PROJECT} ${LAPTOP} true`, `enable ${PROJECT} ${OWN} false`])
+  })
+
+  it("sends the new project from the hub's folder once it is made, before the machines clone it (BTN-2728)", async () => {
+    const { network, calls } = fakeNetwork()
+    const sent: unknown[] = []
+    const hub = { name: () => 'Example hub', folders: () => ({ send: async (spec: unknown) => void sent.push(spec) }) } as unknown as NonNullable<ConnectDeps['hub']>
+    const creation = creationOf(calls)
+    creation.steps.push({ id: 'packages', run: async () => {} })
+    const address = 'https://forge.example.com/team/new.git'
+    const { view } = await run(await onMachines({ ...depsOf(network), hub }, creation, [{ machine: LAPTOP }], true, 'auto', { url: address }))
+    expect(view()).toMatchObject({ done: true, failure: null })
+    expect(view().steps.map((step) => step.id).slice(0, 4)).toEqual(['project', 'machine-send', 'packages', `machine-clone@${LAPTOP}`])
+    expect(sent).toEqual([{ project: PROJECT, folder: 'D:\\repos\\abc', branch: 'trunk', url: address }])
   })
 
   it("a machine whose folder is taken fails alone: the next one is connected, the failure stays on that machine's step", async () => {
@@ -397,6 +410,52 @@ describe('a project that lives on one machine, sent to a git server (BTN-2726)',
     expect(await probeProject(deps, PROJECT, OWN, 'D:\\repos\\other')).toMatchObject({ state: 'taken', notice: { code: 'pool.otherProjectFolder' } })
     probes['D:\\repos\\full'] = { state: 'taken', notice: notice('pool.hubNoRemote', {}) }
     expect(await probeProject(deps, PROJECT, OWN, 'D:\\repos\\full')).toEqual({ state: 'taken', notice: { code: 'pool.folderNotEmpty', params: { folder: 'D:\\repos\\full' } } })
+  })
+})
+
+describe("the wizard's git server, of a project not made yet (BTN-2728)", () => {
+  const ADDRESS = 'https://forge.example.com/team/new.git'
+  const FOLDER = '/home/example/projects/new'
+
+  function draftDeps(published?: boolean) {
+    const fake = fakeNetwork()
+    const folders = (at: string) =>
+      ({
+        source: async (spec: { project: string; folder: string; branch: string }) => {
+          fake.calls.push(`source@${at} ${spec.project} ${spec.folder} ${spec.branch}`)
+          return { remotes: [{ name: 'origin', url: 'https://user:token@forge.example.com/team/new.git' }], published }
+        },
+        checkAddress: async (spec: { project: string; folder: string }, url: string) => {
+          fake.calls.push(`address@${at} ${spec.project} ${spec.folder} ${url}`)
+          return 'empty'
+        },
+      }) as unknown as ReturnType<PoolNetwork['folders']>
+    const hub = { name: () => 'Example hub', folders: () => folders('hub') } as unknown as NonNullable<ConnectDeps['hub']>
+    return { ...fake, deps: { network: { ...fake.network, folders: () => folders('laptop') }, own: () => OWN, hub } }
+  }
+
+  it('asks the folder on the main machine what its git server holds, the address without its token', async () => {
+    const { deps, calls } = draftDeps(false)
+    const of = { from: LAPTOP, folder: FOLDER, branch: 'trunk' }
+    expect(await draftSource(deps, of)).toEqual({ state: 'notPushed', from: 'Example laptop', branch: 'trunk', address: ADDRESS })
+    expect(await draftSource(deps, { ...of, from: OWN })).toMatchObject({ state: 'notPushed', from: 'Example hub' })
+    expect(calls).toEqual([`source@laptop draft ${FOLDER} trunk`, `source@hub draft ${FOLDER} trunk`])
+  })
+
+  it('checks a typed address from the main machine, and keeps to its folders of projects', async () => {
+    const { deps, calls } = draftDeps()
+    const of = { from: LAPTOP, folder: FOLDER, branch: 'trunk' }
+    expect(await draftAddress(deps, of, ADDRESS)).toBe('empty')
+    expect(calls).toEqual([`address@laptop draft ${FOLDER} ${ADDRESS}`])
+    await expect(draftAddress(deps, { ...of, folder: '/srv/new' }, ADDRESS)).rejects.toMatchObject({ notice: { code: 'pool.outside' } })
+  })
+
+  it('takes a free folder on another machine before there is an address, and calls a repository there not empty', async () => {
+    const { network, calls, probes } = fakeNetwork()
+    expect(await probeOn(network, LAPTOP, FOLDER, '')).toEqual({ state: 'free' })
+    expect(calls).toEqual([`probe draft ${FOLDER} `])
+    probes[FOLDER] = { state: 'taken', notice: notice('pool.hubNoRemote', {}) }
+    expect(await probeOn(network, LAPTOP, FOLDER, '')).toEqual({ state: 'taken', notice: { code: 'pool.folderNotEmpty', params: { folder: FOLDER } } })
   })
 })
 

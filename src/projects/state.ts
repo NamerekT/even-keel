@@ -60,6 +60,10 @@ export interface ProjectDraft {
   main?: string
   /** The folder of projects of the machine `main` a clone or a new folder goes into (BTN-2126); none — its main one. */
   mainRoot?: string
+  /** The project is sent from its main machine to a git server, which the other machines clone it from (BTN-2728). */
+  send?: boolean
+  /** With `send`, the address of an empty repository for a project without a remote; absent — the remote it has. */
+  address?: string
 }
 
 /** A machine elsewhere of the wizard's project, with its folder there; none — the hub's folder name in the machine's folder of projects. */

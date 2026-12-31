@@ -12,6 +12,8 @@ import { Glide } from '../ui/Glide.js'
 import { BranchIcon, ClonesIcon, PlusIcon } from '../ui/icons.js'
 import { BranchField, branchStrip } from './BranchField.js'
 import { NoticeFixButton } from './FixButtons.js'
+import type { GitServer } from './gitServer.js'
+import { GitServerField } from './GitServerField.js'
 import { repoSpot, type Spot } from './projectGaps.js'
 import { cloneTyped, folderView, pathTyped, type WizardFields } from './projectWizard.js'
 import { presentRoots, separatorOf, type WizardMachine } from './machinePicks.js'
@@ -103,6 +105,8 @@ interface RepoStepProps {
   block: Pick<MachinesBlockProps, 'machines' | 'main' | 'remote' | 'hubName' | 'probes'> | null
   /** What a blank field says under itself after a press of "Add". */
   lacks: Partial<Record<Spot, string>>
+  /** The block "Git server" under the machines (BTN-2728); `null` — nothing to do about the server. */
+  server: { server: GitServer; from: string } | null
 }
 
 /**
@@ -112,7 +116,7 @@ interface RepoStepProps {
  * line under it saying how it was read. A clone has its own folder line under the branch; a project without git only
  * the folder line. Git that does not start closes git, with the way to the setup's Git step.
  */
-export function RepoStep({ state, fields, set, repoCheck, repoPending, current, branches, branchShown, badBranch, onBranchOpen, onRecheck, block, lacks }: RepoStepProps) {
+export function RepoStep({ state, fields, set, repoCheck, repoPending, current, branches, branchShown, badBranch, onBranchOpen, onRecheck, block, lacks, server }: RepoStepProps) {
   const ready = gitReadiness(state)
   // The lines under the field hold the last answer, dimmed, while the next letters are checked; the other mode's is not theirs.
   const last = useRef<{ git: boolean; check: ProjectCheck } | null>(null)
@@ -197,6 +201,11 @@ export function RepoStep({ state, fields, set, repoCheck, repoPending, current, 
       </Glide>
       <Glide className="glide--wide">
         {block !== null && block.remote !== null && <AlsoMachinesBlock state={state} fields={fields} set={set} machines={block.machines} hubName={block.hubName} probes={block.probes} lack={lacks.machine} />}
+      </Glide>
+      <Glide className="glide--wide">
+        {server !== null && (
+          <GitServerField server={server.server} from={server.from} spare={false} address={fields.serverAddress} onAddress={(serverAddress) => set({ serverAddress })} wizard={{ blank: lacks.server !== undefined }} />
+        )}
       </Glide>
       <Glide className="glide--wide" stale={stale}>
         {answer?.trusted === false && <Status plain>{trustTexts().pending}</Status>}
