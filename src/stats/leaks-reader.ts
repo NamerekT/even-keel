@@ -37,14 +37,22 @@ export const shellEdit = (alias: string) => `(${alias}.changed_files is not null
 const TOP_FAMILIES = `('fable', 'opus', 'sol')`
 const HIGH_EFFORTS = `('high', 'xhigh', 'max')`
 
+/**
+ * Folders a run of `claude` past Even Keel is started from: a checkout's `.temp`, the temp folder of another session's
+ * job, the CLI check's. Such a run takes the person's own settings, so it says nothing of the project's sessions.
+ */
+const PROBE_DIRS = `'/(\\.temp|jobs/[0-9a-f]{8}/tmp|state/cli-check)(/|$)'`
+
 // $8 first day, $9 last day, both local and inclusive; $10 the project's key; $11 the finding's norm, where it has one.
-// `own` is every message of the project but its chats, `scoped` — those of the period.
+// `own` is every message of the project but its chats and probe runs, `scoped` — those of the period. A session Even
+// Keel started is never a probe, wherever its folder is.
 export const SCOPED = `${BASE}, bounds as (
   select ($8::date)::timestamp at time zone $3::text as lo,
     ($9::date + 1)::timestamp at time zone $3::text as hi
 ), own as (
   select b.* from base b
   where b.project = $10::text and not exists (select 1 from chat_sessions cs where cs.session_id = b.session_id)
+    and (b.launch_reason is not null or coalesce(lower(replace(b.session_dir, '\\', '/')), '') !~ ${PROBE_DIRS})
 ), scoped as (
   select o.* from own o cross join bounds where o.at >= bounds.lo and o.at < bounds.hi
 )`

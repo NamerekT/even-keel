@@ -61,7 +61,7 @@ with folders as materialized (
   from started e
 ), project_base as (
   select c.message_id, c.session_id, coalesce(c.agent_id, '') as agent_id, t.task, c.at, c.cost, c.model, c.entrypoint,
-    s.launch_reason,
+    s.launch_reason, coalesce(s.project_dir, c.project_dir) as session_dir,
     coalesce(
       case when split_part(t.task, '-', 1) = any($1::text[]) then split_part(t.task, '-', 1) end,
       case when t.task is null then pl.tracked end,
@@ -86,7 +86,7 @@ with typed as (
   select $1::text[] as keys, $2::text[] as dirs, $6::text[] as folders, $7::text[] as labels
 ), project_base as (
   select c.message_id, c.session_id, coalesce(c.agent_id, '') as agent_id, a.task, c.at, c.cost, c.model, c.entrypoint,
-    s.launch_reason, a.project
+    s.launch_reason, coalesce(s.project_dir, c.project_dir) as session_dir, a.project
   from message_projects a
   join message_costs_stored c on c.message_id = a.message_id
   left join sessions s on s.session_id = c.session_id
