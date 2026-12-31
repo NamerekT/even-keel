@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, rm } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { agentTabId } from './app-name.js'
-import { callerKey } from './app-call.js'
+import { agentTabId, chatKey } from './app-name.js'
 import type { DownloadRecords } from './download-records.js'
 import { savedName } from './downloads.js'
 import { BrowserRefused } from './engine.js'
@@ -159,7 +158,7 @@ function hooksOf(host: AsideHost, caller: Caller, owner: string, from: string, l
       const id = randomUUID()
       put(host, caller, { project: caller.project, owner, name, id, openedBy: 'person', lasts, view, from })
       host.say(caller, name, `opened in the app by the page, from tab ${from}, which is left to the person`)
-      return { id, name, tabId: agentTabId(callerKey(caller), name) }
+      return { id, name, tabId: agentTabId(chatKey(caller.project, caller.task ?? caller.chat ?? ''), name) }
     },
     barred: async (url) => (await deps.addresses.placeOf(url, deps.rules(caller.project))) === 'closed',
     download: (file) => takeFile(host, caller, file),
