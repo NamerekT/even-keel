@@ -5,7 +5,12 @@ import { lastEvent } from '../codex/turns.js'
 export interface TurnError {
   at: string
   text: string
+  /** When the turn started: a transcript error from then on is this turn's own. */
+  since?: number
 }
+
+/** The text of a failed turn that printed nothing readable; `withTurnError` gives it its notice. */
+const exitText = (code: number) => `Copilot exited with code ${code}`
 
 /** The first line of the plain text the CLI exits with when nothing signs it in; a list of the ways in follows it. */
 const SIGN_IN_REFUSAL = 'Copilot can be authenticated with GitHub using '
@@ -21,15 +26,25 @@ export const copilotOffText = (text: string): boolean => OFF_REFUSAL.test(text)
 /**
  * stdout also contains JSON events and warnings; a CLI refusal is the Error lines of the plain-text block after the
  * last event, which may go on with advice (EKR-113), and the sign-in refusal, which has no Error line of its own, is
- * told by its first line.
+ * told by its first line. The CLI may write its `result` line after either (EKR-275); a failed one with neither is
+ * still an error.
  */
 export function outputError(output: string): string | undefined {
-  if (lastEvent(output)?.exitCode === 0) return undefined
+  const last = lastEvent(output)
+  if (last?.exitCode === 0) return undefined
+  const exitCode = last?.type === 'result' && typeof last.exitCode === 'number' ? last.exitCode : undefined
   const lines = output.trimEnd().split('\n').map((line) => line.trim())
   const signIn = lines.find((line) => line.startsWith(SIGN_IN_REFUSAL))
   if (signIn !== undefined) return signIn
+  if (exitCode !== undefined) lines.splice(lines.findLastIndex((line) => line.startsWith('{')), 1)
   const errors = lines.slice(lines.findLastIndex((line) => line.startsWith('{')) + 1).filter((line) => line.startsWith('Error: '))
-  return errors.length === 0 ? undefined : errors.join('\n')
+  if (errors.length > 0) return errors.join('\n')
+  return exitCode === undefined ? undefined : exitText(exitCode)
+}
+
+function exitNotice(text: string): Notice | undefined {
+  const code = /^Copilot exited with code (-?\d+)$/.exec(text)?.[1]
+  return code === undefined ? undefined : notice('copilot.turnFailed', { exitCode: Number(code) })
 }
 
 /** The notice of a refusal the user can fix: Copilot off, a model the account cannot use, no sign-in, no way to the API. */
@@ -52,16 +67,22 @@ export function startFailure(failure: Notice, output: string, bin: string, spawn
   return { ...failure, detail: output.trim().slice(-500) || spawnError?.message }
 }
 
-/** The last turn's refusal supplements a missing or metadata-only transcript, without changing the CLI's files. */
+/**
+ * The last turn's refusal supplements a missing or metadata-only transcript, without changing the CLI's files. An
+ * error the transcript wrote during that turn stays: its kind says whether a limit is to be waited out.
+ */
 export function withTurnError(summary: TranscriptSummary, error: TurnError | undefined, feedSize = 30): TranscriptSummary {
   if (error === undefined || (summary.lastActivityAt !== null && Date.parse(summary.lastActivityAt) > Date.parse(error.at))) return summary
-  const diagnostic = refusalNotice(error.text)
+  const { at, text, since } = error
+  if (summary.apiError !== null && since !== undefined && Date.parse(summary.apiError.at) >= since) return summary
+  const diagnostic = refusalNotice(text) ?? exitNotice(text)
+  const noted = diagnostic === undefined ? {} : { notice: diagnostic }
   return {
     ...summary,
-    firstActivityAt: summary.firstActivityAt ?? error.at,
-    lastActivityAt: error.at,
+    firstActivityAt: summary.firstActivityAt ?? at,
+    lastActivityAt: at,
     // `plan` holds the account's folder (`PlanHolds`).
-    apiError: { kind: copilotOffText(error.text) ? 'plan' : 'error', ...error, ...(diagnostic === undefined ? {} : { notice: diagnostic }) },
-    feed: [...summary.feed, { at: error.at, kind: 'error' as const, text: error.text, ...(diagnostic === undefined ? {} : { notice: diagnostic }) }].slice(-feedSize),
+    apiError: { kind: copilotOffText(text) ? 'plan' : 'error', at, text, ...noted },
+    feed: [...summary.feed, { at, kind: 'error' as const, text, ...noted }].slice(-feedSize),
   }
 }

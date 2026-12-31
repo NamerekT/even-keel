@@ -60,6 +60,36 @@ describe('Copilot CLI refusals', () => {
     expect(outputError(`{"type":"result","exitCode":0}\n${output.split('\n').slice(1).join('\n')}`)).toBeUndefined()
   })
 
+  it('reads a refusal with and without the result line CLI 1.0.114 may write after it', () => {
+    const refusal = [
+      '{"type":"session.warning","data":{"message":"Policy check failed"}}',
+      'Error: Access denied by policy settings (Request ID: 0000:0000)',
+      '',
+      "Your Copilot CLI policy setting may be preventing access. This can happen when:",
+      '  • Your organization has disabled the CLI',
+    ]
+    const found = 'Error: Access denied by policy settings (Request ID: 0000:0000)'
+    expect(outputError(refusal.join('\n'))).toBe(found)
+    expect(outputError([...refusal, '{"type":"result","sessionId":"abc","exitCode":1}', ''].join('\r\n'))).toBe(found)
+    expect(outputError(`{"type":"result","exitCode":1}\n${found}\n`)).toBe(found)
+  })
+
+  it('reports a failed result that says nothing readable, with a notice of the exit code', () => {
+    const error = outputError('{"type":"session.start"}\nsomething odd\n{"type":"result","exitCode":2}\n')
+    expect(error).toBe('Copilot exited with code 2')
+    const summary = withTurnError(foldEvents(''), { at: '2026-01-01T00:00:00Z', text: error! })
+    expect(summary.apiError).toMatchObject({ kind: 'error', notice: { code: 'copilot.turnFailed', params: { exitCode: 2 } } })
+    expect(startFailure(notice('copilot.startFailed', { task: 'DEMO-1', cwd: '/work/demo' }), '{"type":"result","exitCode":2}', 'copilot').code).toBe('copilot.startFailed')
+  })
+
+  it('keeps the error the transcript wrote during the same turn: it tells a limit from a refusal', () => {
+    const summary = foldEvents(JSON.stringify({ type: 'session.error', timestamp: '2026-01-02T00:00:01Z', data: { errorType: 'quota', message: 'You have exceeded your monthly quota' } }))
+    const failed = { at: '2026-01-02T00:00:02Z', text: 'Copilot exited with code 1' }
+    expect(withTurnError(summary, { ...failed, since: Date.parse('2026-01-02T00:00:00Z') })).toBe(summary)
+    // A resume refused before it wrote anything: the transcript still ends with an older turn's error.
+    expect(withTurnError(summary, { ...failed, since: Date.parse('2026-01-02T00:00:02Z') }).apiError?.text).toBe(failed.text)
+  })
+
   it('leaves an Error line an event came after, and a closing block without one', () => {
     expect(outputError(`Error: MCP server failed\n{"type":"session.idle"}\n`)).toBeUndefined()
     expect(outputError(`{"type":"session.start"}\nCopilot could not connect.\n\n  • Check your network connection\n`)).toBeUndefined()
