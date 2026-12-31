@@ -36,7 +36,7 @@ Filming must not spoil the numbers, so by default they come from a run in which 
 
 ### Passwords
 
-The fields are covered with dots for the whole call by a style of the page (`coverLive`, `in-page.ts`), in a document that opens meanwhile too, and the cover is taken off after it.
+The fields are covered with dots for the whole call by a style of the page (`coverLive`, `in-page.ts`), in a document that opens meanwhile too, and the cover is taken off after it. A field that appears during the call is marked as it comes, so it stays covered after a "show password". A shadow tree attached to an element already on the page is looked for every 100 ms: a field shown in less than that after the attach may be seen.
 
 ## `tab_grid`
 

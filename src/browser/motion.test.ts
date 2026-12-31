@@ -34,9 +34,28 @@ const PAGES = {
   '/eval': `<title>Eval</title><style>${BOX} @keyframes spin { to { transform: rotate(360deg) } } #box { animation: spin .5s linear infinite }</style><div id="box"></div>
     <script>eval("setTimeout(function busy() { const end = performance.now() + 120; while (performance.now() < end); }, 300)")</script>`,
   '/shows': `<title>Shows</title><style>${BOX}</style><input id="p" type="password" value="hunter2-old"><button onclick="p.type = 'text'; box.className = p.value; box.animate([{ opacity: 0 }, {}], 200)">Go</button><div id="box"></div>`,
-  '/own-globals': `<title>Globals</title><style>${BOX}</style><input id="p" type="password" value="hunter2-old"><button onclick="p.type = 'text'; box.animate([{ opacity: 0 }, {}], 200)">Go</button><div id="box"></div>
-    <script>window.CSSStyleSheet = undefined
-    new MutationObserver(() => { if (document.querySelector('[data-even-keel-covered]')) window.covered = document.adoptedStyleSheets.length }).observe(document, { subtree: true, attributes: true })</script>`,
+  // Each field is looked at once it is shown: before the reveal the browser draws it as dots by itself.
+  '/appears': `<title>Appears</title><button onclick="go()">Go</button><input id="marked" value="hunter2-marked"><div id="box"></div>
+    <script>window.drawn = {}
+    const look = (name, field) => { drawn[name] = getComputedStyle(field).webkitTextSecurity }
+    const field = (root) => { root.innerHTML = '<input type="password" value="hunter2-new">'; return root.firstChild }
+    const add = () => box.appendChild(document.createElement('div'))
+    function go() {
+      marked.setAttribute('data-even-keel-password', '')
+      const later = field(add())
+      const atOnce = field(add()); atOnce.type = 'text'
+      const inShadow = add(); inShadow.attachShadow({ mode: 'open' })
+      const ready = field(inShadow.shadowRoot)
+      const host = add()
+      let attached
+      setTimeout(() => { attached = field(host.attachShadow({ mode: 'open' })) }, 50)
+      setTimeout(() => { for (const each of [later, ready, attached]) each.type = 'text' }, 350)
+      setTimeout(() => { for (const [name, each] of Object.entries({ marked, later, atOnce, ready, attached })) look(name, each) }, 400)
+    }</script>`,
+  '/opens-shown': `<title>Opens shown</title><input id="p" type="password" value="hunter2-old"><script>p.type = 'text'
+    setTimeout(() => { window.drawn = getComputedStyle(p).webkitTextSecurity }, 100)</script>`,
+  '/own-globals': `<title>Globals</title><style>${BOX}</style><input id="p" type="password" value="hunter2-old"><button onclick="window.covered = document.adoptedStyleSheets.length; p.type = 'text'; box.animate([{ opacity: 0 }, {}], 200)">Go</button><div id="box"></div>
+    <script>window.CSSStyleSheet = undefined</script>`,
   '/taken': `<title>Taken</title><style>${BOX} @keyframes out { to { opacity: .1 } } #box.on { animation: out .3s forwards }</style>
     <button onclick="box.classList.add('on')">Go</button><div id="box"></div>
     <script>window.Symbol = window.Set = window.Animation = window.KeyframeEffect = undefined</script>`,
@@ -202,10 +221,23 @@ describe.skipIf(engine === undefined)('Tab.motion', { retry: 2, timeout: 20_000 
     expect(await tab.page.evaluate("document.adoptedStyleSheets.length + document.querySelectorAll('[data-even-keel-covered]').length")).toBe(0)
   })
 
+  it('covers a password that appears or is marked during the recording, after it is shown too (BTN-2735)', async () => {
+    await tab.open(`${local.origin}/appears`)
+    await go()
+    expect(await tab.page.evaluate('window.drawn')).toEqual({ marked: 'disc', later: 'disc', atOnce: 'disc', ready: 'disc', attached: 'disc' })
+    expect(await tab.page.evaluate("document.adoptedStyleSheets.length + document.querySelector('div div:last-child').shadowRoot.adoptedStyleSheets.length")).toBe(0)
+  })
+
+  it('covers a password a page shows by itself while it opens under the recording (BTN-2735)', async () => {
+    await tab.open(`${local.origin}/opens-shown`)
+    await go({ start: stepsOf({ do: 'reload' })[0], ms: 500 })
+    expect(await tab.page.evaluate('window.drawn')).toBe('disc')
+  })
+
   it('covers a password on a page that took the name of a built-in the cover needs', async () => {
     await tab.open(`${local.origin}/own-globals`)
     await go()
-    expect(await tab.page.evaluate("[window.covered, document.adoptedStyleSheets.length, document.querySelectorAll('[data-even-keel-covered]').length]")).toEqual([1, 0, 0])
+    expect(await tab.page.evaluate('[window.covered, document.adoptedStyleSheets.length]')).toEqual([1, 0])
   })
 
   it('measures a page that took the names of built-ins', async () => {

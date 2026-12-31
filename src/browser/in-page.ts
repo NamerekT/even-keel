@@ -264,22 +264,64 @@ export const focused = (enter: boolean) => `(() => {
 })()`
 
 /**
- * The same cover for a picture the browser takes by itself (a screencast), which has no style of its own to give. Run in
- * a document that only opens it also covers the fields known by their attributes: nobody has marked them yet.
+ * The cover as a sheet of the page, for a picture the browser takes by itself. It goes by the mark itself, so a field
+ * marked while it lies on is covered at once; the ones known by their attributes need no mark.
+ */
+const sheetStyle = (blind: boolean) =>
+  `${blind ? EVERY_FIELD : `[${PASSWORD}]`}, [autocomplete*="current-password"], [autocomplete*="new-password"], [autocomplete*="one-time-code"] { -webkit-text-security: disc !important; }`
+
+/** How often a video looks for a shadow tree attached to an element already on the page: no observer is told of one, ms. */
+const SWEEP_MS = 100
+
+/**
+ * The cover for a video (a screencast), which has no style of its own to give. Lies until `UNCOVER_LIVE`, and marks the
+ * password fields that come meanwhile, so that a "show password" leaves them covered.
  */
 export const coverLive = (blind: boolean) => `(() => {
+  const end = Symbol.for('even-keel.uncover')
+  if (window[end]) window[end]()
   ${WALK}
+  ${IS_PASSWORD}
   const sheet = new CSSStyleSheet()
-  sheet.replaceSync(${JSON.stringify(`${coverStyle(blind)} [autocomplete*="current-password"], [autocomplete*="new-password"], [autocomplete*="one-time-code"] { -webkit-text-security: disc !important; }`)})
-  const roots = [document]
-  each(document, (element) => {
-    if (element.hasAttribute('${PASSWORD}')) element.setAttribute('${COVERED}', '')
-    if (element.shadowRoot) roots.push(element.shadowRoot)
+  sheet.replaceSync(${JSON.stringify(sheetStyle(blind))})
+  // Not a Set: in the desktop app a frame of another site runs this among the page's globals.
+  const roots = []
+  const cover = (root) => {
+    if (roots.includes(root)) return
+    roots.push(root)
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
+    watcher.observe(root, { subtree: true, childList: true, attributeFilter: ['type', 'autocomplete', 'data-secret'], attributeOldValue: true })
+  }
+  const take = (element) => {
+    isPassword(element)
+    if (element.shadowRoot) cover(element.shadowRoot)
+  }
+  const watcher = new MutationObserver((records) => {
+    for (const { type, target, attributeName, oldValue, addedNodes } of records) {
+      if (type === 'attributes') {
+        // Shown in the task it appeared in: only the record still tells what it was.
+        if (attributeName === 'type' && /^password$/i.test(oldValue)) target.setAttribute('${PASSWORD}', '')
+        else isPassword(target)
+      } else for (const node of addedNodes) {
+        if (node.nodeType !== 1) continue
+        take(node)
+        if (node.shadowRoot) each(node.shadowRoot, take)
+        each(node, take)
+      }
+    }
   })
-  for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
-  window[Symbol.for('even-keel.uncover')] = () => {
+  cover(document)
+  each(document, take)
+  const sweep = setInterval(() => each(document, (element) => {
+    const shadow = element.shadowRoot
+    if (!shadow || roots.includes(shadow)) return
+    cover(shadow)
+    each(shadow, take)
+  }), ${SWEEP_MS})
+  window[end] = () => {
+    clearInterval(sweep)
+    watcher.disconnect()
     for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets].filter((other) => other !== sheet)
-    each(document, (element) => element.removeAttribute('${COVERED}'))
   }
 })()`
 export const UNCOVER_LIVE = `(() => { const end = window[Symbol.for('even-keel.uncover')]; if (end) end() })()`
@@ -291,7 +333,7 @@ export const UNCOVER_LIVE = `(() => { const end = window[Symbol.for('even-keel.u
 export const coverGrab = (blind: boolean) => `(async () => {
   ${WALK}
   const sheet = new CSSStyleSheet()
-  sheet.replaceSync(${JSON.stringify(`${blind ? EVERY_FIELD : `[${PASSWORD}]`},[autocomplete*="current-password"], [autocomplete*="new-password"], [autocomplete*="one-time-code"] { -webkit-text-security: disc !important; }`)})
+  sheet.replaceSync(${JSON.stringify(sheetStyle(blind))})
   const roots = [document]
   each(document, (element) => { if (element.shadowRoot) roots.push(element.shadowRoot) })
   for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
