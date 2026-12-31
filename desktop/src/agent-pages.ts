@@ -52,10 +52,13 @@ export async function agentContext(deps: AgentPagesDeps, place: AgentPlace, down
 /** A page that has loaded nothing has no process, and the debugger waits for one without an end. */
 export const begin = (contents: WebContents): Promise<void> => contents.loadURL('about:blank').catch(() => {})
 
-/** Gives the tab to the session's code, before the first request of its page; `opener` — the tab that opened it. */
-export async function addTab(bridge: BrowserBridge, { agent, contents }: SiteTab, opener?: SiteTab): Promise<string> {
+/**
+ * Gives the tab to the session's code, before the first request of its page; `opener` — the tab that opened it.
+ * `apart` — it is taken back from the person, and is no window of any page to the code (`BrowserBridge.add`).
+ */
+export async function addTab(bridge: BrowserBridge, { agent, contents }: SiteTab, opener?: SiteTab, apart = false): Promise<string> {
   const by = opener?.agent.target
-  const target = await bridge.add(agent.page, by === undefined ? {} : { opener: by })
+  const target = await bridge.add(agent.page, { apart, ...(by !== undefined && { opener: by }) })
   agent.target = target
   // It has closed before it was known.
   if (contents.isDestroyed()) bridge.gone(target)

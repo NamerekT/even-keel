@@ -127,6 +127,7 @@ A tab the session opens can stand in the app too, so that you and the session wo
 - **Open again** and a page's **Show the tab** card, pressed in the app, bring the tab into the app.
 - **Open here** over a tab that runs on the session's machine moves it into the app. The page loads anew, so what was typed on it is lost; your sign-in to that site comes along. A few sites ask to sign in again.
 - **You take the page over** with a click, a key or a scroll and give it back by doing nothing for a few seconds, [as in a browser](browser-tab.md#taking-the-page-over).
+- **A sign-in or a captcha** is yours to pass: the session [leaves the tab to you](browser-tab.md#signing-in-for-the-session) and waits for your word in the chat.
 - **A file the session downloaded** goes to the session and stands under the download button beside the address; press it to put a copy in your [downloads folder](#downloads). A file you download yourself is saved there at once, and the session does not get it.
 - **From a browser or a phone** you see such a tab live and can work in it, as in any tab of the session. While it is not in sight in the app, its page takes the size of your phone. A file you choose there comes from the phone. Other people of the project do not see your tab: it has your sign-ins. They only read that it stands in the app, and so do you while the app is an older version.
 - **If you quit the app**, or the computer falls asleep, the session is told that the tab is gone and opens the page on its own machine.

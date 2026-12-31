@@ -165,6 +165,14 @@ describe('BrowserRoad', () => {
     expect(local.map(({ name }) => name)).toEqual(['tab_grid'])
   })
 
+  it('says what to do when the app is of a version that cannot leave a tab (BTN-2714)', async () => {
+    await openInApp()
+    answers.push({ at: 'app', reply: toolReply(7, 'there is no tool tab_leave', true), tabs: ['main'], files: [] })
+    const reply = (await road.handle(call('tab_leave'), SCOPE))!
+    expect(textOfReply(reply)).toBe("the user's desktop app is of a version that cannot leave them a tab, so nothing was changed: ask them to update the app, or to sign in in the tab as it stands")
+    expect((reply.result as { isError?: boolean }).isError).toBe(true)
+  })
+
   it.each([
     ['the app went in the middle', { at: 'lost', tabs: [] } as AppAnswer, 'was not repeated. The tab is gone'],
     ['the app was gone before', { at: 'machine', why: 'away', tabs: [] } as AppAnswer, 'nothing was done, and the tab is gone'],

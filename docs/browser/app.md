@@ -1,6 +1,6 @@
 # A session's tab in the desktop app
 
-A tab of a session may stand in the person's desktop app instead of the headless browser of the session's machine (BTN-2365): the agent and the person then work in one real tab, on the person's computer, whatever machine the session runs on. The agent has the same eight tools with the same answers ([browser.md](../browser.md)). A tab the person opened there with `+` is such a tab too, from its first moment (BTN-2473). The view itself, whose tab it is and what a site may do are in [`desktop/tabs.md`](../desktop/tabs.md).
+A tab of a session may stand in the person's desktop app instead of the headless browser of the session's machine (BTN-2365): the agent and the person then work in one real tab, on the person's computer, whatever machine the session runs on. The agent has the same nine tools with the same answers ([browser.md](../browser.md)). A tab the person opened there with `+` is such a tab too, from its first moment (BTN-2473). The view itself, whose tab it is and what a site may do are in [`desktop/tabs.md`](../desktop/tabs.md).
 
 - [Where a tab opens](#where-a-tab-opens)
 - [The way of a call](#the-way-of-a-call)
@@ -9,6 +9,7 @@ A tab of a session may stand in the person's desktop app instead of the headless
 - [`localhost` of the machine](#localhost-of-the-machine)
 - [The bridge to one tab](#the-bridge-to-one-tab)
 - [Two pairs of hands](#two-pairs-of-hands)
+- [Left to the person](#left-to-the-person)
 - [Out of sight](#out-of-sight)
 - [Seen elsewhere](#seen-elsewhere)
 - [What stands where](#what-stands-where)
@@ -89,6 +90,19 @@ Who drives the tab is decided as on the machine ([live.md](live.md#who-drives-th
 - A file field pressed by the person opens the system's dialog, not the card of the panel.
 - What a site may use ([`tabs.md`](../desktop/tabs.md#what-a-site-may-do)) is answered once a project, for all its tabs. A `mailto:` or `tel:` link opens only on the person's own press.
 
+## Left to the person
+
+A sign-in with the debugger on a page meets a captcha every time (hCaptcha at Claude's sign-in), and the same page without it does not. So when a page needs the person's sign-in or a captcha, the agent leaves them the tab with `tab_leave` (BTN-2714, `src/browser/host-aside.ts`): the app takes the debugger off and loads the page again, asking nobody whether to leave it. The answer tells the agent to ask the person and to make no call to the tab until they answer in the chat. There is no button for "done", no setting and no detection of sign-in pages: the agent decides.
+
+- **Only a tab of the app.** A tab of a machine answers that it cannot be left and names `where: app`; an app from before BTN-2714 gets an answer that it must be updated (`road.ts`).
+- **Refused, with the reason**, while somebody watches the tab from a browser or a phone (that view is made through the debugger) and while a request of the tab waits for a consent.
+- **The tab stays** under its name, at its place in the strip and among the 8. `tab_list` says it is left to the person, and the 15 minutes of idleness do not close it.
+- **The person has what a browser has**, taken from Electron, not from the library: the address, the title, back, forward, reload, their name for the tab, the file dialog, the site's `alert` and `confirm` (no `prompt`: the system has none), the question about leaving a page, **Element** and **Area**. A file they take goes to their own folder and is in the chat's list of downloads.
+- **A window the site opens** (a sign-in of another provider) is born with no debugger, keeps its `window.opener` and stands beside the tab as `popup-<n>`.
+- **Closed addresses stay closed.** No gate stands over the page, so `webRequest` asks what the gate would (`AsideHooks.barred`). Other sites open without a question: the person is the one who drives.
+- **The next call of the tab takes it back**: the debugger is on again, the page is not loaded anew, and the windows still open become the agent's tabs with it. The answer says the person had the tab.
+- **Watched from elsewhere** while left, it answers "stands in the app" and stays without the debugger. The person closes it as any tab, and nothing is put back on it for that.
+
 ## Out of sight
 
 A hidden view is not drawn, and a picture of its page would never come. A tab nobody looks at therefore stands in a window of its own past the edge of the screen (`desktop/src/parked.ts`), one window a view. Steps, pictures and `tab_motion` work there, with the app's window minimized too.
@@ -112,7 +126,7 @@ In a browser or on a phone the person of that app sees the tab live and works in
 
 | Files | What |
 | --- | --- |
-| `src/browser/`: `app-call.ts`, `app-name.ts`, `road.ts`, `left-tab.ts`, `bridge.ts`, `local-proxy.ts`, `local-door.ts`, `tunnel.ts` | what both sides share |
+| `src/browser/`: `app-call.ts`, `app-name.ts`, `road.ts`, `left-tab.ts`, `host-aside.ts`, `bridge.ts`, `local-proxy.ts`, `local-door.ts`, `tunnel.ts` | what both sides share |
 | `src/service/`: `apps.ts`, `app-road.ts`; `src/server-app.ts` | the hub's side |
 | `src/link/tunnel.ts` | the tunnel of a machine elsewhere |
 | `src/link/tab-line.ts`, `tab-server.ts`, `tab-door.ts` | the way of a watched tab, one for a machine and an app |
@@ -127,7 +141,8 @@ In a browser or on a phone the person of that app sees the tab live and works in
 - **An HTTP/2 stream may be answered once.** A dev server that broke off its connection made the machine answer twice, and the error ended the whole service: every answer in `local-door.ts` asks first whether there was one.
 - **An empty last piece in a batch of writes to an HTTP/2 stream spoils the text before it.** Node (24.22 and 26.13) takes it for the end of the whole write and frees that memory before it is sent. `http.request` ends every body so, and a site on Linux answered a POST with 400; `local-proxy.ts` drops the empty pieces.
 - **The app loads code the installer has to pack.** `src/browser/` brings packages of the root, which `desktop/package.json` has to name too, and its files stand in `files` of `electron-builder.yml`; `desktop/src/package.test.ts` fails on one that is missing.
-- **Requests of a service worker** pass the closed addresses (`webRequest.onBeforeRequest`) but not the gate, so a site's worker is not asked about.
+- **Requests of a service worker** pass the closed addresses (`webRequest.onBeforeRequest`) but not the gate, so a site's worker is not asked about. In a tab left to the person they come with no `webContentsId`, so only the hub's own addresses are checked there.
+- **`debugger.detach` leaves the listeners of `message`**, and the next attach would hear every event twice (`AgentSide.release`).
 - **`HubLine.id` is of one run of the app**: another run has none of the tabs.
 
 ## Measured

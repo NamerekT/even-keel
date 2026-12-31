@@ -24,7 +24,46 @@ export interface Caller {
   chat?: string
 }
 
+/** A view of the desktop app that is in the person's hands, with no debugger (BTN-2714, `docs/browser/app.md`). */
+export interface AsideView {
+  url(): string
+  title(): string
+  /** The person's own name for the tab. */
+  label(): string | null
+  /** Gives the page back to the code, as it stands. */
+  back(context: BrowserContext): Promise<Page>
+  close(): void
+  /** Tells once that the view has closed, by the person or its site. */
+  onClosed(listener: () => void): void
+}
+
+/** A file the person takes in a left view. */
+export interface AsideDownload {
+  url: string
+  name: string
+  /** Where its bytes go: said before the event that brought the file is over. */
+  save(path: string): void
+  cancel(): void
+  /** Takes the address again. */
+  again(): void
+  onProgress(listener: (got: number, size: number) => void): void
+  onDone(listener: (completed: boolean) => void): void
+}
+
+/** What a left view asks of the code that left it. */
+export interface AsideHooks {
+  /** One more window of a left page may be left with it. */
+  room(): boolean
+  /** Takes a window that a left page opened: its `OpenTab.id`, its name and its `agentTabId`. */
+  window(view: AsideView): { id: string; name: string; tabId: string }
+  /** A closed address: without the debugger no gate stands over the page. */
+  barred(url: string): Promise<boolean>
+  download(file: AsideDownload): void
+}
+
 export interface BrowsersDeps {
+  /** A tab of `context` goes to the person without the debugger. None — a machine's browser, which has no such way. */
+  leaves?: (tab: Tab, hooks: AsideHooks) => AsideView
   /** `state/browser`: the engine, a profile a project, the files of running browsers. */
   dir: string
   /** The environment of the browser and of the engine's download: the service's, without the credentials. */

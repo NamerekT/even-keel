@@ -18,6 +18,12 @@ const COLLECT_MS = 150
 /** A site's message in a dialog is cut to this. */
 const MESSAGE_CHARS = 2_000
 
+/** What Electron asks of a site's own dialog. */
+interface SiteDialog {
+  dialogType: 'alert' | 'confirm' | 'prompt'
+  messageText: string
+}
+
 export interface AgentSideDeps {
   contents: WebContents
   texts(): Texts
@@ -36,7 +42,7 @@ export interface AgentSideDeps {
 
 /** The agent's hands in a tab of the app (`docs/browser/app.md`), and the person's told to the agent. */
 export class AgentSide {
-  readonly page: BridgedPage
+  page!: BridgedPage
   /** The page as its browser names it; empty — not known yet. */
   target = ''
   tab: AgentTab | null = null
@@ -64,9 +70,16 @@ export class AgentSide {
   private staying: PromiseWithResolvers<boolean> | undefined
   private ends: Array<() => void> = []
   private over = false
+  /** The tab is in the person's hands with no debugger, for a sign-in or a captcha (BTN-2714). */
+  private alone: boolean
 
-  constructor(private readonly deps: AgentSideDeps) {
-    this.page = bridgedPage(deps.contents, { before: (...sent) => this.before(...sent), after: (...sent) => this.after(...sent), close: () => deps.close() })
+  /** `bare` — a window the site opened from such a tab: it has no debugger from its birth. */
+  constructor(
+    private readonly deps: AgentSideDeps,
+    bare = false,
+  ) {
+    this.alone = bare
+    if (!bare) this.attach()
     deps.contents.on('input-event', (_event, { type }) => {
       // Neither says where: the page is scrolled, or a finger is on it.
       if (type === 'mouseWheel' && this.ours.wheel === 0) this.person({ kind: 'wheel', x: 0, y: 0, dx: 0, dy: 0 })
@@ -77,9 +90,42 @@ export class AgentSide {
     const { contents } = deps
     const events: NodeJS.EventEmitter = contents
     events.removeAllListeners('-run-dialog')
-    events.on('-run-dialog', (_info: unknown, answer: (yes: boolean, text: string) => void) => {
-      if (this.tab === null || !contents.debugger.isAttached()) answer(false, '')
+    events.on('-run-dialog', (info: SiteDialog, answer: (yes: boolean, text: string) => void) => {
+      const window = this.deps.window()
+      // Without the debugger no `Tab` hears it, and a `prompt` wants a text the system has no dialog for.
+      if (this.alone && window !== null && info.dialogType !== 'prompt') return void this.dialog(window, info.dialogType, info.messageText).then((yes) => answer(yes, ''), () => answer(false, ''))
+      if (this.alone || this.tab === null || !contents.debugger.isAttached()) answer(false, '')
     })
+  }
+
+  /** Puts the debugger on the page for the session's code: `page` is the way to it from here on. */
+  attach(): void {
+    this.alone = false
+    this.page = bridgedPage(this.deps.contents, { before: (...sent) => this.before(...sent), after: (...sent) => this.after(...sent), close: () => this.deps.close() })
+  }
+
+  /** Takes the debugger off: the tab is the person's alone, and everything of the session's code about it ends. */
+  release(): void {
+    this.alone = true
+    clearTimeout(this.collecting)
+    for (const end of this.ends.splice(0)) end()
+    this.tab = null
+    this.state = null
+    this.target = ''
+    this.asked = null
+    this.staying = undefined
+    this.size = ''
+    this.ours.wheel = this.ours.touch = this.shots = 0
+    for (const still of this.stills.splice(0)) still()
+    this.filming.clear()
+    const { debugger: way } = this.deps.contents
+    // The next `attach` listens anew: what stayed would tell each event twice.
+    way.removeAllListeners('message')
+    if (way.isAttached()) way.detach()
+  }
+
+  get left(): boolean {
+    return this.alone
   }
 
   /** The agent's pointer, while it is the one at work. */
@@ -89,12 +135,12 @@ export class AgentSide {
 
   /** The person drives it, and from here: what opens on this computer is for them alone. */
   get byPerson(): boolean {
-    return this.tab?.tab.drive.driver === 'person' && Date.now() - this.pressedAt <= QUIET_MS
+    return this.alone || (this.tab?.tab.drive.driver === 'person' && Date.now() - this.pressedAt <= QUIET_MS)
   }
 
   /** What the page does now, however late, comes of the person at this computer: the last press was theirs. */
   get last(): 'person' | 'other' {
-    return this.mine ? 'person' : 'other'
+    return this.alone || this.mine ? 'person' : 'other'
   }
 
   /** What is drawn in the site is hidden for a picture of it. */
@@ -214,7 +260,7 @@ export class AgentSide {
   blurred(): void {
     for (const input of this.held.release()) {
       const release = releaseOf(input)
-      if (release !== null) void this.page.send(...release).catch(() => {})
+      if (release !== null && !this.alone) void this.page.send(...release).catch(() => {})
     }
     this.tab?.tab.drive.left()
   }
@@ -261,30 +307,35 @@ export class AgentSide {
     // A `prompt` wants a text, and the system has no such dialog.
     if (window === null || drive === undefined || !this.byPerson || type === 'prompt') return undefined
     if (type === 'beforeunload') return this.stays().promise
+    drive.choosing(true)
+    return this.dialog(window, type, message).finally(() => drive.choosing(false))
+  }
+
+  /** The system's dialog for the site's `alert` or `confirm`. */
+  private dialog(window: BaseWindow, type: string, message: string): Promise<boolean> {
     const texts = this.deps.texts()
     const url = this.deps.contents.getURL()
     const confirms = type === 'confirm'
-    drive.choosing(true)
     return dialog
       .showMessageBox(window, { type: 'none', title: URL.canParse(url) ? new URL(url).host : 'Even Keel', message: message.slice(0, MESSAGE_CHARS), buttons: confirms ? ['OK', texts.cancel] : ['OK'], defaultId: 0, cancelId: confirms ? 1 : 0, noLink: true })
       .then(({ response }) => response === 0)
-      .finally(() => drive.choosing(false))
   }
 
   /** The page asks to stay, and Electron wants the answer at once. The agent's step waits for nobody. */
   leaves(): boolean {
     const window = this.deps.window()
     const drive = this.tab?.tab.drive
-    if (window === null || drive === undefined || !this.byPerson) {
+    if (window === null || (!this.alone && (drive === undefined || !this.byPerson))) {
       this.staying?.resolve(true)
       this.staying = undefined
       return true
     }
     const texts = this.deps.texts()
-    drive.choosing(true)
+    drive?.choosing(true)
     const yes = dialog.showMessageBoxSync(window, { type: 'question', title: 'Even Keel', message: texts.leaveSite, detail: texts.leaveSiteHint, buttons: [texts.leaveSiteYes, texts.leaveSiteNo], defaultId: 0, cancelId: 1, noLink: true }) === 0
-    drive.choosing(false)
-    this.stays().resolve(yes)
+    drive?.choosing(false)
+    // Without the debugger the library hears nothing of the question and waits for no answer.
+    if (!this.alone) this.stays().resolve(yes)
     return yes
   }
 

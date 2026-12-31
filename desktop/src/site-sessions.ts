@@ -26,6 +26,8 @@ export interface SiteSessionsDeps {
   machineOf(contents: number | undefined): string | undefined
   /** A way to the `localhost` of the session's machine. */
   tunnel(place: AgentPlace): Promise<Duplex>
+  /** Whether a tab left to the person, by `WebContents.id`, may not open the address: no gate stands over it. */
+  barred(contents: number | undefined, url: string): Promise<boolean>
   /** A page gives a file; `contents` — none for a page that has gone. */
   download(item: DownloadItem, contents: WebContents | undefined): void
 }
@@ -122,12 +124,12 @@ export class SiteSessions {
     // What a session's own browser never opens (`Addresses`): Even Keel itself, a cloud's metadata, the files of the disk.
     const urls = ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*']
     made.webRequest.onBeforeRequest({ urls: [...urls, 'file:///*'] }, ({ url, webContentsId }, answer) => {
-      void this.addresses.placeOf(url, { own: [], allowed: [] }).then(
-        (place) => {
+      void Promise.all([this.addresses.placeOf(url, { own: [], allowed: [] }), this.deps.barred(webContentsId, url)]).then(
+        ([place, barred]) => {
           const asked = new URL(url)
           const machine = this.deps.machineOf(webContentsId)
           if (machine !== undefined && isLed(asked.hostname)) proxy.asks(asked, machine)
-          answer({ cancel: place === 'closed' })
+          answer({ cancel: place === 'closed' || barred })
         },
         () => answer({ cancel: true }),
       )

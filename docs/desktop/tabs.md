@@ -16,7 +16,7 @@ In the desktop app a tab in the chat's side panel is a real browser view and not
 
 ## Whose tab it is
 
-Every tab is one of a session (BTN-2473): the agent of its chat sees it in `tab_list` and drives it with the same tools, and the agent of another chat does not. How the agent works in it is in [`browser/app.md`](../browser/app.md).
+Every tab is one of a session (BTN-2473): the agent of its chat sees it in `tab_list` and drives it with the same tools, and the agent of another chat does not. How the agent works in it is in [`browser/app.md`](../browser/app.md), and how it leaves a tab to the person with no debugger, for a sign-in, in [Left to the person](../browser/app.md#left-to-the-person).
 
 - **The `+` of the panel** opens a tab in the app when the page finds the ability `agentTabs`; in an older app and in a browser it opens on the session's machine. The page asks the hub (`POST /api/tab/open` with `app`), the hub the machine, and the machine the app, by the road of "Open here" (`BrowserRoad.openFor`). So the tab has the session's name from its first moment, and nothing is handed over later. With the `browser` package off it works the same: the agent then has no tools for it.
 - **What the person opened lasts** (`Tab.lasts`), with the windows its site opens. It is not closed for being idle. When the hub starts anew, the app keeps such tabs and names them to it (`AppUp` `tabs`); the hub checks that the project and the machine are the app's to use (`Apps.kept`). The agent's own tabs end there.
@@ -129,7 +129,7 @@ What the person downloads in the app lies in one folder of this computer (BTN-26
 - **Chromium cuts no hole in a `::backdrop` with a `backdrop-filter`**, so the blur behind the chat's window is off while such a tab is on view.
 - **A new part of the panel around the tab needs a background of its own**: the panel is transparent while such a tab is on view, and the page under the chat shows through the part. Add it to the list at `[data-app-tab]` in `liveTab.css`.
 - **Adding a view again draws it anew** for a frame, so `Stage` touches only the view that changes its place.
-- **With `disableDialogs` Electron answers a site's dialog "no" at once**, before the person can. So `AgentSide` takes its listener `-run-dialog` away, an inner event of Electron, and the browser's code answers through the debugger. `beforeunload` goes another way: Electron wants its answer in the event itself, hence the dialog that blocks (`AgentSide.leaves`).
+- **With `disableDialogs` Electron answers a site's dialog "no" at once**, before the person can. So `AgentSide` takes its listener `-run-dialog` away, an inner event of Electron, and the browser's code answers through the debugger. `beforeunload` goes another way: Electron wants its answer in the event itself, hence the dialog that blocks (`AgentSide.leaves`). In a tab [left to the person](../browser/app.md#left-to-the-person) no debugger is there to answer, so the same listener asks in the app's own dialog.
 - **A navigation the person refused never ends** for Playwright: `Person.stays` lets the input behind it go on.
 - **`focusOnNavigation` must be off**, or every navigation of a site takes the keyboard out of the chat.
 - **The view's background is white**, not transparent: a site with no colour of its own expects it.

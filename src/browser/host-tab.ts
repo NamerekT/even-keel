@@ -29,10 +29,20 @@ export interface TabHost {
   /** The names no new tab of the owner takes. */
   taken(project: string, owner: string, tabs: ReadonlyMap<string, Tab>): { has(name: string): boolean }
   known(project: string): Promise<Running | undefined>
+  /** The owner's tabs that are not in `tabs` and count among the `TABS_EACH` all the same: those left to the person. */
+  beside(project: string, owner: string): number
+}
+
+/** `id` and `openedBy` — of a tab that had a page before (`host-aside.ts`). */
+export interface TabMade {
+  opener?: GateTab
+  lasts?: boolean
+  id?: string
+  openedBy?: Tab['openedBy']
 }
 
 /** Makes a tab of the caller out of a page of the browser, with the tabs its page opens. */
-export function keepTab(host: TabHost, browser: Running, caller: Caller, name: string, page: Page, { opener, lasts = false }: { opener?: GateTab; lasts?: boolean } = {}): Tab {
+export function keepTab(host: TabHost, browser: Running, caller: Caller, name: string, page: Page, { opener, lasts = false, id, openedBy }: TabMade = {}): Tab {
   const { deps } = host
   const owner = ownerOf(caller)
   const fileLimit = deps.fileLimit ?? SHARE_LIMIT
@@ -55,6 +65,8 @@ export function keepTab(host: TabHost, browser: Running, caller: Caller, name: s
   const dark = host.dark.get(caller.project)
   if (dark !== undefined) void tab.paint(dark)
   if (opener !== undefined) tab.openedBy = opener.persons ? 'person' : 'agent'
+  if (openedBy !== undefined) tab.openedBy = openedBy
+  if (id !== undefined) tab.id = id
   const tabs = tabsOf(browser, owner)
   tabs.set(name, tab)
   const key = shutKey(caller.project, owner, name)
@@ -75,7 +87,7 @@ export function keepTab(host: TabHost, browser: Running, caller: Caller, name: s
     if (kept !== undefined) setTimeout(() => void diedWith(host, browser, kept), DEATH_MS).unref()
   })
   page.on('popup', (popup) => {
-    if (tabs.size >= TABS_EACH) {
+    if (tabs.size + host.beside(caller.project, owner) >= TABS_EACH) {
       tab.note(`the page opened one more tab, which was closed: at most ${TABS_EACH} are open at once`)
       tab.person.noRoom(TABS_EACH)
       return void popup.close().catch(() => {})

@@ -110,8 +110,8 @@ function originOf(url: string): string {
 
 /** One tab of a session: the page, what the session has seen of it, and what has gone wrong in it since. */
 export class Tab {
-  /** `OpenTab.id`. */
-  readonly id = randomUUID()
+  /** `OpenTab.id`; one taken back from the person keeps the one it had. */
+  id: string = randomUUID()
   /** `OpenTab.opener`. */
   openedBy: OpenTab['opener'] = null
   /** The person opened it for themselves too, in the desktop app: only they or the agent close it. */
@@ -126,6 +126,8 @@ export class Tab {
   usedAt = Date.now()
   /** Channels open on it (`Browsers.watch`). */
   watchers = 0
+  /** Those of them that show it away from where it stands: through the debugger or the browser's pictures. */
+  channels = 0
   /** The theme it answers the site with (BTN-2441); `null` — the browser's own. */
   private dark: boolean | null = null
   private readonly resizes = new Set<() => void>()

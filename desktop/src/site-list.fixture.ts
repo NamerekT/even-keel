@@ -39,6 +39,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     permissions: join(app.getPath('userData'), 'permissions.json'),
     tabOf: () => undefined,
     machineOf: () => 'machine',
+    barred: async () => false,
     // The `localhost` of a session's machine is this computer's here.
     tunnel: async () => {
       const [here, there] = duplexPair()
@@ -50,7 +51,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
   await sessions.ready('project')
   let fullScreen = false
   const tab = new SiteTab(
-    { id: 'tab', texts: () => textsOf('en'), tell: () => {}, opens: () => ({ action: 'deny' }), leave: () => {}, pick: () => {}, focused: () => {}, fullScreen: (on) => (fullScreen = on), menu: () => {}, hold: async () => () => {}, close: () => {}, gone: () => {}, seen: () => {}, log: () => {} },
+    { id: 'tab', texts: () => textsOf('en'), tell: () => {}, opens: () => ({ action: 'deny' }), leave: () => {}, pick: () => {}, focused: () => {}, fullScreen: (on) => (fullScreen = on), menu: () => {}, hold: async () => () => {}, close: () => {}, gone: () => {}, seen: () => {}, log: () => {}, windows: () => [], barred: async () => false },
     { webPreferences: { session: sessions.of('project'), sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true } },
   )
   // Whose turn it is: the agent's own way to take it goes through its browser, which is not here.

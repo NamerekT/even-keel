@@ -50,7 +50,7 @@ A line over the page says when a site stands in the way:
 - **A captcha** on a page drawn by your browser: it can be passed only as video, so the line has **Show video**.
 - **A site that takes this browser for a robot** and will not let it in: **Open in browser** opens the address in your own. On Windows, outside the [Even Keel app](desktop.md), the line also offers **Get the app**: the site may open there, though not for sure.
 
-The session is told of both too, so it does not look for the fault in its own code. Even Keel does not pass a captcha for you and does not disguise its browser. Close the line, and it does not come back for that site while the page of Even Keel is open. A block Even Keel does not know has no line.
+The session is told of both too, so it does not look for the fault in its own code. Even Keel does not pass a captcha for you and does not disguise its browser; in the desktop app the session can [leave the tab to you](#signing-in-for-the-session). Close the line, and it does not come back for that site while the page of Even Keel is open. A block Even Keel does not know has no line.
 
 After you press something, Even Keel also compares what you see with the real page. If they still differ after the page is drawn anew, a line over it says so and offers **Show video**. Close it, and it does not come back for that page.
 
@@ -77,6 +77,12 @@ The line under the page says who drives the tab.
 While the session works you see its pointer, with a label saying what it is doing.
 
 What you do yourself needs no approval, on foreign sites too. Even Keel's own page does not open in a tab, for you either.
+
+### Signing in for the session
+
+When a page needs your sign-in or a captcha, a session whose tab is in the [desktop app](desktop.md#the-sessions-tabs-in-the-app) leaves the tab to you and asks you in the chat. The page loads again, now as in any app window, so what was typed on it is gone. Sign in, then answer in the chat that you are done: the session goes on in the same tab.
+
+While the tab is yours, the session does nothing in it, it does not close for being idle, and it cannot be watched from a phone or a browser. A tab that somebody already watches that way is not left to you.
 
 ## What a session asks about
 
