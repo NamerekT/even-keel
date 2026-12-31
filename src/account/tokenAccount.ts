@@ -5,7 +5,7 @@ import { fail } from '../notice/notice.js'
 import type { AccountHome, AccountHomes } from './homes.js'
 import type { CheckSpent, TokenAccountOf } from './model.js'
 import { assertLongToken, writeLongToken, type TokenTie } from './longToken.js'
-import { folderMark, folderOrg, onlyShared, tokenFolder, type OwnFolders } from './own-folder.js'
+import { folderMark, folderOrg, onlyShared, pickedFolderOf, tokenFolder, type OwnFolders } from './own-folder.js'
 
 export interface TokenAccounts extends OwnFolders {
   /**
@@ -65,8 +65,8 @@ function folderExpected(accounts: TokenAccounts, home: AccountHome | undefined):
   const org = folderOrg(accounts.homes, home)
   if (org === undefined) return undefined
   const token = accounts.homes.longTokenOf(home)
-  const same = token?.sameAs === undefined ? null : accounts.lastEmail(token.sameAs)
-  return { org, name: accounts.lastEmail(home.key) ?? token?.account?.email ?? same ?? home.key }
+  const same = pickedFolderOf(accounts, token)
+  return { org, name: accounts.lastEmail(home.key) ?? token?.account?.email ?? (same && accounts.lastEmail(same.key)) ?? home.key }
 }
 
 /** Throws for a token of an organization that must not be kept. */
@@ -92,7 +92,7 @@ function accountHere(accounts: TokenAccounts, organization: string): { key: stri
   const { homes } = accounts
   const found = homes.list().filter((home) => subscription(homes, home) && folderOrg(homes, home)?.toLowerCase() === organization.toLowerCase())
   const planOf = (key: string | undefined) => (key === undefined ? null : (accounts.plan?.(key) ?? null))
-  if (found.some((home) => SHARED_PLANS.has(planOf(home.key) ?? planOf(homes.longTokenOf(home)?.sameAs) ?? ''))) return undefined
+  if (found.some((home) => SHARED_PLANS.has(planOf(home.key) ?? planOf(pickedFolderOf(accounts, homes.longTokenOf(home))?.key) ?? ''))) return undefined
   const rank = (home: AccountHome) => (home.global ? 3 : homes.longTokenOf(home) !== null ? 1 : accounts.needsLogin(home.key) ? 0 : 2)
   const [first] = found.sort((a, b) => rank(a) - rank(b))
   return first === undefined ? undefined : { key: first.key, name: folderExpected(accounts, first)!.name }

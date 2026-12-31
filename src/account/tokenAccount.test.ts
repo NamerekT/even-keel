@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AccountHomes, type AccountHome } from './homes.js'
 import { LONG_TOKEN_FILE, noteTokenRefused, writeLongToken } from './longToken.js'
-import { addTokenAccount, newBesideShared, replaceToken, type TokenAccounts } from './tokenAccount.js'
+import { addTokenAccount, intoFolder, newBesideShared, replaceToken, type TokenAccounts } from './tokenAccount.js'
 
 const TOKEN = 'sk-ant-oat01-FAKE0000000000000000000000000000-example'
 const NEXT = 'sk-ant-oat01-FAKE1111111111111111111111111111-example'
@@ -273,6 +273,21 @@ describe('long-token accounts (BTN-1005)', () => {
         await expect(add('Again', NEXT)).rejects.toThrow(here('jane.doe@example.com', first.key))
       })
 
+      it.each([
+        ['another account since', 'uuid-main', 'spare'],
+        ['that account still', 'uuid-hub', 'again'],
+      ])("goes by the picked folder's plan for a token folder only while it is signed in to the token's account: %s", async (_, uuid, folder) => {
+        mkdirSync(join(root, 'claude', 'spare'), { recursive: true })
+        writeLongToken(join(root, 'claude', 'spare'), TOKEN, NOW, { sameAs: 'main', account: { account: 'uuid-hub', email: 'jane.doe@example.com', org: ORG } })
+        mkdirSync(join(root, 'claude', 'main'), { recursive: true })
+        writeFileSync(join(root, 'claude', 'main', '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: uuid, organizationUuid: uuid === 'uuid-hub' ? ORG : OTHER } }))
+        accounts.plan = (key) => (key === 'main' ? 'team' : null)
+        tells(ORG)
+        const adding = add('Again', NEXT)
+        if (folder === 'spare') await expect(adding).rejects.toThrow(here('jane.doe@example.com', folder))
+        else expect((await adding).key).toBe(folder)
+      })
+
       it('does not ask where this very token is held already', async () => {
         signedIn('main', ORG)
         tells(ORG)
@@ -309,6 +324,21 @@ describe('long-token accounts (BTN-1005)', () => {
       accounts.lastEmail = (key) => (key === 'global' ? JOHN.email : null)
       const home = await add('', TOKEN, 'global')
       expect(homes.longTokenOf(home)).toMatchObject({ sameAs: 'global', account: JOHN })
+    })
+
+    it.each([
+      ['named', { account: 'uuid-jane', email: 'jane.roe@example.com', org: 'org-2' }],
+      ['not named', null],
+    ])("does not put a token into another account's folder once the shared one has changed, the account %s (BTN-2740)", async (_, of) => {
+      accounts.lastEmail = (key) => (key === 'global' ? JOHN.email : null)
+      const first = await add('Spare', TOKEN, 'global')
+      writeFileSync(join(root, 'global', '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'uuid-jane', organizationUuid: 'org-2', emailAddress: 'jane.roe@example.com' } }))
+      accounts.lastEmail = (key) => (key === 'global' ? 'jane.roe@example.com' : null)
+      expect(intoFolder(accounts, 'global', of)).toBeNull()
+      expect(newBesideShared(accounts, 'global', of)).toBe(true)
+      expect((await add('Jane', NEXT, 'global', of)).key).toBe('jane')
+      expect(tokenIn(first)).toBe(TOKEN)
+      expect(homes.longTokenOf(first)?.account).toEqual(JOHN)
     })
 
     it('is not why for an account that is not here, or a token of nobody known', () => {
