@@ -6,6 +6,7 @@ import { ProjectChanges } from '../sessions/project-changes.js'
 import { tookOf } from '../sessions/took.js'
 import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
+import { refusedStatus } from '../sessions/refused-status.js'
 import { secretLineOf } from '../secret-requests/outcome.js'
 import {
   callFacts,
@@ -441,7 +442,9 @@ export class CopilotFold {
     const known = typeof data.errorType === 'string' ? ERROR_KINDS[data.errorType] : undefined
     const transient = isTransientError(`${message} ${data.errorType ?? ''} ${data.errorCode ?? ''}`)
     const off = copilotOffText(message) ? { notice: notice('account.copilotOff', {}) } : undefined
-    const kind = off !== undefined ? 'plan' : data.errorCode === 'billing_not_configured' || CREDIT_TEXT.test(brief) ? 'credit' : transient ? 'transient' : (known ?? (LIMIT_TEXT.test(brief) ? 'limit' : 'error'))
+    // A 401, or `authentication` without a status; with a 403 the words decide (CLI 1.0.129 writes `authentication` for it too).
+    const refused = typeof data.statusCode === 'number' ? refusedStatus(data.statusCode, message) : data.errorType === 'authentication'
+    const kind = off !== undefined ? 'plan' : data.errorCode === 'billing_not_configured' || CREDIT_TEXT.test(brief) ? 'credit' : transient ? 'transient' : (known ?? (LIMIT_TEXT.test(brief) ? 'limit' : refused ? 'auth' : 'error'))
     this.apiError = { kind, text: brief, at, ...off }
     this.endCalls()
     this.addAction({ at, kind: 'error', text: brief, ...off })

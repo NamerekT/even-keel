@@ -169,6 +169,18 @@ describe('AccountWatcher.replaceApiKey (BTN-418)', () => {
     expect(homes.find('spare')).toBeUndefined()
   })
 
+  it('checks the key at once when a session is refused on it, once per refusal (BTN-2719)', async () => {
+    let disabled = false
+    const { accounts, checked } = await watcher(() => (disabled ? { state: 'rejected' } : { state: 'ok' }))
+    disabled = true
+    expect(accounts.needsLogin('work')).toBe(false)
+    accounts.tokenRefused('work', '2026-10-26T12:00:05.000Z')
+    await vi.waitFor(() => expect(accounts.needsLogin('work')).toBe(true))
+    accounts.tokenRefused('work', '2026-10-26T12:00:05.000Z')
+    await accounts.refresh()
+    expect(checked).toHaveLength(2)
+  })
+
   it('writes a key the provider takes, of the same organization, and clears the refusal at once', async () => {
     const { accounts, homes, home, organizations } = await watcher((key) => (key === OLD ? { state: 'rejected' } : { state: 'ok', organization: 'org-a' }), { work: 'org-a' })
     expect(accounts.view.accounts[0]).toMatchObject({ key: 'work', needsLogin: true, keyReplaceable: true })

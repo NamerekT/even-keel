@@ -114,6 +114,16 @@ describe('foldEvents', () => {
     expect(other.apiError?.kind).toBe('error')
   })
 
+  // The first is from a transcript of 2026-12-31 (Copilot CLI 1.0.129, a stand-in provider answering 401).
+  it.each([
+    [{ errorType: 'authentication', statusCode: 401, message: 'Authentication failed with provider at http://127.0.0.1/v1 (HTTP 401).' }, 'auth'],
+    [{ errorType: 'authentication', message: 'Authentication failed.' }, 'auth'],
+    [{ errorType: 'authentication', statusCode: 403, message: 'Authentication failed with provider at http://127.0.0.1/v1 (HTTP 403).' }, 'error'],
+    [{ errorType: 'authorization', statusCode: 403, message: 'This model is not enabled.' }, 'error'],
+  ])('reads %j as %s (BTN-2719)', (data, kind) => {
+    expect(foldEvents([start, prompt, event(2, 'session.error', data)].join('\n')).apiError?.kind).toBe(kind)
+  })
+
   it('takes Copilot turned off for the account as a refusal of its plan (BTN-2729)', () => {
     const off = foldEvents([start, prompt, event(2, 'session.error', { errorType: 'authorization', message: 'Access denied by policy settings (Request ID: 0000:1111)' })].join('\n'))
     expect(off.apiError).toMatchObject({ kind: 'plan', notice: { code: 'account.copilotOff' } })

@@ -106,6 +106,9 @@ async function askModels(
 interface Checked {
   at: number
   rejected: boolean
+  /** The newest refusal of a session that made the key due, and whether it still is. */
+  refusedAt?: number
+  stale?: true
 }
 
 /** A key's own limit as last read, and when (BTN-847). */
@@ -120,14 +123,15 @@ export class KeyChecks {
 
   due(key: string, now: Date): boolean {
     const last = this.checked.get(key)
-    return last === undefined || now.getTime() - last.at >= this.intervalMs
+    return last === undefined || last.stale === true || now.getTime() - last.at >= this.intervalMs
   }
 
   /** True when the verdict or the key's limit changed. */
   note(key: string, verdict: KeyVerdict, now: Date): boolean {
     const before = this.rejected(key)
     const rejected = verdict.state === 'unknown' ? before : verdict.state === 'rejected'
-    this.checked.set(key, { at: now.getTime(), rejected })
+    const refusedAt = this.checked.get(key)?.refusedAt
+    this.checked.set(key, { at: now.getTime(), rejected, ...(refusedAt !== undefined && { refusedAt }) })
     const limitChanged = verdict.state !== 'unknown' && this.noteLimit(key, verdict.state === 'ok' ? (verdict.limit ?? null) : null, now)
     return rejected !== before || limitChanged
   }
@@ -147,6 +151,18 @@ export class KeyChecks {
 
   rejected(key: string): boolean {
     return this.checked.get(key)?.rejected ?? false
+  }
+
+  /**
+   * A session was refused the key at `at`: true when that is news since the last check, which is due at once
+   * (BTN-2719). Once per refusal, however often the session's view tells it.
+   */
+  refused(key: string, at: string): boolean {
+    const last = this.checked.get(key)
+    const when = Date.parse(at)
+    if (last === undefined || !(when > Math.max(last.at, last.refusedAt ?? 0))) return false
+    this.checked.set(key, { ...last, refusedAt: when, stale: true })
+    return true
   }
 
   limit(key: string): ReadKeyLimit | null {

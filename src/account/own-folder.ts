@@ -1,6 +1,6 @@
 import { CLAUDE } from '../claude/name.js'
 import type { AccountHome, AccountHomes } from './homes.js'
-import { heldLongToken } from './longToken.js'
+import { heldLongToken, type TokenTie } from './longToken.js'
 import type { TokenAccountOf } from './model.js'
 import { sameAccountMark, type AccountMark } from './sign-in-check.js'
 
@@ -45,15 +45,29 @@ function tokenHomes(homes: AccountHomes): AccountHome[] {
   return homes.list().filter((home) => home.agent === CLAUDE && !home.global && homes.apiKeyOf(home) === null && homes.cloudOf(home) === null)
 }
 
+const markOf = ({ account, email, org }: TokenAccountOf): AccountMark => ({ id: account, email, ...(org !== undefined && { org }) })
+
+/**
+ * The folder picked for a kept token, while it still speaks for it: for a token kept with its account only while the
+ * folder is signed in to that account, as the apps sign `~/.claude` in to another one (BTN-2740).
+ */
+export function pickedFolderOf(folders: OwnFolders, token: TokenTie | null): AccountHome | undefined {
+  if (token?.sameAs === undefined) return undefined
+  const same = folders.homes.find(token.sameAs)
+  if (same === undefined || token.account === undefined) return same
+  return sameAccountMark(folderMark(folders, same), markOf(token.account)) ? same : undefined
+}
+
 /** Whose a token is said to be: the picked folder's account, else the one named; `undefined` — nobody's known. */
 function tokenOwner(folders: OwnFolders, sameAs: AccountHome | undefined, account: TokenAccountOf | undefined): AccountMark | undefined {
   if (sameAs !== undefined) return folderMark(folders, sameAs)
-  return account === undefined ? undefined : { email: account.email, id: account.account, ...(account.org !== undefined && { org: account.org }) }
+  return account === undefined ? undefined : markOf(account)
 }
 
 /** The account's folders that may hold its token. */
 function ownedHomes(folders: OwnFolders, sameAs: AccountHome | undefined, signed: AccountMark): AccountHome[] {
-  return tokenHomes(folders.homes).filter((home) => (sameAs !== undefined && folders.homes.longTokenOf(home)?.sameAs === sameAs.key) || sameAccountMark(folderMark(folders, home), signed))
+  const pickedFor = (home: AccountHome) => sameAs !== undefined && pickedFolderOf(folders, folders.homes.longTokenOf(home))?.key === sameAs.key
+  return tokenHomes(folders.homes).filter((home) => pickedFor(home) || sameAccountMark(folderMark(folders, home), signed))
 }
 
 /** A token of the account gets a new folder only because its one here is the shared `~/.claude` (BTN-2695). */

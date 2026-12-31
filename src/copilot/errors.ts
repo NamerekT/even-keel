@@ -82,7 +82,7 @@ export function withTurnError(summary: TranscriptSummary, error: TurnError | und
     firstActivityAt: summary.firstActivityAt ?? at,
     lastActivityAt: at,
     // `plan` holds the account's folder (`PlanHolds`).
-    apiError: { kind: copilotOffText(text) ? 'plan' : 'error', at, text, ...noted },
+    apiError: { kind: copilotOffText(text) ? 'plan' : text.startsWith(SIGN_IN_REFUSAL) ? 'auth' : 'error', at, text, ...noted },
     feed: [...summary.feed, { at, kind: 'error' as const, text, ...noted }].slice(-feedSize),
   }
 }
