@@ -153,6 +153,17 @@ BTN-2316: `Picker` (`src/browser/picker.ts`), `openField`, `OFFERS` and `PICK` (
 - **A `<select>` of a headless Chromium on macOS** (BTN-2690) goes the same way: its menu is the system's, such a window shows none, and Chromium cancels the list at once, so the field is `:open` for a moment or never (`NO_MENUS`). The person's press or key in a focused list that drops down asks for it; a list of several rows stands in the page. The calendar and the palette open as elsewhere.
 - **The agent is told** `chose in "Colour"`, never the value.
 
+## A site in the way
+
+BTN-2705: `WallWatch` (`src/browser/wall.ts`) tells a captcha from a site that refuses the browser as a robot's, by the tab's main document and the frames on it. The signs are one list, `SIGNS`: a new site is a line there, and a block nobody knows stays unsaid. A captcha is not passed by Even Keel and the browser is not disguised (it calls itself `HeadlessChrome`, BTN-2206): a person passes it.
+
+- **`captcha`**: the main document came with `cf-mitigated: challenge` (Cloudflare's own header of its challenge page), or a frame of reCAPTCHA, hCaptcha, Turnstile, Arkose or DataDome is on view and at least 140×55. Not one with `size=invisible`, and not one hidden, see-through or moved far above the page, where a widget waits for its turn. Further down the page counts.
+- **`blocked`**: the main document answered 403 or 429 **and** its text is a known block page. The status alone is no sign: a page without rights answers 403 too.
+- **When it looks**: at each answer of the agent's tools and, while the tab is watched, every second with the rest of the state, since a captcha may come by the page's own script. A look has 500 ms; a page that does not answer is said to have no wall.
+- **The agent** reads one line in the answers of `tab_open`, `tab_look`, `tab_act`, `tab_shot`, `tab_motion` and `tab_grid` (`WALLED` in `tab.ts`), or it looks for the fault in its own code.
+- **The person** gets `PageState.wall` and a band over the page (`WallBand.tsx`). A captcha has its band only over a mirror, with "Show video"; shown as video it is answered right there. A block offers the own browser where the address opens from the person's device, and on Windows, outside the app, the app too: it may open there, nothing is promised, a block may be by the IP address. The close button hides the band for that site while the page of Even Keel is open. Behind a wall the line about an inexact mirror is not shown.
+- **"Get the app"** leads to the guide's page of the app on the docs site, until the site has a download of its own.
+
 ## The page's module
 
 `watchTab({session, tab, onFrame, onMirror, onSound, onFiles, onPage, onPlace, onState, dark})` gives `{input, give, theme, sound, retry, close}`; `sound(on)` stays on through a new connection; with `onMirror` it asks for the mirror, and `onFrame` then gets only the frames with a part that no markup shows; `onPlace` gets the place of any viewer's `point`, known by its id; `give(ask, files)` answers a choice of files that `onFiles` told of and throws the notice to show. The states: `opening`, `live`, `lost` (it connects again by itself, after 0.5 s to 10 s), `hidden`, `over` with the notice to show, from where only `retry` goes on.

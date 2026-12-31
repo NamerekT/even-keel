@@ -193,12 +193,13 @@
   gap: var(--space-8);
 }
 
-.ui-band__action a {
+/* A link that looks like a button keeps its variant's colours. */
+.ui-band__action a:where(:not(.button)) {
   color: var(--accent);
   text-decoration: none;
 }
 
-.ui-band__action a:hover {
+.ui-band__action a:where(:not(.button)):hover {
   text-decoration: underline;
 }
 

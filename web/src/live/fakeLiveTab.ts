@@ -84,6 +84,9 @@ const PAGES: Record<string, Partial<PageState>> = {
   popups: {},
   popupFull: { failed: FULL },
   inexact: { inexact: `${SITE}/cart` },
+  captcha: { wall: 'captcha' },
+  // A site anybody can open, so the line offers the person's own browser too.
+  blocked: { wall: 'blocked', url: 'https://shop.example.com/cart' },
   noPlace: {},
 }
 const OVER: Record<string, Notice> = {
@@ -149,8 +152,8 @@ const asked = new Map<string, string>()
 export function fakeLiveTab(mode: string, english = false): void {
   if (mode === REAL) return
   fakeDownloads(mode)
-  // Only the line over an inexact mirror needs one; nothing is drawn in it here.
-  tabWays.mirrors = mode === 'inexact'
+  // Only the lines over a mirror need one; nothing is drawn in it here.
+  tabWays.mirrors = mode === 'inexact' || mode === 'captcha'
   if (english) word = withEnglishContent
   openTabs = TABS[mode]?.() ?? []
   tabWays.close = async (_session, name) => {

@@ -404,6 +404,11 @@ html[data-app-tab] body {
   pointer-events: auto;
 }
 
+/* Three controls take a line of their own: it stays on the side the close button is looked for. */
+.live-tab__wall > .ui-band__action {
+  margin-left: auto;
+}
+
 .live-field {
   box-sizing: border-box;
   height: 40px;

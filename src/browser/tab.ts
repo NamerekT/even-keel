@@ -14,11 +14,13 @@ import { FRAME_MS, ownWorld, WORLD_NAME, type OwnWorld } from './own-world.js'
 import { reachesCode } from './pick-page.js'
 import { Places, type PlacePage } from './pick.js'
 import { shoot } from './shots.js'
+import type { Wall } from './page-shape.js'
 import { changesOf, DROPDOWNS, linesOf, listed, parseSnapshot, partOf, type AriaNode, type LineOptions, type PageLine } from './snapshot.js'
 import { isRef, reasonOf, stepName, type Step } from './steps.js'
 import { TabFiles, type FileDeps } from './tab-files.js'
 import { TabShots, type Grab, type Shot } from './tab-shots.js'
 import { pause, within } from './wait.js'
+import { WallWatch } from './wall.js'
 
 const STEP_MS = 5_000
 const OPEN_MS = 30_000
@@ -52,6 +54,11 @@ const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
 /** A step whose request was held has this long to end by itself once it goes on. */
 const RELEASED_MS = 1_000
 const CURSOR_CHARS = 40
+/** What an answer says of a site in the way: without it the agent looks for the fault in its own work. */
+const WALLED: Record<Wall, string> = {
+  captcha: 'this page asks to prove one is not a robot (a captcha): that is the site’s doing, not a fault of the code. Do not try to pass it: ask the person to pass it in this tab, or do without the page',
+  blocked: 'the site refuses this browser as a robot (a block page): that is the site’s doing, not a fault of the code, and opening it again will not help. Do without it, or ask the person to open the address in their own browser',
+}
 const PRESSING_KEY = /(?:^|\+)(Enter|NumpadEnter|Space| )$/
 
 /** What was on its way before an action: requests, and new tabs by their target. */
@@ -132,6 +139,8 @@ export class Tab {
   readonly drive: Drive
   readonly person: Person
   readonly places: Places
+  /** Whether the site stands in the way: a captcha, a refusal of the browser. */
+  readonly wall: WallWatch
   private readonly shots: TabShots
   /** Where the passwords are read and covered, out of reach of the page's globals. */
   private readonly world: OwnWorld
@@ -173,6 +182,7 @@ export class Tab {
     page.on('dialog', (dialog) => void this.answer(dialog))
     this.files = new TabFiles(name, page, guard, files)
     this.drive = new Drive(guard)
+    this.wall = new WallWatch(page)
     this.person = new Person({ page, hidden, guard, drive: this.drive, collect: () => this.collect() })
     this.world = ownWorld(page)
     this.places = new Places({ page: placePage(page, this.world), hidden, collect: () =>this.collect(), shot: (clip) => this.shots.part(clip) })
@@ -315,8 +325,8 @@ export class Tab {
     }
     let lines = linesOf(part, { urls: true, whole: true, options })
     if (words.length > 0) lines = lines.filter(({ text }) => words.every((word) => text.toLowerCase().includes(word)))
-    if (lines.length === 0) return `${await this.head()}\nnothing ${what.in === undefined ? 'on the page' : `in ${what.in}`}${words.length === 0 ? '' : ` with ${JSON.stringify(what.find)}`}`
-    return [await this.head(), listed(lines, LIST_CHARS, 'narrow it with in or find'), ...this.told()].join('\n')
+    if (lines.length === 0) return [await this.head(), ...(await this.walled()), `nothing ${what.in === undefined ? 'on the page' : `in ${what.in}`}${words.length === 0 ? '' : ` with ${JSON.stringify(what.find)}`}`].join('\n')
+    return [await this.head(), ...(await this.walled()), listed(lines, LIST_CHARS, 'narrow it with in or find'), ...this.told()].join('\n')
   }
 
   /** The steps in order up to the first that fails, then what changed on the page. */
@@ -405,7 +415,7 @@ export class Tab {
       await this.collect()
       if (picture !== undefined) await this.shots.unseen()
       this.late()
-      return { picture, text: this.hidden.scrub([text, ...this.told()].join('\n')) }
+      return { picture, text: this.hidden.scrub([text, ...(await this.walled()), ...this.told()].join('\n')) }
     } catch (error) {
       throw new BrowserRefused(this.hidden.scrub(error instanceof BrowserRefused ? error.message : `the movement was not taken: ${this.closed ? 'the tab is closed' : reasonOf(error)}`))
     } finally {
@@ -418,7 +428,7 @@ export class Tab {
     await this.collect()
     const wide = (await within(this.page.evaluate(SIDEWAYS).catch(() => null), FRAME_MS)) as Sideways | null | undefined
     const sideways = wide === null || wide === undefined ? [] : [`scrolls sideways: ${wide.width} px in ${wide.view}${wide.name === null ? '' : `, from ${this.hidden.scrub(wide.name)}`}`]
-    return [...sideways, ...this.told()]
+    return [...sideways, ...(await this.walled()), ...this.told()]
   }
 
   async shot(options: { on?: string; full?: boolean }): Promise<Shot> {
@@ -428,7 +438,7 @@ export class Tab {
     const shot = await shoot(this.page, () => this.shots.picture(options))
     // The page may have come to show it while the picture was taken.
     await this.shots.unseen()
-    return { ...shot, person: this.person.told() }
+    return { ...shot, person: [...(await this.walled()), ...this.person.told()] }
   }
 
   async close(): Promise<void> {
@@ -707,7 +717,7 @@ export class Tab {
   private async whole(): Promise<string> {
     const lines = await this.remember()
     await this.files.downloaded(BEGUN_MS)
-    return [await this.head(), lines.length === 0 ? 'the page is empty' : listed(lines, LIST_CHARS), ...this.told()].join('\n')
+    return [await this.head(), ...(await this.walled()), lines.length === 0 ? 'the page is empty' : listed(lines, LIST_CHARS), ...this.told()].join('\n')
   }
 
   private async changes(): Promise<string> {
@@ -715,21 +725,27 @@ export class Tab {
     const from = this.address
     const lines = await this.remember(false)
     await this.files.downloaded(BEGUN_MS)
+    const walled = await this.walled()
     const moved = this.address === from ? [] : [`address: ${this.shown(this.address)}${await this.title()}`]
     const all = () => (lines.length === 0 ? 'the page is empty' : listed(lines, LIST_CHARS))
     if (this.fresh) {
       this.fresh = false
-      return [...(moved.length === 0 ? [`address: ${this.shown(this.address)}`] : moved), 'a new page:', all(), ...this.told()].join('\n')
+      return [...walled, ...(moved.length === 0 ? [`address: ${this.shown(this.address)}`] : moved), 'a new page:', all(), ...this.told()].join('\n')
     }
     const { added, gone, changed, redrawn } = changesOf(before, lines)
     const marked = [...changed.map((line) => ({ ...line, text: `~ ${line.text}` })), ...added.map((line) => ({ ...line, text: `+ ${line.text}` })), ...gone.map((line) => ({ ...line, text: `- ${line.text}` }))]
     const told = this.told()
     const anew = redrawn === 0 ? [] : [`redrawn: ${redrawn} ${redrawn === 1 ? 'line reads' : 'lines read'} as before under new refs, the old refs are gone (tab_look with find gives the new)`]
-    if (marked.length === 0) return [...moved, ...(anew.length > 0 ? anew : [`nothing${moved.length === 0 ? '' : ' else'} changed in the list`]), ...told].join('\n')
+    if (marked.length === 0) return [...walled, ...moved, ...(anew.length > 0 ? anew : [`nothing${moved.length === 0 ? '' : ' else'} changed in the list`]), ...told].join('\n')
     const size = marked.reduce((sum, line) => sum + line.text.length, 0)
     // A page drawn anew by its script: the list itself is shorter than what came and went.
-    if (size > lines.reduce((sum, line) => sum + line.text.length, 0) && marked.length > lines.length) return [...moved, 'most of the page changed, it is now:', all(), ...told].join('\n')
-    return [...moved, ...anew, listed(marked, CHANGES_CHARS, 'look at the page for the rest'), ...told].join('\n')
+    if (size > lines.reduce((sum, line) => sum + line.text.length, 0) && marked.length > lines.length) return [...walled, ...moved, 'most of the page changed, it is now:', all(), ...told].join('\n')
+    return [...walled, ...moved, ...anew, listed(marked, CHANGES_CHARS, 'look at the page for the rest'), ...told].join('\n')
+  }
+
+  private async walled(): Promise<string[]> {
+    const wall = await this.wall.look()
+    return wall === null ? [] : [WALLED[wall]]
   }
 
   private async head(): Promise<string> {

@@ -57,6 +57,9 @@ export interface OpenTab {
 }
 
 
+/** A site in the way (BTN-2705): a captcha a person can pass, or a refusal of this browser as a robot's. */
+export type Wall = 'captcha' | 'blocked'
+
 /** What a watched tab is and who drives it: told whole at every change. */
 export interface PageOf<Failure> {
   url: string
@@ -76,6 +79,7 @@ export interface PageOf<Failure> {
   failed: Failure | null
   /** The address, without parameters, whose mirror differs from the page even drawn anew (BTN-2483). */
   inexact?: string
+  wall?: Wall
   /** The tab makes sound now (BTN-2481). */
   audible?: boolean
   picker: PagePicker | null

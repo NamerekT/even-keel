@@ -437,6 +437,105 @@ describe('the page drawn from its markup (BTN-2369)', () => {
   })
 })
 
+describe('a site in the way (BTN-2705)', () => {
+  const CAPTCHA = 'asks you to prove you are not a robot'
+  const BLOCKED = 'took this browser for a robot'
+  const APP = 'Even Keel app for Windows'
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+  const PHONE = 'Mozilla/5.0 (Linux; Android 15; Mobile)'
+  const link = (name: string) => [...host.querySelectorAll<HTMLAnchorElement>('a.button')].find((each) => each.textContent === name)
+  const says = () => host.textContent!
+  const as = (agent: string) => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent)
+  // What the person has closed outlives the tab, so each test has a site of its own.
+  const own = (name: string): ChatTab => ({ ...TAB, url: `https://${name}.example.com/` })
+  const walled = async (name: string, wall: PageState['wall'], tab = own(name), at: TabHostState | null = HOST) => {
+    await show(tab, at)
+    await live({ url: tab.url!, wall })
+    return tab.url!
+  }
+  beforeEach(() => void as(WINDOWS))
+
+  describe('over the mirror', () => {
+    const settings = () => (window as unknown as { happyDOM: { settings: { enableIframePageLoading: boolean } } }).happyDOM.settings
+    beforeEach(() => {
+      tabWays.mirrors = true
+      settings().enableIframePageLoading = true
+      vi.spyOn(HTMLIFrameElement.prototype, 'src', 'get').mockReturnValue('about:blank')
+    })
+    afterEach(() => void (settings().enableIframePageLoading = false))
+    const mirrored = async (url: string, wall: PageState['wall']) => {
+      await show({ ...TAB, url })
+      await does(() => last().options.onState({ at: 'live' }))
+      await does(() => last().options.onPage({ ...PAGE, url, wall, inexact: url }))
+      await does(() => void last().options.onMirror!({ head: { doc: 'd1', full: true, width: 800, height: 600, dark: true }, body: new Uint8Array([1]), assets: 'key' }))
+      for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+    }
+
+    it('says of a captcha that it is passed only as video, and shows the video', async () => {
+      await mirrored('https://wall-mirror.example.com/', 'captcha')
+      expect(says()).toContain(CAPTCHA)
+      // One line at a time: the captcha is why the mirror is off.
+      expect(says()).not.toContain('inaccurately')
+      await press('Show video')
+      expect(last().options.onMirror).toBeUndefined()
+      await live({ url: 'https://wall-mirror.example.com/', wall: 'captcha' })
+      expect(says()).not.toContain(CAPTCHA)
+    })
+  })
+
+  it('says nothing of a captcha shown as video', async () => {
+    await walled('wall-video', 'captcha')
+    expect(says()).not.toContain(CAPTCHA)
+  })
+
+  it('offers the app and the person’s own browser to a person on Windows', async () => {
+    const url = await walled('wall-windows', 'blocked')
+    expect(says()).toContain(BLOCKED)
+    expect(says()).toContain(APP)
+    expect(link('Get the app')?.href).toMatch(/\/docs\/desktop\/$/)
+    expect(link('Open in browser')?.href).toBe(url)
+  })
+
+  it('says nothing of the app elsewhere', async () => {
+    as(PHONE)
+    await walled('wall-phone', 'blocked')
+    expect(says()).toContain(BLOCKED)
+    expect(says()).not.toContain(APP)
+    expect(link('Get the app')).toBeUndefined()
+    expect(link('Open in browser')).toBeDefined()
+  })
+
+  it('offers no app for a tab that stands in it already', async () => {
+    await show(own('wall-away'))
+    await does(() => last().options.onState({ at: 'live', app: true }))
+    await does(() => last().options.onPage({ ...PAGE, url: own('wall-away').url!, wall: 'blocked' }))
+    await does(() => last().options.onFrame(FRAME))
+    for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+    expect(says()).toContain(BLOCKED)
+    expect(link('Get the app')).toBeUndefined()
+  })
+
+  it('offers no way to open an address that opens only on the machine of the tab', async () => {
+    await walled('wall-far', 'blocked', TAB, { ...HOST, onHub: false })
+    expect(says()).toContain(BLOCKED)
+    expect(link('Open in browser')).toBeUndefined()
+  })
+
+  it('stays closed on the site the person closed it on, and goes by itself from a page with no wall', async () => {
+    const url = await walled('wall-close', 'blocked')
+    await press('Close')
+    for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+    expect(says()).not.toContain(BLOCKED)
+    await does(() => last().options.onPage({ ...PAGE, url: `${url}other`, wall: 'blocked' }))
+    expect(says()).not.toContain(BLOCKED)
+    await does(() => last().options.onPage({ ...PAGE, url: 'https://wall-next.example.com/', wall: 'blocked' }))
+    expect(says()).toContain(BLOCKED)
+    await does(() => last().options.onPage({ ...PAGE, url: 'https://wall-next.example.com/a' }))
+    for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
+    expect(says()).not.toContain(BLOCKED)
+  })
+})
+
 describe('what the browser opens outside the picture (BTN-2316)', () => {
   const options = () => [...host.querySelectorAll<HTMLElement>('[role=option]')]
   const picks = () => last().input.mock.calls.map(([input]) => input).filter((input) => input.kind === 'pick')

@@ -4,12 +4,13 @@ import type { PageState } from './live.js'
 import type { OwnerTabs } from './owner-tabs.js'
 import type { Person } from './person.js'
 import type { Places } from './pick.js'
+import type { WallWatch } from './wall.js'
 
 /** A title changed by a script, or an address changed without a load, is seen this late at most. */
 const POLL_MS = 1_000
 
 /** Tells what the tab is and who drives it for as long as it is watched (BTN-2221): at once and at every change. */
-export async function watchState(page: Page, { drive, person, places }: { drive: Drive; person: Person; places: Places }, tabs: Pick<OwnerTabs, 'list' | 'onChange'>, tell: (state: PageState) => void): Promise<() => void> {
+export async function watchState(page: Page, { drive, person, places, wall }: { drive: Drive; person: Person; places: Places; wall: WallWatch }, tabs: Pick<OwnerTabs, 'list' | 'onChange'>, tell: (state: PageState) => void): Promise<() => void> {
   const cdp = await page.context().newCDPSession(page)
   let over = false
   let loading = false
@@ -17,7 +18,7 @@ export async function watchState(page: Page, { drive, person, places }: { drive:
   let at = { url: page.url(), title: '', back: false, forward: false }
   const say = () => {
     if (over) return
-    const state: PageState = { ...at, label: person.label, loading, driver: drive.driver, waits: drive.waits, cursor: drive.cursor, selection: person.selection, failed: person.failed, ...(person.inexact !== null && { inexact: person.inexact }), picker: person.picker, under: places.under, spots: places.spots, tabs: tabs.list() }
+    const state: PageState = { ...at, label: person.label, loading, driver: drive.driver, waits: drive.waits, cursor: drive.cursor, selection: person.selection, failed: person.failed, ...(person.inexact !== null && { inexact: person.inexact }), ...(wall.now !== null && { wall: wall.now }), picker: person.picker, under: places.under, spots: places.spots, tabs: tabs.list() }
     const now = JSON.stringify(state)
     if (now === said) return
     said = now
@@ -37,6 +38,8 @@ export async function watchState(page: Page, { drive, person, places }: { drive:
     }
     // Another address may take a marked place away, or bring it back.
     if (at.url !== before) places.moved()
+    // A captcha may come at any moment, by the page's own script.
+    await wall.look()
     say()
   }
   await cdp.send('Page.enable')

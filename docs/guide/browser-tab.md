@@ -45,6 +45,13 @@ Over the page are its address, back, forward, reload and **Open in your browser*
 
 The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or asks you to pass a captcha, press **Show as video** over it: you then see exactly what the browser on the session's machine shows. The same button brings the page back. Even Keel remembers the choice for that site, in the browser you made it in.
 
+A line over the page says when a site stands in the way:
+
+- **A captcha** on a page drawn by your browser: it can be passed only as video, so the line has **Show video**.
+- **A site that takes this browser for a robot** and will not let it in: **Open in browser** opens the address in your own. On Windows, outside the [Even Keel app](desktop.md), the line also offers **Get the app**: the site may open there, though not for sure.
+
+The session is told of both too, so it does not look for the fault in its own code. Even Keel does not pass a captcha for you and does not disguise its browser. Close the line, and it does not come back for that site while the page of Even Keel is open. A block Even Keel does not know has no line.
+
 After you press something, Even Keel also compares what you see with the real page. If they still differ after the page is drawn anew, a line over it says so and offers **Show video**. Close it, and it does not come back for that page.
 
 To see every site as video from the start, choose **Video** in **Settings** → **Interface** → **Show tabs as**. A choice made at a tab goes before it.

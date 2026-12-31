@@ -94,6 +94,14 @@ export const liveTabEn = {
   showTabs: 'Show the open tabs',
   inexact: 'The mirror shows this page inaccurately.',
   inexactVideo: 'Show video',
+  /** A site in the way (BTN-2705): the app may open it, nothing is promised. */
+  wall: {
+    captcha: 'The site asks you to prove you are not a robot. That works only while the page is shown as video.',
+    blocked: 'The site took this browser for a robot and will not let it in.',
+    blockedApp: 'The site took this browser for a robot and will not let it in. It may open in the Even Keel app for Windows.',
+    getApp: 'Get the app',
+    open: 'Open in browser',
+  },
   noEngine: 'There is no browser on the machine of this session yet.',
   engine: {
     offline: 'The last download failed: the machine cannot reach cdn.playwright.dev. Even Keel tries again every 10 minutes.',
