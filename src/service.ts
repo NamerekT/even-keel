@@ -62,6 +62,7 @@ import { wireReports, type ReportsService } from './service/reports.js'
 import { wireTempSweep, type TempSweep } from './service/session-temp.js'
 import { startTicks } from './service/ticks.js'
 import { wireLinkedMachine, type LinkedMachine } from './service/machine-link.js'
+import { hubLaunches } from './service/failed-launches.js'
 import { laterTell } from './service/machine-context.js'
 import { assembleMachineHost, type MachineHost } from './service/machine-host.js'
 import { STATE_PARTS } from './service/state-tasks.js'
@@ -361,6 +362,7 @@ const context = {
   get vscode() { return vscode },
   get warmable() { return warmable },
   get wedgedSessions() { return wedgedSessions },
+  get failedLaunches() { return failedLaunches },
   get withProject() { return machine.withProject },
   get withSource() { return withSource },
   get works() { return works },
@@ -671,6 +673,9 @@ function archiveClosed(project: string, task: string): void {
   chainService.archiveClosed(context, project, task)
   void endSecretsOf(context, 'task', task, project)
 }
+
+/** One for the service: it remembers the launch a session without a kept one first failed on. */
+const failedLaunches = hubLaunches(context)
 
 /** The launch with where its task is read from (BTN-66); a fix or carry session has no tracker task. */
 function withSource(entry: LaunchEntry): LaunchEntry { return chainService.withSource(context, entry) }

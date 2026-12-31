@@ -1,13 +1,14 @@
-import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps, ReturnReason } from '../chain/model.js'
+import type { ActiveChain, ChainState, CurrentTask, DispatcherDeps, RelaunchCause, ReturnReason } from '../chain/model.js'
 import type { HandoffReason, HandoffSession } from '../chain/relay.js'
 import { noticeOf, type Notice } from '../notice/notice.js'
+import { isModelRefusal } from '../sessions/launch-error.js'
 import { Handovers } from './handover.js'
 import type { MoveDeps } from './host.js'
 import type { ReplyFrom } from './port.js'
 import { applyFields, fieldsOf, followDue, guardDue, type MoveCall, type MoveName, type MoveSaved, type MovesPort } from './move-call.js'
 import { OverageStops } from './overage.js'
 
-type Reason = 'restart' | 'message' | 'checkpoint' | 'review' | ReturnReason
+type Reason = 'restart' | 'message' | 'checkpoint' | 'review' | ReturnReason | RelaunchCause
 
 /**
  * The moves of a task's session as the hub's chain asks for them (`docs/machines/seam.md`, "Moves"): the limit, a
@@ -49,7 +50,7 @@ type OwnWork = Pick<MoveDeps, 'report' | 'reran'>
 
 function localMoves(state: ChainState, deps: DispatcherDeps, halt: Halt, own: OwnWork): TaskMoves {
   const moveDeps: MoveDeps = { ...deps, save: () => deps.save(state), blocked: (project, task) => deps.blocked(project, task), ...own }
-  const handovers = new Handovers(state, moveDeps, (chain, error) => halt(chain, error, error.code === 'chain.modelUnavailable'))
+  const handovers = new Handovers(state, moveDeps, (chain, error) => halt(chain, error, isModelRefusal(error.code)))
   const overage = new OverageStops(moveDeps, (chain, error) => halt(chain, error))
   return {
     guard: (chain) => overage.guard(chain),

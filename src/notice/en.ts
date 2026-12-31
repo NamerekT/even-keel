@@ -105,7 +105,7 @@ export const en = {
   'chain.unknownModel': (p: { task: string; model: string; agent: string; account: string; known: string[] }) =>
     `chain: ${p.task} waits: the account ${p.account} does not have the model “${p.model}”`,
   'chain.opencodeCopilot': () => 'OpenCode does not run on Copilot Free. Upgrade the Copilot plan, or pick another account in the session settings, and in Launch on the task’s card if it names this one, then resume the chain.',
-  'chain.modelUnavailable': (p: { model: string; agent?: string }) => `The ChatGPT account cannot run ${p.model} through ${p.agent ?? 'OpenCode'}. Pick another launch profile or account in the session settings, or in Launch on the task’s card if it has its own. Use New session, then resume the chain.`,
+  'chain.modelUnavailable': (p: { model: string; agent?: string }) => `The ChatGPT account cannot run ${p.model} through ${p.agent ?? 'OpenCode'}. Pick another launch profile or account in the session settings, or in Launch on the task’s card if it has its own: a new session then starts by itself.`,
   'account.opencodeCopilot': () => 'OpenCode does not run on Copilot Free: it needs a paid Copilot plan',
   'answer.moved': (p: { task: string }) => `answer: the session of ${p.task} has moved on since the question; the answer was not sent`,
   'answer.busy': (p: { task: string }) => `answer: the session of ${p.task} is working; answer once it waits`,
@@ -520,7 +520,7 @@ export const en = {
   'copilot.startFailed': (p: { task: string; cwd: string }) => `copilot: could not start ${p.task} in ${p.cwd}`,
   'copilot.binaryMissing': (p: { bin: string }) =>
     `Copilot CLI could not be started: “${p.bin}” is not a program Even Keel can run`,
-  'copilot.modelUnavailable': (p: { model: string }) => `Copilot cannot use the model “${p.model}”. Change its launch profile's model, or pick another profile in the session settings or in Launch on the task’s card, then choose “New session”.`,
+  'copilot.modelUnavailable': (p: { model: string }) => `Copilot cannot use the model “${p.model}”. Change its launch profile's model, or pick another profile in the session settings or in Launch on the task’s card: a new session then starts by itself.`,
   'copilot.apiUnreachable': () => 'Copilot could not reach the Copilot API to load its models. Check the network of Even Keel’s machine and, behind a proxy, HTTPS_PROXY in its environment, then choose “New session”.',
   'copilot.notSignedIn': () => 'Copilot is not signed in on this machine. Run “gh auth login” as the user Even Keel runs as, or add a Copilot account with its own token on the Accounts page, then choose “New session”.',
   'copilot.turnFailed': (p: { exitCode: number }) => `Copilot ended its turn with exit code ${p.exitCode} and did not say why. Check that the account may use Copilot CLI (its plan and the organization’s policy), then choose “New session”.`,
@@ -1372,4 +1372,6 @@ const HANDOFFS: Record<HandoffWhy, string> = {
   returned: 'after the task came back',
   unblocked: 'after the blockers closed',
   unskipped: 'after Skip was undone',
+  relaunch: 'after its launch was changed',
+  recovered: 'once the account answered again',
 }

@@ -13,6 +13,7 @@ import type { NewTask } from '../tracker/source.js'
 import type { SequencedMilestone } from './milestone-sequence.js'
 import type { MoveWhen } from './moves.js'
 import type { QuietWaits } from './quiet.js'
+import type { FailedLaunch } from './relaunch.js'
 import type { HandoffSession, LimitHold, RelayAction } from './relay.js'
 import type { ChainRules } from './rules.js'
 import type { ChainStop } from './stops.js'
@@ -76,8 +77,13 @@ export interface MergeFact {
 }
 
 export type ReturnReason = 'returned' | 'unblocked' | 'unskipped'
+/**
+ * A new session the chain starts by itself in place of one whose launch failed (BTN-2734): the task's launch changed
+ * (`relaunch`), or the same account answers again (`recovered`).
+ */
+export type RelaunchCause = 'relaunch' | 'recovered'
 /** `message` — "New session with this message" from the chat (BTN-757): a restart whose new session gets the user's message. */
-export type Move = 'answer' | RelayAction | 'restart' | 'message' | 'checkpoint' | 'review' | ReturnReason
+export type Move = 'answer' | RelayAction | 'restart' | 'message' | 'checkpoint' | 'review' | ReturnReason | RelaunchCause
 
 export interface ActiveChain {
   project: string
@@ -351,13 +357,18 @@ export type FixOutcome = 'landed' | 'dropped' | 'unneeded' | 'carried'
  * on after a restart broke its turn off (BTN-1970); `packages` — only in entries of versions whose chat had
  * "Reconnect" (BTN-2041, gone with BTN-2319).
  */
-export type RelayCause = 'limit' | 'credit' | 'mainFixed' | 'review' | 'landing' | 'message' | 'transient' | 'cutOff' | 'packages' | ReturnReason
+export type RelayCause = 'limit' | 'credit' | 'mainFixed' | 'review' | 'landing' | 'message' | 'transient' | 'cutOff' | 'packages' | ReturnReason | RelaunchCause
 
 export interface LaunchEntry {
   at: string
   project: string
   task: string
   sessionId: string
+  /**
+   * Of an entry that started a session (`startsSession`): what it was launched on (`launchSignature`), by which a failed
+   * launch knows the task's launch has changed (BTN-2734). Set by the hub; absent in an entry from before.
+   */
+  run?: string
   /**
    * `review` — the pull request feedback delivered to the task's session, or a launch with it; `opened` — a pull request
    * opened on the session's mark, no launch (BTN-863; such an entry before it is a `review` without `previous`);
@@ -594,6 +605,8 @@ export interface DispatcherDeps {
   /** Puts an answer the chain kept and could not deliver back into the chat of its session (BTN-2187); absent — only the log has it. */
   giveBack?: (project: string, task: string, sessionId: string, words: Pick<HeldAnswer, 'text' | 'files'>) => void
   log: (message: string) => void
+  /** The failed launch a task's session stands on (`failedLaunches`); `undefined` — none. Absent — none is told. */
+  failedLaunch?: (project: string, task: string, sessionId: string) => FailedLaunch | undefined
   /** Without it the chain neither waits for the CI after a push of main nor reacts to a red one. */
   main?: MainCheckDeps
   /** Without it no project is in PR mode. */

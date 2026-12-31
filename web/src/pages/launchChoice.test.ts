@@ -47,6 +47,14 @@ describe('what a level runs on', () => {
   })
 })
 
+describe('the accounts of a profile', () => {
+  it('marks the one GitHub refuses Copilot to (BTN-2734)', () => {
+    const refused = view(entry('copilot', 'copilot', { planLapsed: '2026-01-01T09:00:00Z' }), entry('other', 'copilot'))
+    const [group] = pickGroups([{ ...NO_PROFILE, id: 'pilot', name: 'Pilot', provider: 'copilot' }], refused, null, new Date())
+    expect(group!.rows.map((row) => row.off)).toEqual([true, false])
+  })
+})
+
 describe('the marks of where a launch comes from', () => {
   const inherited = { profile: null, account: null }
   const account = { provider: 'claude', key: 'work' }

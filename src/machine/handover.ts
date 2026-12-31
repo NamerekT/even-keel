@@ -1,6 +1,6 @@
 import { isOwnName } from '../chain/fix.js'
 import { noteFrom } from '../chain/handoff-note.js'
-import type { ActiveChain, CurrentTask, Move, RelayCause, ReturnReason } from '../chain/model.js'
+import type { ActiveChain, CurrentTask, Move, RelaunchCause, RelayCause, ReturnReason } from '../chain/model.js'
 import { PROMPTS } from '../chain/prompts.js'
 import { userMessageOf } from '../chain/user-message.js'
 import {
@@ -325,7 +325,7 @@ export class Handovers {
     chain: ActiveChain,
     current: CurrentTask,
     session: HandoffSession,
-    reason: 'restart' | 'message' | 'checkpoint' | 'review' | ReturnReason,
+    reason: 'restart' | 'message' | 'checkpoint' | 'review' | ReturnReason | RelaunchCause,
     extra?: string,
   ): Promise<void> {
     delete current.limit
@@ -377,7 +377,7 @@ export class Handovers {
       else await this.handOverCurrent(chain, current, session, 'review', reply)
       return false
     }
-    if (move === 'restart' || move === 'message' || move === 'returned' || move === 'unblocked' || move === 'unskipped') {
+    if (move === 'restart' || move === 'message' || move === 'relaunch' || move === 'recovered' || move === 'returned' || move === 'unblocked' || move === 'unskipped') {
       await this.handOverCurrent(chain, current, session, move, reply)
       return false
     }
@@ -389,11 +389,12 @@ export class Handovers {
   /** Returned tasks are relays with their own cause, like a handover after a cold limit. */
   private moved(chain: ActiveChain, current: CurrentTask, move: Move, sessionId: string, previous: string, at = current.starting!, given?: RelayCause, approval = false): void {
     const returned = move === 'returned' || move === 'unblocked' || move === 'unskipped'
-    const reason = returned ? 'relay' : move === 'message' ? 'restart' : move
+    const relaunched = move === 'relaunch' || move === 'recovered'
+    const reason = returned ? 'relay' : move === 'message' || relaunched ? 'restart' : move
     const cause = given ??
       (move === 'relay' ? (current.limit?.credit ? 'credit' : 'limit')
         : move === 'resume' ? (current.limit?.transient ? 'transient' : current.limit?.credit ? 'credit' : 'limit')
-          : returned || move === 'message' ? move
+          : returned || relaunched || move === 'message' ? move
             : move === 'review' && sessionId !== previous ? 'review'
               : undefined)
     this.deps.journal({ at, project: chain.project, task: current.task, sessionId, reason, ...(cause === undefined ? {} : { cause }), ...(approval && { approval }), previous })

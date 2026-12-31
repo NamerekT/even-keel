@@ -42,6 +42,7 @@ export interface SetupOptions {
   awaits?: Set<string>
   blocked?: string | Notice | DispatcherDeps['blocked']
   modelRefusal?: MachinePort['modelRefusal']
+  failedLaunch?: DispatcherDeps['failedLaunch']
   modelBlock?: MachinePort['modelBlock']
   limited?: Record<string, LimitedSession>
   overage?: MachinePort['overage']
@@ -355,6 +356,7 @@ export function setup(options: SetupOptions = {}) {
     },
     giveBack: (project, id, sessionId, { text, files }) => returned.push({ project, task: id, sessionId, text, files }),
     log: (message) => log.push(message),
+    ...(options.failedLaunch === undefined ? {} : { failedLaunch: options.failedLaunch }),
     ...(options.main === undefined ? {} : { main: options.main }),
     ...(options.reviews === undefined ? {} : { reviews: options.reviews, pullRequests: () => true }),
     ...(options.unchanged === undefined ? {} : { unchanged: options.unchanged }),

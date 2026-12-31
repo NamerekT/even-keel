@@ -5,6 +5,7 @@ import type { TaskSession } from '../../../src/chain/launches.js'
 import type { LimitHold } from '../../../src/chain/relay.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { TURN_HANG_MS, TURN_RESTART_MS, shownSilence, type SilentRestart } from '../../../src/sessions/silence.js'
+import { launchErrorOf } from '../../../src/sessions/launch-error.js'
 import type { ContextScale, SessionRecord, SessionView } from '../../../src/state.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { formatClock, formatFullTime, formatLineTime, formatMoment, formatQuiet, minuteMarks } from '../format.js'
@@ -12,7 +13,6 @@ import { localized, say, t } from '../i18n/index.js'
 import { completionTasks, landingTasks, needsReply, quietTasks } from '../completion.js'
 import { accountOf } from '../accountName.js'
 import { useNow } from '../layout/useNow.js'
-import { useNarrow } from '../layout/useNarrow.js'
 import { useLive } from '../live/context.js'
 import { useCommand, useHold } from '../live/useCommand.js'
 import { answersInChat, cacheTone, inTurn, sessionCache, sessionElapsed, taskProject, type ChainBlock } from '../state.js'
@@ -34,6 +34,7 @@ import { feedParts } from './feedLine.js'
 import { FileLine } from './Thumbs.js'
 import { PeerHead } from './PeerHead.js'
 import { backgroundTip, sessionStatus } from './sessionStatus.js'
+import { LaunchFailure } from './LaunchFailure.js'
 import { LimitNotice } from './LimitNotice.js'
 import { NoticeFixButton } from './FixButtons.js'
 import { ReadFailure } from './ReadFailure.js'
@@ -179,7 +180,7 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
       ) : block.session === null ? (
         <p className="placeholder">{block.sessions.length === 0 ? t.session.none : t.session.noneNow}</p>
       ) : (
-        <SessionBody session={block.session} limit={block.limit} refusal={!recovered && refusal?.sessionId === sessionId ? refusal : null} scale={scale} task={windowTask} onChat={openChat} />
+        <SessionBody session={block.session} current={block.current} limit={block.limit} refusal={!recovered && refusal?.sessionId === sessionId ? refusal : null} scale={scale} task={windowTask} onChat={openChat} />
       )}
       {block.sessions.length > 0 && (
         <SessionList rows={block.sessions} current={block.session?.sessionId ?? null} onOpen={setOpened} />
@@ -366,7 +367,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
           }}
         />
       )}
-      {remoteOff !== null && !starting && (
+      {remoteOff !== null && !starting && (session === null || launchErrorOf(session) === undefined) && (
         <div className="panel__remote-off">
           <p title={session?.account == null ? undefined : t.session.account(session.account)}>{remoteOff}</p>
           {offersRemote && remoteAccount !== undefined && (
@@ -414,6 +415,8 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
 
 interface SessionBodyProps {
   session: SessionView
+  /** The chain waits on this task. */
+  current: boolean
   limit: LimitHold | null
   refusal?: LimitRefusal | null
   scale: ContextScale
@@ -421,11 +424,10 @@ interface SessionBodyProps {
   onChat: (() => void) | undefined
 }
 
-function SessionBody({ session, limit, refusal = null, scale, task, onChat }: SessionBodyProps) {
+function SessionBody({ session, current, limit, refusal = null, scale, task, onChat }: SessionBodyProps) {
   const now = useNow(1_000)
   const { state } = useLive()
-  const narrow = useNarrow()
-  const chainShowsRefusal = !narrow && session.apiErrorNotice?.code === 'chain.modelUnavailable' && state?.chain.active.some(chain => chain.current?.sessionId === session.sessionId && chain.error?.code === 'chain.modelUnavailable')
+  const failed = task.closed ? undefined : launchErrorOf(session)
   const refused = completionTasks(state).has(session.task) && !needsReply(session)
   const landing = !refused && landingTasks(state).has(session.task) && (session.lamp === 'waiting' || session.lamp === 'finished') && !needsReply(session)
   // A plain AskUserQuestion is not an alarm: the chat window shows it and the lamp says the session waits for a reply.
@@ -444,9 +446,9 @@ function SessionBody({ session, limit, refusal = null, scale, task, onChat }: Se
 
   return (
     <>
-      {note !== null && !limited && !chainShowsRefusal && (session.apiErrorNotice === undefined
-        ? <p className={`notice notice--${session.apiErrorKind === 'transient' || session.apiErrorKind === 'model' ? 'warn' : 'error'}`}>{note}</p>
-        : <Band tone={session.apiErrorKind === 'transient' || session.apiErrorKind === 'model' ? 'warn' : 'error'} action={<NoticeFixButton project={taskProject(state, session.task)} notice={session.apiErrorNotice} />}>{note}</Band>)}
+      {failed !== undefined && !limited ? <LaunchFailure session={session} kind={failed} current={current} /> : note !== null && !limited && (session.apiErrorNotice === undefined
+        ? <p className={`notice notice--${session.apiErrorKind === 'transient' ? 'warn' : 'error'}`}>{note}</p>
+        : <Band tone={session.apiErrorKind === 'transient' ? 'warn' : 'error'} action={<NoticeFixButton project={taskProject(state, session.task)} notice={session.apiErrorNotice} />}>{note}</Band>)}
       <LimitNotice active={limited} session={session} hold={limit} refusal={refusal} />
       <FactList>
         <Fact label={t.session.session}>

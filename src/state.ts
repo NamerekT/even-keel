@@ -162,8 +162,10 @@ export interface SessionView {
   apiError: string | null
   apiErrorKind: ApiErrorKind | null
   apiErrorNotice?: Notice
-  /** When the transcript wrote a refused sign-in or plan (`apiErrorKind` `auth`, `plan`); absent otherwise. */
+  /** When the transcript wrote the error (`apiErrorKind` `auth`, `plan`, `model`, `error`); absent otherwise. */
   apiErrorAt?: string
+  /** The session stands on a failed launch and the task's launch has moved on: a new session takes it over (BTN-2734). */
+  relaunch?: true
   startedAt: string
   lastActivityAt: string | null
   /** The moment a list of sessions goes by, the hub's (`RaisedMoments`, BTN-2271); absent — a finished session, or a machine's own view. */

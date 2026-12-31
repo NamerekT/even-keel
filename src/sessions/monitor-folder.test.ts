@@ -23,6 +23,11 @@ describe("a session's account folder in its view (BTN-2116)", () => {
       expect(monitor.views()[0]).not.toHaveProperty('folder')
       summary.apiError = { kind: 'plan', text: 'refused', at: '2026-12-30T05:20:00.000Z' }
       expect(monitor.views()[0]).toMatchObject({ apiErrorKind: 'plan', apiErrorAt: '2026-12-30T05:20:00.000Z' })
+      // A failed launch is told apart from one written to since by the time of its error (BTN-2734).
+      for (const kind of ['model', 'error'] as const) {
+        summary.apiError = { kind, text: 'refused', at: '2026-12-30T05:30:00.000Z' }
+        expect(monitor.views()[0]).toMatchObject({ apiErrorKind: kind, apiErrorAt: '2026-12-30T05:30:00.000Z' })
+      }
     } finally { await monitor.stop() }
   })
 })

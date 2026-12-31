@@ -22,8 +22,10 @@ type QuietDeps = Pick<DispatcherDeps, 'machine' | 'now'>
  * checkpoint, a question of the model's own or a turn of its own ahead: the chain skips the task
  * (`docs/chain/unattended.md`). The hub's decision, read from the mirror.
  */
-export function unanswered(state: ChainState, deps: QuietDeps & Pick<DispatcherDeps, 'quiet'>, project: string, current: CurrentTask): boolean {
+export function unanswered(state: ChainState, deps: QuietDeps & Pick<DispatcherDeps, 'quiet' | 'failedLaunch'>, project: string, current: CurrentTask): boolean {
   if (current.sessionId !== null && deps.machine.modelRefusal?.(current.task, current.sessionId) !== undefined) return false
+  // A failed launch waits for another launch or its account, not for an answer (BTN-2734).
+  if (current.sessionId !== null && deps.failedLaunch?.(project, current.task, current.sessionId) !== undefined) return false
   const paidWait = current.limit?.acted === null && current.limit.overage !== undefined
   if (!state.unattended || paidWait || deps.machine.midTurn(current.task) || deps.machine.limited(current.task) !== undefined) return false
   const session = deps.machine.handoff(current.task)

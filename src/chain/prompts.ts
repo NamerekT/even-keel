@@ -3,10 +3,10 @@ import { SESSION_MARK } from '../review/model.js'
 import { fill } from '../sessions/prompt.js'
 import { MESSAGE_LIMIT, NOTE_HEAD } from '../sessions/marks.js'
 import { closeFence } from './fence.js'
-import type { ReturnReason } from './model.js'
+import type { RelaunchCause, ReturnReason } from './model.js'
 import { USER_MESSAGE_HEAD } from './user-message.js'
 
-export type HandoffReason = 'limit' | 'restart' | 'message' | 'checkpoint' | 'mainFixed' | 'review' | 'landing' | ReturnReason
+export type HandoffReason = 'limit' | 'restart' | 'message' | 'checkpoint' | 'mainFixed' | 'review' | 'landing' | ReturnReason | RelaunchCause
 
 /** How many times a landing returns a task to its session before the chain pauses on it (BTN-1581); not a setting. */
 export const LANDING_ROUNDS = 3
@@ -333,6 +333,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
         'Продолжение: прошлая сессия по этой задаче закончила ход и увела задачу из цепочки — скорее всего, с вопросом пользователю. Пользователь вернул её в цепочку: ответ — в описании задачи или в комментариях к ней после вопроса. Прочитай эти комментарии в трекере, даже если навык трекера велит не читать ленту задачи. Прошлая сессия остановлена, задачу доводишь ты.',
       unblocked: 'Продолжение: прошлая сессия отложила задачу из-за блокера и закончила ход. Блокеры больше не держат задачу, цепочка вернулась к ней. Прошлая сессия остановлена; продолжи её работу с передачей.',
       unskipped: 'Продолжение: задачу отпустили через «Пропустить», теперь вернули в цепочку. Прошлая сессия закончила ход и остановлена; продолжи её работу с передачей.',
+      relaunch: 'Продолжение: прошлой сессии по этой задаче отказали аккаунт или модель, запуск задачи с тех пор сменили. Прошлая сессия остановлена, задачу доводишь ты.',
+      recovered: 'Продолжение: прошлой сессии по этой задаче отказал аккаунт, теперь он снова отвечает. Прошлая сессия остановлена, задачу доводишь ты.',
     },
     blockersClosed: (blockers) => fill`Закрытые блокеры: ${blockers.join(', ')}. Прочитай описание задачи и результаты этих блокеров перед продолжением.`,
     heldAnswer: (question, answer) =>
@@ -535,6 +537,8 @@ export const PROMPTS: Record<Language, PromptTexts> = {
         'Continuation: the previous session on this task ended its turn and let the task leave the chain, most likely with a question to the user. The user brought the task back into the chain: the answer is in the task\'s description or in its comments after the question. Read those comments in the tracker, even where the tracker\'s skill says not to read the task\'s activity. The previous session is stopped; you finish the task.',
       unblocked: 'Continuation: the previous session postponed the task for a blocker and ended its turn. The blockers no longer hold the task and the chain returned to it. The previous session is stopped; continue its work from the handoff.',
       unskipped: 'Continuation: the task was released with Skip and has now been returned to the chain. The previous session ended its turn and is stopped; continue its work from the handoff.',
+      relaunch: 'Continuation: the account or the model refused the previous session on this task, and the task\'s launch has been changed since. The previous session is stopped; you finish the task.',
+      recovered: 'Continuation: the account refused the previous session on this task and answers again now. The previous session is stopped; you finish the task.',
     },
     blockersClosed: (blockers) => fill`Closed blockers: ${blockers.join(', ')}. Read the task description and these blockers\' results before continuing.`,
     heldAnswer: (question, answer) =>

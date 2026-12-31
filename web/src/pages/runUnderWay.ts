@@ -5,7 +5,7 @@ import { runChoice } from '../../../src/sessions/launch.js'
 import { isEmptyProfile, profileOf } from '../../../src/sessions/profiles.js'
 import { levelsOn, type TaskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState, SessionView } from '../../../src/state.js'
-import { agentLabel, shortAccountName } from '../accountName.js'
+import { accountName, agentLabel, shortAccountName } from '../accountName.js'
 import { t } from '../i18n/index.js'
 import { laneOfTask, lanesOf } from '../lanes.js'
 import { systemsOf } from '../machineChoice.js'
@@ -62,9 +62,25 @@ function launchUnderWay(state: EvenKeelState, project: string, session: SessionV
   }
 }
 
-function launchName(profiles: EvenKeelState['config']['profiles'], run: TaskRun, above: string | null, model: string | null): string {
-  if (run.profile === null && !isEmptyProfile(run)) return t.launch.ownName
-  const chosen = run.profile ?? above
+/** The profile and the account a new session of the task starts on, by name (BTN-2734). */
+export function nextLaunch(state: EvenKeelState, project: string, task: string): { name: string; account: string } {
+  const { config, account: view } = state
+  const machine = laneOfTask(lanesOf(state.chain, project), task)?.machine || state.ownMachine
+  const own = machine === undefined ? undefined : state.runLevels?.[machine]
+  const above = launchSettings(config.profiles, config.shared, config.projects[project], own === undefined ? {} : levelsOn(own, project))
+  const run = state.runs[project]?.[task]
+  const next = runChoice(run, above, () => true, linkedNames(state.modelNames, state.modelLacks))
+  const entry = view.accounts.find((each) => each.agent === next.provider && each.key === next.account)
+  // The name stands inside a sentence: a setup with no profile goes by what it runs, not by the field's caption.
+  const custom = run !== undefined && run.profile === null && !isEmptyProfile(run)
+  const profile = custom ? null : (run?.profile ?? above.chosen)
+  const name = profile === null ? (next.model === null ? agentLabel(next.provider) : modelTitle(next.model)) : launchName(config.profiles, run, above.chosen, next.model)
+  return { name, account: entry === undefined ? next.account : accountName(entry, view.accounts) }
+}
+
+function launchName(profiles: EvenKeelState['config']['profiles'], run: TaskRun | undefined, above: string | null, model: string | null): string {
+  if (run !== undefined && run.profile === null && !isEmptyProfile(run)) return t.launch.ownName
+  const chosen = run?.profile ?? above
   if (chosen === null) return model === null ? t.launch.noProfile : modelTitle(model)
   return profileOf(profiles, chosen)?.name ?? t.launch.gone
 }

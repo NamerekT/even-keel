@@ -148,6 +148,8 @@ export type HostingContext = Pick<ServiceContext,
   | 'browserHotkeys'
   | 'dispatcher'
   | 'eventLog'
+  | 'failedLaunches'
+  | 'projectOf'
   | 'emailAt'
   | 'forwards'
   | 'getState'

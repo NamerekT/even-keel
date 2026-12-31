@@ -127,7 +127,8 @@ export class SessionMonitor {
       // With no e-mail to tell, the folder is what still names the session's account (BTN-2116).
       const placed = refused?.kind === 'auth' || email === null ? { ...told, folder: account } : told
       // A refusal goes by its own time: later lines of the session leave it standing until the model answers (BTN-2709).
-      const view = refused?.kind === 'auth' || refused?.kind === 'plan' ? { ...placed, apiErrorAt: refused.at } : placed
+      const timed = refused?.kind === 'auth' || refused?.kind === 'plan' || refused?.kind === 'model' || refused?.kind === 'error'
+      const view = timed ? { ...placed, apiErrorAt: refused.at } : placed
       const starting = view.startupDialog === null && this.holds.starting(view.sessionId, view.ask?.id ?? null)
       const lamp = view.lamp === 'finished' && this.holds.held(view.sessionId) ? ('working' as const) : view.lamp
       return { ...view, lamp, ...(starting && { starting }) }

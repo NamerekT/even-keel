@@ -163,7 +163,7 @@ export function taskSessions(
     }
     const relayed = entry.reason === 'relay' || (entry.reason === 'review' && entry.cause !== undefined)
     const how = relayed ? 'relay' : entry.reason === 'restart' || entry.reason === 'checkpoint' ? entry.reason : 'launch'
-    const cause = relayed || (entry.reason === 'restart' && entry.cause === 'message') ? entry.cause : undefined
+    const cause = relayed || (entry.reason === 'restart' && (entry.cause === 'message' || entry.cause === 'relaunch' || entry.cause === 'recovered')) ? entry.cause : undefined
     rows.set(entry.sessionId, {
       sessionId: entry.sessionId,
       at: entry.at,
