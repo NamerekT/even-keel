@@ -59,9 +59,10 @@ export function useDialogHotkey(action: HotkeyAction, run: () => void): (event: 
 
 /**
  * An action of the window `element` stands in (`dictate`): runs `run` on its combination wherever the focus is, a field
- * included, while that window is the top one and not folded away. `null` leaves the key to the browser.
+ * included, while that window is the top one and not folded away. `null` leaves the key to the browser. `first` — the
+ * key is taken before anything on the page hears it, such as the field that sends the keys to a site.
  */
-export function useWindowHotkey(action: HotkeyAction, element: RefObject<Element | null>, run: (() => void) | null): void {
+export function useWindowHotkey(action: HotkeyAction, element: RefObject<Element | null>, run: (() => void) | null, first = false): void {
   const { current, mac } = useHotkeyLayout()
   const combo = current[action]
   const latest = useRef(run)
@@ -76,11 +77,12 @@ export function useWindowHotkey(action: HotkeyAction, element: RefObject<Element
       if (at === null || at.closest('[inert]') !== null || (top !== undefined && !top.contains(at))) return
       // A held key is taken too: its repeats are not the browser's either.
       event.preventDefault()
+      if (first) event.stopPropagation()
       if (!event.repeat) latest.current?.()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [combo, mac, on, element])
+    window.addEventListener('keydown', onKey, first)
+    return () => window.removeEventListener('keydown', onKey, first)
+  }, [combo, mac, on, element, first])
 }
 
 /**

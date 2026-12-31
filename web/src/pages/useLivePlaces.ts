@@ -45,15 +45,20 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
   const [asked, setAsked] = useState<{ id: string; box: Box | null } | null>(null)
   /** Just picked: its mark is not told of yet. */
   const [fresh, setFresh] = useState<{ id: string; box: Box } | null>(null)
+  /** The picks of this viewer that are not answered yet. */
   const ids = useRef(new Set<string>())
+  // A broken off watch, or a tab with nothing to show, answers none of them.
   useEffect(() => {
-    if (live && mode !== null) return
+    if (live && can) return
     ids.current.clear()
     setAsked(null)
-  }, [live, mode])
-  /** The last press could not pick anything: said until the next one. */
+  }, [live, can])
+  /** The last pick could not take anything: said until it is closed or a mode goes on again. */
   const [failed, setFailed] = useState(false)
-  useEffect(() => setFailed(false), [mode, watch])
+  useEffect(() => {
+    if (mode !== null) setFailed(false)
+  }, [mode])
+  useEffect(() => setFailed(false), [watch])
 
   const own = coarse ? [] : (field?.marks ?? []).filter((mark): mark is PageMark => 'anchor' in mark && mark.ref === tab.ref).slice(-MAX_MARKS)
   const known = own.map(({ id }) => id).join(' ')
@@ -108,6 +113,8 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
     setFailed(false)
     setAsked({ id, box: area === undefined ? page?.under ?? null : { ...at, ...area } })
     input({ kind: 'point', id, ...at, ...(area && { area }) })
+    // One place a press of the button or its key (BTN-2701).
+    setMode(null)
   }
   const onPlace = ({ id, place, failed }: PickedPlace, jpeg: Uint8Array<ArrayBuffer>) => {
     if (!ids.current.delete(id)) return
@@ -117,10 +124,7 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
     const shot = jpeg.length === 0 ? undefined : new File([jpeg], shotName(id), { type: 'image/jpeg' })
     if (coarse) {
       // The chat under the panel takes no focus until the panel is gone.
-      flushSync(() => {
-        setMode(null)
-        places.uncover()
-      })
+      flushSync(() => places.uncover())
       places.field?.quote(placeQuote(tab.ref, place, shot?.name))
       if (shot !== undefined) places.field?.attach([shot])
       return
@@ -136,6 +140,7 @@ export function useLivePlaces({ tab, page, live, over, watch, input, picture }: 
     mode,
     setMode,
     failed,
+    dismiss: () => setFailed(false),
     marks,
     under: asked?.box ?? (mode === 'element' ? page?.under ?? null : null),
     onPick,

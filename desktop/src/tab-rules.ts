@@ -1,6 +1,7 @@
 /** The rules of the app's own tabs (docs/desktop/tabs.md) that need no Electron. */
 import { isPlaceId, MAX_MARKS, type Box, type PlaceSpot } from '../../src/browser/place.js'
-import type { AppTabCover, AppTabMark } from '../../web/src/desktop/bridge.js'
+import { comboOf, parseCombo } from '../../src/hotkeys.js'
+import type { AppPickKeys, AppTabCover, AppTabMark } from '../../web/src/desktop/bridge.js'
 
 interface Point {
   x: number
@@ -59,12 +60,22 @@ export interface KeyPress {
   shift: boolean
 }
 
-export type SiteKey = 'leave' | 'reload' | 'back' | 'forward' | 'tools'
+export type SiteKey = 'leave' | 'reload' | 'back' | 'forward' | 'tools' | 'element' | 'area'
 
-/** What a key pressed in a site is for when it is not the site's: the same as over the picture of a tab (`keyMeaning`). By the key's place: under a Cyrillic layout its letter is another. */
-export function siteKeys({ type, key, code, control, meta, alt, shift }: KeyPress, mac: boolean): SiteKey | null {
+/** The combinations of `AppTabs.keys` as the page sent them; one that is none is left out. */
+export function pickKeysOf(raw: unknown): Partial<AppPickKeys> {
+  const { element, area } = (raw ?? {}) as Partial<Record<keyof AppPickKeys, unknown>>
+  const is = (combo: unknown): combo is string => typeof combo === 'string' && parseCombo(combo) !== null
+  return { ...(is(element) && { element }), ...(is(area) && { area }) }
+}
+
+/** What a key pressed in a site is for when it is not the site's: the same as over the picture of a tab (`keyMeaning`). By the key's place: under a Cyrillic layout its letter is another. `own` — the page's keys of pointing. */
+export function siteKeys({ type, key, code, control, meta, alt, shift }: KeyPress, mac: boolean, own: Partial<AppPickKeys> = {}): SiteKey | null {
   if (type !== 'keyDown') return null
   if (key === 'Escape' && shift) return 'leave'
+  const combo = comboOf({ code, ctrlKey: control, metaKey: meta, altKey: alt, shiftKey: shift }, mac)
+  if (combo !== null && combo === own.element) return 'element'
+  if (combo !== null && combo === own.area) return 'area'
   const primary = mac ? meta : control
   if (key === 'F5' || (primary && !shift && !alt && code === 'KeyR')) return 'reload'
   if (primary && shift && code === 'KeyI') return 'tools'

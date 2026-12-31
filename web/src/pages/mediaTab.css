@@ -62,11 +62,6 @@
   }
 }
 
-/* The width a word beside its icon goes by (liveTab.css). */
-.media-tab .tab-frame__tools {
-  container: live-tools / inline-size;
-}
-
 .media-tab__wait {
   width: 70%;
   height: 60%;

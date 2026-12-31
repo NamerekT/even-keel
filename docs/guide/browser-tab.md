@@ -41,7 +41,7 @@ A session can have 8 tabs open. When a page wants one more, a note over it says 
 
 The page runs in the browser on the session's machine, not in yours. So `localhost` there is that machine, and the page has the sign-ins kept for the project, not your own.
 
-Over the page are its address, back, forward, reload and **Open in your browser**. That last button is grey for a `localhost` address your own browser cannot reach: point at it to read why. Use the button for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
+Over the page are its address, back, forward and reload, and at the end of the row a **⋯** menu with **Open in your browser**. That line is grey for a `localhost` address your own browser cannot reach, and says why. Use it for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
 
 The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or asks you to pass a captcha, press **Show as video** over it: you then see exactly what the browser on the session's machine shows. The same button brings the page back. Even Keel remembers the choice for that site, in the browser you made it in.
 
@@ -94,12 +94,12 @@ A drop-down list opens at its field, as on any page. For a date, a time or a col
 
 ## Pointing at a place
 
-Show the session what you mean instead of describing it. Over the page are two buttons:
+Show the session what you mean instead of describing it. Over the page are two buttons, each with its name and keys in its tip:
 
-- **Element**: what is under the mouse lights up; click it.
-- **Area**: drag a frame around a part of the page.
+- **Element** (Alt+E): what is under the mouse lights up; click it.
+- **Area** (Alt+A): drag a frame around a part of the page.
 
-A small window opens at that place: write your remark and press Enter. The place gets a blue number on the page, and the remark waits over the reply box as a block with the same number. Point at as many places as you like; the button stays on, and your clicks do not reach the page, until you press **Escape**. You can still scroll.
+A small window opens at that place: write your remark and press Enter. The place gets a blue number on the page, and the remark waits over the reply box as a block with the same number. One press of a button picks one place: press it again, or its keys, for the next. Point at as many places as you like. While a button is on, your clicks do not reach the page, and you can still scroll; the same keys or **Escape** turn it off. The keys work in the reply box and while the page has the keyboard, and you can change them in the window of hotkeys.
 
 Nothing is sent until you send the message. The remarks go with it, together with your [replies to phrases of the chat](chat.md#what-the-feed-shows). The session gets a picture of each place, what it is and how to find it on the page. Passwords are hidden.
 
@@ -109,7 +109,7 @@ The two buttons are grey while a question of the session waits for your answer: 
 
 ### A part of a picture or a video
 
-A picture or a video [opened beside the chat](chat-panel.md#a-picture-or-a-video) has the same **Area** button. While it is on, a drag draws a frame instead of moving the picture; the mouse wheel still zooms. The remark, its number and its block work as on a page. A video stops where you draw, and the number shows only at that moment; press the block to go back to it, even after you closed the tab. The session gets the file's name, where the part is, the moment of a video and the part itself as a picture.
+A picture or a video [opened beside the chat](chat-panel.md#a-picture-or-a-video) has the same **Area** button, and Alt+A works there too. While it is on, a drag draws a frame instead of moving the picture; the mouse wheel still zooms. The remark, its number and its block work as on a page. A video stops where you draw, and the number shows only at that moment; press the block to go back to it, even after you closed the tab. The session gets the file's name, where the part is, the moment of a video and the part itself as a picture.
 
 ## Files
 

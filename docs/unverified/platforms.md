@@ -343,3 +343,16 @@ The app's tabs now show the sites `EvenKeel/<version>` in their user agent ([why
 **Check** (BTN-2366): in the installed app, after "Sign out of every site", open a tab with the `+` and press "Continue with Google" on a third-party site other than Cloudflare.
 
 If it is wrong: Google says "Couldn't sign you in", or a site calls the browser unsupported. Signing in to Google itself in that tab first (through Gmail) lets the sign-in of other sites pass.
+
+## The keys of pointing and the row's menu in the app's tabs (BTN-2701)
+
+The app gives Alt+E and Alt+A pressed in a site back to the page ([the keys](../desktop/tabs.md#the-mouse-and-the-keyboard)), and the row's ⋯ menu is a popover, so it should stand over the site as other menus do ([how](../desktop/tabs.md#over-the-tab-and-under-it)). Covered by tests of the rules and the page, never run in the app. Assumed:
+
+- with the keyboard in the site, under an English and a Russian layout, each combination turns its mode on and the site does not get the key; Escape ends the mode;
+- Alt let go after the combination opens no menu of the window;
+- a combination changed in the window of hotkeys applies without a restart;
+- the ⋯ menu opens over the site and both its lines answer a press.
+
+**Check** (BTN-2741): in an app built with BTN-2701, click in a site in a tab, press Alt+E and Escape, then Alt+A and frame an area; repeat under a Russian layout; open ⋯ over the site.
+
+If it is wrong: the site gets the keys, or the window's menu takes the keyboard, or the menu is hidden under the site; the buttons of the row still work, and a tab watched from a browser has both.

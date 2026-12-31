@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { pagePoint, type FrameInfo, type TabInput } from '../../../src/browser/live.js'
 import type { Box } from '../../../src/browser/place.js'
+import { appThat } from '../desktop/app.js'
 import type { AppTabs } from '../desktop/bridge.js'
 import { hearAppTab } from '../desktop/tabs.js'
 import { usePlacedTab } from '../desktop/usePlacedTab.js'
@@ -8,6 +9,7 @@ import { heldMods, wheelPixels } from './liveInput.js'
 import { LiveMarks, usePointing, type ShownMark } from './LiveMarks.js'
 import type { PictureHandle } from './LivePicture.js'
 import type { PointMode } from './useLivePlaces.js'
+import type { PickKeys } from './usePickKeys.js'
 
 interface Props {
   tabs: AppTabs
@@ -24,6 +26,9 @@ interface Props {
   onMark: (id: string) => void
   onPoint: (id: string | null) => void
   onMoved: () => void
+  /** The keys of the two modes: with the keyboard in the site, the app hands them back. */
+  pickKeys: PickKeys
+  onPickKey: (mode: PointMode) => void
 }
 
 /**
@@ -31,7 +36,7 @@ interface Props {
  * (docs/desktop/tabs.md) and has its mouse and keyboard. Ours are only the pointing at a place, the wheel while the page
  * is on top, and the numbers of the marks, which the app draws inside the site.
  */
-export function NativePicture({ tabs, id, shows, onInput, onKeys, handle, mode, marks, under, onPick, onMark, onPoint, onMoved }: Props) {
+export function NativePicture({ tabs, id, shows, onInput, onKeys, handle, mode, marks, under, onPick, onMark, onPoint, onMoved, pickKeys, onPickKey }: Props) {
   const place = useRef<HTMLDivElement>(null)
   const info = useRef<FrameInfo>({ width: 0, height: 0, scale: 1 })
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -54,11 +59,16 @@ export function NativePicture({ tabs, id, shows, onInput, onKeys, handle, mode, 
     element: () => place.current,
   }), [])
 
-  const told = useRef({ onKeys, onMark, onPoint })
-  told.current = { onKeys, onMark, onPoint }
+  useEffect(() => {
+    appThat('tabKeys', window.evenKeelApp)?.tabs?.keys?.(id, { element: pickKeys.element, area: pickKeys.area })
+  }, [id, pickKeys.element, pickKeys.area])
+
+  const told = useRef({ onKeys, onMark, onPoint, onPickKey })
+  told.current = { onKeys, onMark, onPoint, onPickKey }
   useEffect(() => {
     const stop = hearAppTab(tabs, id, (news) => {
       if (news.kind === 'keys') told.current.onKeys(news.on)
+      if (news.kind === 'pick') told.current.onPickKey(news.mode)
       if (news.kind === 'cursor') setCursor(news.cursor)
       if (news.kind === 'leave') place.current?.closest('.side-panel')?.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus()
       if (news.kind === 'mark') {

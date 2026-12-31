@@ -147,10 +147,23 @@ describe('the button of an area (BTN-2388)', () => {
     await showLoaded(group())
     expect(on()).toBe(false)
   })
+
+  it('is switched by the key of an area, and has none for an element (BTN-2701)', async () => {
+    await showLoaded(one)
+    await give()
+    const alt = async (code: string) => {
+      const event = new KeyboardEvent('keydown', { key: 'a', code, altKey: true, bubbles: true, cancelable: true })
+      await does(() => document.body.dispatchEvent(event))
+      return event.defaultPrevented
+    }
+    expect([await alt('KeyA'), on()]).toEqual([true, true])
+    expect([await alt('KeyA'), on()]).toEqual([true, false])
+    expect([await alt('KeyE'), on()]).toEqual([false, false])
+  })
 })
 
 describe('an area of a picture (BTN-2388)', () => {
-  it("is framed in the file's own pixels, and stays on for the next one", async () => {
+  it("is framed in the file's own pixels, one a press of the button (BTN-2701)", async () => {
     await showLoaded(one)
     await give()
     await press(words.area)
@@ -158,7 +171,7 @@ describe('an area of a picture (BTN-2388)', () => {
     const { id, quote, tab, on: area, shot } = started()
     expect(area).toEqual({ kind: 'image', ref: one.ref, name: 'shot-0.png', size: { width: 800, height: 600 }, box: { x: 200, y: 100, width: 200, height: 100 } })
     expect([quote, tab, shot?.name]).toEqual(['shot-0.png', { ref: one.ref, title: one.title, media: one.media }, `area-${id}.jpg`])
-    expect(on()).toBe(true)
+    expect(on()).toBe(false)
   })
 
   it('does not reach past the picture, and a slip of the press is none', async () => {
@@ -167,8 +180,24 @@ describe('an area of a picture (BTN-2388)', () => {
     await press(words.area)
     await draw([300, 200], [303, 260])
     expect(field.start).not.toHaveBeenCalled()
+    expect(on()).toBe(true)
     await draw([300, 200], [900, 900])
     expect(started().on.box).toEqual({ x: 400, y: 300, width: 400, height: 300 })
+  })
+
+  it('takes the click that ends the frame: the picture stays as it was (BTN-2701)', async () => {
+    await showLoaded(one)
+    await give()
+    const stage = () => find<HTMLElement>('.viewer__stage')!
+    const click = () => does(() => stage().dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 300, clientY: 150 })))
+    // A press of the picture's own hands before the mode: a click after it would zoom.
+    await pointer('pointerdown', 200, 100)
+    await pointer('pointerup', 200, 100)
+    await press(words.area)
+    await draw([300, 150], [200, 100])
+    const shown = find<HTMLImageElement>('img')!.style.transform
+    await click()
+    expect(find<HTMLImageElement>('img')!.style.transform).toBe(shown)
   })
 
   it('has no frame drawn while the mode is off', async () => {
@@ -246,6 +275,13 @@ describe('an area of a video (BTN-2388)', () => {
     expect(video.pause).toHaveBeenCalledOnce()
     await pointer('pointerup', 300, 150)
     expect(started().on).toMatchObject({ kind: 'video', name: 'tour.webm', at: 4.2, box: { x: 200, y: 100, width: 200, height: 100 } })
+    // The click that ends the frame does not play the video, the next one does.
+    video.play = vi.fn(async () => {})
+    await does(() => video.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(video.play).not.toHaveBeenCalled()
+    await pointer('pointerdown', 200, 100)
+    await does(() => video.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(video.play).toHaveBeenCalledOnce()
   })
 
   it('has its number at its moment alone, and comes back to it', async () => {

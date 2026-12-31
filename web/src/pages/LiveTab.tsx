@@ -13,7 +13,8 @@ import type { TabMirror, TabWatch, TabWatchOptions, TabWatchState } from '../liv
 import { useTheme } from '../theme.js'
 import { Band } from '../ui/blocks.js'
 import { FoldPresence } from '../ui/Fold.js'
-import { CheckIcon, CloseIcon, CopyIcon, FrameIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PointerIcon, PrevIcon, RefreshIcon, SignOutIcon, SoundIcon, VideoIcon } from '../ui/icons.js'
+import { CheckIcon, CloseIcon, CopyIcon, KeyboardIcon, MoveInIcon, NextIcon, OpenOutIcon, PrevIcon, RefreshIcon, SignOutIcon, SoundIcon, VideoIcon } from '../ui/icons.js'
+import { MoreMenu, type MoreItem } from '../ui/MoreMenu.js'
 import { Tipped } from '../ui/Tipped.js'
 import { canCopy, useCopied } from '../ui/useCopied.js'
 import { useConsentShown, useTabAsks } from './consentPlace.js'
@@ -28,6 +29,8 @@ import { takesLoader } from './fileOpening.js'
 import { FieldCard } from './LivePicker.js'
 import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { NativePicture } from './NativePicture.js'
+import { PickButton } from './PickButton.js'
+import { usePickKeys } from './usePickKeys.js'
 import { againOf, answerAsk, forgetRefusal, useAsked, isFileSite, openTab as openForPerson, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { isOldAppTab } from './chatTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
@@ -270,6 +273,16 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const over = refused ?? (at.at === 'over' ? at.notice : null)
   const places = useLivePlaces({ tab: { ref: tab.ref, title: title ?? words.untitled }, page, live, over: over !== null, watch: `${watching} ${attempt}`, input, picture })
   placed.current = places.onPlace
+  const view = useRef<HTMLDivElement>(null)
+  /** A tab of the app with no page yet. */
+  const blank = app !== null && (page === null || (page.url === '' && !page.loading))
+  /** The row's buttons are not greyed. */
+  const pointable = live && !source && !blank
+  const onPickKey = (next: PointMode) => {
+    if (places.mode === next) places.setMode(null)
+    else if (pointable && places.takes) places.setMode(next)
+  }
+  const pickKeys = usePickKeys(view, onPickKey)
   const openAgain = async (url = address) => {
     const what = againOf(tab, url)
     if (what === null) return
@@ -387,9 +400,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
 
   const shows = status.is === 'ready'
   const { mode, marks, under, onPick, onMark, onPoint, onMoved } = places
-  /** A tab of the app with no page yet. */
-  const blank = app !== null && (page === null || (page.url === '' && !page.loading))
-  const picturing = { onInput: input, onKeys: setKeys, handle: pictureRef, mode, marks, under, onPick, onMark, onPoint, onMoved }
+  const picturing = { onInput: input, onKeys: setKeys, handle: pictureRef, mode, marks, under, onPick, onMark, onPoint, onMoved, pickKeys, onPickKey }
   const [, closedLine] = useState(0)
   /** The mirror of this page differs from it even drawn anew (BTN-2483). */
   const inexact = mirrored && live && page?.inexact !== undefined && page.inexact === bareAddress(page.url) && !toldOff.has(page.inexact) ? page.inexact : null
@@ -407,7 +418,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
           chat={host.chat}
           page={page}
           address={address}
-          live={live && !source && !blank}
+          live={pointable}
           file={onFile && file.source !== null && file.url !== null && (
             <>
               <LookSwitch look={look} onLook={setLook} />
@@ -436,7 +447,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       // Under the source it is there too, only empty: without it the box, and the page with it, would change the size.
       foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} away={away} keys={keys && !source} size={shows && !source && !blank ? size : null} />}
     >
-      <div className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
+      <div ref={view} className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
         {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={inApp!} shows={!blank} {...picturing} />}
         <div className="live-tab__over">
           <FoldPresence>
@@ -448,7 +459,15 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
           </FoldPresence>
           <FoldPresence>
             {places.failed && (
-              <Band tone="error" className="live-tab__failed">
+              <Band
+                tone="error"
+                className="live-tab__failed"
+                action={
+                  <button type="button" className="icon-button" aria-label={t.common.close} onClick={places.dismiss}>
+                    <CloseIcon />
+                  </button>
+                }
+              >
                 <span role="alert">{words.point.failed}</span>
               </Band>
             )}
@@ -553,10 +572,7 @@ interface ToolsProps {
   onMode: (mode: PointMode | null) => void
 }
 
-const MODES = [
-  { mode: 'element', Icon: PointerIcon },
-  { mode: 'area', Icon: FrameIcon },
-] as const
+const MODES = ['element', 'area'] as const
 
 function Tools({ session, chat, page, address, live, file, download, onHub, onHere, onSignOut, onInput, onGo, onKeyboard, asVideo, onAsVideo, sound, onSound, takes, mode, onMode }: ToolsProps) {
   const words = t.session.chat.live
@@ -564,6 +580,14 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
   const { copied, press } = useCopied(COPIED_MS)
   const loading = page?.loading === true
   const here = opensHere(address, { page: location.hostname, onHub })
+  const open: MoreItem = {
+    label: words.open,
+    icon: <OpenOutIcon />,
+    ...(here === 'yes' ? { href: address } : { problem: here === 'elsewhere' ? words.openElsewhere : words.openNothing }),
+    pick: () => {},
+  }
+  // A tab of a file has its download in the row and no address of its own to open.
+  const rare: MoreItem[] = [...(download ? [] : [open]), ...(onSignOut === undefined ? [] : [{ label: words.signOut, icon: <SignOutIcon />, pick: onSignOut }])]
   return (
     <>
       <div className="live-tools__ways turn-strip">
@@ -578,18 +602,10 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
         </ToolButton>
       </div>
       {file || <AddressField address={address} onGo={onGo} />}
-      <div className="live-tools__ways">
-        {MODES.map(({ mode: each, Icon }) => {
+      <div className="live-tools__ways live-tools__pick">
+        {MODES.map((each) => {
           const on = mode === each
-          const off = !on && (!live || !takes)
-          return (
-            <Tipped key={each} inline acts={!off} tip={takes ? words.point[`${each}Tip`] : words.point.noField}>
-              <button type="button" className="icon-button live-tools__button live-tools__mode" aria-label={words.point[each]} aria-pressed={on} aria-disabled={off || undefined} onClick={off ? undefined : () => onMode(on ? null : each)}>
-                <Icon />
-                <span className="live-tools__word">{words.point[each]}</span>
-              </button>
-            </Tipped>
-          )
+          return <PickButton key={each} mode={each} on={on} off={!on && (!live || !takes)} takes={takes} tip={words.point[`${each}Tip`]} onPress={() => onMode(on ? null : each)} />
         })}
       </div>
       <div className="live-tools__ways">
@@ -611,11 +627,6 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
             <MoveInIcon />
           </ToolButton>
         )}
-        {onSignOut !== undefined && (
-          <ToolButton tip={words.signOut} onPress={onSignOut}>
-            <SignOutIcon />
-          </ToolButton>
-        )}
         {asVideo !== undefined && (
           <Tipped inline acts={live} tip={asVideo ? words.asVideoOnTip : words.asVideoTip}>
             <button type="button" className="icon-button live-tools__button live-tools__mode" aria-label={words.asVideo} aria-pressed={asVideo} aria-disabled={!live || undefined} onClick={live ? () => onAsVideo?.(!asVideo) : undefined}>
@@ -628,17 +639,8 @@ function Tools({ session, chat, page, address, live, file, download, onHub, onHe
             <KeyboardIcon />
           </ToolButton>
         )}
-        {download || (here === 'yes' ? (
-          <Tipped inline acts tip={words.open}>
-            <a className="icon-button live-tools__out" href={address} target="_blank" rel="noreferrer" aria-label={words.open}>
-              <OpenOutIcon />
-            </a>
-          </Tipped>
-        ) : (
-          <ToolButton tip={here === 'elsewhere' ? words.openElsewhere : words.openNothing} label={words.open} off onPress={() => {}}>
-            <OpenOutIcon />
-          </ToolButton>
-        ))}
+        {download}
+        <MoreMenu items={rare} label={words.more} quiet className="live-tools__more" />
       </div>
     </>
   )

@@ -1,6 +1,6 @@
 import type { TabInput } from '../../src/browser/tab-input.js'
 import type { Box } from '../../src/browser/place.js'
-import type { AppTab, AppTabCover, AppTabMark, EvenKeelApp } from '../../web/src/desktop/bridge.js'
+import type { AppPickKeys, AppTab, AppTabCover, AppTabMark, EvenKeelApp } from '../../web/src/desktop/bridge.js'
 import type { DockerAct } from './docker-screen.js'
 import type { Strip } from './rules.js'
 import type { SearchScreen, WaysScreen } from './search-screen.js'
@@ -55,6 +55,7 @@ export type TabsAsk =
   | { do: 'cover'; cover: AppTabCover }
   | { do: 'draw'; id: string; marks: readonly AppTabMark[]; under: Box | null }
   | { do: 'close'; id: string }
+  | { do: 'keys'; id: string; keys: AppPickKeys }
 
 /** `page:agent`: the calls of `AgentTabs`; `list` — the page wants the sessions' tabs now and at every change (`page:agent-list`). */
 export type AgentAsk = { do: 'chats'; chats: readonly string[] } | { do: 'list' }

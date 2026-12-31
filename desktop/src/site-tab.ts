@@ -9,7 +9,7 @@ import type { TabInput } from '../../src/browser/tab-input.js'
 import { VIEWPORT } from '../../src/browser/launch.js'
 import { glideMs } from '../../src/browser/live.js'
 import { pause, within } from '../../src/browser/wait.js'
-import type { AppTabMark, AppTabNews, AppTabNotice } from '../../web/src/desktop/bridge.js'
+import type { AppPickKeys, AppTabMark, AppTabNews, AppTabNotice } from '../../web/src/desktop/bridge.js'
 import { AgentSide } from './agent-side.js'
 import type { AgentTab } from './agent-tabs.js'
 import { LIST_ASK, LIST_CLOSE } from './list-layer.js'
@@ -37,6 +37,8 @@ export interface SiteTabDeps {
   opens(details: HandlerDetails): WindowOpenHandlerResponse
   /** Shift+Escape: the keyboard goes back to the hub's page. */
   leave(): void
+  /** A key of pointing at a place (`SiteTab.keys`). */
+  pick(mode: 'element' | 'area'): void
   focused(on: boolean): void
   fullScreen(on: boolean): void
   menu(params: ContextMenuParams): void
@@ -70,6 +72,8 @@ export class SiteTab {
   private readonly hidden = new Hidden()
   private anchors = new Map<string, PlaceAnchor>()
   private drawn: { marks: readonly AppTabMark[]; under: Box | null } = { marks: [], under: null }
+  /** The combinations the page keeps for itself. */
+  private own: Partial<AppPickKeys> = {}
   /** The site may have our layer still. */
   private laid = false
   /** The layer has failed and the log was told: every redraw would say it again. */
@@ -287,6 +291,10 @@ export class SiteTab {
     }
   }
 
+  keys(own: Partial<AppPickKeys>): void {
+    this.own = own
+  }
+
   draw(marks: readonly AppTabMark[], under: Box | null): void {
     this.drawn = { marks, under }
     this.redraw()
@@ -376,10 +384,12 @@ export class SiteTab {
       if (!this.agent.ownMouse(mouse) && this.markTakes(mouse)) event.preventDefault()
     })
     contents.on('before-input-event', (event, key) => {
-      const meaning = siteKeys(key, process.platform === 'darwin')
+      const meaning = siteKeys(key, process.platform === 'darwin', this.own)
       if (meaning === null) return this.agent.key(key)
       event.preventDefault()
-      if (meaning === 'leave') deps.leave()
+      if (meaning === 'element' || meaning === 'area') {
+        if (!key.isAutoRepeat) deps.pick(meaning)
+      } else if (meaning === 'leave') deps.leave()
       else if (meaning === 'tools') this.tools()
       else this.go(meaning)
     })

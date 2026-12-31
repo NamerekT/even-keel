@@ -5,6 +5,8 @@ import type { MirrorHead } from '../../../src/browser/mirror-shape.js'
 export type ToFrame =
   /** `assets` — the key the page's pictures are asked for by; told anew once the watch is another. */
   | { t: 'open'; assets: string; phone: boolean; mac: boolean }
+  /** The combinations that are Even Keel's (`Mod+Enter`), not the page's. */
+  | { t: 'own'; keys: string[] }
   | { t: 'batch'; n: number; head: MirrorHead; body: Uint8Array<ArrayBuffer> }
   | { t: 'parts'; n: number; info: FrameInfo; jpeg: Uint8Array<ArrayBuffer> }
 
@@ -22,3 +24,5 @@ export type FromFrame =
   | { t: 'keys'; on: boolean }
   /** The person leaves the page by the keyboard. */
   | { t: 'leave' }
+  /** A combination of `own` was pressed over the page. */
+  | { t: 'own'; combo: string }

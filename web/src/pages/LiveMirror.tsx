@@ -27,6 +27,8 @@ interface Props {
   fit: number
   phone: boolean
   mac: boolean
+  /** The combinations that are Even Keel's: the frame tells of them and the page does not hear them. */
+  own: string[]
   onSay: (said: FrameSays) => void
   /** The page cannot be drawn here. */
   onFailed: () => void
@@ -39,7 +41,7 @@ type Drawn = Extract<ToFrame, { n: number }>
 type Undrawn<T> = T extends Drawn ? Omit<T, 'n'> : never
 
 /** The page of a live tab drawn by the person's own browser (BTN-2369, `docs/browser/mirror.md`), in a frame with no origin that runs our script alone. */
-export function LiveMirror({ width, height, fit, phone, mac, onSay, onFailed, onEmptied, handle }: Props) {
+export function LiveMirror({ width, height, fit, phone, mac, own, onSay, onFailed, onEmptied, handle }: Props) {
   const frame = useRef<HTMLIFrameElement>(null)
   const ready = useRef(false)
   const waiting = useRef<ToFrame[]>([])
@@ -48,6 +50,8 @@ export function LiveMirror({ width, height, fit, phone, mac, onSay, onFailed, on
   const opened = useRef('')
   const does = useRef({ onSay, onFailed, onEmptied })
   does.current = { onSay, onFailed, onEmptied }
+  const keys = useRef(own)
+  keys.current = own
 
   const post = (message: ToFrame) => {
     if (ready.current) frame.current?.contentWindow?.postMessage(message, '*')
@@ -89,9 +93,11 @@ export function LiveMirror({ width, height, fit, phone, mac, onSay, onFailed, on
       else if (ready.current) {
         opened.current = ''
         settle()
+        post({ t: 'own', keys: keys.current })
         does.current.onEmptied()
       } else {
         ready.current = true
+        post({ t: 'own', keys: keys.current })
         for (const message of waiting.current.splice(0)) post(message)
       }
     }
@@ -102,6 +108,11 @@ export function LiveMirror({ width, height, fit, phone, mac, onSay, onFailed, on
       settle()
     }
   }, [])
+
+  // A frame not started yet gets them as it does.
+  useEffect(() => {
+    if (ready.current) post({ t: 'own', keys: keys.current })
+  }, [own.join(' ')])
 
   return (
     <iframe

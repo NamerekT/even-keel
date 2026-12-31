@@ -58,9 +58,9 @@ beforeEach(async () => {
   did = []
   box = new DOMRect(500, 100, 800, 600)
   const note = (name: string) => (...args: unknown[]) => void did.push([name, ...args])
-  const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), signOut: async (project) => did.push(['signOut', project]) > 0, onNews: (listener) => (news = listener) }
+  const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), keys: note('keys'), signOut: async (project) => did.push(['signOut', project]) > 0, onNews: (listener) => (news = listener) }
   const agentTabs = { id: 'app-1', chats() {}, onList: (told: (ids: readonly string[]) => void) => told([ID]) }
-  window.evenKeelApp = { version: '1', can: ['tabs', 'agentTabs'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, tabs, agentTabs }
+  window.evenKeelApp = { version: '1', can: ['tabs', 'agentTabs', 'tabKeys'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, tabs, agentTabs }
   tabWays.watch = watch
   tabWays.open = async () => 'tab'
   vi.stubGlobal('ResizeObserver', class {
@@ -129,10 +129,26 @@ it('leaves the strip when the site closes its own window, and stays to say of a 
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
-it('signs out of the sites of its own project', async () => {
+it('signs out of the sites of its own project, from the menu of rare actions', async () => {
   await page()
-  await does(() => find('[aria-label="Sign out of every site"]')!.click())
+  await does(() => find('[aria-haspopup="menu"]')!.click())
+  const item = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === 'Sign out of every site')!
+  await does(() => item.click())
   expect(calls('signOut')).toEqual([['p-1']])
+})
+
+it('tells the app which keys are ours, and switches the mode on a press of one in the site (BTN-2701)', async () => {
+  const field: PlacesField = { marks: [], quotes: [], active: null, start() {}, open() {}, point() {}, quote() {}, attach() {} }
+  await does(() => places.setField(field))
+  await page()
+  expect(calls('keys').at(-1)).toEqual([ID, { element: 'Alt+E', area: 'Alt+A' }])
+  const on = () => [...host.querySelectorAll<HTMLElement>('.live-tools__mode[aria-pressed="true"]')].map((each) => each.getAttribute('aria-label'))
+  await tell({ kind: 'pick', mode: 'element' })
+  expect(on()).toEqual(['Element'])
+  await tell({ kind: 'pick', mode: 'area' })
+  expect(on()).toEqual(['Area'])
+  await tell({ kind: 'pick', mode: 'area' })
+  expect(on()).toEqual([])
 })
 
 it('comes over the site while a place is pointed at, and back after', async () => {

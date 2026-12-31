@@ -573,6 +573,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | EKR-271 | [A reply after a reboot whose old pid a service took](unverified/sessions.md#a-reply-after-a-reboot-whose-old-pid-a-service-took-ekr-271) | Windows users writing after a reboot to a chat that was live before it | the chat hangs at the launch and fails with a stop error | — |
 | EKR-274 | [The name of another account's Jira MCP grant](unverified/trackers.md#the-name-of-another-accounts-jira-mcp-grant-ekr-274) | Jira profiles connected through OAuth whose grant is another account's | the warning names no one, "another Atlassian account", though the site shows the name | — |
 | EKR-275 | [A Copilot refusal written before the result line](unverified/copilot.md#a-copilot-refusal-written-before-the-result-line-ekr-275) | Copilot sessions refused by a policy or a plan before the first model call | the session stands as waiting for a reply with an empty feed, or shows only the exit code | — |
+| BTN-2701 | [The keys of pointing and the row's menu in the app's tabs](unverified/platforms.md#the-keys-of-pointing-and-the-rows-menu-in-the-apps-tabs-btn-2701) | desktop app users who point at a place in a tab | Alt+E and Alt+A go to the site, or the ⋯ menu opens under it; press the buttons, or watch the tab from a browser | BTN-2741 |
 
 ### Waiting for the event / not checked by choice
 

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
-import { FrameIcon, NextIcon, OpenOutIcon, PrevIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons.js'
+import { NextIcon, OpenOutIcon, PrevIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ChatMedia, mediaUrl } from './chatMedia.js'
 import type { TabMedia } from './chatTabs.js'
@@ -12,9 +12,11 @@ import { firstFrame } from './InboxImage.js'
 import { LiveMarks } from './LiveMarks.js'
 import type { Media } from './MediaViewer.js'
 import { openedUrl } from './openedFiles.js'
+import { PickButton } from './PickButton.js'
 import type { TabViewProps } from './useChatPanel.js'
 import { useMediaLoad, type MediaLoad } from './useMediaLoad.js'
 import { useMediaPlaces } from './useMediaPlaces.js'
+import { usePickKeys } from './usePickKeys.js'
 import { usePictureZoom } from './usePictureZoom.js'
 import './chatFile.css'
 import './liveTab.css'
@@ -56,7 +58,7 @@ function useTabMedia({ tab, onTell }: Pick<TabViewProps, 'tab' | 'onTell'>) {
 /**
  * A picture or a video of the feed beside the chat (BTN-2387), or a folded group of pictures in one tab with arrows. The
  * hands and the keys are the viewer's own (`usePictureZoom`); a press on the empty place shows the picture whole. With
- * Area on a drag frames a place to write a remark to (`useMediaPlaces`).
+ * Area on a drag frames a place to write a remark to (`useMediaPlaces`), one a press of the button or its key.
  */
 export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
   const root = useRef<HTMLDivElement>(null)
@@ -84,6 +86,11 @@ export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
   // The next address may hold the picture at another size.
   useEffect(settle, [settle, held.held])
   const pointing = useMediaPlaces({ tab, items, place, load: shown ? 'shown' : load.is, shown, stage, video: image ? null : video, zoom, onTurn: turn })
+  const areaOff = !pointing.on && (!shown || !pointing.takes)
+  const toggleArea = () => !areaOff && pointing.setOn(!pointing.on)
+  usePickKeys(root, (mode) => mode === 'area' && toggleArea(), ['area'])
+  /** Whether the press in hand framed an area: the click after it is neither the picture's nor the video's. */
+  const framing = useRef(false)
 
   if (item === undefined || src === null) return <TabFrame status={known ? { is: 'gone', text: t.session.chat.share.goneTip } : { is: 'loading' }} onClose={onClose} />
 
@@ -126,7 +133,7 @@ export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
               </>
             )}
             <span className="file-tools__room" />
-            <AreaButton on={pointing.on} off={!pointing.on && (!shown || !pointing.takes)} takes={pointing.takes} onPress={() => pointing.setOn(!pointing.on)} />
+            <PickButton mode="area" on={pointing.on} off={areaOff} takes={pointing.takes} tip={t.session.chat.live.point.mediaTip} onPress={toggleArea} />
             {image && <Tool label={zoomLabel} off={!shown} onClick={() => zoom.toggle()}>{zoom.zoomed ? <ZoomOutIcon /> : <ZoomInIcon />}</Tool>}
             <Tipped inline acts tip={words.original}>
               {shown || load.is === 'unshowable' ? (
@@ -145,7 +152,12 @@ export function MediaTab({ tab, onClose, onTell }: TabViewProps) {
             className={image ? 'viewer__stage viewer__stage--picture' : 'viewer__stage'}
             data-pointing={pointing.hands !== false || undefined}
             // The picture's hands keep the browser from moving the focus itself.
-            onPointerDownCapture={() => root.current?.focus({ preventScroll: true })}
+            onPointerDownCapture={() => {
+              framing.current = pointing.hands !== false
+              root.current?.focus({ preventScroll: true })
+            }}
+            // The mode is already out by then, and the picture's hands or the video would take it.
+            onClickCapture={(event) => framing.current && event.stopPropagation()}
             {...(pointing.hands || (image && shown && zoom.hands))}
           >
             {!shown && <span className="skeleton__block media-tab__wait" />}
@@ -187,19 +199,6 @@ function statusOf(load: MediaLoad, address: string | null, again: () => void): T
   if (load.is !== 'unshowable') return { is: 'ready' }
   const open = address !== null && <a className="button" href={address} target="_blank" rel="noreferrer">{t.card.viewer.original}</a>
   return { is: 'gone', text: t.session.chat.beside.media.unshowable, action: open }
-}
-
-/** The mode of framing an area, as the one of the browser's tab (BTN-2388). */
-function AreaButton({ on, off, takes, onPress }: { on: boolean; off: boolean; takes: boolean; onPress: () => void }) {
-  const words = t.session.chat.live.point
-  return (
-    <Tipped inline acts={!off} tip={takes ? words.mediaTip : words.noField}>
-      <button type="button" className="icon-button live-tools__button live-tools__mode" aria-label={words.area} aria-pressed={on} aria-disabled={off || undefined} onClick={off ? undefined : onPress}>
-        <FrameIcon />
-        <span className="live-tools__word">{words.area}</span>
-      </button>
-    </Tipped>
-  )
 }
 
 function Tool({ label, off, onClick, children }: { label: string; off: boolean; onClick: () => void; children: ReactNode }) {

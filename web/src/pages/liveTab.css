@@ -21,18 +21,15 @@
   color: var(--fg-muted);
 }
 
-/* An icon button with its word, which a narrow panel drops: the page's address needs the room.
-   Sizes here name `.icon-button` too: the dev server loads its stylesheet after this one. */
-.icon-button.live-tools__mode {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-6);
-  width: auto;
-  min-width: 28px;
-  padding: 0 var(--space-6);
-  font: var(--text-13)/1 var(--font);
-  white-space: nowrap;
+/* The modes of pointing at a place stand apart from what is done with the page. */
+.live-tools__pick {
+  padding-right: var(--space-8);
+  border-right: 1px solid var(--border);
+}
+
+/* The ⋯ of the rare actions, as large as its neighbours. */
+.live-tools__more {
+  --more-quiet: 28px;
 }
 
 .live-tools__mode[aria-pressed='true'] {
@@ -45,16 +42,6 @@
   .live-tools__mode:not([aria-pressed='true']):hover {
     background: transparent;
     color: var(--fg-muted);
-  }
-}
-
-.tab-frame__tools:has(.live-tools__address) {
-  container: live-tools / inline-size;
-}
-
-@container live-tools (max-width: 560px) {
-  .live-tools__word {
-    display: none;
   }
 }
 
@@ -466,20 +453,27 @@ html[data-app-tab] body {
 }
 
 @media (max-width: 760px) {
-  .icon-button.live-tools__button,
-  .icon-button.live-tools__out,
-  .icon-button.live-tools__mode {
+  /* It names `.icon-button` too: the dev server loads its stylesheet after this one. */
+  .icon-button.live-tools__button {
     width: 40px;
     height: 40px;
   }
 
+  .live-tools__more {
+    --more-quiet: 40px;
+  }
+
   /* The sound button makes them eight: narrower ones, or the address shows two letters. */
-  .tab-frame__tools:has(.live-tools__sound) .icon-button:is(.live-tools__button, .live-tools__out) {
+  .tab-frame__tools:has(.live-tools__sound) .icon-button.live-tools__button {
     width: 36px;
   }
 
-  .live-tools__word {
-    display: none;
+  .tab-frame__tools:has(.live-tools__sound) .live-tools__more .more-menu__quiet {
+    width: 36px;
+  }
+
+  .live-tools__pick {
+    padding-right: var(--space-4);
   }
 
   /* Seven buttons leave the address no room. */

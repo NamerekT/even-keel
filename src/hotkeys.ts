@@ -7,7 +7,7 @@
 /** Open the projects of the rail's list by their place in it (BTN-2528). */
 export const PROJECT_ACTIONS = ['project1', 'project2', 'project3', 'project4', 'project5', 'project6', 'project7', 'project8', 'project9'] as const
 
-export const HOTKEY_ACTIONS = ['chainRun', 'chatTask', 'chatPanel', 'dictate', 'search', ...PROJECT_ACTIONS, 'noProject'] as const
+export const HOTKEY_ACTIONS = ['chainRun', 'chatTask', 'chatPanel', 'pickElement', 'pickArea', 'dictate', 'search', ...PROJECT_ACTIONS, 'noProject'] as const
 export type HotkeyAction = (typeof HOTKEY_ACTIONS)[number]
 
 /** A browser's own combinations: only the actions it changed, the rest keep `defaultHotkeys`. */
@@ -16,16 +16,17 @@ export type HotkeyBindings = Partial<Record<HotkeyAction, string>>
 /**
  * `chatTask` toggles the chat window's task panel (BTN-891), `chatPanel` the panel with tabs beside the chat (BTN-2382),
  * `dictate` the microphone of its field (BTN-2370); `search` opens and closes the search bar (BTN-2084); `noProject`
- * opens the page without a project.
+ * opens the page without a project. `pickElement` and `pickArea` switch the modes of pointing at a place in a tab of
+ * that panel (BTN-2701): not with `Mod+Alt`, which is AltGr on a German layout, nor `Alt+Shift`, which switches it.
  */
-const DEFAULTS: Readonly<Record<HotkeyAction, string>> = { chainRun: 'Mod+Enter', chatTask: 'Mod+B', chatPanel: 'Mod+Alt+B', dictate: 'Mod+M', search: 'Mod+Period', project1: 'Alt+1', project2: 'Alt+2', project3: 'Alt+3', project4: 'Alt+4', project5: 'Alt+5', project6: 'Alt+6', project7: 'Alt+7', project8: 'Alt+8', project9: 'Alt+9', noProject: 'Alt+0' }
+const DEFAULTS: Readonly<Record<HotkeyAction, string>> = { chainRun: 'Mod+Enter', chatTask: 'Mod+B', chatPanel: 'Mod+Alt+B', pickElement: 'Alt+E', pickArea: 'Alt+A', dictate: 'Mod+M', search: 'Mod+Period', project1: 'Alt+1', project2: 'Alt+2', project3: 'Alt+3', project4: 'Alt+4', project5: 'Alt+5', project6: 'Alt+6', project7: 'Alt+7', project8: 'Alt+8', project9: 'Alt+9', noProject: 'Alt+0' }
 /** Cmd+M folds the window on a Mac. */
 const MAC_DEFAULTS: Readonly<Record<HotkeyAction, string>> = { ...DEFAULTS, dictate: 'Ctrl+M' }
 
 export const defaultHotkeys = (mac: boolean): Readonly<Record<HotkeyAction, string>> => (mac ? MAC_DEFAULTS : DEFAULTS)
 
 /** Actions that run while a person types in a field: Enter there sends or breaks the line, so they never take it. */
-export const TYPING_ACTIONS: readonly HotkeyAction[] = ['chatTask', 'chatPanel', 'dictate', 'search', ...PROJECT_ACTIONS, 'noProject']
+export const TYPING_ACTIONS: readonly HotkeyAction[] = ['chatTask', 'chatPanel', 'pickElement', 'pickArea', 'dictate', 'search', ...PROJECT_ACTIONS, 'noProject']
 
 /** Actions that run everywhere: in a field and over an open dialog, which hold the other actions back. */
 export const ANYWHERE_ACTIONS: readonly HotkeyAction[] = ['search']
@@ -59,6 +60,45 @@ export function parseCombo(text: string): Combo | null {
 
 export function comboText(combo: Combo): string {
   return [...combo.modifiers, combo.key].join('+')
+}
+
+/** The fields of a `KeyboardEvent` a combination is read from. */
+export interface KeyPress {
+  code: string
+  ctrlKey: boolean
+  metaKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+}
+
+const MODIFIER_CODE = /^(?:Shift|Control|Alt|Meta|OS)(?:Left|Right)?$|^(?:AltGraph|CapsLock|Fn|FnLock|NumLock)$/
+
+/**
+ * The combination a key press makes, by the physical key (`code`), so a Cyrillic layout gives the same `Mod+T`;
+ * `null` — a modifier pressed alone or a key a combination does not take.
+ */
+export function comboOf(press: KeyPress, mac: boolean): string | null {
+  if (MODIFIER_CODE.test(press.code)) return null
+  const text = [...modifiersOf(press, mac), keyOfCode(press.code)].join('+')
+  return parseCombo(text) === null ? null : text
+}
+
+/** The modifiers held at a press, in the order of `MODIFIERS`. */
+export function modifiersOf(press: Omit<KeyPress, 'code'>, mac: boolean): Modifier[] {
+  const modifiers: Modifier[] = []
+  if (mac ? press.metaKey : press.ctrlKey) modifiers.push('Mod')
+  if (mac && press.ctrlKey) modifiers.push('Ctrl')
+  if (!mac && press.metaKey) modifiers.push('Meta')
+  if (press.altKey) modifiers.push('Alt')
+  if (press.shiftKey) modifiers.push('Shift')
+  return modifiers
+}
+
+function keyOfCode(code: string): string {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3)
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5)
+  if (code === 'NumpadEnter') return 'Enter'
+  return code
 }
 
 export function isHotkeyAction(value: string): value is HotkeyAction {

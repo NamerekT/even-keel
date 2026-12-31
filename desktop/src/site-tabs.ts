@@ -14,7 +14,7 @@ import { siteOf } from './rules.js'
 import { SiteSessions } from './site-sessions.js'
 import { SiteTab } from './site-tab.js'
 import type { Stage } from './stage.js'
-import { boxOf, coverOf, isAgentTabId, marksOf, siteMayUse, toForget } from './tab-rules.js'
+import { boxOf, coverOf, isAgentTabId, marksOf, pickKeysOf, siteMayUse, toForget } from './tab-rules.js'
 import type { Texts } from './texts.js'
 
 /** Live tabs the person opened, of all the chats; past it the longest hidden one is closed, and the page opens it again by its address. */
@@ -70,6 +70,7 @@ export class SiteTabs {
     if (ask.do === 'place') this.place(from, live, ask.box === null ? null : boxOf(ask.box))
     if (ask.do === 'input') for (const input of inputsOf([ask.input]) ?? []) live.tab.input(input)
     if (ask.do === 'draw') live.tab.draw(marksOf(ask.marks), ask.under === null ? null : boxOf(ask.under))
+    if (ask.do === 'keys') live.tab.keys(pickKeysOf(ask.keys))
     if (ask.do === 'close') {
       if (live.named === null) this.close(live)
       else live.named.close()
@@ -204,6 +205,11 @@ export class SiteTabs {
           leave: () => {
             live.stage?.leave(live.tab)
             this.tell(live, { kind: 'leave' })
+          },
+          pick: (mode) => {
+            // The keyboard with the page: its Escape gives the mode up.
+            live.stage?.leave(live.tab)
+            this.tell(live, { kind: 'pick', mode })
           },
           focused: (on) => live.stage?.keys(live.tab, on),
           fullScreen: (on) => live.stage?.tabFullScreen(live.tab, on),
