@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 export interface ClaudeAccount {
   account: string
   email: string | null
+  /** The organization: one person's two organizations have limits of their own. */
+  org?: string
 }
 
 export function claudeAccountOf(text: string): ClaudeAccount | undefined {
@@ -15,9 +17,13 @@ export function claudeAccountOf(text: string): ClaudeAccount | undefined {
   }
   const oauth = (body as { oauthAccount?: unknown } | null)?.oauthAccount
   if (typeof oauth !== 'object' || oauth === null) return undefined
-  const { accountUuid, emailAddress } = oauth as Record<string, unknown>
+  const { accountUuid, emailAddress, organizationUuid } = oauth as Record<string, unknown>
   if (typeof accountUuid !== 'string' || accountUuid === '') return undefined
-  return { account: accountUuid, email: typeof emailAddress === 'string' && emailAddress !== '' ? emailAddress : null }
+  return {
+    account: accountUuid,
+    email: typeof emailAddress === 'string' && emailAddress !== '' ? emailAddress : null,
+    ...(typeof organizationUuid === 'string' && organizationUuid !== '' && { org: organizationUuid }),
+  }
 }
 
 export interface AccountIdentitiesOptions {
