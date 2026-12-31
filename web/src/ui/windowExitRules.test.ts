@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { importantAnimations, missingWindowExits } from './windowExitRules.js'
+import { importantAnimations, lostAtExit, missingWindowExits } from './windowExitRules.js'
 
 const window = 'dialog[data-window-leaving] { animation: window-out 150ms ease-in forwards !important; }'
 const behind = 'dialog[data-window-leaving]::backdrop { animation: window-out-behind 150ms ease-in forwards !important; }'
@@ -28,5 +28,27 @@ describe('importantAnimations', () => {
   })
   it('leaves alone an animation without it, another property with it and the way out itself', () => {
     expect(importantAnimations(`.a { animation: fade-in 1s; color: red !important; }\n${window}\n${behind}`)).toEqual([])
+  })
+})
+
+describe('lostAtExit', () => {
+  const found = (css: string) => lostAtExit(css).map((spot) => spot.text)
+  it('names the layout a window has only while open, its own or a child\'s', () => {
+    expect(found('.a[open] { display: grid; place-items: center; }')).toEqual(['.a[open]: place-items'])
+    expect(found('@media (max-width: 760px) {\n.a[open]:not([data-moved]) { flex-direction: column; gap: 4px; }\n}')).toEqual([
+      '.a[open]:not([data-moved]): flex-direction, gap',
+    ])
+    expect(found('.a[open] > .b, .c { padding: 4px; }')).toEqual(['.a[open] > .b, .c: padding'])
+  })
+  it('counts the display and the size of a child or a pseudo-element as lost: the way out sets the window\'s alone', () => {
+    expect(found('.a[open] .b { display: flex; height: 100%; animation: in 1s; }')).toEqual(['.a[open] .b: display, height'])
+    expect(found('.a[open]::backdrop { visibility: hidden; }')).toEqual(['.a[open]::backdrop: visibility'])
+  })
+  it('leaves what the way out carries over or sets itself', () => {
+    expect(found('.a[open] { display: flex; animation: in 1s; animation-delay: 1s; transition: height 1s; visibility: visible; }')).toEqual([])
+    expect(found('.a[open] { top: 0; bottom: auto; inset: 0; height: 100%; max-width: none; margin-block: 0; }')).toEqual([])
+  })
+  it('leaves alone a rule that only asks whether something is open, and a <details>', () => {
+    expect(found('html:has(.a[open]) { overflow: hidden; }\n.a:not([open]) { gap: 0; }\ndetails.a[open] > summary { gap: 0; }')).toEqual([])
   })
 })

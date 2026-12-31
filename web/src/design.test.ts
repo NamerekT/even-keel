@@ -22,7 +22,7 @@ import { sharedSheetOverrides } from './ui/sheetOrderRules.js'
 import { importantFonts, TOUCH_FIELD_SHEET, TOUCH_FIELDS, touchFieldRuleOk } from './ui/touchFieldRules.js'
 import { TURN_SHEET, turnSpots, turnStripRuleOk } from './ui/turnRules.js'
 import { styledClasses, unstyledCounts, unstyledScanned, unstyledSpots } from './ui/unstyledRules.js'
-import { importantAnimations, missingWindowExits, WINDOW_EXIT_SHEET } from './ui/windowExitRules.js'
+import { importantAnimations, lostAtExit, missingWindowExits, WINDOW_EXIT_SHEET } from './ui/windowExitRules.js'
 
 // Read from the disk, not through `import.meta.glob`: vitest's module cache keeps a glob's file list from the transform
 // that first ran, so a file added later would stay unseen until this test changes.
@@ -152,6 +152,10 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', { ti
     expect(missingWindowExits(sheets[WINDOW_EXIT_SHEET] ?? ''), `Keep !important on the window's way out in ${WINDOW_EXIT_SHEET} (docs/design/blocks.md, "A window comes and goes with a fade")`).toEqual([])
     const beating = Object.entries(sheets).flatMap(([path, css]) => importantAnimations(css).map((spot) => `${path}:${spot.line} ${spot.text}`))
     expect(beating, 'An animation set with !important can beat the way out of a window: drop the !important').toEqual([])
+  })
+  it('a window has no look only while open: it fades away closed', () => {
+    const spots = Object.entries(sheets).flatMap(([path, css]) => lostAtExit(css).map((spot) => `${path}:${spot.line} ${spot.text}`))
+    expect(spots, 'Move it to the rule without [open] (docs/design/blocks.md, "A window comes and goes with a fade")').toEqual([])
   })
   it('an endless animation stands under a modal window, where it would make every frame of the window\'s scroll dear', () => {
     const spots = Object.entries(sheets).flatMap(([path, css]) => endlessSpots(css).map((spot) => `${path}:${spot.line} ${spot.text}`))
