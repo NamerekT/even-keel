@@ -8,7 +8,8 @@ export type UsageAnswer =
   | { kind: 'limits'; limits: RateLimits; reason?: Notice }
   | { kind: 'spent'; reason: Notice }
   | { kind: 'missing'; reason: Notice }
-  | { kind: 'unknown'; reason: Notice }
+  /** `shape` — the field names of a JSON answer that could not be read (`answerShape`), for the log only. */
+  | { kind: 'unknown'; reason: Notice; shape?: string }
 
 export interface UsageHealth {
   state: 'waiting' | 'ok' | 'unread' | 'stale' | 'off'

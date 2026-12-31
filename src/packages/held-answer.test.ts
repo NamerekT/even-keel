@@ -152,10 +152,10 @@ describe('a call the gateway holds (BTN-2455)', { timeout: 30_000 }, () => {
       expect(messages).toEqual([{ jsonrpc: '2.0', id: 3, result: { text: 'done' } }])
     })
 
-    it('ends with an error once the server dies', async () => {
+    it('ends with a tool error that says why once the server dies (BTN-2717)', async () => {
       const { send, tell } = await opened()
       const { messages } = await streamed(send(call(3)), () => tell('die'))
-      expect(messages).toEqual([{ jsonrpc: '2.0', id: 3, error: { code: -32000, message: expect.stringContaining('502') } }])
+      expect(messages).toMatchObject([{ id: 3, result: { isError: true, content: [{ text: expect.stringContaining('the server exited') }] } }])
     })
   })
 
@@ -186,9 +186,12 @@ describe('a call the gateway holds (BTN-2455)', { timeout: 30_000 }, () => {
     it.each<[string, McpAnswer | Error, string]>([
       ['a refusal', { status: 403, headers: {}, body: '' }, '403'],
       ['an answer that is not JSON', { status: 200, headers: json, body: '<html>' }, '502'],
-      ['a broken link', new Error('gone'), '502'],
     ])('turns %s into an error to the call', async (_what, answer, status) => {
       expect((await through(answer)).messages).toEqual([{ jsonrpc: '2.0', id: 1, error: { code: -32000, message: expect.stringContaining(status) } }])
+    })
+
+    it('turns a broken link into a tool error that says why (BTN-2717)', async () => {
+      expect((await through(new Error('gone'))).messages).toMatchObject([{ id: 1, result: { isError: true, content: [{ text: expect.stringContaining('gone') }] } }])
     })
 
     it('tells a call the hub went away under so', async () => {

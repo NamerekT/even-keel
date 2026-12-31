@@ -1,6 +1,7 @@
 import { notice } from '../notice/notice.js'
 import type { LimitWindow, RateLimits } from './model.js'
 import { dateless, resetsOfList, type LimitReset, type LimitResets } from './resets.js'
+import { answerShape } from './shape.js'
 import type { UsageAnswer } from './usage.js'
 import { chatGptCredits } from './overage.js'
 import { chatGptSeatUsageUrl, isChatGptSeat, ownSeatMonth, seatMonth, spendCapReached, spentSeatMonth } from './chatgpt-seat.js'
@@ -164,7 +165,7 @@ export async function askChatGpt(signIn: ChatGptSignIn, at: string, timeoutMs: n
   const asks = accountId !== null && isChatGptSeat(body) && ownSeatMonth(body, at, false) === undefined
   const monthly = asks ? await askSeatMonth(accountId, headers, timeoutMs, fetchImpl) : undefined
   const limits = chatGptLimits(body, at, monthly)
-  if (limits === undefined) return { kind: 'unknown', reason: notice('usage.chatGptUnread', {}) }
+  if (limits === undefined) return { kind: 'unknown', reason: notice('usage.chatGptUnread', {}), shape: answerShape(body) }
   if (limits.resets !== undefined && limits.resets.available > 0) limits.resets = await datedResets(limits.resets, accountId ?? signIn.token, headers, timeoutMs, fetchImpl)
   return {
     kind: 'limits',

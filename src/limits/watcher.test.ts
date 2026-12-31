@@ -82,6 +82,17 @@ describe('LimitsWatcher', () => {
     expect(watcher.usage('global')).toMatchObject({ state: 'ok', reason: null })
   })
 
+  it('logs the structure of an unreadable answer once, with the line that says so (BTN-2724)', async () => {
+    const unread: UsageAnswer = { kind: 'unknown', reason: { code: 'usage.noSession', params: {} }, shape: '{plan: string}' }
+    const { errors, asked, poll } = watcherOf([() => unread, () => unread, () => unread])
+    await poll()
+    await vi.advanceTimersByTimeAsync(300_000)
+    await poll()
+    expect(asked.length).toBeGreaterThan(1)
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatch(/answered without readable limits: .+; its fields: \{plan: string\}$/)
+  })
+
   it('hides and forgets an unreadable poll when the account needs sign-in', async () => {
     let needsLogin = false
     const unread: UsageAnswer = { kind: 'unknown', reason: { code: 'usage.noSession', params: {} } }

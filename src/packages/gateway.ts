@@ -303,13 +303,17 @@ export class McpGateway {
         const seconds = Math.round((Date.now() - started) / 1000)
         const methods = methodsOf(body) ?? req.method
         this.deps.log(`mcp gateway: ${label} did not answer ${methods} in ${seconds} s${local && methods === 'initialize' ? ', still starting' : ''}`)
+        if (!res.headersSent) res.writeHead(502)
+        res.end()
       } else {
-        const message = errorReason(error, secretsOf(target))
+        const message = reasonOf(error, secretsOf(target))
         if (this.failing.get(key) !== message) this.deps.log(`mcp gateway: ${label}: ${message}`)
         this.failing.set(key, message)
+        // A bridge has answered already, through the call it held.
+        if (res.headersSent) return void res.end()
+        const failed = failedAnswer(body?.toString('utf8'), label, message)
+        res.writeHead(failed.status, JSON_TYPE).end(failed.body)
       }
-      if (!res.headersSent) res.writeHead(502)
-      res.end()
     }
   }
 
@@ -322,8 +326,9 @@ export class McpGateway {
     const method = req.method ?? 'GET'
     if (method === 'GET') return void res.writeHead(405, { allow: 'POST, DELETE' }).end()
     let held: HeldAnswer | undefined
+    let body: string | undefined
     try {
-      const body = method === 'POST' ? (await readBody(req)).toString('utf8') : undefined
+      body = method === 'POST' ? (await readBody(req)).toString('utf8') : undefined
       held = new HeldAnswer(req, res, body, this.pingMs)
       const headers = Object.fromEntries(FORWARD.flatMap((name) => (typeof req.headers[name] === 'string' ? [[name, req.headers[name]]] : [])))
       const answer = await hub.relay({ path: `${url.pathname}${url.search}`, method, headers, ...(body === undefined ? {} : { body }) })
@@ -334,11 +339,13 @@ export class McpGateway {
       const replies = body === undefined ? undefined : awayReplies(body)
       if (replies === undefined) return held.end(503)
       if (replies.length === 0) return held.end(202)
-      held.end(200, JSON_TYPE, JSON.stringify(replies.length === 1 && !body!.trimStart().startsWith('[') ? replies[0] : replies))
+      held.end(200, JSON_TYPE, asAsked(body!, replies))
     } catch (error) {
-      this.deps.log(`mcp gateway: ${label} through the hub: ${errorReason(error)}`)
-      if (held === undefined) res.writeHead(502).end()
-      else held.end(502)
+      const reason = reasonOf(error)
+      this.deps.log(`mcp gateway: ${label} through the hub: ${reason}`)
+      if (held === undefined) return void res.writeHead(502).end()
+      const failed = failedAnswer(body, label, reason)
+      held.end(failed.status, JSON_TYPE, failed.body)
     }
   }
 
@@ -474,7 +481,8 @@ export class McpGateway {
     try {
       replies = await bridge.send(messages)
     } catch (error) {
-      held.end(502)
+      const failed = failedAnswer(raw?.toString('utf8'), label, reasonOf(error, secretsOf(target)))
+      held.end(failed.status, JSON_TYPE, failed.body)
       throw error
     }
     if (replies.length === 0) {
@@ -552,7 +560,12 @@ async function proxy(req: IncomingMessage, res: ServerResponse, url: string, hea
     await response.body?.cancel()
     token = await oauth.token(token)
     response = await send(token)
-    if (response.status === 401) await oauth.refused(token)
+    if (response.status === 401) {
+      await response.body?.cancel()
+      await oauth.refused(token)
+      // A 401 passed on would send the CLI after a sign-in of its own, which the gateway has none of.
+      throw fail('profiles.oauthReconnect', {})
+    }
   }
   const back: Record<string, string> = {}
   for (const name of BACK) {
@@ -626,8 +639,36 @@ function secretsOf(target: GatewayTarget): string[] {
     .flatMap((value) => [value, ...value.split(/\r?\n/), ...(/^\s*(?:Bearer|Basic)\s+(.+?)\s*$/i.exec(value)?.slice(1) ?? [])])
 }
 
+/** An error's message without the credentials, with the code of its cause: `fetch failed` alone says nothing. */
+function reasonOf(error: unknown, secrets: readonly string[] = []): string {
+  const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code
+  return `${errorReason(error, secrets)}${typeof code === 'string' ? ` (${code})` : ''}`
+}
+
+/**
+ * What a session gets for a request the gateway could not make (BTN-2717). Tool calls get a tool error under 200: the
+ * model reads it and the CLI keeps the server. Anything else keeps the 502 a CLI and the check before a launch take for
+ * a failure, with the reason in a JSON-RPC error.
+ */
+function failedAnswer(body: string | undefined, label: string, reason: string): { status: number; body: string } {
+  const text = `Even Keel's MCP gateway could not make this call to ${label}: ${reason}\nRetry only if this looks temporary, otherwise tell the user what it says.`
+  const replies = body === undefined ? undefined : repliesSaying(body, text)
+  if (replies === undefined || replies.length === 0) return { status: 502, body: JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32000, message: text } }) }
+  return { status: replies.every((each) => 'result' in each) ? 200 : 502, body: asAsked(body!, replies) }
+}
+
+/** The replies in the shape of the request: a batch for a batch, else the one reply. */
+function asAsked(body: string, replies: Record<string, unknown>[]): string {
+  return JSON.stringify(replies.length === 1 && !body.trimStart().startsWith('[') ? replies[0] : replies)
+}
+
 /** The replies to a body while the hub is away, none for notifications; `undefined` — not JSON-RPC. */
 export function awayReplies(body: string): Record<string, unknown>[] | undefined {
+  return repliesSaying(body, AWAY_TEXT)
+}
+
+/** One error with `text` to every request of a body: a tool error to a tool call, a JSON-RPC one to the rest. */
+function repliesSaying(body: string, text: string): Record<string, unknown>[] | undefined {
   let parsed: unknown
   try {
     parsed = JSON.parse(body)
@@ -638,8 +679,8 @@ export function awayReplies(body: string): Record<string, unknown>[] | undefined
   return messages.flatMap((message): Record<string, unknown>[] => {
     const { id, method } = message
     if (id === undefined || id === null) return []
-    if (method === 'tools/call') return [{ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: AWAY_TEXT }], isError: true } }]
-    return [{ jsonrpc: '2.0', id, error: { code: -32000, message: AWAY_TEXT } }]
+    if (method === 'tools/call') return [{ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: true } }]
+    return [{ jsonrpc: '2.0', id, error: { code: -32000, message: text } }]
   })
 }
 

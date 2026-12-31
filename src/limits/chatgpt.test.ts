@@ -160,6 +160,7 @@ describe('askChatGpt', () => {
     expect(await askChatGpt({ token: 'tok', accountId: null, expiresAt: null }, AT, 1000, answering(200, { rate_limit: null }))).toEqual({
       kind: 'unknown',
       reason: notice('usage.chatGptUnread', {}),
+      shape: '{rate_limit: null}',
     })
   })
 })
