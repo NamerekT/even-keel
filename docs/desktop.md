@@ -25,7 +25,7 @@ The folder has a `package.json` and a lock file of its own: Electron gets neithe
 | `src/hub.ts` | what answers at an address (`checkHub`), the addresses to try for what a person typed (`originsOf`) |
 | `src/rules.ts` | where a link opens, what the page may use, the strip's colours |
 | `src/notifications.ts` | the hub's pushes as the system's notifications |
-| `src/settings.ts` | `app.json` in the app's `userData`: the hub, the window's place, the language, the app's device id, the downloads folder |
+| `src/settings.ts` | `app.json` in the app's `userData`: the hub, the window's place, the language, the app's device id, the downloads folder, whether a site's passkey window is held back |
 | `src/updates.ts` | `electron-updater` |
 | `src/menu.ts`, `src/context-menu.ts`, `src/texts.ts` | the menus and the app's own words, English and Russian |
 | `src/shell.cts`, `assets/shell.html` | the window's own page: the strip and the screens shown while the hub's page is not there |
