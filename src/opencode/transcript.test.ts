@@ -129,6 +129,12 @@ describe('foldSession', () => {
     expect(other.apiError).toMatchObject({ kind: 'error', text: 'UnknownError' })
   })
 
+  it('takes a 401 of 1.x for a refused sign-in (BTN-2719)', () => {
+    const body = JSON.stringify({ error: { message: 'User not found.', code: 401 } })
+    const error = { name: 'APIError', data: { message: 'User not found.', statusCode: 401, isRetryable: false, responseBody: body } }
+    expect(foldSession([prompt, message('msg_02', 2, step({ input: 10 }, { error }))], [promptText]).apiError).toMatchObject({ kind: 'auth', text: 'User not found.' })
+  })
+
   it('takes "not licensed to use Copilot" as a refusal of the plan (BTN-2729)', () => {
     const error = { name: 'APIError', data: { message: 'Forbidden: unauthorized: not licensed to use Copilot', statusCode: 403 } }
     expect(foldSession([prompt], [promptText], 30, false, [{ at: T0 + 2000, error }]).apiError).toMatchObject({ kind: 'plan', notice: { code: 'account.copilotOff' } })

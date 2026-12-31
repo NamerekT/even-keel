@@ -5,6 +5,7 @@ import { mailIn } from '../sessions/mail.js'
 import { CUT_MARK } from '../sessions/check-runners.js'
 import { callEnd } from '../sessions/checks.js'
 import { isTransientError } from '../sessions/transient.js'
+import { refusedStatus } from '../sessions/refused-status.js'
 import { withResetIn } from '../limits/reset.js'
 import { isSpendingLimit } from '../limits/spending.js'
 import { englishOf, notice } from '../notice/notice.js'
@@ -351,7 +352,7 @@ class SessionFold {
   private pushError(at: string, error: Json): void {
     const brief = flatten(errorText(error), TEXT_LIMIT)
     const full = JSON.stringify(error)
-    const kind = copilotOffText(full) ? 'plan' : MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full) || refusalOf(error) === 'credit') ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : 'error'
+    const kind = copilotOffText(full) ? 'plan' : MODEL_REFUSAL.test(full) ? 'model' : !upstreamPool(full) && (CREDIT_TEXT.test(brief) || CREDIT_TEXT.test(full) || refusalOf(error) === 'credit') ? 'credit' : isSpendingLimit(brief) || isSpendingLimit(full) ? 'spend' : isTransientError(full) ? 'transient' : LIMIT_TEXT.test(brief) || limitError(error) ? 'limit' : refusedSignIn(error, full) ? 'auth' : 'error'
     const refused = /The '([^']+)' model is not supported/i.exec(full)?.[1]
     const diagnostic = kind === 'plan' ? notice('account.copilotOff', {}) : kind === 'model' ? notice('chain.modelUnavailable', { model: this.model ?? (refused === undefined ? 'OpenAI' : `openai/${refused}`), agent: 'OpenCode' }) : error.evenKeelStreamError === true && kind === 'error' ? notice('opencode.streamError', {}) : undefined
     const resetsAt = record(error.data)?.resetsAt
@@ -411,6 +412,16 @@ function sizeOf(tool: string, input: Json): EditSize | undefined {
 /** A 429, or OpenCode Zen's spent free allowance (`FreeUsageLimitError`) named anywhere in the answer, worded as it may be. */
 function limitError(error: Json): boolean {
   return record(error.data)?.statusCode === 429 || refusalOf(error) === 'limit' || LIMIT_TYPE.test(JSON.stringify(error))
+}
+
+/** OpenCode Zen answers 401 to these too: no money, a spent cap, a model it does not serve. No new key mends them. */
+const ZEN_NOT_THE_KEY = /CreditsError|MonthlyLimitError|UserLimitError|ModelError/
+
+/** The provider refused the key or the sign-in: by the answer's status, without one by OpenCode 2's own type. */
+function refusedSignIn(error: Json, full: string): boolean {
+  if (ZEN_NOT_THE_KEY.test(full)) return false
+  const status = record(error.data)?.statusCode
+  return typeof status === 'number' ? refusedStatus(status, full) : error.name === 'provider.auth'
 }
 
 /**

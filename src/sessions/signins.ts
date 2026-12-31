@@ -1,4 +1,5 @@
 import type { SignInWay } from '../account/sign-in-way.js'
+import { CLAUDE } from '../claude/name.js'
 import { fail } from '../notice/notice.js'
 import type { ApiErrorKind } from './transcript.js'
 
@@ -88,8 +89,10 @@ interface Wait {
  * card offers the sign-in again. Armed by the card's "Sign in", which opens the page's sign-in window on the session's
  * folder (BTN-2599): the window starts the sign-in, this only waits for it. Once a sign-in ran and the folder reads
  * signed in, or a long token was put into a folder that had none, the session gets `SIGN_IN_CONTINUE` once, and a
- * refusal of that one more time in a new process (`restart`). Nothing goes round again. A token or key pasted in the
- * place of the folder's own shows in neither, so its command says so (`replaced`, BTN-2600).
+ * Claude session refused again one more time in a new process (`restart`): its process may hold the old sign-in. The
+ * other agents start a process for every turn, so their second refusal is a new one, with a card of its own (BTN-2719).
+ * Nothing goes round again. A token or key pasted in the place of the folder's own shows in neither, so its command
+ * says so (`replaced`, BTN-2600).
  */
 export class SignIns {
   private readonly waits = new Map<string, Wait>()
@@ -189,6 +192,11 @@ export class SignIns {
       return
     }
     if (!refusedAgain) return
+    if (session.agent !== CLAUDE) {
+      this.waits.delete(session.sessionId)
+      this.deps.changed()
+      return
+    }
     wait.at = session.apiErrorAt ?? wait.at
     if (wait.phase === 'continued') {
       this.send(wait, session, true)

@@ -32,7 +32,7 @@ describe('Copilot CLI refusals', () => {
     expect(outputError(`Error: No authentication information found.\n\n${output}`)).toBe(error)
     expect(outputError(`{"type":"assistant.message","data":{"content":"${output.split('\r\n')[0]}"}}\n{"type":"result","exitCode":0}`)).toBeUndefined()
     const summary = withTurnError(foldEvents(''), { at: '2026-01-01T00:00:00Z', text: error! })
-    expect(summary.apiError).toMatchObject({ kind: 'error', notice: { code: 'copilot.notSignedIn' } })
+    expect(summary.apiError).toMatchObject({ kind: 'auth', notice: { code: 'copilot.notSignedIn' } })
   })
 
   it('reads the Error lines of a plain-text block that ends the output, advice after them included', () => {

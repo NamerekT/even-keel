@@ -153,10 +153,15 @@ export class AccountWatcher {
     if (this.plans.answered(key, error === undefined)) this.options.onChange()
   }
 
-  /** A session's request was refused as not signed in: on a long token the account needs a new one, as after a sign-out. */
+  /**
+   * A session's request was refused as not signed in: on a long token the account needs a new one, as after a sign-out;
+   * a key is checked at once rather than at the next hourly check (BTN-2719).
+   */
   tokenRefused(key: string, at: string): void {
     const home = this.options.homes.find(key)
-    if (home !== undefined && this.longToken(key) !== undefined && noteTokenRefused(home.dir, at)) void this.refresh()
+    if (home === undefined) return
+    const noted = this.longToken(key) !== undefined && noteTokenRefused(home.dir, at)
+    if (this.money.refused(key, at) || noted) void this.refresh()
   }
 
   /**

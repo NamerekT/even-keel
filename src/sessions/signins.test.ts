@@ -133,6 +133,18 @@ describe('SignIns', () => {
     expect(waits.cards()[0]).toMatchObject({ phase: 'failed' })
   })
 
+  it.each(['codex', 'copilot', 'opencode'])('sends %s no second continue: its every turn is a process of its own (BTN-2719)', (agent) => {
+    const { waits, goOn, signIn, session, tick, at } = bench()
+    session.agent = agent
+    waits.arm('s1')
+    signIn()
+    tick(5_000)
+    session.apiErrorAt = at()
+    waits.check()
+    expect(goOn).toHaveBeenCalledTimes(1)
+    expect(waits.cards()[0]).toMatchObject({ phase: 'out' })
+  })
+
   it('takes a refusal after the session answered for a new one, with a card to sign in again', () => {
     const { waits, goOn, signIn, session, tick, at } = bench()
     waits.arm('s1')

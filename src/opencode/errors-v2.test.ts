@@ -42,7 +42,14 @@ describe('an error of OpenCode 2', () => {
   it.each([
     ['provider.quota', { status: 402 }, 'credit'],
     ['provider.quota', { status: 429, response: { body: '{"error":{"code":"insufficient_quota"}}' } }, 'credit'],
-    ['provider.auth', { status: 401 }, 'error'],
+    ['provider.auth', { status: 401, response: { body: '{"error":{"message":"User not found.","code":401}}' } }, 'auth'],
+    ['provider.auth', {}, 'auth'],
+    ['provider.invalid-request', { status: 401 }, 'auth'],
+    ['provider.auth', { status: 403, response: { body: '{"error":{"message":"This model is not available to your project."}}' } }, 'error'],
+    ['provider.auth', { status: 403, response: { body: '{"error":{"message":"Invalid API key."}}' } }, 'auth'],
+    // OpenCode Zen answers 401 for money, caps and a model it does not serve, which no new key mends.
+    ['provider.auth', { status: 401, response: { body: '{"type":"error","error":{"type":"CreditsError","message":"Insufficient balance."}}' } }, 'error'],
+    ['provider.auth', { status: 401, response: { body: '{"type":"error","error":{"type":"ModelError","message":"Model is disabled."}}' } }, 'error'],
     ['provider.go-access', { status: 403 }, 'error'],
     ['provider.no-route', {}, 'error'],
     ['compaction.failed', {}, 'error'],

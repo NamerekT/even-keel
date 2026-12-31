@@ -9,6 +9,7 @@ import { SECRET_TOOL, secretLineOf, secretsHeardIn } from '../secret-requests/ou
 import { mailIn } from '../sessions/mail.js'
 import { ProjectChanges } from '../sessions/project-changes.js'
 import { isTransientError } from '../sessions/transient.js'
+import { refusedStatus } from '../sessions/refused-status.js'
 import {
   callFacts,
   changeMachineOf,
@@ -253,7 +254,7 @@ export class RolloutFold {
       return
     }
     const transient = isTransientError(brief) || (typeof code === 'string' && isTransientError(code))
-    this.apiError = { kind: CREDIT_TEXT.test(brief) ? 'credit' : transient ? 'transient' : LIMIT_TEXT.test(brief) ? 'limit' : 'error', text: brief, at }
+    this.apiError = { kind: CREDIT_TEXT.test(brief) ? 'credit' : transient ? 'transient' : LIMIT_TEXT.test(brief) ? 'limit' : refusedSignIn(code, brief) ? 'auth' : 'error', text: brief, at }
     this.addAction({ at, kind: 'error', text: brief })
   }
 
@@ -554,6 +555,15 @@ function parseLine(text: string): Line | undefined {
   } catch {
     return undefined
   }
+}
+
+/**
+ * `codex_error_info` of a refused sign-in: `unauthorized`, or a variant of the HTTP request with its status
+ * (`{ http_connection_failed: { http_status_code: 401 } }`, codex-cli 0.169.0).
+ */
+function refusedSignIn(info: unknown, said: string): boolean {
+  if (info === 'unauthorized') return true
+  return Object.values(record(info) ?? {}).some((variant) => refusedStatus(record(variant)?.http_status_code, said))
 }
 
 /** The message of a failed turn is often the API's JSON answer as a string: its inner `error.message` is what a human reads. */

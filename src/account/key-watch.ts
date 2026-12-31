@@ -39,6 +39,11 @@ export class KeyWatch {
     return this.keys.rejected(key)
   }
 
+  /** True when the next `checkKeys` asks about a key a session was just refused (`KeyChecks.refused`). */
+  refused(key: string, at: string): boolean {
+    return this.keys.refused(key, at)
+  }
+
   limit(key: string): ReadKeyLimit | null {
     return this.keys.limit(key)
   }

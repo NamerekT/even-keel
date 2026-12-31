@@ -290,6 +290,18 @@ describe('RolloutFold', () => {
     expect(fold([plain]).summary().apiError?.text).toBe('plain text')
   })
 
+  // The first is from a rollout of 2026-12-31 (codex-cli 0.169.0, a stand-in provider answering 401); `unauthorized` is its schema's.
+  it.each([
+    ['unexpected status 401 Unauthorized: Incorrect API key provided: sk-fake., url: http://127.0.0.1/v1/responses', { http_connection_failed: { http_status_code: 401 } }, 'auth'],
+    ['Your access token could not be refreshed.', 'unauthorized', 'auth'],
+    ['unexpected status 403 Forbidden: Invalid API key.', { response_too_many_failed_attempts: { http_status_code: 403 } }, 'auth'],
+    ['unexpected status 403 Forbidden: Project does not have access to model.', { http_connection_failed: { http_status_code: 403 } }, 'error'],
+    ['unexpected status 500 Internal Server Error', { http_connection_failed: { http_status_code: 500 } }, 'error'],
+  ])('reads "%s" with %j as %s (BTN-2719)', (message, codex_error_info, kind) => {
+    const failed = event({ type: 'task_complete', last_agent_message: null, error: { message, codex_error_info } })
+    expect(fold([meta(), started(), user('TSK-1'), failed]).summary().apiError?.kind).toBe(kind)
+  })
+
   // From a rollout of 2026-11-23 (codex-cli 0.169.0): a free ChatGPT sign-in launched on a model its plan lacks.
   it("reads a ChatGPT account's model refusal as a model error with the Model/Account guidance", () => {
     const context = line('turn_context', { cwd: CWD, model: 'gpt-6.2-astra' })
