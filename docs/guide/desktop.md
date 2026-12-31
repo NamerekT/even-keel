@@ -109,7 +109,7 @@ In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page
 - **To show it a place**, press **Element** or **Area** (Alt+E, Alt+A) and write a remark: the picture and the words go to the session with your message.
 - **A site that you want to keep to yourself** is better opened in your usual browser.
 - **Sign-ins** are kept for each project apart and stay after the app is closed. A site you signed in to in one tab is signed in in all the tabs of the project here, those the sessions open too. **Sign out of every site** in the **⋯** menu over the site forgets all of them for this project, together with what you let its sites use.
-- **Passkeys** work by the site's own button: press it, and Windows asks you to confirm. The login field offers no passkey by itself, as Chrome's does.
+- **Passkeys** work by the site's own button: press it, and Windows asks you to confirm. A sign-in page may also open that window by itself, and then a press on its button before the window shows can fail the sign-in. If that gets in your way, turn on **Block the passkey pop-up window** in **Settings → Sessions** (only the app shows it, kept on this computer) and load the page again: only the button opens the window then. **Browser settings…** in the tab's ⋯ menu leads there.
 - **Keys** go to the site while you work in it, but for Alt+E and Alt+A. Shift+Escape brings the keyboard back to Even Keel.
 - **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
 

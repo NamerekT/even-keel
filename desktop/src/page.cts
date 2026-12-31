@@ -49,6 +49,10 @@ if (location.origin === args.hub) {
       stay: () => downloads({ do: 'stay' }),
       show: (id) => ipcRenderer.invoke('page:downloads-show', id),
     },
+    passkeys: {
+      held: () => ipcRenderer.invoke('page:passkeys'),
+      hold: (on) => ipcRenderer.invoke('page:passkeys', on),
+    },
   }
   contextBridge.exposeInMainWorld('evenKeelApp', app)
 

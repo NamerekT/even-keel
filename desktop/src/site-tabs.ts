@@ -33,6 +33,8 @@ export interface SiteTabsDeps {
   stageOf(contents: WebContents): Stage | null
   /** The file of what the person let the sites use. */
   permissions: string
+  /** The setting: the window of a passkey a site opens by itself is held back. */
+  holdPasskeys(): boolean
   /** A way to the `localhost` of a session's machine. */
   tunnel(place: AgentPlace): Promise<Duplex>
   /** The tabs of the sessions here are others now. */
@@ -128,6 +130,11 @@ export class SiteTabs {
     await this.sessions.forget(project)
     for (const each of back) each()
     return true
+  }
+
+  /** The setting `holdPasskeys` has changed. */
+  passkeys(): void {
+    this.sessions.passkeys()
   }
 
   /** Another hub has other projects. */

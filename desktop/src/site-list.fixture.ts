@@ -37,6 +37,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     texts: () => textsOf('en'),
     agent: () => app.userAgentFallback,
     permissions: join(app.getPath('userData'), 'permissions.json'),
+    holdPasskeys: () => false,
     tabOf: () => undefined,
     machineOf: () => 'machine',
     barred: async () => false,

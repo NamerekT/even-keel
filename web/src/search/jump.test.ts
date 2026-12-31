@@ -10,6 +10,10 @@ describe('the landing of a search result (BTN-2087)', () => {
     expect(goalOf({ top: 100, height: 40 }, { top: 60, height: 600 }, 5000)).toBe(0)
   })
 
+  it('shows the start of a target taller than the box', () => {
+    expect(goalOf({ top: 1000, height: 900 }, { top: 60, height: 600 }, 5000)).toBe(1000 - 60)
+  })
+
   it('scrolls 300 ms for a short way and at most 600 ms for a long one, soft at both ends', () => {
     expect(scrollMs(0)).toBe(300)
     expect(scrollMs(1000)).toBe(450)

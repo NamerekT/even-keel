@@ -1,4 +1,4 @@
-/** A made-up desktop app that can `downloads`, for the tests and `dev:fake`. */
+/** A made-up desktop app that can `downloads` and `passkeys`, for the tests and `dev:fake`. */
 import type { AppDownloadNews, AppDownloads, AppDownloadsState } from './bridge.js'
 
 export function fakeAppDownloads(given: Partial<AppDownloadsState> = {}) {
@@ -25,6 +25,8 @@ export function fakeAppDownloads(given: Partial<AppDownloadsState> = {}) {
       return !lost.has(id)
     },
   }
-  window.evenKeelApp = { version: 'fake', can: ['downloads'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, downloads }
+  let held = false
+  const passkeys = { held: async () => held, hold: async (on: boolean) => (held = on) }
+  window.evenKeelApp = { version: 'fake', can: ['downloads', 'passkeys'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, downloads, passkeys }
   return { calls, lost, change, say: (news: AppDownloadNews) => newsHearers.forEach((each) => each(news)) }
 }

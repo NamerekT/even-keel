@@ -63,6 +63,7 @@ export const liveTabRu: typeof liveTabEn = {
   },
   driverTip: 'Клик, клавиша или прокрутка забирают вкладку себе. Агент продолжит, когда вы пару секунд ничего не делаете.',
   signOut: 'Выйти со всех сайтов',
+  browserSettings: 'Настройки браузера…',
   leaveTip: 'Shift+Escape забирает клавиатуру у страницы.',
   acts: {
     click: named('Нажимаю'),

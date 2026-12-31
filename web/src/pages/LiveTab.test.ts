@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OpenTab, PagePicker, PageState } from '../../../src/browser/live.js'
 import { fail, notice, type Notice } from '../../../src/notice/notice.js'
@@ -55,6 +56,13 @@ const FRAME = { info: { width: 800, height: 600, scale: 1 }, jpeg: new Uint8Arra
 
 let host: HTMLElement
 let root: Root
+/** The address the page's router stands at. */
+let at: string
+function Where() {
+  const { pathname, search } = useLocation()
+  at = pathname + search
+  return null
+}
 /** Every watch the tab opened, the last one the live one. */
 let watches: { options: TabWatchOptions; input: ReturnType<typeof vi.fn>; retry: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> }[]
 let measured: (() => void)[]
@@ -114,7 +122,10 @@ beforeEach(() => {
   HTMLElement.prototype.hidePopover = () => {}
   host = document.createElement('div')
   document.body.append(host)
-  root = createRoot(host)
+  const made = createRoot(host)
+  // The menu of a tab leads to the settings: the tab stands under the page's router.
+  root = { render: (node) => made.render(createElement(MemoryRouter, null, createElement(Where), node)), unmount: () => made.unmount() }
+  at = ''
 })
 
 afterEach(async () => {
@@ -717,8 +728,16 @@ describe('the row over the page (BTN-2701)', () => {
     await live()
     expect(find('a[target="_blank"]')).toBeNull()
     const [open, ...more] = await menu()
-    expect(more).toEqual([])
+    expect(more.map((each) => each.textContent)).toEqual(['Browser settings…'])
     expect([open!.textContent, open!.getAttribute('href')]).toEqual(['Open in your browser', PAGE.url])
+  })
+
+  it("opens the browser's section of the settings from that menu", async () => {
+    await show()
+    await live()
+    const [, settings] = await menu()
+    await does(() => settings!.click())
+    expect(at).toBe('/settings?setting=browser')
   })
 
   it('greys that line with the reason when the address does not open from here', async () => {

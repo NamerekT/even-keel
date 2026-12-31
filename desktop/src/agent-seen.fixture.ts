@@ -48,6 +48,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     agent: () => app.userAgentFallback,
     stageOf: () => stage,
     permissions: join(app.getPath('userData'), 'permissions.json'),
+    holdPasskeys: () => false,
     // The machine of the session is this one too.
     tunnel: async () => {
       const [here, there] = duplexPair()

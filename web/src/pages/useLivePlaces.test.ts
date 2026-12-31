@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PageState, TabInput } from '../../../src/browser/live.js'
 import type { PlaceSpot, TabPlace } from '../../../src/browser/place.js'
@@ -67,7 +68,7 @@ const answer = async (place: TabPlace | null, jpeg = new Uint8Array([1])) => {
 
 async function show() {
   await act(async () =>
-    root.render(createElement(LiveProvider, { source, children: createElement(TabHost.Provider, { value: HOST }, createElement(ChatPlacesLink.Provider, { value: places }, createElement(LiveTab, { tab: TAB, onClose: () => {} }))) })),
+    root.render(createElement(MemoryRouter, null, createElement(LiveProvider, { source, children: createElement(TabHost.Provider, { value: HOST }, createElement(ChatPlacesLink.Provider, { value: places }, createElement(LiveTab, { tab: TAB, onClose: () => {} }))) }))),
   )
   await does(() => options.onState({ at: 'live' }))
   await tell({})

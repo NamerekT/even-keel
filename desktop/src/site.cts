@@ -1,5 +1,6 @@
-// The preload of every site's page and frame in the app's tabs. It gives the site nothing: it only makes the browser's
-// answer about passkeys true (docs/desktop/tabs.md, "What a site may do").
+// The preload of every site's page and frame in the app's tabs, there only while the person holds back the window of a
+// passkey (`SiteSessions.passkeys`). It gives the site nothing: it only makes the browser's answer about passkeys true
+// (docs/desktop/tabs.md, "What a site may do").
 import { contextBridge } from 'electron'
 
 type Call = (this: unknown, ...args: unknown[]) => unknown

@@ -26,6 +26,14 @@ describe('SettingsFile', () => {
     expect(new SettingsFile(path).current).toMatchObject({ downloadsFolder: 'D:\\Files', downloadsAsked: true })
   })
 
+  it("leaves a passkey's window to the site until the person holds it back", () => {
+    const path = file()
+    const settings = new SettingsFile(path)
+    expect(settings.current.holdPasskeys).toBe(false)
+    settings.save({ holdPasskeys: true })
+    expect(new SettingsFile(path).current.holdPasskeys).toBe(true)
+  })
+
   it('keeps the id it made on the first start', () => {
     const path = file()
     expect(new SettingsFile(path).current.device).toBe(new SettingsFile(path).current.device)

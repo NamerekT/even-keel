@@ -69,6 +69,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     agent: () => app.userAgentFallback,
     stageOf: () => stage,
     permissions: join(app.getPath('userData'), 'permissions.json'),
+    holdPasskeys: () => false,
     // The other machine has nothing at the address of the site.
     tunnel: async ({ machine }) => {
       const [here, there] = duplexPair()

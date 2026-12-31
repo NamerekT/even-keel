@@ -114,6 +114,9 @@ export const sharedEn = {
   downloadsFolderHint: 'Where the files you download in this app are saved, from its tabs and from this page. Kept on this computer, not on the hub.',
   downloadsFolderChoose: 'Choose a folder…',
   downloadsFolderMissing: 'This folder is not there: files are saved to the system’s Downloads until it is back.',
+  holdPasskeys: 'Block the passkey pop-up window',
+  holdPasskeysHint:
+    'In this app’s tabs a sign-in page may open the passkey window by itself, and a press on its passkey button before the window shows can fail the sign-in. On, only the button opens the window. A page already open goes by this after a reload. Kept on this computer, not on the hub.',
   attachmentLimit: 'Attachment size limit, MB',
   attachmentLimitHint: 'The largest file a task Even Keel keeps itself takes, pasted or dropped into its description, and the largest a session attaches to a task of any tracker.',
   page: 'Interface',

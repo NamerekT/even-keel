@@ -46,11 +46,12 @@ export const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) *
 export const scrollMs = (distance: number) => Math.min(LONG_MS, SHORT_MS + distance * 0.15)
 
 /**
- * How far to scroll `scroller` from its top so the target's middle meets the middle of the visible box; clamped to what
- * the scroller allows, so a target at the page's end goes as far as the end lets it.
+ * How far to scroll `scroller` from its top so the target's middle meets the middle of the visible box, or, of a target
+ * taller than the box, their tops meet; clamped to what the scroller allows, so a target at the page's end goes as far
+ * as the end lets it.
  */
 export function goalOf(target: { top: number; height: number }, box: { top: number; height: number }, room: number): number {
-  return Math.max(0, Math.min(target.top - box.top - (box.height - target.height) / 2, room))
+  return Math.max(0, Math.min(target.top - box.top - Math.max(0, box.height - target.height) / 2, room))
 }
 
 function wink(target: HTMLElement) {

@@ -66,6 +66,7 @@ export const liveTabEn = {
   driverTip: 'A click, a key or a scroll takes the tab over. The agent goes on once you have been quiet for a few seconds.',
   /** A tab of the desktop app itself (BTN-2364). */
   signOut: 'Sign out of every site',
+  browserSettings: 'Browser settings…',
   leaveTip: 'Shift+Escape takes the keyboard back from the page.',
   acts: {
     click: named('Pressing'),
