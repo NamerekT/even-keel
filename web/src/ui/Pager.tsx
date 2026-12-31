@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.js'
+import { NextIcon, PrevIcon } from './icons.js'
 import './pager.css'
 
 interface Props {
@@ -21,10 +22,10 @@ export function Pager({ label, text, page, last, touch = false, onPage }: Props)
       <span>{text}</span>
       <span className="pager__arrows">
         <button type="button" className="button button--small" aria-label={t.pager.newer} title={t.pager.newer} disabled={page === 0} onClick={() => onPage(page - 1)}>
-          ‹
+          <PrevIcon />
         </button>
         <button type="button" className="button button--small" aria-label={t.pager.older} title={t.pager.older} disabled={last} onClick={() => onPage(page + 1)}>
-          ›
+          <NextIcon />
         </button>
       </span>
     </nav>

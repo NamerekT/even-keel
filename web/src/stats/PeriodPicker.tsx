@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { t } from '../i18n/index.js'
 import { usePopover } from '../layout/usePopover.js'
+import { NextIcon, PrevIcon } from '../ui/icons.js'
 import { Calendar } from './Calendar.js'
 import { PRESETS, formatRange, shiftRange, type DayRange, type PeriodChoice } from './period.js'
 import './period.css'
@@ -50,7 +51,7 @@ export function PeriodPicker({
     <div className="period" ref={rootRef}>
       <div className="period__strip turn-strip">
         <button type="button" className="period__shift" aria-label={t.stats.period.previous} disabled={unbounded} onClick={() => onChange(shiftRange(range, -1, today))}>
-          ‹
+          <PrevIcon />
         </button>
         <button ref={button} type="button" className="period__button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
           {unbounded ? t.stats.period.presets.all : formatRange(range)} <span aria-hidden="true">▾</span>
@@ -62,7 +63,7 @@ export function PeriodPicker({
           disabled={range.to >= today}
           onClick={() => onChange(shiftRange(range, 1, today))}
         >
-          ›
+          <NextIcon />
         </button>
       </div>
       {mounted && (

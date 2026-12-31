@@ -273,11 +273,11 @@ button.dl-row__open {
   border: 0;
   background: transparent;
   color: var(--fg);
+  place-items: center;
 }
 
 .dlw[open] {
   display: grid;
-  place-items: center;
 }
 
 .dlw::backdrop {
