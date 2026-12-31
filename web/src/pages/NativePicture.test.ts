@@ -63,7 +63,7 @@ beforeEach(async () => {
   did = []
   box = new DOMRect(500, 100, 800, 600)
   const note = (name: string) => (...args: unknown[]) => void did.push([name, ...args])
-  const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), keys: note('keys'), signOut: async (project) => did.push(['signOut', project]) > 0, onNews: (listener) => (news = listener) }
+  const tabs: AppTabs = { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), keys: note('keys'), sites: async () => [], signOutSites: async () => {}, onNews: (listener) => (news = listener) }
   const agentTabs = { id: 'app-1', chats() {}, onList: (told: (ids: readonly string[]) => void) => told([ID]) }
   window.evenKeelApp = { version: '1', can: ['tabs', 'agentTabs', 'tabKeys'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, tabs, agentTabs }
   tabWays.watch = watch
@@ -134,12 +134,12 @@ it('leaves the strip when the site closes its own window, and stays to say of a 
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
-it('signs out of the sites of its own project, from the menu of rare actions', async () => {
+it('offers the window of sign-ins in the menu of rare actions, saying an app without the list is to be updated (BTN-2704)', async () => {
   await page()
   await does(() => find('[aria-haspopup="menu"]')!.click())
-  const item = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === 'Sign out of every site')!
+  const item = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === 'Site sign-ins…')!
   await does(() => item.click())
-  expect(calls('signOut')).toEqual([['p-1']])
+  expect(document.querySelector('.site-logins [role="alert"]')?.textContent).toContain('update the app')
 })
 
 it('tells the app which keys are ours, and switches the mode on a press of one in the site (BTN-2701)', async () => {

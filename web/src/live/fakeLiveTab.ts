@@ -5,6 +5,7 @@ import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { shownAddress, tabWays } from '../pages/liveTabs.js'
 import { fakeDownloads } from './fakeDownloads.js'
 import { withEnglishContent } from './fakeEnglish.js'
+import { fakeSignIns } from './fakeSignIns.js'
 import type { TabWatch, TabWatchOptions } from './tab.js'
 
 const OPEN_MS = 400
@@ -75,6 +76,10 @@ const PAGES: Record<string, Partial<PageState>> = {
   saved: {},
   savedMany: {},
   savedAway: {},
+  sites: {},
+  sitesMany: {},
+  sitesEmpty: {},
+  sitesAway: {},
   selected: { driver: 'person', selection: 'Лампа настольная' },
   badAddress: { url: `${SITE}/cart`, failed: notice('browser.addressFailed', { address: 'localhost:9999' }) },
   list: { driver: 'person', picker: pickerOf('select') },
@@ -152,6 +157,7 @@ const asked = new Map<string, string>()
 export function fakeLiveTab(mode: string, english = false): void {
   if (mode === REAL) return
   fakeDownloads(mode)
+  fakeSignIns(mode)
   // Only the lines over a mirror need one; nothing is drawn in it here.
   tabWays.mirrors = mode === 'inexact' || mode === 'captcha'
   if (english) word = withEnglishContent

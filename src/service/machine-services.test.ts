@@ -67,13 +67,13 @@ describe('git.identity (BTN-1503)', () => {
   })
 })
 
-describe('browser.signOut (BTN-2207)', () => {
-  it("signs the project out in this machine's browser", async () => {
-    const signed: string[] = []
-    const packages = { signOutBrowser: async (project: string) => void signed.push(project) }
+describe('browser.signOutSites (BTN-2704)', () => {
+  it("signs the project out of the sites in this machine's browser", async () => {
+    const signed: unknown[] = []
+    const packages = { signOutBrowser: async (project: string, what: unknown) => void signed.push([project, what]) }
     const services = wireMachineServices({ configStore: { current: {} }, packages } as unknown as MachineServicesContext, { steer: async () => false, restore: async () => {} })
-    await services.browser.signOut('p-1')
-    expect(signed).toEqual(['p-1'])
+    await services.browser.signOutSites('p-1', { sites: ['example.com'] })
+    expect(signed).toEqual([['p-1', { sites: ['example.com'] }]])
   })
 })
 

@@ -1,18 +1,11 @@
 /** The downloads of a chat on the page: the requests, the polling and the cut of the list into pages (BTN-2479). */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DownloadAct, DownloadsAsk, DownloadsView } from '../../../src/browser/download-list.js'
-import { answerFailure, reach } from './answer.js'
+import { answered } from './answer.js'
 
 const POLL_MS = 2500
 /** While a file is on its way. */
 const BUSY_POLL_MS = 1000
-
-async function answered<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await reach(path, init)
-  const body = (await response.json().catch(() => null)) as { notice?: unknown } | null
-  if (!response.ok || body === null) throw answerFailure(path.split('?')[0]!, response.status, body)
-  return body as T
-}
 
 /** Replaced by `dev:fake` and the tests. */
 export const downloadWays = {

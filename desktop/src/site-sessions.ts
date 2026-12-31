@@ -4,11 +4,13 @@ import type { Duplex } from 'node:stream'
 import { app, dialog, session, type DownloadItem, type Session, type WebContents } from 'electron'
 import type { Addresses } from '../../src/browser/addresses.js'
 import { LocalProxy, MACHINE_HEADER, machineHeader } from '../../src/browser/local-proxy.js'
+import type { SignOut, SiteRow } from '../../src/browser/site-book.js'
 import { appAddresses, isLed, type AgentPlace } from './agent-tabs.js'
 import { CAPTURE_ADDRESS } from './capture-room.js'
 import { listLayer } from './list-layer.js'
 import { bringOld, dropBrought, isOldStore } from './old-stores.js'
 import { siteOf } from './rules.js'
+import { SiteBooks } from './site-books.js'
 import { siteKey, SitePermissions, thingsAsked, type SiteQuestion } from './site-permissions.js'
 import type { SiteTab } from './site-tab.js'
 import { hubClosed, siteMayUse } from './tab-rules.js'
@@ -54,6 +56,7 @@ const storeOf = (project: string): string => `${FOLDER}${project}`
  */
 export class SiteSessions {
   readonly permissions: SitePermissions
+  readonly books = new SiteBooks()
   private readonly known = new Map<string, Known>()
   private readonly addresses: Pick<Addresses, 'placeOf'>
 
@@ -91,13 +94,25 @@ export class SiteSessions {
     else made.unregisterPreloadScript(PASSKEYS)
   }
 
-  /** Forgets every sign-in of the project. */
-  async forget(project: string): Promise<void> {
+  /** `open` — the pages of the project's tabs now. */
+  async sites(project: string, open: readonly WebContents[]): Promise<SiteRow[]> {
+    const { session: site, ready } = this.knownOf(project)
+    await ready.catch(() => {})
+    return this.books.rows(project, site, open)
+  }
+
+  /**
+   * Signs the project out of some sites; the pages of those are away meanwhile. Out of every site with none kept is the
+   * whole store, with what nobody knows was there and what the person let the sites use.
+   */
+  async signOut(project: string, what: SignOut): Promise<void> {
     const { session: site, ready } = this.knownOf(project)
     // Those of an earlier version, on their way here, would come after.
     await ready.catch(() => {})
+    if (!('keep' in what) || what.keep.length > 0) return this.books.signOut(project, site, what)
     await Promise.all([site.clearStorageData(), site.clearCache(), site.clearAuthCache()])
     this.permissions.forget(project)
+    this.books.emptied(project)
   }
 
   private knownOf(project: string): Known {

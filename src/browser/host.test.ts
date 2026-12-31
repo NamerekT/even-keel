@@ -55,6 +55,8 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
       '/slow': (_req, res) => void setTimeout(() => res.writeHead(200, { 'content-type': 'text/html' }).end('<h1>Came late</h1>'), 1_000),
       '/polls': "<script>setInterval(() => fetch('/poll'), 30)</script>",
       '/poll': (_req, res) => (polls++, res.end()),
+      '/stores': "<button onclick=\"localStorage.token = 'kept'; location.reload()\">Sign in</button><script>document.write('<p>token: ' + (localStorage.token ?? 'none') + '</p>')</script>",
+      '/holds': "<script>document.write('<p>token: ' + (localStorage.token ?? 'none') + '</p>')</script>",
     })
   })
   afterAll(() => local.close())
@@ -187,11 +189,77 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     browsers = make()
     expect(await browsers.open(TWO, 'main', `${local.origin}/who`)).toContain('cookies: kept=1, session=1')
     expect(await browsers.open({ project: 'p2', task: 'ABC-1' }, 'main', `${local.origin}/who`)).toContain('cookies: none')
-    await browsers.signOut('p1')
+    // With no tab open the whole profile goes.
+    await browsers.closeTab(TWO, 'main')
+    await browsers.signOut('p1', { keep: [] })
     expect(existsSync(join(dir, 'profiles', 'p1'))).toBe(false)
     expect(await browsers.open(TWO, 'main', `${local.origin}/who`)).toContain('cookies: none')
-    await browsers.signOut('../profiles')
+    await browsers.signOut('../profiles', { keep: [] })
     expect(existsSync(join(dir, 'profiles', 'p2'))).toBe(true)
+  })
+
+  /** The same page under another site: `localhost` shares no cookie with `127.0.0.1`. */
+  const other = () => local.origin.replace('127.0.0.1', 'localhost')
+  const rows = async () => (await browsers.sites('p1')).map(({ site, open }) => [site, open])
+  const reads = (tab: Caller, token: string) => vi.waitFor(async () => expect(await browsers.look(tab, 'main', {})).toContain(`token: ${token}`), 5_000)
+  /** Signed in by storage alone, on a page that shows what is left of it. */
+  const storesToken = async () => {
+    await browsers.open(TWO, 'main', `${other()}/stores`)
+    await act(TWO, { do: 'click', on: 'text=Sign in' })
+    await reads(TWO, 'kept')
+  }
+
+  it('lists the sites that keep something, with no browser running too (BTN-2704)', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/in`)
+    await storesToken()
+    await browsers.open({ project: 'p1', task: 'ABC-3' }, 'main', `${local.origin.replace('127.0.0.1', 'a.localhost')}/`)
+    expect(await rows()).toEqual(expect.arrayContaining([['127.0.0.1', true], ['localhost', true]]))
+
+    await browsers.close()
+    log.length = 0
+    browsers = make()
+
+    expect((await rows()).map(([site]) => site).sort()).toEqual(['127.0.0.1', 'localhost'])
+    expect(log).toEqual([])
+  })
+
+  it('signs out of one site and loads its tabs anew, the others left signed in (BTN-2704)', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/in`)
+    // Its tab loads again, and `/in` would sign it in once more.
+    await browsers.open(ONE, 'main', `${local.origin}/who`)
+    await storesToken()
+
+    await browsers.signOut('p1', { sites: ['localhost'] })
+
+    await reads(TWO, 'none')
+    expect(await rows()).toEqual([['127.0.0.1', true]])
+    expect(await browsers.open(ONE, 'main', `${local.origin}/who`)).toContain('cookies: kept=1, session=1')
+  })
+
+  it('signs out of every site but the kept ones (BTN-2704)', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/in`)
+    await browsers.open(ONE, 'main', `${local.origin}/who`)
+    await storesToken()
+
+    await browsers.signOut('p1', { keep: ['localhost'] })
+
+    expect(await browsers.open(ONE, 'main', `${local.origin}/who`)).toContain('cookies: none')
+    await reads(TWO, 'kept')
+
+    await browsers.signOut('p1', { keep: [] })
+
+    await reads(TWO, 'none')
+    expect(await rows()).toEqual([])
+  })
+
+  it('starts the browser to sign out of a site while none runs (BTN-2704)', async () => {
+    await storesToken()
+    await browsers.close()
+    browsers = make()
+
+    await browsers.signOut('p1', { sites: ['localhost'] })
+
+    expect(await browsers.open(TWO, 'main', `${other()}/holds`)).toContain('token: none')
   })
 
   it('takes a grid with no tab open, with the sign-ins only where asked, and closes the browser after it', async () => {

@@ -38,6 +38,7 @@ import { JoinRequests } from '../link/join-requests.js'
 import { MachineNetwork } from './machine-network.js'
 import { sessionTranscripts } from './session-transcripts.js'
 import { BrowserConsents } from './consents.js'
+import { browserSites } from './browser-sites.js'
 import { bindSecret, secretUsed } from './secret-requests.js'
 import { asksOf } from '../browser/asks.js'
 import { join } from '../browser/local-door.js'
@@ -186,6 +187,8 @@ export interface LinkedMachine {
   installBrowser(sessionId: string): Promise<void>
   /** Starts the browser of the session's project on its machine ahead of a file (BTN-2476). */
   warmBrowser(sessionId: string): Promise<void>
+  /** The sign-ins of the session's browser and the sites its project keeps (BTN-2704). */
+  sites: ReturnType<typeof browserSites>
   /** The desktop apps and the sessions' tabs in them (BTN-2365, `docs/browser/app.md`). */
   apps: AppRoutes
   /** What the sessions' browsers of every machine wait for a person's yes to (BTN-2209). */
@@ -964,6 +967,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       const { machine, tab } = await sessionPlace(tabs, sessionId, '')
       await (await browserOf(machine)).warm(tab.project)
     },
+    sites: browserSites({ db: ctx.db, tabs, browserOf, nameOf: async (machine) => (await network.record(machine))?.name ?? machine }),
     consents,
     sessionMachine,
     browserRules: () => {

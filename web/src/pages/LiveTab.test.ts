@@ -152,7 +152,7 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
     window.evenKeelApp = {
       can: ['tabs', 'agentTabs'],
       agentTabs: { id: 'app-1', chats: note('chats'), onList: (list: typeof tell.list) => void (tell = { ...tell, list }) },
-      tabs: { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), signOut: async () => true, onNews: (news: typeof tell.news) => void (tell = { ...tell, news }) },
+      tabs: { open: note('open'), input: note('input'), place: note('place'), cover: note('cover'), draw: note('draw'), close: note('close'), sites: async () => [], signOutSites: async () => {}, onNews: (news: typeof tell.news) => void (tell = { ...tell, news }) },
     } as unknown as EvenKeelApp
   })
   afterEach(async () => {
@@ -728,14 +728,14 @@ describe('the row over the page (BTN-2701)', () => {
     await live()
     expect(find('a[target="_blank"]')).toBeNull()
     const [open, ...more] = await menu()
-    expect(more.map((each) => each.textContent)).toEqual(['Browser settings…'])
+    expect(more.map((each) => each.textContent)).toEqual(['Site sign-ins…', 'Browser settings…'])
     expect([open!.textContent, open!.getAttribute('href')]).toEqual(['Open in your browser', PAGE.url])
   })
 
   it("opens the browser's section of the settings from that menu", async () => {
     await show()
     await live()
-    const [, settings] = await menu()
+    const [, , settings] = await menu()
     await does(() => settings!.click())
     expect(at).toBe('/settings?setting=browser')
   })

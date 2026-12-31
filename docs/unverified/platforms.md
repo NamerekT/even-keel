@@ -369,3 +369,15 @@ If it is wrong: the site gets the keys, or the window's menu takes the keyboard,
 **Check** (BTN-2743): in the installed app, have a session open `claude.ai/login` in the app and leave it, sign in through Google, answer in the chat, and let the session look at the tab.
 
 If it is wrong: the captcha comes all the same, or the page does not take the presses and the typing. Sign in in your own browser.
+
+## The sign-ins of the app's sites, one by one (BTN-2704)
+
+**Site sign-ins…** in a tab of the app reads and clears the app's own store ([how](../browser/sign-ins.md)). The rows, the choice and the window are covered by tests, the sign-out itself on a machine's real Chromium; `desktop/src/site-books.ts` was never run in Electron. Assumed:
+
+- a site a tab was at is listed with its address, after a sign-in inside a single-page site too;
+- **Sign out** of one site ends its sign-in (cookies and storage), its tabs load again, and another site of the same project stays signed in;
+- **Sign out of all** with a locked site keeps that one, and with none clears the store and the answers about the camera and the location.
+
+**Check**: in an app built with BTN-2704, sign in to two sites in tabs of one project, sign out of one, restart the app, open the list; then lock the other and sign out of all.
+
+If it is wrong: the list is empty or a site stays signed in. The sites' own sign-out button still works.

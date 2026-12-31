@@ -25,6 +25,14 @@ export async function reach(path: string, init: RequestInit, send: typeof fetch 
   }
 }
 
+/** The service's JSON answer to a request; throws the failure to show. */
+export async function answered<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await reach(path, init)
+  const body = (await response.json().catch(() => null)) as { notice?: unknown } | null
+  if (!response.ok || body === null) throw answerFailure(path.split('?')[0]!, response.status, body)
+  return body as T
+}
+
 /** The page's error for a request the service did not answer; `dev:fake` throws it for a lost link too (BTN-1893). */
 export function noAnswer(cause?: unknown): NoticeError {
   return new NoticeError(notice('request.noAnswer', {}), cause === undefined ? undefined : { cause })

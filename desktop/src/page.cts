@@ -27,7 +27,8 @@ if (location.origin === args.hub) {
       draw: (id, marks, under) => tabs({ do: 'draw', id, marks, under }),
       close: (id) => tabs({ do: 'close', id }),
       keys: (id, keys) => tabs({ do: 'keys', id, keys }),
-      signOut: (project) => ipcRenderer.invoke('page:tabs-sign-out', project),
+      sites: (project) => ipcRenderer.invoke('page:tabs-sites', project),
+      signOutSites: (project, what) => ipcRenderer.invoke('page:tabs-sign-out', project, what),
       onNews: (listener) => void ipcRenderer.on('page:tabs-news', (_event, id: string, news: AppTabNews) => listener(id, news)),
     },
     agentTabs: {

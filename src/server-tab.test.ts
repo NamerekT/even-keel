@@ -92,6 +92,13 @@ describe("the page's end of a watched tab", () => {
           own.opened.push([session])
         },
         warm: async (session) => void own.opened.push([session, 'warm']),
+        sites: async (session) => {
+          if (session !== 's1') throw fail('browser.noSession', {})
+          return { machine: 'laptop', sites: [] }
+        },
+        signOut: async (session, sites) => void own.opened.push([session, 'sign-out', sites]),
+        kept: async () => ['example.com'],
+        keep: async (session, site, keep) => void own.opened.push([session, site, keep]),
       },
     })
   })
@@ -342,6 +349,26 @@ describe("the page's end of a watched tab", () => {
     expect(await post('/api/tab/engine', { session: 's1' })).toEqual({ status: 200, body: {} })
     expect(tab.opened).toEqual([['s1']])
     expect(await post('/api/tab/engine', { session: 'other' })).toMatchObject({ status: 400, body: { notice: { code: 'browser.noSession' } } })
+  })
+
+  it('lists the sites of the session’s browser and the ones kept (BTN-2704)', async () => {
+    const get = async (path: string) => {
+      const response = await fetch(`${fixture.base}${path}`)
+      return { status: response.status, body: await response.json() }
+    }
+    expect(await get('/api/tab/sites?session=s1')).toEqual({ status: 200, body: { machine: 'laptop', sites: [] } })
+    expect(await get('/api/tab/sites?session=other')).toMatchObject({ status: 400, body: { notice: { code: 'browser.noSession' } } })
+    expect(await get('/api/tab/kept?session=s1')).toEqual({ status: 200, body: { sites: ['example.com'] } })
+  })
+
+  it('signs out of the named sites or of all, and marks a site to keep (BTN-2704)', async () => {
+    expect(await post('/api/tab/sign-out', { session: 's1', sites: ['example.com'] })).toEqual({ status: 200, body: {} })
+    expect(await post('/api/tab/sign-out', { session: 's1' })).toEqual({ status: 200, body: {} })
+    expect(await post('/api/tab/keep', { session: 's1', site: 'example.com', keep: true })).toEqual({ status: 200, body: {} })
+    expect(tab.opened).toEqual([['s1', 'sign-out', ['example.com']], ['s1', 'sign-out', undefined], ['s1', 'example.com', true]])
+    for (const [path, wrong] of [['sign-out', { session: 's1', sites: 'example.com' }], ['keep', { session: 's1', site: 'example.com' }], ['keep', { session: 's1', keep: true }]] as const) {
+      expect(await post(`/api/tab/${path}`, wrong)).toMatchObject({ status: 400, body: { notice: { code: 'request.required' } } })
+    }
   })
 
   it("tells the session's machine to start the browser ahead (BTN-2476)", async () => {

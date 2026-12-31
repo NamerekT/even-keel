@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { Duplex } from 'node:stream'
-import { dialog, shell, type ContextMenuParams, type DownloadItem, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
+import { shell, type ContextMenuParams, type DownloadItem, type HandlerDetails, type WebContents, type WebContentsViewConstructorOptions, type WindowOpenHandlerResponse } from 'electron'
 import type { BrowserContext, Page } from 'playwright-core'
 import { BrowserRefused } from '../../src/browser/engine.js'
 import type { AsideDownload, AsideHooks, AsideView } from '../../src/browser/host-types.js'
 import type { Box } from '../../src/browser/place.js'
+import { pickSites, siteName, type SiteRow } from '../../src/browser/site-book.js'
 import type { Tab } from '../../src/browser/tab.js'
 import { inputsOf } from '../../src/browser/tab-input.js'
 import type { AppTab, AppTabNews } from '../../web/src/desktop/bridge.js'
@@ -17,7 +18,7 @@ import { siteOf } from './rules.js'
 import { SiteSessions } from './site-sessions.js'
 import { SiteTab } from './site-tab.js'
 import type { Stage } from './stage.js'
-import { boxOf, coverOf, isAgentTabId, marksOf, pickKeysOf, siteMayUse, toForget } from './tab-rules.js'
+import { boxOf, coverOf, isAgentTabId, marksOf, pickKeysOf, signOutOf, siteMayUse, toForget } from './tab-rules.js'
 import type { Texts } from './texts.js'
 
 /** Live tabs the person opened, of all the chats; past it the longest hidden one is closed, and the page opens it again by its address. */
@@ -120,16 +121,31 @@ export class SiteTabs {
     }
   }
 
-  async signOut(project: unknown): Promise<boolean> {
-    if (typeof project !== 'string' || !PROJECT.test(project)) return false
-    const texts = this.deps.texts()
-    const { response } = await dialog.showMessageBox({ type: 'question', title: 'Even Keel', message: texts.signOut, detail: texts.signOutHint, buttons: [texts.signOutYes, texts.cancel], defaultId: 0, cancelId: 1, noLink: true })
-    if (response !== 0) return false
-    const tabs = [...this.live].filter(({ place }) => place.project === project).map(({ tab }) => tab)
+  /** The sites the project's tabs here keep something of. */
+  async sites(project: unknown): Promise<SiteRow[]> {
+    if (typeof project !== 'string' || !PROJECT.test(project)) return []
+    return this.sessions.sites(project, this.tabsOf(project).map((tab) => tab.contents))
+  }
+
+  /** The page has asked the person already. The tabs of the sites load again once they are forgotten. */
+  async signOutSites(project: unknown, asked: unknown): Promise<void> {
+    const what = signOutOf(asked)
+    if (typeof project !== 'string' || !PROJECT.test(project) || what === undefined) return
+    const wanted = pickSites(what)
+    const tabs = this.tabsOf(project).filter((tab) => {
+      const origin = siteOf(tab.url)
+      return origin !== null && wanted(siteName(new URL(origin).hostname))
+    })
     const back = await Promise.all(tabs.map((tab) => tab.empty()))
-    await this.sessions.forget(project)
-    for (const each of back) each()
-    return true
+    try {
+      await this.sessions.signOut(project, what)
+    } finally {
+      for (const each of back) each()
+    }
+  }
+
+  private tabsOf(project: string): SiteTab[] {
+    return [...this.live].filter(({ place, tab }) => place.project === project && !tab.isClosed).map(({ tab }) => tab)
   }
 
   /** The setting `holdPasskeys` has changed. */
@@ -320,6 +336,7 @@ export class SiteTabs {
       ),
     }
     this.live.add(live)
+    this.sessions.books.watch(browser.place.project, live.tab.contents)
     return live
   }
 

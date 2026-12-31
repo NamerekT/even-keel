@@ -31,6 +31,8 @@ export interface TabHost {
   known(project: string): Promise<Running | undefined>
   /** The owner's tabs that are not in `tabs` and count among the `TABS_EACH` all the same: those left to the person. */
   beside(project: string, owner: string): number
+  /** Writes down the sites the page goes to (`host-sites.ts`). */
+  watch(project: string, page: Page): void
 }
 
 /** `id` and `openedBy` — of a tab that had a page before (`host-aside.ts`). */
@@ -72,6 +74,7 @@ export function keepTab(host: TabHost, browser: Running, caller: Caller, name: s
   const key = shutKey(caller.project, owner, name)
   host.shutByPerson.delete(key)
   if (deps.context === undefined) {
+    host.watch(caller.project, page)
     host.kept.put({ project: caller.project, owner, name, url: '', ...(lasts && { lasts }), ...(tab.openedBy !== null && { opener: tab.openedBy }) })
     followAddress(page, browser.hidden, (url) => {
       if (tabs.get(name) === tab) host.kept.change(key, { url })

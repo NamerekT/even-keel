@@ -261,105 +261,9 @@ button.dl-row__open {
   }
 }
 
-/* Every file of the chat. The dialog is its own backdrop; the height of the box is the same whatever the search finds. */
-.dlw {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  height: 100%;
-  max-height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  place-items: center;
-}
-
-.dlw[open] {
-  display: grid;
-}
-
-.dlw::backdrop {
-  background: var(--scrim);
-  backdrop-filter: var(--scrim-blur);
-}
-
-.dlw__box {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: min(760px, calc(100vw - 48px));
-  height: min(840px, calc(100dvh - 48px));
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-dialog);
-  font: var(--text-14)/1.45 var(--font);
-  text-align: left;
-}
-
-.dlw__head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-height: 52px;
-  padding: 0 var(--space-12) 0 var(--space-24);
-}
-
-.dlw__title {
-  flex: 1;
-  margin: 0;
-  font-size: var(--text-16);
-  font-weight: 600;
-}
-
-.dlw__close {
-  width: 32px;
-  height: 32px;
-}
-
-.dlw__find {
-  flex: none;
-  padding: 0 var(--space-24) var(--space-12);
-}
-
-.dlw__find input {
-  box-sizing: border-box;
-  width: 100%;
-  height: 36px;
-  padding: 0 var(--space-12);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-}
-
-.dlw__find input:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
+/* Every file of the chat: what is its own over `ListWindow`. */
 .dlw .dl__band {
   margin: 0 var(--space-24) var(--space-12);
-}
-
-/* It scrolls only in a window lower than one file and the line of its day. */
-.dlw__list {
-  flex: 1;
-  min-height: 0;
-  padding: 0 var(--space-12) var(--space-8);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-top: 1px solid var(--border);
-}
-
-.dlw__list ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .dlw__day {
@@ -368,27 +272,6 @@ button.dl-row__open {
   color: var(--fg-muted);
   font-size: var(--text-12);
   font-weight: 600;
-}
-
-.dlw__foot {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 var(--space-16) 0 var(--space-24);
-  border-top: 1px solid var(--border);
-  color: var(--fg-muted);
-  font-size: var(--text-13);
-  font-variant-numeric: tabular-nums;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.dlw__none {
-  margin: 0;
-  padding: var(--space-24) var(--space-12);
-  color: var(--fg-muted);
 }
 
 @media (min-width: 761px) {
@@ -435,7 +318,7 @@ button.dl-row__open {
   padding: 0;
 }
 
-/* On a phone: taller rows, bigger targets and a window over the whole screen. */
+/* On a phone: taller rows and bigger targets. */
 @media (max-width: 760px) {
   .dl-row__open {
     height: 60px;
@@ -447,40 +330,7 @@ button.dl-row__open {
     margin: 0;
   }
 
-  .dlw__box {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .dlw__head {
-    padding: 0 var(--space-4) 0 var(--space-16);
-  }
-
-  .dlw__close {
-    width: 44px;
-    height: 44px;
-  }
-
-  .dlw__foot {
-    padding: 0 var(--space-8) 0 var(--space-16);
-  }
-
-  .dlw__find {
-    padding: 0 var(--space-12) var(--space-12);
-  }
-
-  .dlw__find input {
-    height: 44px;
-    font-size: var(--text-16);
-  }
-
   .dlw .dl__band {
     margin-inline: var(--space-12);
-  }
-
-  .dlw__list {
-    padding-inline: var(--space-4);
   }
 }

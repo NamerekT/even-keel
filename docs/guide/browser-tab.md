@@ -41,7 +41,7 @@ A session can have 8 tabs open. When a page wants one more, a note over it says 
 
 The page runs in the browser on the session's machine, not in yours. So `localhost` there is that machine, and the page has the sign-ins kept for the project, not your own.
 
-Over the page are its address, back, forward and reload, and at the end of the row a **⋯** menu with **Open in your browser**. That line is grey for a `localhost` address your own browser cannot reach, and says why. Use it for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
+Over the page are its address, back, forward and reload, and at the end of the row a **⋯** menu with **Open in your browser** and [**Site sign-ins…**](#signing-out-of-sites). **Open in your browser** is grey for a `localhost` address your own browser cannot reach, and says why. Use it for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
 
 The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or asks you to pass a captcha, press **Show as video** over it: you then see exactly what the browser on the session's machine shows. The same button brings the page back. Even Keel remembers the choice for that site, in the browser you made it in.
 
@@ -83,6 +83,17 @@ What you do yourself needs no approval, on foreign sites too. Even Keel's own pa
 When a page needs your sign-in or a captcha, a session whose tab is in the [desktop app](desktop.md#the-sessions-tabs-in-the-app) leaves the tab to you and asks you in the chat. The page loads again, now as in any app window, so what was typed on it is gone. Sign in, then answer in the chat that you are done: the session goes on in the same tab.
 
 While the tab is yours, the session does nothing in it, it does not close for being idle, and it cannot be watched from a phone or a browser. A tab that somebody already watches that way is not left to you.
+
+## Signing out of sites
+
+**Site sign-ins…** in the **⋯** menu opens the list of the sites this browser keeps something of. The line over the list says whose browser it is: each project has its own on each machine, and the [desktop app](desktop.md#the-sessions-tabs-in-the-app) has its own too. You and the sessions of the project share it, so signing out signs the sessions out as well.
+
+- **A row is a whole site**: `mail.example.com` and `docs.example.com` are one row, `example.com`, and all of `localhost` is one. Point at a name to see the addresses inside it. Even Keel cannot tell whether you signed in there, only that the site saved something.
+- **Sign out** acts at once. The row stays, marked "Signed out", and the site's open tabs load again. Two accounts on one site are both signed out.
+- **The lock** keeps a site when you sign out of all. It holds for this project on every machine and in the app.
+- **Sign out of all** (or **of all but** the locked ones) at the bottom asks first. It clears what the unlisted sites of those pages saved too, such as their ads'.
+
+The list starts empty after an update to this version: a site shows once a tab has been there again. A site that asked for a name and password in the browser's own window (HTTP sign-in) may stay signed in until the session's browser closes.
 
 ## What a session asks about
 

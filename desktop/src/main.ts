@@ -204,7 +204,8 @@ function start(): void {
   ipcMain.on('page:agent', (event, ask: AgentAsk) => fromHub(event) && agentEnd.handle(event.sender, ask))
   ipcMain.on('page:downloads', (event, ask: DownloadsAsk) => fromHub(event) && downloads.handle(event.sender, ask))
   ipcMain.handle('page:downloads-show', (event, id: unknown) => fromHub(event) && typeof id === 'string' && downloads.person.show(id))
-  ipcMain.handle('page:tabs-sign-out', (event, project: unknown) => fromHub(event) && siteTabs.signOut(project))
+  ipcMain.handle('page:tabs-sites', (event, project: unknown) => (fromHub(event) ? siteTabs.sites(project) : []))
+  ipcMain.handle('page:tabs-sign-out', (event, project: unknown, what: unknown) => (fromHub(event) ? siteTabs.signOutSites(project, what) : undefined))
   ipcMain.handle('page:passkeys', (event, on: unknown) => {
     if (!fromHub(event)) return false
     if (typeof on === 'boolean' && on !== settings.current.holdPasskeys) {

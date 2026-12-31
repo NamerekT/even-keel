@@ -1,6 +1,7 @@
 import type { DownloadAct, DownloadsAsk, DownloadsView } from './browser/download-list.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { mirrorCss, TAB_ASSET } from './browser/mirror-shape.js'
+import type { SiteRow } from './browser/site-book.js'
 import { encodeRecord, inputsOf, type RecordHead } from './browser/live.js'
 import type { EventHub } from './events.js'
 import { TAB_FILE } from './guard.js'
@@ -22,6 +23,10 @@ export const TAB_OPEN = '/api/tab/open'
 export const TAB_CLOSE = '/api/tab/close'
 export const TAB_ENGINE = '/api/tab/engine'
 export const TAB_WARM = '/api/tab/warm'
+export const TAB_SITES = '/api/tab/sites'
+export const TAB_KEPT = '/api/tab/kept'
+export const TAB_SIGN_OUT = '/api/tab/sign-out'
+export const TAB_KEEP = '/api/tab/keep'
 /** With more than this not yet taken by the page's connection its sound is dropped: late sound is noise. */
 const SOUND_BEHIND_BYTES = 256 * 1024
 /** A pasted text of the longest kind `inputsOf` takes, every character of it escaped. */
@@ -48,6 +53,13 @@ export interface TabRoutes {
   install(sessionId: string): Promise<void>
   /** Starts the browser of the session's project ahead of a file the person may open (BTN-2476), in the background. */
   warm(sessionId: string): Promise<void>
+  /** The sites of the project's browser on the session's machine that keep something (BTN-2704), and the machine's name. */
+  sites(sessionId: string): Promise<{ machine: string; sites: SiteRow[] }>
+  /** Signs that browser out of `sites`; none named — of every site but the kept ones. */
+  signOut(sessionId: string, sites?: string[]): Promise<void>
+  /** The sites the session's project keeps signed in, of every machine and the desktop app. */
+  kept(sessionId: string): Promise<string[]>
+  keep(sessionId: string, site: string, keep: boolean): Promise<void>
 }
 
 /** The page's end of a watched tab (BTN-2208, `docs/browser/live.md`): `false` — the request is not for it. */
@@ -71,6 +83,10 @@ export async function tabRoute(
   else if (request.method === 'POST' && url.pathname === TAB_CLOSE) await closeTab(tabs, request, response)
   else if (request.method === 'POST' && url.pathname === TAB_ENGINE) await askEngine(request, response, (session) => tabs.install(session))
   else if (request.method === 'POST' && url.pathname === TAB_WARM) await askEngine(request, response, (session) => tabs.warm(session))
+  else if (request.method === 'GET' && url.pathname === TAB_SITES) await giveSites(response, url.searchParams, (session) => tabs.sites(session))
+  else if (request.method === 'GET' && url.pathname === TAB_KEPT) await giveSites(response, url.searchParams, async (session) => ({ sites: await tabs.kept(session) }))
+  else if (request.method === 'POST' && url.pathname === TAB_SIGN_OUT) await takeSignOut(tabs, request, response)
+  else if (request.method === 'POST' && url.pathname === TAB_KEEP) await takeKeep(tabs, request, response)
   else return false
   return true
 }
@@ -256,6 +272,36 @@ async function closeTab(tabs: TabRoutes, request: IncomingMessage, response: Ser
   try {
     const { session, tab } = await readJsonBody(request, MAX_JSON_BYTES)
     await tabs.close(textOf(session, 'session'), textOf(tab, 'tab'))
+    sendJson(response, 200, {})
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+async function giveSites(response: ServerResponse, search: URLSearchParams, read: (sessionId: string) => Promise<object>): Promise<void> {
+  try {
+    sendJson(response, 200, await read(textOf(search.get('session'), 'session')))
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+async function takeSignOut(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  try {
+    const { session, sites } = await readJsonBody(request, MAX_JSON_BYTES)
+    if (sites !== undefined && !(Array.isArray(sites) && sites.every((site) => typeof site === 'string'))) throw fail('request.required', { field: 'sites' })
+    await tabs.signOut(textOf(session, 'session'), sites as string[] | undefined)
+    sendJson(response, 200, {})
+  } catch (error) {
+    sendFailure(response, error)
+  }
+}
+
+async function takeKeep(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  try {
+    const { session, site, keep } = await readJsonBody(request, MAX_JSON_BYTES)
+    if (typeof keep !== 'boolean') throw fail('request.required', { field: 'keep' })
+    await tabs.keep(textOf(session, 'session'), textOf(site, 'site'), keep)
     sendJson(response, 200, {})
   } catch (error) {
     sendFailure(response, error)

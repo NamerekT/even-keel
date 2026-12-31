@@ -23,7 +23,9 @@ import { RunningBrowsers } from './left.js'
 import { settleOsPassword } from './local-state.js'
 import type { Cast } from './mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from './live.js'
-import { keepCookies, shutBrowser, startBrowser, type StartHost } from './host-start.js'
+import { CLOSE_MS, keepCookies, shutBrowser, startBrowser, type StartHost } from './host-start.js'
+import { SiteSignIns } from './host-sites.js'
+import type { SignOut, SiteRow } from './site-book.js'
 import { paintTabs, watchTabOf, type WatchHost } from './host-watch.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { Patience } from './patience.js'
@@ -82,12 +84,25 @@ export class Browsers {
   private readonly shutByPerson = new Set<string>()
   /** By project: the theme its tabs were last watched in (BTN-2441), for those nobody watches. */
   private readonly dark = new Map<string, boolean>()
+  private readonly signIns: SiteSignIns
   private timer: NodeJS.Timeout | undefined
   private readonly launcher: Launcher
   private stopped = false
   private readonly cleaned: Promise<void>
 
   constructor(private readonly deps: BrowsersDeps) {
+    this.signIns = new SiteSignIns({
+      deps,
+      now: () => this.now(),
+      profileOf: (project) => this.profileOf(project),
+      known: (project) => this.known(project),
+      browserOf: (project) => this.browserOf(project),
+      end: (project, after) => this.end(project, after),
+      used: (project, browser) => {
+        this.usedAt.set(project, this.now())
+        return this.keepCookies(project, browser)
+      },
+    })
     this.engine = deps.engine ?? new BrowserEngine({ dir: join(deps.dir, 'engine'), env: deps.env, log: deps.log, onChange: deps.onChange })
     this.launcher = new Launcher(deps)
     this.consents = new Consents({ changed: deps.onChange, log: deps.tabLog ?? deps.log })
@@ -464,6 +479,7 @@ export class Browsers {
       aside?.view.close()
       if (tab === undefined && !lost && aside === undefined) throw missing(name, tabs, this.shutByPerson.has(key))
       tabs?.delete(name)
+      if (tab !== undefined) await this.signIns.probe(caller.project, tab.page)
       await tab?.close()
       this.say(caller, name, `closed ${why}`)
     })
@@ -517,13 +533,14 @@ export class Browsers {
     }
   }
 
-  /** Every sign-in of the project on this machine goes: its browser is closed and its profile deleted. */
-  async signOut(project: string): Promise<void> {
-    if (!PROJECT.test(project)) return
-    this.kept.deleteWhere((tab) => tab.project === project)
-    const profile = this.profileOf(project)
-    await this.end(project, () => rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
-    this.deps.log(`browser: ${project}: signed out everywhere`)
+  /** `SiteSignIns.sites`. */
+  sites(project: string): Promise<SiteRow[]> {
+    return this.signIns.sites(project)
+  }
+
+  /** `SiteSignIns.signOut`. */
+  signOut(project: string, what: SignOut): Promise<void> {
+    return this.signIns.signOut(project, what)
   }
 
   /** Closes idle tabs and those of ended sessions, then the browsers that have stood without any for `IDLE_MS`. */
@@ -546,6 +563,7 @@ export class Browsers {
           const why = tab.closed ? 'its page is gone' : gone ? 'its session ended' : `idle for ${IDLE_MS / 60_000} minutes`
           tabs.delete(name)
           this.kept.delete(shutKey(project, owner, name))
+          await this.signIns.probe(project, tab.page)
           await tab.close()
           this.say(callerOfOwner(project, owner), name, `closed: ${why}`)
         }
@@ -753,11 +771,13 @@ export class Browsers {
       taken: (project, owner, tabs) => this.taken(project, owner, tabs),
       known: (project) => this.known(project),
       beside: (project, owner) => this.aside.of(project, owner).length,
+      watch: (project, page) => this.signIns.watch(project, page),
     }
   }
 
-  private keepCookies(project: string, browser: Running): Promise<void> {
-    return keepCookies(this.deps, this.profileOf(project), browser)
+  private async keepCookies(project: string, browser: Running): Promise<void> {
+    await this.signIns.look(project, browser)
+    await keepCookies(this.deps, this.profileOf(project), browser)
   }
 
   /** Closes the project's browser, then runs `after`; a start meanwhile waits for both. */
@@ -780,6 +800,7 @@ export class Browsers {
 
   private async shut(project: string, browser: Running): Promise<void> {
     browser.closing = true
+    await within(this.signIns.look(project, browser), CLOSE_MS)
     for (const [owner, tabs] of browser.tabs) for (const name of tabs.keys()) this.say(callerOfOwner(project, owner), name, 'closed: the browser was closed')
     for (const { owner, name, view } of this.aside.of(project)) {
       this.aside.delete(shutKey(project, owner, name))
