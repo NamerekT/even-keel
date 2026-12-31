@@ -126,3 +126,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### Components made by sessions
 
 - **Step 108** (BTN-2514, [`docs/trackers/builtin.md`](../trackers/builtin.md#components-btn-1288)): `builtin_components.by_session`, false on every component at the update, and `made_for`, the row id of the first task a session put a new one on. Sample `database-v108/`. Test `database-component-sessions.test.ts`.
+
+### The sites kept signed in
+
+- **Step 110** (BTN-2704, [`docs/browser/sign-ins.md`](../browser/sign-ins.md)): the new table `browser_kept_sites`, empty at the update: the sites a project keeps when a person signs its browser out of all. Sample `database-v110/`. Test `database-kept-sites.test.ts`.

@@ -836,6 +836,7 @@ export const en = {
   'browser.noSession': () => 'The tabs of this session cannot be shown: Even Keel did not start it, or it has ended',
   'browser.machineOffline': (p: { name: string }) => `The tab is on machine ${p.name}, which is not connected to the hub now: it opens once the machine is back`,
   'browser.machineOld': (p: { name: string }) => `Machine ${p.name} runs another version of Even Keel, which cannot show its tabs: update Even Keel on it`,
+  'browser.sitesOldMachine': (p: { name: string }) => `Machine ${p.name} runs an older Even Keel, which cannot list its browser’s sign-ins: update it in Machines`,
   'browser.noPicture': (p: { name: string }) => `The picture of the tab ${p.name} did not come in time. Open the tab again`,
   'browser.channelLost': (p: { name: string }) => `The connection to the tab ${p.name} broke off. Open the tab again`,
   'browser.choiceGone': () => 'The page no longer waits for these files: it went on, or the session answered it. Press its upload button again',

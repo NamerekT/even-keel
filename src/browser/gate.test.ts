@@ -564,15 +564,16 @@ describe.skipIf(engine === undefined)('the consent gate', { timeout: 30_000 }, (
     })
   })
 
-  it('does not hold a closing: of its tab, of the profile, of the service', async () => {
+  it('does not hold a closing of its tab or of the service, nor a sign-out', async () => {
     const first = browsers.open(TASK, 'main', `${foreign.origin}/`).catch((error: Error) => error.message)
     await card()
     await browsers.closeTab(TASK, 'main')
     expect(await first).toContain('did not open')
     const second = browsers.open(TASK, 'main', `${foreign.origin}/`).catch((error: Error) => error.message)
     await card()
-    await browsers.signOut('p1')
-    expect(await second).toContain('did not open')
+    await browsers.signOut('p1', { keep: [] })
+    await browsers.close()
+    expect(await second).toContain('closed its browser in the middle of this call')
     expect(browsers.consents.cards()).toEqual([])
   })
 })

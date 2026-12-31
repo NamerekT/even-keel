@@ -86,6 +86,18 @@ describe('a read the page waits for has a deadline (EKR-237)', () => {
     expect(await shown).toBe('index')
   })
 
+  it("gives up on the list of a browser's sites the machine never answers, and never on a sign-out (BTN-2704)", async () => {
+    const { remote, answer } = setup()
+    const { browser } = remote.services()
+    const list = outcome(browser.sites('p1'))
+    const signedOut = browser.signOutSites('p1', { keep: [] })
+    await vi.advanceTimersByTimeAsync(READ_MS)
+    expect(await list).toEqual({ notice: { code: 'machine.readLate', params: { seconds: READ_MS / 1000 } } })
+    await vi.advanceTimersByTimeAsync(FILE_READ_MS)
+    await answer(2, undefined)
+    await signedOut
+  })
+
   it('lets a read go once its reader is gone, and never sends the signal to the machine', async () => {
     const { remote, sent, transcript } = setup()
     const gone = new AbortController()

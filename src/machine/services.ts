@@ -1,6 +1,7 @@
 import type { DownloadAct } from '../browser/download-list.js'
 import type { ConsentAnswer } from '../browser/consents.js'
 import type { IntoApp } from '../browser/road.js'
+import type { SignOut, SiteRow } from '../browser/site-book.js'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { TabTarget } from '../browser/live.js'
 import type { LaunchEntry } from '../chain/model.js'
@@ -353,8 +354,10 @@ export interface MachineRoots {
 
 /** The browser of the machine's sessions (BTN-2207). */
 export interface MachineBrowser {
-  /** Closes the project's browser and deletes its profile: every sign-in goes. */
-  signOut(project: string): Promise<void>
+  /** The sites of the project's browser here that keep something (BTN-2704); starts no browser. */
+  sites(project: string): Promise<SiteRow[]>
+  /** Signs that browser out of the sites; a machine of a build before BTN-2704 has no such command. */
+  signOutSites(project: string, what: SignOut): Promise<void>
   /** Shows the session's tab to the hub over the `channel` it waits for (BTN-2208): done once the picture is on its way. */
   watch(tab: TabTarget, channel: string, cast?: Cast): Promise<void>
   /** The person's answer to a card of `MachineFacts.consents` (BTN-2209); throws when nobody waits for it any more. */
@@ -425,7 +428,7 @@ export const SERVICE_COMMANDS = {
   history: ['task'],
   leaks: ['here', 'file', 'growth'],
   temp: ['list', 'clean'],
-  browser: ['signOut', 'watch', 'consent', 'download', 'actDownload', 'show', 'openTab', 'closeTab', 'install', 'warm', 'moveTab', 'tunnel'],
+  browser: ['sites', 'signOutSites', 'watch', 'consent', 'download', 'actDownload', 'show', 'openTab', 'closeTab', 'install', 'warm', 'moveTab', 'tunnel'],
 } as const satisfies { [G in keyof MachineServices]: ReadonlyArray<keyof MachineServices[G]> }
 
 type Group = keyof MachineServices

@@ -57,6 +57,7 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   // The state database's Postgres (BTN-2163): its address and password are fixed in its settings.
   'storage.serverLost': { to: 'shared', tab: 'database' },
   'storage.moveFailed': { to: 'shared', tab: 'database' },
+  'browser.sitesOldMachine': { to: 'shared', tab: 'machines' },
   'storage.backupFailed': { to: 'shared', tab: 'backup' },
   'storage.backupCheckFailed': { to: 'shared', tab: 'backup' },
   'memory.mirrorPrivate': { to: 'shared', tab: 'backup' },

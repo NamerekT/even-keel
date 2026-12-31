@@ -8,6 +8,7 @@ import type { Browsers } from '../browser/host.js'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from '../browser/live.js'
 import type { BrowserRoad, BrowserRoadDeps, IntoApp } from '../browser/road.js'
+import type { SignOut, SiteRow } from '../browser/site-book.js'
 import type { UnshownPage, UnshownPages } from '../browser/unshown.js'
 import { fail, notice, noticeOf, type Notice } from '../notice/notice.js'
 import type { ServerOverride } from '../link/view.js'
@@ -90,7 +91,7 @@ export interface PackagesDeps {
   /** The browsers of this machine and the server its gateway answers with (BTN-2207); closed with the packages. */
   browser?: {
     mcp: LocalMcp
-    host: Pick<Browsers, 'want' | 'warm' | 'problem' | 'signOut' | 'watch' | 'download' | 'downloads' | 'actDownload' | 'show' | 'openFor' | 'personAddress' | 'closeFor' | 'consents' | 'close'>
+    host: Pick<Browsers, 'want' | 'warm' | 'problem' | 'sites' | 'signOut' | 'watch' | 'download' | 'downloads' | 'actDownload' | 'show' | 'openFor' | 'personAddress' | 'closeFor' | 'consents' | 'close'>
     /** The person's desktop app (BTN-2365, `docs/browser/app.md`); absent — tabs live here alone. */
     app?: {
       through(ask: BrowserRoadDeps['app']): void
@@ -213,9 +214,14 @@ export class Packages {
     await Promise.all([this.gateway.close(), this.deps.browser?.host.close()])
   }
 
-  /** Every sign-in of the project in this machine's browser goes (BTN-2207). */
-  async signOutBrowser(project: string): Promise<void> {
-    await this.deps.browser?.host.signOut(project)
+  /** The sites of the project's browser on this machine that keep something (BTN-2704). */
+  async browserSites(project: string): Promise<SiteRow[]> {
+    return (await this.deps.browser?.host.sites(project)) ?? []
+  }
+
+  /** Signs the project's browser on this machine out of the sites (BTN-2704). */
+  async signOutBrowser(project: string, what: SignOut): Promise<void> {
+    await this.deps.browser?.host.signOut(project, what)
   }
 
   /** The picture of a session's tab in this machine's browser and a person's input into it (BTN-2208). */

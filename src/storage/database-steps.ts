@@ -691,4 +691,12 @@ export const STEPS: readonly string[] = [
   alter table chain_lists drop constraint chain_lists_list_check;
   alter table chain_lists add constraint chain_lists_list_check check (list in ('orders', 'skipped', 'leftovers', 'released', 'shelved', 'ci', 'reviews', 'landings', 'stops', 'branchChecks'));
   `,
+  // The sites a project keeps signed in when a person signs out of all (BTN-2704, `docs/browser/sign-ins.md`).
+  `
+  create table browser_kept_sites (
+    project_id text not null,
+    site       text not null,
+    primary key (project_id, site)
+  );
+  `,
 ]

@@ -396,7 +396,7 @@ describe('the browser of the machine (BTN-2207)', () => {
     const { deps, plugin, file } = fixture()
     plugin('1.0.0', '', { type: 'http', url: 'http://127.0.0.1:4748/browser' })
     const why = notice('browser.installing', {})
-    const host = { want: vi.fn(), problem: vi.fn(() => why), signOut: vi.fn(async () => {}), close: vi.fn(async () => {}) }
+    const host = { want: vi.fn(), problem: vi.fn(() => why), sites: vi.fn(async () => []), signOut: vi.fn(async () => {}), close: vi.fn(async () => {}) }
     const packages = new Packages({ ...deps, browser: { mcp: { handle: async () => null }, host } })
     await packages.install('tools@example')
     return { packages, host, why, file }
@@ -415,10 +415,10 @@ describe('the browser of the machine (BTN-2207)', () => {
     await packages.close()
   })
 
-  it('signs out of every site of the project, and closes with the packages', async () => {
+  it("signs out of the project's sites, and closes with the packages", async () => {
     const { packages, host } = await withBrowser()
-    await packages.signOutBrowser('project')
-    expect(host.signOut).toHaveBeenCalledExactlyOnceWith('project')
+    await packages.signOutBrowser('project', { keep: [] })
+    expect(host.signOut).toHaveBeenCalledExactlyOnceWith('project', { keep: [] })
     expect(host.close).not.toHaveBeenCalled()
     await packages.close()
     expect(host.close).toHaveBeenCalledOnce()

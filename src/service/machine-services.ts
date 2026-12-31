@@ -293,7 +293,8 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
       },
     },
     browser: {
-      signOut: (project) => ctx.packages.signOutBrowser(project),
+      sites: (project) => ctx.packages.browserSites(project),
+      signOutSites: (project, what) => ctx.packages.signOutBrowser(project, what),
       watch: async (tab, channel, cast) => {
         if (deps.tabs === undefined) throw new Error("the tabs of the hub's own machine need no channel")
         await deps.tabs(channel, (sink) => ctx.packages.watchTab(tab, sink, cast))
