@@ -1,5 +1,6 @@
 import type { OnElement, TabInput, TouchPoint } from '../../../src/browser/live.js'
 import { ADDRESS } from '../../../src/browser/mirror-shape.js'
+import { comboOf } from '../../../src/hotkeys.js'
 import { buttonOf, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from '../pages/liveInput.js'
 import { elementOf, isEditable, isElement, isForeign, isTextField, outermost, parentOf, scrolls, takesTouch } from './dom.js'
 import type { Drawn } from './drawn.js'
@@ -19,6 +20,8 @@ interface Options {
   tell: (message: FromFrame) => void
   phone: () => boolean
   mac: () => boolean
+  /** The combinations that are Even Keel's, not the page's. */
+  own: () => readonly string[]
   /** The person has pressed something in the page. */
   pressed: () => void
 }
@@ -245,6 +248,13 @@ export class Acts {
 
   private keydown(event: KeyboardEvent): void {
     event.stopPropagation()
+    // Before the meaning of the key: a Mac's Option+E is a dead key, which would go on to the field.
+    const combo = comboOf(event, this.deps.mac())
+    if (combo !== null && this.deps.own().includes(combo)) {
+      event.preventDefault()
+      if (!event.repeat) this.deps.tell({ t: 'own', combo })
+      return
+    }
     const meaning = keyMeaning(event, this.deps.mac())
     if (meaning.is === 'field' || meaning.is === 'none') return
     const at = elementOf(event)

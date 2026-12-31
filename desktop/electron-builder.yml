@@ -12,6 +12,7 @@ files:
   - dist/src/autostart.js
   - dist/src/cli-install.js
   - dist/src/cli-page.js
+  - dist/src/hotkeys.js
   - dist/src/listen.js
   - dist/src/paths.js
   - dist/src/reports/label.js

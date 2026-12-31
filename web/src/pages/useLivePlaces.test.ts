@@ -190,12 +190,20 @@ describe.each(WAYS)('the modes %s (BTN-2222)', (_, mirrors) => {
     await click()
     await answer(null)
     expect(line()).toBeUndefined()
+    await press('Element')
     await click()
     const { id } = sent.findLast((input) => input.kind === 'point')!
     await does(() => options.onPlace({ id, place: null, failed: true }, new Uint8Array()))
     expect(line()).toBe('Could not pick this place: the page did not answer as expected.')
+    // A pick that failed spends the press too.
+    expect(on('Element')).toBe(false)
     expect(field.start).not.toHaveBeenCalled()
+    await press('Element')
+    expect(line()).toBeUndefined()
     await click()
+    const next = sent.findLast((input) => input.kind === 'point')!
+    await does(() => options.onPlace({ id: next.id, place: null, failed: true }, new Uint8Array()))
+    await press('Close')
     expect(line()).toBeUndefined()
   })
 
@@ -207,16 +215,59 @@ describe.each(WAYS)('the modes %s (BTN-2222)', (_, mirrors) => {
     expect(sent).toMatchObject([{ kind: 'wheel', dy: 40 }])
   })
 
-  it("take no answer to another viewer's press, nor one given up", async () => {
+  it('pick one place a press of the button: the mode goes out, and the answer still lands (BTN-2701)', async () => {
+    await show()
+    await give()
+    await press('Element')
+    await pointer('pointerdown', 150, 80)
+    await pointer('pointerup', 150, 80)
+    expect(on('Element')).toBe(false)
+    // Escape is no longer the mode's, so it gives nothing up.
+    expect((await key()).defaultPrevented).toBe(false)
+    await answer(PLACE)
+    expect(field.start).toHaveBeenCalledOnce()
+    await press('Area')
+    await pointer('pointerdown', 200, 150)
+    await pointer('pointerup', 150, 100)
+    expect(on('Area')).toBe(false)
+  })
+
+  it("take no answer to another viewer's press, nor one of a tab whose watch broke off", async () => {
     await show()
     await give()
     await does(() => options.onPlace({ id: 'theirs', place: PLACE }, new Uint8Array()))
     await press('Element')
     await pointer('pointerdown', 150, 80)
     await pointer('pointerup', 150, 80)
-    await key()
+    await does(() => options.onState({ at: 'lost' }))
     await answer(PLACE)
     expect(field.start).not.toHaveBeenCalled()
+  })
+
+  it('are switched by their keys, which the page does not hear, from the page too (BTN-2701)', async () => {
+    await show()
+    await give()
+    const heard = vi.fn()
+    const under = host.querySelector('textarea') ?? document.body
+    under.addEventListener('keydown', heard)
+    const alt = (code: string, target: EventTarget = under) => key(target, { key: 'у', code, altKey: true })
+    expect((await alt('KeyE')).defaultPrevented).toBe(true)
+    expect([on('Element'), on('Area')]).toEqual([true, false])
+    await alt('KeyA')
+    expect([on('Element'), on('Area')]).toEqual([false, true])
+    await alt('KeyA')
+    expect([on('Element'), on('Area')]).toEqual([false, false])
+    expect([heard.mock.calls.length, sent.filter(({ kind }) => kind === 'key')]).toEqual([0, []])
+    // A field of the chat takes them too.
+    await alt('KeyE', document.body.appendChild(document.createElement('textarea')))
+    expect(on('Element')).toBe(true)
+  })
+
+  it('keep their keys from the page while there is nothing to point for', async () => {
+    await show()
+    expect((await key(document.body, { code: 'KeyE', altKey: true })).defaultPrevented).toBe(true)
+    await give()
+    expect(on('Element')).toBe(false)
   })
 
   it('go out by Escape, which closes nothing else; a field with an Escape of its own keeps it', async () => {

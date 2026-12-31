@@ -9,7 +9,7 @@ import type { TabInput } from '../../../src/browser/tab-input.js'
  *
  * The app is built with what this file imports and without the service's packages: nothing here may lead to `src/notice/`.
  */
-export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme' | 'downloads'
+export type AppAbility = 'notify' | 'tabs' | 'agentTabs' | 'theme' | 'downloads' | 'tabKeys'
 
 /** Where the person's downloads go on the app's computer (`docs/desktop/tabs.md`). */
 export interface AppDownloadsState {
@@ -111,10 +111,17 @@ export type AppTabNews =
   | { kind: 'keys'; on: boolean }
   /** Shift+Escape: the keyboard comes back to the page. */
   | { kind: 'leave' }
+  /** A key of `AppTabs.keys` was pressed in the site; the keyboard is the page's again. */
+  | { kind: 'pick'; mode: 'element' | 'area' }
   /** The CSS cursor of the tab's page, for the hole in ours. */
   | { kind: 'cursor'; cursor: string }
   /** The mouse stands on a mark (`null` — no longer), or pressed it. */
   | { kind: 'mark'; id: string | null; pressed: boolean }
+
+export interface AppPickKeys {
+  element: string
+  area: string
+}
 
 /** Every box is in the CSS pixels of the hub's page. */
 export interface AppTabs {
@@ -127,6 +134,8 @@ export interface AppTabs {
   /** `under` — the frame of what is pointed at, in the tab's own pixels. */
   draw(id: string, marks: readonly AppTabMark[], under: Box | null): void
   close(id: string): void
+  /** With the ability `tabKeys`: the combinations (`Alt+E`) the site does not get, each pointing at a place. */
+  keys?(id: string, keys: AppPickKeys): void
   /** Saves a file of `files` where the person says, in the system's dialog. */
   /** Forgets the project's sign-ins and loads its tabs anew; whether the person agreed. */
   signOut(project: string): Promise<boolean>

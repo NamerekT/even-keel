@@ -13,6 +13,7 @@ import { LiveMirror, type FrameSays, type MirrorHandle } from './LiveMirror.js'
 import { LiveMarks, usePointing, type ShownMark } from './LiveMarks.js'
 import { PageSuggestions, type SuggestionsHandle } from './LiveSuggestions.js'
 import type { PointMode } from './useLivePlaces.js'
+import type { PickKeys } from './usePickKeys.js'
 
 /** What the hidden field holds while nothing is typed: something for a phone's Backspace to erase. */
 const NOTHING_TYPED = '  '
@@ -56,6 +57,9 @@ interface Props {
   onPoint: (id: string | null) => void
   /** The picture has another size or place on the screen. */
   onMoved: () => void
+  /** The keys of the two modes: the window hears them itself, the mirror's frame tells of them. */
+  pickKeys: PickKeys
+  onPickKey: (mode: PointMode) => void
 }
 
 type KeyDown = Extract<TabInput, { kind: 'key' }>
@@ -65,7 +69,7 @@ type Shown = Pick<FrameInfo, 'width' | 'height'>
  * The page's picture, and a person's mouse, fingers and keyboard on it (BTN-2221). The keys go to a field out of sight,
  * so that a paste, a copy, a composition and a phone's keyboard work as in any field. A mirror (BTN-2369) takes them itself.
  */
-export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode, marks, under, onPick, onMark, onPoint, onMoved }: Props) {
+export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode, marks, under, onPick, onMark, onPoint, onMoved, pickKeys, onPickKey }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -249,6 +253,7 @@ export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode,
       setMirrorKeys(said.on)
       return onKeys(said.on)
     }
+    if (said.t === 'own') return onPickKey(said.combo === pickKeys.element ? 'element' : 'area')
     if (said.t === 'key' && suggestions.current?.takes(said.pressed) === true) return void taken.current.add(said.input.code)
     if (said.t === 'input' && said.input.kind === 'key' && said.input.type === 'up' && taken.current.delete(said.input.code)) return
     send.current(said.input)
@@ -290,7 +295,7 @@ export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode,
           />
         ) : (
           <>
-            <LiveMirror width={shown.width} height={shown.height} fit={fit} phone={coarse} mac={mac} onSay={onSay} {...mirror} handle={mirrored} />
+            <LiveMirror width={shown.width} height={shown.height} fit={fit} phone={coarse} mac={mac} own={[pickKeys.element, pickKeys.area]} onSay={onSay} {...mirror} handle={mirrored} />
             {/* The frame would keep the pointer to itself. */}
             {mode !== null && <div className="live-picture__pointing" {...pointing.handlers} onContextMenu={(event) => event.preventDefault()} />}
           </>

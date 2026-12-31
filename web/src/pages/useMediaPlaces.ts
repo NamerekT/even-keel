@@ -138,16 +138,15 @@ export function useMediaPlaces({ tab, items, place, load, shown, stage, video, z
     const box = { ...corner, ...size }
     const id = newBlockId()
     setAsked(box)
+    // One area a press of the button or its key (BTN-2701).
+    setOn(false)
     if (video !== null) await frameReady(video)
     const area: MediaPlace = { kind: item.kind, ref: item.ref, name: item.name, size: at.source, box, ...(video !== null && { at: video.currentTime }) }
     const shot = await cropOf(media, box, cropName(id))
     setAsked(null)
     if (coarse) {
       // The chat under the panel takes no focus until the panel is gone.
-      flushSync(() => {
-        setOn(false)
-        places.uncover()
-      })
+      flushSync(() => places.uncover())
       places.field?.quote(mediaQuote(area, shot?.name))
       if (shot !== undefined) places.field?.attach([shot])
       return

@@ -45,12 +45,16 @@ The button stands in the row of controls of every tab (`ChatDownloads`, BTN-2479
 In the desktop app a tab of the session may stand in the app itself, in a view of its own and not as a picture: `+` opens it there (`openTab`, BTN-2473), the agent may, and **Open here** moves one ([`app.md`](../../browser/app.md)). How it stands there, and what goes over it, is in [`desktop/tabs.md`](../../desktop/tabs.md). The app tells the page which tabs it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site in the place of the mirror. The driver in the foot, the consents and closing through the hub are those of any tab. It differs so:
 
 - `PageList`, `FieldCard` and `PageSuggestions` are not drawn: the site has the system's own.
-- **Sign out of every site** stands in the row of controls and forgets the sign-ins of the project's tabs in the app.
+- **Sign out of every site** stands in the row's ⋯ menu and forgets the sign-ins of the project's tabs in the app.
 - An address that did not open is told over the site, not on it: the place of the site becomes lower.
 - A tab the person opened leaves the strip when its site closes its own window, and so does a window of a site.
 - **After the app's restart** a tab the person opened there (`ChatTab.app`) opens again by itself once it is shown (`Again`), at its last address. One that did not open the first time says why and waits for **Retry**. In a browser the same tab is one of the session, watched as any.
 - **Open here** in the row of controls takes a tab of the machine into this app. Until the app tells of it the loader stands there; a refusal is a band over the page, which stays.
 - **Anywhere else the person of that app** sees it as any tab of the session (`TabWatchState.app`, BTN-2435), without **Open here** and with the place in the foot's tip. For another person, and with an app that cannot show it yet, it is the calm state `browser.inApp`: it stands in the app on a computer, **Close the tab**, **Check again** ([who sees what](../../browser/app.md#seen-elsewhere)).
+
+## The row of controls
+
+BTN-2701. Back, forward, reload, the address, then **Element** and **Area** as bare icons (their names and keys in the tips) and a line. Right of the line is what is done with the page: the downloads, the sound, the copy, **Open here**, **Show as video**, the phone's keyboard, a file's download. Last is a quiet `MoreMenu` ⋯ with the rare actions: **Open in your browser** (grey with the reason when this device cannot open the address; a tab of a file has its download instead) and, in the app, **Sign out of every site**. Up to 760 px the buttons are 40 px, 36 with the sound button, the ⋯ too.
 
 ## The mirror and the picture
 
@@ -80,9 +84,11 @@ BTN-2481 ([the way of it](../../browser/live.md#the-sound)). A speaker button st
 
 BTN-2222. **Element** and **Area** in the row of controls let a person point at a place of the page and write a remark to it, a block over the message field ([`reply.md`](reply.md)). What the machine does is in [`places.md`](../../browser/places.md).
 
-- **While a mode is on no press reaches the page**; the wheel still scrolls it. An element is lit under the pointer and picked by a press, an area is framed from any corner; a frame under 4 px a side is a slip and picks nothing. The mode stays on for the next place.
+- **While a mode is on no press reaches the page**; the wheel still scrolls it. An element is lit under the pointer and picked by a press, an area is framed from any corner; a frame under 4 px a side is a slip and picks nothing.
+- **One press, one place** (BTN-2701): the pick puts the mode out, a failed one too (a band with ✕ says so); the next place takes the button or its key again. A slip leaves the mode on.
+- **Alt+E and Alt+A** (`pickElement` and `pickArea`, [hotkeys](../hotkeys.md)) turn a mode on, off, or over to the other one, from the message field and while the keyboard is with the page, which does not get them. Over the picture the window's listener takes them in the capture phase, before the field that sends keys to the site (`usePickKeys`, `useWindowHotkey`'s `first`); the mirror's frame, told the combinations by `own`, hands a press back by the same message; in the app see [the keys](../../desktop/tabs.md#the-mouse-and-the-keyboard). Alt pressed alone still reaches a page that has the keyboard.
 - **Escape turns the mode off** and closes neither the chat nor the panel. The remark's window, the address and a tab's name have an Escape of their own, which comes first (`OWN_ESCAPE` in `usePointEscape.ts`, shared with [the tab of a picture](side-panel.md#an-area-of-a-picture-or-a-video)).
-- **The buttons are grey** while the chat has no message field, under a question's card for one, and their tip says so. A row narrower than 560 px (a container query on `live-tools`), or in a window up to 760 px, shows them without words; on a phone the grey Forward gives them its room.
+- **The buttons are grey** while the chat has no message field, under a question's card for one, and their tip says so. On a phone the grey Forward gives its room to the address.
 - **A mark** is a numbered circle at the upper right corner of its place's frame, held inside the picture; the number is the one on its block. It stands where `PageState.spots` says, so it moves with the page's next state and not with the wheel itself. Out of view or gone, it is not drawn. Of two on one corner the open one is on top. Only the circle takes a press, the page under the frame has its own.
 - **`ChatPlaces`** (`chatPlaces.ts`) is all the tab and the message field know of each other: the field gives the marks and takes a place just picked, the tab says where a mark is on the screen and scrolls to it. `TranscriptWindow` makes one for each window.
 - **On a phone** there are no blocks and no marks: the chat comes back over the panel, the place goes into the field as a quote of three lines (`placeQuote`) and its picture into the files. The mode ends with it.

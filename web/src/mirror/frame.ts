@@ -13,6 +13,7 @@ const { origin } = new URL((document.currentScript as HTMLScriptElement).src)
 let assets = ''
 let phone = false
 let mac = false
+let own: string[] = []
 const root = document.createElement('div')
 document.body.append(root)
 const drawn = new Drawn(root, {
@@ -24,7 +25,7 @@ const drawn = new Drawn(root, {
   rooted: (root) => acts.wireRoot(root),
 })
 const checker = new Checker(drawn, tell)
-const acts = new Acts({ drawn, tell, phone: () => phone, mac: () => mac, pressed: () => checker.pressed() })
+const acts = new Acts({ drawn, tell, phone: () => phone, mac: () => mac, own: () => own, pressed: () => checker.pressed() })
 /** For `scripts/mirror-check.ts`: the page's own handle of this name gives the same ids. */
 Object.assign(window, { [Symbol.for('even-keel.mirror')]: { idOf: (node: Node) => drawn.mirror.getId(node), nodeOf: (id: number) => drawn.mirror.getNode(id), document: () => drawn.document } })
 
@@ -34,6 +35,10 @@ const read = async (body: Uint8Array<ArrayBuffer>): Promise<Recorded[]> =>
 async function take(message: ToFrame): Promise<void> {
   if (message.t === 'open') {
     ;({ assets, phone, mac } = message)
+    return
+  }
+  if (message.t === 'own') {
+    own = message.keys
     return
   }
   try {

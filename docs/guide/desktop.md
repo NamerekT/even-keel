@@ -106,18 +106,18 @@ Links to other sites open in your usual browser. A link of the page that opens a
 In a browser the [tab beside the chat](browser-tab.md) shows a picture of a page that runs on the session's machine. In the app the tabs you open yourself with **+** are different: the site runs right here, on your computer, as in any browser. Its lists, calendars, downloads and the right button are the usual ones. Only `localhost` in its address is the computer the session runs on, as it is for the session.
 
 - **The session of this chat shares these tabs with you**: it sees them and can work in them, with your sign-ins. Sign in to a site, then ask the session to find or download something there. Sessions of other chats do not get the tab. What the session has to ask you about on a site, [it asks here too](browser-tab.md).
-- **To show it a place**, press **Element** or **Area** and write a remark: the picture and the words go to the session with your message.
+- **To show it a place**, press **Element** or **Area** (Alt+E, Alt+A) and write a remark: the picture and the words go to the session with your message.
 - **A site that you want to keep to yourself** is better opened in your usual browser.
-- **Sign-ins** are kept for each project apart and stay after the app is closed. A site you signed in to in one tab is signed in in all the tabs of the project here, those the sessions open too. The button **Sign out of every site** over the site forgets all of them for this project, together with what you let its sites use.
+- **Sign-ins** are kept for each project apart and stay after the app is closed. A site you signed in to in one tab is signed in in all the tabs of the project here, those the sessions open too. **Sign out of every site** in the **⋯** menu over the site forgets all of them for this project, together with what you let its sites use.
 - **Passkeys** work by the site's own button: press it, and Windows asks you to confirm. The login field offers no passkey by itself, as Chrome's does.
-- **Keys** go to the site while you work in it. Shift+Escape brings the keyboard back to Even Keel.
+- **Keys** go to the site while you work in it, but for Alt+E and Alt+A. Shift+Escape brings the keyboard back to Even Keel.
 - **Tabs stay open** while you look at another tab or another chat. After the app starts again a tab opens anew at its last address.
 
 When a site wants the camera, the microphone or your location, the app asks you: **Allow** or **Deny**. It keeps the answer for this site in this project and does not ask again.
 
 To change the answer, press the right button on the page and point at **Access to the camera**, **the microphone** or **your location**: choose **Allow**, **Deny** or **Ask next time**. The site gets the new answer when it asks again. A camera or a microphone that is on already stays on until you reload the page. If a site shows a menu of its own there, try another place on it; **Sign out of every site** forgets all the answers too, but with the sign-ins of the whole project.
 
-A site there cannot show notifications or share your screen. If you need that, or a site says the camera is blocked without asking you, press **Open in your browser** over the site.
+A site there cannot show notifications or share your screen. If you need that, or a site says the camera is blocked without asking you, press **Open in your browser** in the **⋯** menu over the site.
 
 ## The session's tabs in the app
 

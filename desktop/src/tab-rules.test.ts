@@ -85,6 +85,18 @@ describe('siteKeys', () => {
     expect(siteKeys(key({ type: 'keyUp', key: 'F5' }), false)).toBe(null)
   })
 
+  it("hands the page's keys of pointing to it, by the key's place (BTN-2701)", () => {
+    const own = { element: 'Alt+E', area: 'Alt+A' }
+    // A Cyrillic letter, and a Mac's Option+E, which is a dead key there.
+    expect(siteKeys(key({ key: 'у', code: 'KeyE', alt: true }), false, own)).toBe('element')
+    expect(siteKeys(key({ key: 'Dead', code: 'KeyE', alt: true }), true, own)).toBe('element')
+    expect(siteKeys(key({ code: 'KeyA', alt: true }), false, own)).toBe('area')
+    // AltGr, the Euro of a German layout, is Ctrl+Alt.
+    expect(siteKeys(key({ key: '€', code: 'KeyE', alt: true, control: true }), false, own)).toBe(null)
+    expect(siteKeys(key({ code: 'KeyE', alt: true }), false)).toBe(null)
+    expect(siteKeys(key({ code: 'KeyP', control: true }), false, { element: 'Mod+P' })).toBe('element')
+  })
+
   it('goes by Cmd on a Mac, where Alt with an arrow moves the caret', () => {
     expect(siteKeys(key({ code: 'KeyR', meta: true }), true)).toBe('reload')
     expect(siteKeys(key({ code: 'KeyR', control: true }), true)).toBe(null)

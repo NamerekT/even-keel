@@ -1,43 +1,7 @@
 import { parseCombo, TYPING_ACTIONS, type HotkeyAction, type Modifier } from '../../../src/hotkeys.js'
 
-/** The fields of a `KeyboardEvent` a combination is read from. */
-export interface KeyPress {
-  code: string
-  ctrlKey: boolean
-  metaKey: boolean
-  altKey: boolean
-  shiftKey: boolean
-}
-
-const MODIFIER_CODE = /^(?:Shift|Control|Alt|Meta|OS)(?:Left|Right)?$|^(?:AltGraph|CapsLock|Fn|FnLock|NumLock)$/
-
-/**
- * The combination a key press makes, by the physical key (`code`), so a Cyrillic layout gives the same `Mod+T`;
- * `null` — a modifier pressed alone or a key a combination does not take.
- */
-export function comboOf(press: KeyPress, mac: boolean): string | null {
-  if (MODIFIER_CODE.test(press.code)) return null
-  const text = [...modifiersOf(press, mac), keyOfCode(press.code)].join('+')
-  return parseCombo(text) === null ? null : text
-}
-
-/** The modifiers held at a press, in the order of `MODIFIERS`. */
-export function modifiersOf(press: Omit<KeyPress, 'code'>, mac: boolean): Modifier[] {
-  const modifiers: Modifier[] = []
-  if (mac ? press.metaKey : press.ctrlKey) modifiers.push('Mod')
-  if (mac && press.ctrlKey) modifiers.push('Ctrl')
-  if (!mac && press.metaKey) modifiers.push('Meta')
-  if (press.altKey) modifiers.push('Alt')
-  if (press.shiftKey) modifiers.push('Shift')
-  return modifiers
-}
-
-function keyOfCode(code: string): string {
-  if (/^Key[A-Z]$/.test(code)) return code.slice(3)
-  if (/^Digit[0-9]$/.test(code)) return code.slice(5)
-  if (code === 'NumpadEnter') return 'Enter'
-  return code
-}
+// Read by the desktop app too, so they live in the shared module.
+export { comboOf, modifiersOf, type KeyPress } from '../../../src/hotkeys.js'
 
 const MAC_SYMBOLS: [Modifier, string][] = [
   ['Ctrl', '⌃'],

@@ -700,6 +700,36 @@ describe('what the browser opens outside the picture (BTN-2316)', () => {
   })
 })
 
+describe('the row over the page (BTN-2701)', () => {
+  const menu = async () => {
+    await does(() => find<HTMLButtonElement>('[aria-haspopup="menu"]')!.click())
+    return [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  }
+
+  it('has bare icons for the modes, with their keys in the tip', async () => {
+    await show()
+    await live()
+    for (const name of ['Element', 'Area']) expect(button(name)!.textContent).toBe('')
+  })
+
+  it('opens the address in the browser from the menu at its end', async () => {
+    await show()
+    await live()
+    expect(find('a[target="_blank"]')).toBeNull()
+    const [open, ...more] = await menu()
+    expect(more).toEqual([])
+    expect([open!.textContent, open!.getAttribute('href')]).toEqual(['Open in your browser', PAGE.url])
+  })
+
+  it('greys that line with the reason when the address does not open from here', async () => {
+    await show(TAB, { ...HOST, onHub: false })
+    await live()
+    const [open] = await menu()
+    expect(open!.getAttribute('aria-disabled')).toBe('true')
+    expect(open!.textContent).toContain('Only the machine this tab is on can open this address')
+  })
+})
+
 describe('the live tab (BTN-2221)', () => {
   it('waits for the first picture, then shows it with its address and title', async () => {
     await show()

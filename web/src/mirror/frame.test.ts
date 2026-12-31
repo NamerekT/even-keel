@@ -388,6 +388,16 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(async () => expect(await inner().locator('#word').inputValue()).toBe('from the page'), 10_000)
   })
 
+  it("tells of Even Keel's own keys instead of giving them to the page (BTN-2701)", async () => {
+    await page.evaluate(`document.querySelector('#f').contentWindow.postMessage({ t: 'own', keys: ['Alt+E'] }, '*')`)
+    await inner().locator('#word').click()
+    await page.keyboard.press('Alt+e')
+    await page.keyboard.press('x')
+    await vi.waitFor(() => expect(said).toContainEqual({ t: 'own', combo: 'Alt+E' }), 5_000)
+    await vi.waitFor(() => expect(inputs().some((each) => each.kind === 'key' && each.code === 'KeyX')).toBe(true), 5_000)
+    expect(said.some((each) => (each.t === 'key' || each.t === 'input') && each.input.kind === 'key' && each.input.code === 'KeyE')).toBe(false)
+  })
+
   const focused = () => inner().evaluate(`(() => {
     let at = document.activeElement
     while (at.shadowRoot?.activeElement || at.contentDocument?.activeElement) at = at.shadowRoot?.activeElement || at.contentDocument.activeElement
