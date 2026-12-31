@@ -9,6 +9,7 @@ import type { ActiveChain, ChainState, DispatcherDeps } from './model.js'
 const SELF_CLEARING: readonly string[] = [
   'review.notReady', 'agent.copyMissing', 'machines.copyMissing', 'chain.noTrackerMcp', 'chain.packagesNotReady', 'chain.profileAgent', 'machines.profileAgent', 'chain.noAccount',
   'account.planLapsed', 'account.copilotOff', 'account.signedOut', 'account.loginExpired', 'machines.accountSignedOut', 'machines.accountAbsent',
+  'agent.opencodeMoving',
 ]
 
 /** What keeps a chain's new sessions from starting, and the pauses on it that lift by themselves. */

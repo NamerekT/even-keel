@@ -124,6 +124,8 @@ export interface MachineHost {
   cliChecks: ReturnType<typeof cliCheck.wireCliChecks>
   daemons: ReturnType<typeof accounts.wireDaemons>
   cliCopies: Awaited<ReturnType<typeof bootstrap.assembleCliCopies>>
+  cliInstaller: ReturnType<typeof bootstrap.assembleCliInstaller>
+  openCodeMove: ReturnType<typeof bootstrap.assembleOpenCodeMove>
   chatTitles: ChatTitles
   /** The project chats' sessions by their chat (BTN-1772). */
   chatSessions: ChatSessions
@@ -246,6 +248,8 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
     get cliChecks() { return cliChecks },
     get daemons() { return daemons },
     get cliCopies() { return cliCopies },
+    get cliInstaller() { return cliInstaller },
+    get openCodeMove() { return openCodeMove },
     get chatTitles() { return chatTitles },
     get chatSessions() { return chatSessions },
     get vscode() { return vscode },
@@ -359,6 +363,8 @@ export async function assembleMachineHost(inputs: MachineHostInputs): Promise<As
   const chatTitles = new ChatTitles()
   const chatSessions = new ChatSessions()
   const vscode = accounts.wireVscode(machine)
+  const cliInstaller = bootstrap.assembleCliInstaller(machine)
+  const openCodeMove = bootstrap.assembleOpenCodeMove(machine, cliInstaller)
   const account = accounts.wireAccount(machine)
   const owners = accounts.wireOwners(machine)
   /** The e-mail a folder had at `at` (the folder's account may change), else its current one. */

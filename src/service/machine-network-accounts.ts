@@ -1,6 +1,8 @@
 import type { HubBuild, MachineFollow, MachineSignIn } from '../link/view.js'
 import type { MachineServices } from '../machine/services.js'
 import { fail } from '../notice/notice.js'
+import { isOpenCode1 } from '../opencode/move-places.js'
+import { OPENCODE } from '../opencode/name.js'
 import type { MachineTokenOwner } from '../server-control.js'
 import type { NetworkHost } from './machine-network-options.js'
 import { machineAccountOf } from './machine-page.js'
@@ -48,6 +50,7 @@ export function signIns(host: NetworkHost): MachineSignIn[] {
       ...(panel.globals !== undefined && panel.globals.length > 0 && { globals: panel.globals }),
       ...(panel.installs !== undefined && { installs: panel.installs }),
       ...(panel.install !== undefined && { install: panel.install }),
+      ...(panel.openCodeMove !== undefined && { openCodeMove: panel.openCodeMove }),
       ...(panel.copies !== undefined && { copies: panel.copies }),
     }]
   })
@@ -157,6 +160,16 @@ export async function cancel(host: NetworkHost, machine: string): Promise<void> 
 export async function installCli(host: NetworkHost, machine: string, agent: string): Promise<void> {
   host.options.log(`machines: the CLI of ${agent} is installed on machine ${machine}`)
   await (await accountsOf(host, machine)).installCli(agent)
+}
+
+/** The machine's own OpenCode moved to 2 (BTN-2730): only the request goes over the link. */
+export async function moveOpenCode(host: NetworkHost, machine: string): Promise<void> {
+  const control = await accountsOf(host, machine)
+  const record = await host.foreign(machine)
+  const panel = host.peers.get(record.id)?.remote.page.panel()
+  if (panel?.openCodeMove === undefined) throw isOpenCode1(panel?.clis?.[OPENCODE]) ? fail('openCodeMove.oldBuild', { name: record.name }) : fail('openCodeMove.none', {})
+  host.options.log(`machines: OpenCode is moved to OpenCode 2 on machine ${machine}`)
+  await control.moveOpenCode()
 }
 
 export async function checkClis(host: NetworkHost, machine: string): Promise<void> {

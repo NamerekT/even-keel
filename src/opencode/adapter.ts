@@ -131,6 +131,7 @@ export const opencode: AgentAdapter = {
       version: () => cli.version(env()),
       system: { installed: onMachine, version: () => cli.version(env(), system()) },
       write: (home, turn) => cli.write(home, turn),
+      turns: { hold: () => cli.hold(), busy: () => cli.busy() },
       // The fold names the lifetime by the last call's model; an unknown one keeps the hour, which DeepSeek outlives.
       warmMs: (cache) => warmCacheMs(cache?.ttl ?? '1h'),
       // `run -m` takes nothing but `<provider>/<model>` of a provider the account is signed in to; an empty list says nothing.

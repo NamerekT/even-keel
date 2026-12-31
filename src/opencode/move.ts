@@ -22,21 +22,26 @@ const copying = new Map<string, Promise<void>>()
 
 /** Makes the copy if OpenCode 2 has not moved the folder's database yet; throws when it could not. */
 export function copyBeforeMove(dir: string): Promise<void> {
-  const running = copying.get(dir)
+  return copyDatabaseBeforeMove(databaseFile(dir))
+}
+
+/** `copyBeforeMove` of the database `file` itself: the person's own one is outside the account folders (BTN-2730). */
+export function copyDatabaseBeforeMove(file: string): Promise<void> {
+  const running = copying.get(file)
   if (running !== undefined) return running
-  const copy = copied(dir).finally(() => copying.delete(dir))
-  copying.set(dir, copy)
+  const copy = copied(file).finally(() => copying.delete(file))
+  copying.set(file, copy)
   return copy
 }
 
-async function copied(dir: string): Promise<void> {
-  const db = unmoved(dir)
+async function copied(file: string): Promise<void> {
+  const db = unmoved(file)
   if (db === undefined) return
-  const partial = `${copyFile(dir)}.partial`
+  const partial = `${file}.1x.partial`
   try {
     await rm(partial, { force: true })
     await process.getBuiltinModule('node:sqlite').backup(db, partial, { rate: ALL_PAGES })
-    await rename(partial, copyFile(dir))
+    await rename(partial, `${file}.1x`)
   } finally {
     db.close()
     await rm(partial, { force: true }).catch(() => {})
@@ -45,7 +50,7 @@ async function copied(dir: string): Promise<void> {
 
 /** `copyBeforeMove` for a caller that cannot wait (`Agent.login`): it blocks for the copy, about a second per 700 MB. */
 export function copyBeforeMoveNow(dir: string): void {
-  const db = unmoved(dir)
+  const db = unmoved(databaseFile(dir))
   if (db === undefined) return
   const partial = `${copyFile(dir)}.now.partial`
   try {
@@ -58,11 +63,10 @@ export function copyBeforeMoveNow(dir: string): void {
   }
 }
 
-/** The folder's open database when only 1.x has used it and it has no fresh copy. */
-function unmoved(dir: string): DatabaseSync | undefined {
-  const file = databaseFile(dir)
+/** The open database `file` when only 1.x has used it and it has no fresh copy. */
+function unmoved(file: string): DatabaseSync | undefined {
   if (statSync(file, { throwIfNoEntry: false }) === undefined) return undefined
-  const copy = statSync(copyFile(dir), { throwIfNoEntry: false })
+  const copy = statSync(`${file}.1x`, { throwIfNoEntry: false })
   if (copy !== undefined && Date.now() - copy.mtimeMs < MOVE_MS) return undefined
   const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
   const db = new DatabaseSync(file, { readOnly: true, timeout: BUSY_MS })

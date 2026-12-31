@@ -71,6 +71,7 @@ const BY_CODE: Partial<Record<Notice['code'], NoticeFix>> = {
   'agent.copyFailed': { to: 'shared', tab: 'models' },
   'machines.copyMissing': { to: 'shared', tab: 'models' },
   'copilot.binaryMissing': { to: 'shared', tab: 'models' },
+  'agent.opencodeMoving': { to: 'shared', tab: 'models' },
   'machines.profileAgent': { to: 'project', tab: 'machines' },
   'git.noBranch': { to: 'project', tab: 'repo' },
   'pool.hubNoRepository': { to: 'project', tab: 'repo' },

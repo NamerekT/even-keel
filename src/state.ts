@@ -592,6 +592,8 @@ export interface EvenKeelState {
   gitFound?: Record<string, FoundRepository>
   /** The accounts of each machine elsewhere that posted its facts, and its sign-in under way (BTN-1245); absent — an older service. */
   machineSignIns?: import('./link/view.js').MachineSignIn[]
+  /** The hub's machine and the machines elsewhere that have OpenCode 1 or a move to 2 to tell of, the hub first (BTN-2730); absent — an older service. */
+  openCodeMoves?: import('./opencode/move-places.js').OpenCodeMovePlace[]
   /** The chats' sign-in cards (BTN-2024): a session on a refused sign-in, or a wait for its sign-in; absent — an older service. */
   signIns?: import('./sessions/signins.js').SignInCard[]
   /** The sessions' open secret requests (BTN-2075): a banner over the chat's field; absent — an older service. */

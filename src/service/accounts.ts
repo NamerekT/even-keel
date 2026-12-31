@@ -25,7 +25,6 @@ import { ModelCatalog } from '../agent/models.js'
 import { NO_NAMES, type ModelNames } from '../agent/models-dev.js'
 import { VersionWatcher } from '../agent/versions.js'
 import { cliReport } from '../machine/cli-report.js'
-import { assembleCliInstaller } from './machine-bootstrap.js'
 import { CLAUDE } from '../claude/name.js'
 import { untrustedStart } from '../claude/trust.js'
 import { installForProfiles } from '../huly/client.js'
@@ -251,7 +250,7 @@ export function wireSayBlankedSecrets(ctx: MachineContext): (home: AccountHome) 
 
 export function wireLaunchIn(ctx: MachineContext): (home: AccountHome, start: SessionStart, project: string | undefined) => Promise<string> {
   return async (home: AccountHome, start: SessionStart, project: string | undefined) => {
-    const blocked = ctx.cliCopies.blocked(home.agent)
+    const blocked = ctx.cliCopies.blocked(home.agent) ?? ctx.openCodeMove.blocked(home.agent)
     if (blocked) throw new NoticeError(blocked)
     await ctx.requireModel(home, start)
     if (home.agent === CLAUDE && start.settings !== undefined) ctx.sayBlankedSecrets(home)
@@ -269,7 +268,7 @@ export function wireLaunchIn(ctx: MachineContext): (home: AccountHome, start: Se
 
 export function wireResumeIn(ctx: MachineContext): (home: AccountHome, session: SessionHandle, start: SessionStart) => Promise<string> {
   return async (home: AccountHome, session: SessionHandle, start: SessionStart) => {
-    const blocked = ctx.cliCopies.blocked(home.agent)
+    const blocked = ctx.cliCopies.blocked(home.agent) ?? ctx.openCodeMove.blocked(home.agent)
     if (blocked) throw new NoticeError(blocked)
     await ctx.requireModel(home, start)
     const project = ctx.projectOf(start.name)
@@ -556,7 +555,8 @@ export function wireAccount(ctx: MachineContext): AccountWatcher {
     issuesToken: () => ctx.runtimes.get(CLAUDE)?.issueToken !== undefined,
     container: inContainer,
     clis: () => cliReport(ctx.runtimes, (name) => ctx.cliVersions.installedOf(name)),
-    installer: assembleCliInstaller(ctx),
+    installer: ctx.cliInstaller,
+    openCodeMove: ctx.openCodeMove,
     copyAgain: (agent) => ctx.cliCopies.again(agent, ctx.brief.configStore.current.cli[agent]),
     online: ctx.online,
     sessionsKnown: () => ctx.agentsRead,

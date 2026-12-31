@@ -1,4 +1,5 @@
 import type { CliInstaller } from '../agent/cli-installer.js'
+import type { OpenCodeUpgrade } from '../opencode/upgrade.js'
 import type { Agent } from '../agent/contract.js'
 import type { TokenProcess } from './login-run.js'
 import type { RateLimits } from '../limits/model.js'
@@ -64,6 +65,8 @@ export interface AccountWatcherOptions {
   clis?: () => Record<string, string | null>
   /** Optional. Installs an agent's CLI with its official installer from the page (BTN-1502). */
   installer?: Pick<CliInstaller, 'commands' | 'view' | 'start' | 'recheck'>
+  /** Optional. Moves the machine's own OpenCode 1.x to 2 (BTN-2730). */
+  openCodeMove?: Pick<OpenCodeUpgrade, 'view' | 'start'>
   /** Optional. Downloads again the copy of the agent's CLI the hub runs, after the machine's own download failed (BTN-2015). */
   copyAgain?: (agent: string) => void
   /** Whether the account's provider answers: its sign-in is not asked before, as asking may renew it into the void (EKR-15). */

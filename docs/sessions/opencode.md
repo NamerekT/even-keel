@@ -79,6 +79,16 @@ The checked version is 2.x. An account folder moves by itself at the first comma
 - **Sessions of 1.x finish on 1.x.** The session's record keeps the `major` its last turn ran on; none means 1.x. When the current CLI is 2.x, a resume of such a session takes Even Keel's own newest copy of 1.x (`PreviousCopy`, `src/opencode/previous.ts`), which the sweep leaves until every such session is stopped. New sessions start on the current CLI. With no copy of 1.x, or with `EVEN_KEEL_OPENCODE_BIN`, the session goes over to 2.x with its history as it was when the folder moved.
 - **What it does not cover.** On **Yours** an update of the user's own install replaces 1.x, so there is usually no copy to finish on. A key replaced after the move goes to 2.x's table, so a session still on 1.x keeps the old one. Both versions may renew the same OAuth sign-in while they run side by side.
 
+### The person's own OpenCode (BTN-2730)
+
+"Move to OpenCode 2" replaces a machine's own `opencode-ai` with `@opencode/cli` at the checked version (`OpenCodeUpgrade`, `src/opencode/upgrade.ts`). [Not run live](../unverified/opencode.md#the-move-of-the-persons-own-opencode-btn-2730).
+
+- **The order.** New turns are held (`OpenCodeCli.hold`: a launch, a resume, a one-off write and a sign-in fail with `agent.opencodeMoving`, the model list is empty), the running ones are waited out, the personal database (`$XDG_DATA_HOME` or `~/.local/share`, then `opencode/opencode.db`) is copied to `opencode.db.1x`, then `npm uninstall -g opencode-ai` and `npm install -g @opencode/cli@<checked>`. No session is stopped. A copy that fails ends the move before anything is removed. An install that fails, or one after which no 2.x answers, puts the old version of `opencode-ai` back.
+- **The chain waits.** `agent.opencodeMoving` clears itself (`SELF_CLEARING`), so a chain that would start an OpenCode session meanwhile goes on after the move.
+- **What it cannot do** (`openCodeNpmState`): `EVEN_KEEL_OPENCODE_BIN` is set, npm's global folder holds no `opencode-ai` 1.x, or it cannot be written (a container counts as such). The window then gives the commands.
+- **Machines.** The hub sends only the request (`machines/moveOpenCode`, the right `hub.accounts`); the commands and the version are the machine's own. Its state travels in the accounts panel (`openCodeMove`). `MachineAbout.openCode1` names the own version at the handshake, since `agents` may name Even Keel's copy. A panel without the state while its CLI is 1.x is a machine of an older build (`oldBuild`).
+- **The page.** The places are `state.openCodeMoves` (`src/opencode/move-places.ts`); the button and window are `web/src/layout/OpenCodeMove.tsx`. OpenCode 1 anywhere shows OpenCode's card in the settings even with no account.
+
 ### The plugins under OpenCode 2 (BTN-2326)
 
 OpenCode 2 loads a plugin as a folder whose `index.js` exports `{ id, setup(ctx) }` by default, and skips a script of 1.x with only a warning in its log. So Even Keel reads the binary's major version (`MajorVersions`, `src/opencode/version.ts`, once a build; a version nobody could read fails the start) and gives each version its own plugins; 1.x keeps the ones above. All of this comes from the sources of 2.6.7 and is [unverified](../unverified/opencode.md#the-plugins-under-opencode-2-btn-2326).

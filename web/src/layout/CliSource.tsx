@@ -8,6 +8,7 @@ import { CliButton, CliProgress, mb, titleOf, useCliSwitch } from './CliOffer.js
 import { cliLockOf, type CliSource } from './cliLock.js'
 import { cliText, installCommand } from './cliText.js'
 import { InstallOutput, installOf } from './CliInstall.js'
+import { OpenCodeMove } from './OpenCodeMove.js'
 import './cliCopies.css'
 
 /**
@@ -90,5 +91,6 @@ export function CliSourceChoice({ provider, label, execution, picked, onPick }: 
     {(picked === 'checked' && copy.source !== 'checked' && copy.checkedStatus === 'missing' || picked === 'latest' && copy.source !== 'latest' && latestReady === null) && <p className="cli-source__state">{text.onSave}</p>}
     {[failure, checked.failure].map((each, index) => each && <p key={index} className="notice notice--error">{sayAtField(each)}</p>)}
     {checked.dialog}
+    {provider === 'opencode' && <OpenCodeMove />}
   </div>
 }

@@ -397,6 +397,11 @@ export interface Agent {
   /** Optional. Runs a turn of its own and returns the answer's text and cost; Even Keel writes changelog drafts with it (`src/changelog/`). */
   write?(home: AccountHome, turn: OneTurn): Promise<OneTurnAnswer>
   /**
+   * Optional. The agent's turns on this machine, for a move of its CLI there (OpenCode 2, BTN-2730): `hold` lets no
+   * new one start till the function it gives is called, `busy` — one is under way.
+   */
+  turns?: { hold(): () => void; busy(): Promise<boolean> }
+  /**
    * Optional. The keep-warm ping (BTN-437): `start.prompt` goes to a fork of the session that writes no transcript and
    * changes nothing, run with the session's own options and `start.model`, and the answer is what its one call read
    * from the prompt cache and wrote. The session itself is not touched. Without it the agent's sessions are not kept warm.

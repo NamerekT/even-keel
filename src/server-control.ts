@@ -169,6 +169,8 @@ export interface AccountControl {
   cancel(): Done
   /** The agent's official installer, run as the service's user (BTN-1502). */
   installCli(agent: string): Done
+  /** The machine's own OpenCode 1.x moved to 2 (BTN-2730): only the request, the commands are the machine's own. */
+  moveOpenCode(): Done
   /** The CLIs looked for and asked their version anew, for "Check again" on a machine elsewhere. */
   checkClis(): Promise<void>
   /** The copy the hub runs downloaded again, for "Try downloading again" on a machine elsewhere (BTN-2015). */
@@ -406,6 +408,7 @@ export interface ServerDeps {
     cancel(machine: string): Promise<void>
     /** The agent's official installer on a machine elsewhere, run as its service's user (BTN-1502). */
     installCli(machine: string, agent: string): Promise<void>
+    moveOpenCode(machine: string): Promise<void>
     checkClis(machine: string): Promise<void>
     /** Its own download of the copy the hub runs, again after it failed (BTN-2015). */
     copyAgain(machine: string, agent: string): Promise<void>

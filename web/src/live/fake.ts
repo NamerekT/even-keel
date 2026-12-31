@@ -33,6 +33,7 @@ import { withCarry } from './fakeCarry.js'
 import { withCompletionFailure, withMoveFailure } from './fakeCompletion.js'
 import { withProtection } from './fakeProtection.js'
 import { finishFakeCli, withCliCopies } from './fakeCliCopies.js'
+import { withOpenCodeMove } from './fakeOpenCodeMove.js'
 import { withFix } from './fakeFix.js'
 import { withLiveMilestones, withMilestonePreview, withSavedMilestoneOrder } from './fakeMilestones.js'
 import { withDragPreview } from './fakeDrag.js'
@@ -349,6 +350,7 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (current.state !== null && params.has('protection')) current.state = withProtection(current.state, params.get('protection')!)
   if (current.state !== null) current.state = withCliCopies(current.state, params)
+  if (current.state !== null) current.state = withOpenCodeMove(current.state, params)
   if (current.state !== null) current.state = withSignIn(current.state, params.get('signin'), params.get('way'))
   if (current.state !== null) current.state = withFakeLaunchFailure(current.state, params)
   const active = current.state?.chain.active[0]

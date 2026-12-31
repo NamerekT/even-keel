@@ -532,6 +532,19 @@ describe('Dispatcher', () => {
     expect(launched).toEqual(['ABC/ABC-1'])
   })
 
+  it('waits while OpenCode is moved and goes on when the move ends', async () => {
+    const options: SetupOptions = { blocked: notice('agent.opencodeMoving', {}) }
+    const { dispatcher, launched } = setup(options)
+    dispatcher.setTasks('ABC', [task('ABC-1')])
+    await dispatcher.start('ABC')
+    await dispatcher.idle()
+    expect(launched).toEqual([])
+    options.blocked = undefined
+    dispatcher.check()
+    await dispatcher.idle()
+    expect(launched).toEqual(['ABC/ABC-1'])
+  })
+
   it('resumes into the PR mode pause rather than refusing, and goes on once PR mode has a target', async () => {
     const notReady = notice('review.notReady', { project: 'ABC' }, { cause: notice('review.noRemote', { project: 'ABC' }) })
     const options: SetupOptions = {}

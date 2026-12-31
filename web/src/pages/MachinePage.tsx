@@ -5,6 +5,8 @@ import type { EvenKeelState, MachinePage as MachinePageView } from '../../../src
 import { formatAgo } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { checkText } from '../layout/MachineJoined.js'
+import { OpenCodeMove } from '../layout/OpenCodeMove.js'
+import { moveOffered, placeKey } from '../layout/openCodeMoveOf.js'
 import { useNow } from '../layout/useNow.js'
 import { useMachineFilter, usePaintMachineStrip } from '../layout/MachineFilter.js'
 import { hasProject } from '../machineView.js'
@@ -382,6 +384,7 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
   const { found, lacking } = machineAgents(about, page.missing, state.account.accounts.map((entry) => entry.agent))
   // A machine older than the git name and e-mail of its report (BTN-1307) says only that both are set.
   const userOnly = about.gitUser && about.gitName === undefined && about.gitEmail === undefined
+  const moveKey = page.own ? '' : page.id
   // No cards with one machine: every project is its own.
   const card = cards.find((each) => each.id === page.id)
   const commits = card === undefined ? Object.keys(state.config.projects).length > 0 : hasProject(state, cards, card)
@@ -441,7 +444,7 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
         )}
       </FactList>
       <FoldSlot>
-        {page.online && (about.git !== null || offersUpdate(page)) && (
+        {page.online && (about.git !== null || offersUpdate(page) || moveOffered((state.openCodeMoves ?? []).filter((place) => placeKey(place) === moveKey))) && (
           <div className="machine-page__report-actions">
             {about.git !== null && (
               <IdentityButton
@@ -452,6 +455,7 @@ function ReportCard({ state, page, now, reload }: { state: EvenKeelState; page: 
               />
             )}
             {offersUpdate(page) && <UpdateButton machine={page.id} reload={reload} />}
+            <OpenCodeMove only={moveKey} />
           </div>
         )}
       </FoldSlot>

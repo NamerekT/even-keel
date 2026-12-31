@@ -13,7 +13,8 @@ import type { MachineRecord } from '../link/hub-store.js'
 import { KEPT_WRITE_EVENT } from '../taskmcp/machine.js'
 import { HubEnd } from '../link/hub.js'
 import { ASSIGN_COMMAND, HEARTBEAT_MS, type AssignPayload } from '../link/protocol.js'
-import type { AddressChoice, HubBuild, MachineProjectSettings, MachineView, ProjectHome, StateTooLarge, TakenFolder } from '../link/view.js'
+import type { AddressChoice, HubBuild, MachineAbout, MachineProjectSettings, MachineView, ProjectHome, StateTooLarge, TakenFolder } from '../link/view.js'
+import type { MovePlaceSource } from '../opencode/move-places.js'
 import type { LimitsPlan, MachineAccounts } from '../limits/polls.js'
 import type { RemoteMachine } from '../machine/remote.js'
 import type { MachineBrowser } from '../machine/services.js'
@@ -61,6 +62,8 @@ export class MachineNetwork {
   private colorsById: Record<string, string> = {}
   private paletteById: Record<string, string> = {}
   private kindsById: Record<string, MachineKind> = {}
+  /** What each machine elsewhere that may run the hub's tasks last told of itself. */
+  private joinedAbouts: Array<{ machine: string; about: MachineAbout | null }> = []
   /** By machine and project, the connect job's step that shows a clone's progress there. */
   private readonly clones = new Map<string, (progress: CloneProgress) => void>()
   /** By machine off the link, when this hub saw it go (BTN-1051): kept in memory only. */
@@ -304,6 +307,7 @@ export class MachineNetwork {
     this.colorsById = machineColors(machines)
     this.paletteById = machineColors(machines.map(({ id }) => ({ id })))
     this.kindsById = Object.fromEntries(machines.filter((record) => record.id !== own && record.about !== null).map((record) => [record.id, kindOf(record.about)]))
+    this.joinedAbouts = machines.filter((record) => record.id !== own && record.joinedAt !== null && record.revokedAt === null).map((record) => ({ machine: record.id, about: record.about }))
     const { rows } = await this.options.db.query<{ project_id: string; machine_id: string; enabled: boolean; folder: string | null }>('select project_id, machine_id, enabled, folder from project_machines order by machine_id, project_id')
     const pools = new Map<string, string[]>()
     const listed = new Map<string, string[]>()
@@ -366,6 +370,14 @@ export class MachineNetwork {
     return [...(this.taken.get(machine)?.values() ?? [])]
   }
 
+  /** What `openCodeMovePlaces` reads of each machine elsewhere (BTN-2730). */
+  openCodeSources(): MovePlaceSource[] {
+    return this.joinedAbouts.map(({ machine, about }) => ({
+      machine, name: this.machineNames[machine] ?? machine, online: this.connected(machine),
+      panel: this.peers.get(machine)?.remote.page.panel(), about,
+    }))
+  }
+
   // The accounts, sign-ins and services on a machine elsewhere: `machine-network-accounts.ts`.
   signIns() {
     return accounts.signIns(this.host)
@@ -405,6 +417,10 @@ export class MachineNetwork {
 
   installCli(machine: string, agent: string) {
     return accounts.installCli(this.host, machine, agent)
+  }
+
+  moveOpenCode(machine: string) {
+    return accounts.moveOpenCode(this.host, machine)
   }
 
   checkClis(machine: string) {

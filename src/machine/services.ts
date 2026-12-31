@@ -414,7 +414,7 @@ export const SERVICE_COMMANDS = {
   account: [
     'discoverGlobal', 'discoverGlobals', 'useGlobal', 'add', 'addApiKey', 'addCloud', 'addLongToken', 'issueToken', 'keepRefusedToken', 'readAws', 'readGcloud', 'readAzure', 'replaceApiKey', 'readApiKey',
     'setManagementKey', 'renew', 'switchTo', 'switchApp', 'remove', 'keep', 'rename', 'resolveSettingsEdit', 'dropOwnSetting', 'enableRemote', 'code', 'cancel',
-    'installCli', 'checkClis', 'copyAgain',
+    'installCli', 'moveOpenCode', 'checkClis', 'copyAgain',
   ],
   transcript: ['record', 'feed', 'logbook', 'image', 'call', 'inboxFile', 'sharedFile', 'filePart', 'note', 'context'],
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'stopCommand', 'withdraw', 'saveInbox'],

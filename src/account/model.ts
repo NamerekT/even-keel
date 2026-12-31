@@ -1,5 +1,6 @@
 import type { CliCopyDownloads } from '../agent/cli-state.js'
 import type { CliInstallView } from '../agent/cli-installer.js'
+import type { OpenCodeMoveView } from '../opencode/upgrade.js'
 import type { ActiveChain } from '../chain/dispatcher.js'
 import type { RateLimits } from '../limits/model.js'
 import type { SpentWindow } from '../changelog/limit.js'
@@ -278,6 +279,8 @@ export interface AccountView {
   installs?: Record<string, string>
   /** The install the page started, under way or the last one ended (`CliInstaller.view`). */
   install?: CliInstallView | null
+  /** The machine's own OpenCode 1.x and its move to 2 (BTN-2730); absent — nothing to move and no move to tell of. */
+  openCodeMove?: OpenCodeMoveView
   /** By agent, the downloads of Even Keel's copies under way or failed (BTN-2012): the hub shows a machine elsewhere's. */
   copies?: Record<string, CliCopyDownloads>
 }

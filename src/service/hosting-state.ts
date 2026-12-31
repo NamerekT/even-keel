@@ -36,6 +36,7 @@ import { kindOf } from '../link/kinds.js'
 import { recentHistory } from './page-history.js'
 import { missingModels } from './missing-models.js'
 import { runLevelsView } from './run-levels.js'
+import { openCodeMovePlaces } from '../opencode/move-places.js'
 import { stateTasks } from './state-tasks.js'
 import type { TaskRun } from '../sessions/runs.js'
 
@@ -203,6 +204,10 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     git: gitSetup.view(),
     gitFound: machine.gitFound(),
     machineSignIns: ctx.machineLink.network.signIns(),
+    openCodeMoves: openCodeMovePlaces([
+      { name: ctx.machineLink.network.names()[ctx.machineLink.machines.own()] ?? '', online: true, panel: machine.panel() },
+      ...ctx.machineLink.network.openCodeSources(),
+    ]),
     signIns: ctx.signIns.cards(),
     secretRequests: ctx.secretRequests.cards(),
     browserConsents: ctx.machineLink.consents.cards(),

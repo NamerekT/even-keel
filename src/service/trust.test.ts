@@ -12,7 +12,7 @@ describe('project trust wiring', () => {
       throw fail(method === 'launch' ? 'claude.startFailed' : 'claude.resumeFailed', { task: 'ABC-1', cwd: 'D:/checkout', recovery }, { detail: 'Workspace not trusted' })
     }
     const ctx = {
-      configStore: { current }, cliCopies: { blocked: () => null }, protectionAudit: { check: async () => {} },
+      configStore: { current }, cliCopies: { blocked: () => null }, openCodeMove: { blocked: () => undefined }, protectionAudit: { check: async () => {} },
       requireModel: async () => {}, agentOf: () => ({ launch: refuse, resume: refuse }), projectOf: () => 'p',
       cliLease: { session: async (_home: AccountHome, run: () => Promise<string>) => run() },
       keySpend: { beforeTurn: async () => {} },
@@ -30,6 +30,7 @@ describe('project trust wiring', () => {
     const ctx = {
       configStore: { current },
       cliCopies: { blocked: () => null },
+      openCodeMove: { blocked: () => undefined },
       protectionAudit: { check: async () => {} },
       requireModel: async () => {},
       agentOf: () => ({ launch, resume }),

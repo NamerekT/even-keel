@@ -372,7 +372,7 @@ export function isAbout(value: unknown): value is MachineAbout {
   const textOrNone = (key: string) => about[key] === undefined || typeof about[key] === 'string'
   const { agents } = about
   const agentsWhole = typeof agents === 'object' && agents !== null && !Array.isArray(agents) && Object.values(agents).every((version) => version === null || typeof version === 'string')
-  return text('host') && text('os') && text('evenKeel') && text('node') && textOrNull('git') && textOrNull('root') && typeof about.gitUser === 'boolean' && textOrNone('gitName') && textOrNone('gitEmail') && textOrNone('cli') && (about.roots === undefined || isRoots(about.roots)) && agentsWhole
+  return text('host') && text('os') && text('evenKeel') && text('node') && textOrNull('git') && textOrNull('root') && typeof about.gitUser === 'boolean' && textOrNone('gitName') && textOrNone('gitEmail') && textOrNone('cli') && textOrNone('openCode1') && (about.roots === undefined || isRoots(about.roots)) && agentsWhole
 }
 
 export const isRefusal = (value: unknown): value is Refusal =>

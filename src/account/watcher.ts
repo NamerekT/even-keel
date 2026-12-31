@@ -238,10 +238,12 @@ export class AccountWatcher {
         ...(openRouter && this.money.balance(home.key) !== undefined && { balance: this.money.balance(home.key)! }),
       }
     })
+    const move = this.options.openCodeMove?.view()
     return {
       active: this.options.active(),
       accounts,
       login: this.signIn.current,
+      ...(move !== undefined && { openCodeMove: move }),
       ...(this.globalCheck !== undefined && { globalCheck: this.globalCheck }),
       ...(this.cliSignIns !== undefined && { cliSignIns: this.cliSignIns }),
       ...(this.globals.length > 0 && { globals: this.globals }),
@@ -262,6 +264,12 @@ export class AccountWatcher {
   installCli(agent: string): void {
     if (this.options.installer === undefined) throw fail('agent.installNone', { title: agent })
     this.options.installer.start(agent)
+  }
+
+  /** Moves this machine's own OpenCode 1.x to 2; its course follows in `view().openCodeMove` (BTN-2730). */
+  moveOpenCode(): void {
+    if (this.options.openCodeMove === undefined) throw fail('openCodeMove.none', {})
+    this.options.openCodeMove.start()
   }
 
   /** "Check again" on a machine elsewhere: its CLIs looked for anew, the panel's `clis` and `missing` with them. */

@@ -62,6 +62,45 @@ function withNodeFirst(env: NodeJS.ProcessEnv, execPath: string, platform: NodeJ
 const spawnInstaller = (file: string, args: string[], options: { env: NodeJS.ProcessEnv }): InstallerChild =>
   spawnProcess(file, args, { env: options.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
 
+export interface InstallerRun {
+  platform: NodeJS.Platform
+  env: NodeJS.ProcessEnv
+  execPath: string
+  spawn?: CliInstallerOptions['spawn']
+  timeoutMs: number
+  /** stdout and stderr as they come, without terminal escapes. */
+  output: (text: string) => void
+  /** Once, however it ends; `why` is for the log. */
+  done: (ok: boolean, why: string) => void
+}
+
+/** Runs one install command in the page's shell, with the service's node first on the PATH. */
+export function runInstallCommand(command: string, run: InstallerRun): void {
+  const { file, args } = installerLine(command, run.platform)
+  const child = (run.spawn ?? spawnInstaller)(file, args, { env: withNodeFirst(run.env, run.execPath, run.platform) })
+  let ended = false
+  const end = (ok: boolean, why: string) => {
+    if (ended) return
+    ended = true
+    clearTimeout(timer)
+    run.done(ok, why)
+  }
+  const append = (text: string) => run.output(stripAnsi(text))
+  const timer = setTimeout(() => {
+    append(`\nStopped after ${Math.round(run.timeoutMs / 60_000)} min.\n`)
+    child.kill()
+    end(false, 'ran out of time')
+  }, run.timeoutMs)
+  timer.unref?.()
+  child.stdout?.on('data', (chunk: Buffer) => append(chunk.toString()))
+  child.stderr?.on('data', (chunk: Buffer) => append(chunk.toString()))
+  child.on('error', (error: Error) => {
+    append(`${error.message}\n`)
+    end(false, `did not start: ${error.message}`)
+  })
+  child.on('close', (code: number | null) => end(code === 0, `exited with ${code}`))
+}
+
 /**
  * Runs the official installer of an agent's CLI as the service's user (BTN-1502), one at a time: the command the page
  * showed before the press, its output into the accounts panel (`AccountView.install`). The user's own CLI: Even Keel's
@@ -98,35 +137,28 @@ export class CliInstaller {
     const view: CliInstallView = { agent, command, startedAt: this.options.now().toISOString(), output: '', state: 'running' }
     this.current = view
     this.options.log(`agents: installing ${title}: ${command}`)
-    const append = (text: string) => {
-      view.output = (view.output + stripAnsi(text)).slice(-INSTALL_OUTPUT_MAX)
-      this.options.onChange()
-    }
-    let ended = false
-    const end = (state: CliInstallView['state'], why: string) => {
-      if (ended) return
-      ended = true
-      clearTimeout(timer)
-      view.state = state
-      this.options.log(`agents: the installer of ${title} ${why}`)
-      this.options.onChange()
-      void this.options.onEnd().catch((error: unknown) => this.options.log(`agents: after installing ${title}: ${String(error)}`))
-    }
-    const { file, args } = installerLine(command, this.options.platform)
-    const child = (this.options.spawn ?? spawnInstaller)(file, args, { env: withNodeFirst(this.options.env(), this.options.execPath, this.options.platform) })
-    const timer = setTimeout(() => {
-      append(`\nStopped after ${Math.round(this.options.timeoutMs / 60_000)} min.\n`)
-      child.kill()
-      end('failed', 'ran out of time')
-    }, this.options.timeoutMs)
-    timer.unref?.()
-    child.stdout?.on('data', (chunk: Buffer) => append(chunk.toString()))
-    child.stderr?.on('data', (chunk: Buffer) => append(chunk.toString()))
-    child.on('error', (error: Error) => {
-      append(`${error.message}\n`)
-      end('failed', `did not start: ${error.message}`)
+    runInstallCommand(command, {
+      platform: this.options.platform,
+      env: this.options.env(),
+      execPath: this.options.execPath,
+      spawn: this.options.spawn,
+      timeoutMs: this.options.timeoutMs,
+      output: (text) => {
+        view.output = (view.output + text).slice(-INSTALL_OUTPUT_MAX)
+        this.options.onChange()
+      },
+      done: (ok, why) => {
+        view.state = ok ? 'done' : 'failed'
+        this.options.log(`agents: the installer of ${title} ${why}`)
+        this.options.onChange()
+        void this.options.onEnd().catch((error: unknown) => this.options.log(`agents: after installing ${title}: ${String(error)}`))
+      },
     })
-    child.on('close', (code: number | null) => end(code === 0 ? 'done' : 'failed', `exited with ${code}`))
     this.options.onChange()
+  }
+
+  /** The title of the CLI whose install is under way; `undefined` — none. */
+  running(): string | undefined {
+    return this.current?.state === 'running' ? this.options.title(this.current.agent) : undefined
   }
 }

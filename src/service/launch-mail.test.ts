@@ -14,6 +14,7 @@ function setup(run: () => Promise<string>) {
   const ctx = {
     configStore: { current: { projects: { p: 'D:/checkout' }, settings: {} } },
     cliCopies: { blocked: () => null },
+    openCodeMove: { blocked: () => undefined },
     requireModel: async () => {},
     agentOf: () => ({ launch: run, resume: run }),
     projectOf: () => 'p',

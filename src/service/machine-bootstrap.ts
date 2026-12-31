@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { setTimeout as delay } from 'node:timers/promises'
 import { type AccountHome } from '../account/homes.js'
 import { saveLedger, type AccountLedger } from '../account/ledger.js'
 import { providerUrl, renewalDue } from '../account/network.js'
@@ -8,10 +11,13 @@ import { SPEND_EVENT } from '../machine/records.js'
 import type { MachineContext } from './machine-context.js'
 import { CLAUDE } from '../claude/name.js'
 import { AGENTS } from '../agent/adapters.js'
-import { CLI_INSTALL_TIMEOUT_MS, CliInstaller } from '../agent/cli-installer.js'
+import { CLI_INSTALL_TIMEOUT_MS, CliInstaller, runInstallCommand } from '../agent/cli-installer.js'
 import { copies } from '../agent/copies.js'
 import { installableClis, npmConfiguredPrefix, writableFolder } from '../agent/installable.js'
 import { forgetNpmBinaries } from '../agent/npm-global.js'
+import { cliVersionOf } from '../agent/versions.js'
+import { copyDatabaseBeforeMove } from '../opencode/move.js'
+import { openCodeNpmState, OpenCodeUpgrade, personalDatabase } from '../opencode/upgrade.js'
 import { inContainer } from '../locations.js'
 import { plainProjects, projectLabel, type EvenKeelConfig } from '../config.js'
 import { runGit } from '../git/run.js'
@@ -77,6 +83,46 @@ export function assembleCliInstaller(ctx: Pick<MachineContext, 'runtimes' | 'mac
     },
     log: (line) => console.log(line),
     now: () => new Date(),
+  })
+}
+
+/** The page's "Move to OpenCode 2" of this machine's own OpenCode 1.x (BTN-2730). */
+export function assembleOpenCodeMove(ctx: Pick<MachineContext, 'runtimes' | 'machineChanged' | 'account' | 'cliVersions'>, installer: CliInstaller): OpenCodeUpgrade {
+  // `npm config get prefix` starts npm, and the panel asks for the move's state at each pass.
+  let prefix: string | null | undefined
+  const agent = () => ctx.runtimes.get(OPENCODE)
+  return new OpenCodeUpgrade({
+    target: AGENTS[OPENCODE]!.checked,
+    platform: process.platform,
+    own: () => ctx.cliVersions.installedOf(OPENCODE),
+    npm: () => openCodeNpmState({
+      env: process.env, execPath: process.execPath, platform: process.platform, container: inContainer, writable: writableFolder,
+      configuredPrefix: () => (prefix === undefined ? (prefix = npmConfiguredPrefix()) : prefix),
+      read: (file) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined),
+    }),
+    turns: { hold: () => agent()?.turns?.hold() ?? (() => {}), busy: async () => (await agent()?.turns?.busy()) === true },
+    database: () => copyDatabaseBeforeMove(personalDatabase(process.env, homedir())),
+    run: (command, output) => new Promise((resolve) => runInstallCommand(command, {
+      platform: process.platform, env: process.env, execPath: process.execPath, timeoutMs: CLI_INSTALL_TIMEOUT_MS, output,
+      done: (ok, why) => {
+        console.log(`opencode: ${command} ${why}`)
+        resolve(ok)
+      },
+    })),
+    installed: async () => {
+      forgetNpmBinaries()
+      const printed = await agent()?.system?.version().catch(() => '')
+      return cliVersionOf(printed ?? '')
+    },
+    otherInstall: () => installer.running(),
+    onChange: () => ctx.machineChanged(),
+    onEnd: async () => {
+      forgetNpmBinaries()
+      await ctx.cliVersions.check()
+      await ctx.account.refresh()
+    },
+    sleep: (ms) => delay(ms),
+    log: (line) => console.log(line),
   })
 }
 

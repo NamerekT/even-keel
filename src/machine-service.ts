@@ -16,6 +16,8 @@ import { cliOf, ProjectRoots, ROOTS_CHECK_MS } from './machine/roots.js'
 import { home, inContainer, loadEnv, root, source, stateDirOf } from './locations.js'
 import { machineAbout } from './machine/about.js'
 import { sweptClis } from './machine/cli-report.js'
+import { isOpenCode1 } from './opencode/move-places.js'
+import { OPENCODE } from './opencode/name.js'
 import type { HubBrief } from './machine/brief.js'
 import { folderMarks } from './machine/marks.js'
 import { MachineMemory } from './machine/memory.js'
@@ -165,7 +167,8 @@ const side = wireMachineSide(machine, {
     const clis = () => sweptClis(host.runtimes, host.cliVersions)
     const about = await machineAbout({ evenKeel: version, ...roots.view, cli: cliOf({ source, root, container: inContainer }), commit, container: inContainer, git: runGit, home: homedir(), clis })
     const follow = follower.view()
-    return { ...about, ...(follower.unfinished && { unfinished: true as const }), ...(follow !== undefined && { follow }) }
+    const own = host.cliVersions.installedOf(OPENCODE)
+    return { ...about, ...(isOpenCode1(own) && { openCode1: own! }), ...(follower.unfinished && { unfinished: true as const }), ...(follow !== undefined && { follow }) }
   },
   versionRefused: (refusal) => void follower.refused(refusal).catch((error: unknown) => log(`link: the move to the hub's version failed: ${String(error)}`)),
   update: { follow: (build, force) => follower.asked(build, force) },

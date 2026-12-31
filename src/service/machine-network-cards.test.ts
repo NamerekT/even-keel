@@ -69,6 +69,7 @@ describe("the page's word of a machine's accounts (EKR-232)", { timeout: 60_000 
     if (isRefusal(joined)) throw new Error(`refused: ${joined.refused}`)
     let facts = FACTS
     let rev = 1
+    const commands: string[] = []
     const post = async (next: MachineFacts) => {
       const patch: FactsPatch | undefined = patchOf(facts, next)
       facts = next
@@ -83,6 +84,7 @@ describe("the page's word of a machine's accounts (EKR-232)", { timeout: 60_000 
       snapshot: () => ({ boot: 'boot-1', rev, facts }),
       command: async (command) => {
         const args = (command.payload as { args?: string[] } | null)?.args ?? []
+        if (command.type.startsWith('account.')) commands.push(command.type)
         if (command.type === 'account.switchApp') await panel((was) => ({ ...was, apps: [{ ...was.apps[0]!, account: args[1]! }] }))
         if (command.type === 'account.remove') await removing(args[0]!, true)
         if (command.type === 'account.keep') await removing(args[0]!, false)
@@ -105,8 +107,22 @@ describe("the page's word of a machine's accounts (EKR-232)", { timeout: 60_000 
       tooLarge: () => undefined, held: () => undefined, folders: async () => [], mirror: (machine) => network.remote(machine),
       ownAccounts: () => ({ accounts: [], active: '' }), ownGit: () => null, version: '0.4.0', now: () => Date.now(),
     })).find((each) => each.id === joined.machine)!
-    return { network, machine: joined.machine, end, post, panel, facts: () => facts, events: () => events, card }
+    return { network, machine: joined.machine, end, post, panel, facts: () => facts, events: () => events, card, commands }
   }
+
+  it('asks a machine to move its OpenCode, and names one whose build cannot', async () => {
+    const { machine, network, panel, commands } = await connected()
+
+    await panel((was) => ({ ...was, clis: { opencode: '1.18.8' } }))
+    await expect.poll(() => network.remote(machine)?.facts()?.panel?.clis?.opencode).toBe('1.18.8')
+    await expect(network.moveOpenCode(machine)).rejects.toThrow(/Update Even Keel on machine Example laptop first/)
+    expect(commands).toEqual([])
+
+    await panel((was) => ({ ...was, openCodeMove: { version: '1.18.8', commands: [], state: 'ready', output: '' } }))
+    await expect.poll(() => network.remote(machine)?.facts()?.panel?.openCodeMove?.state).toBe('ready')
+    await network.moveOpenCode(machine)
+    expect(commands).toEqual(['account.moveOpenCode'])
+  })
 
   it("tells the page once VS Code moved to another account, a removal began or was called off, and the card carries it", async () => {
     const { network, machine, events, card } = await connected()

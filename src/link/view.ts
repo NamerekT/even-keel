@@ -38,6 +38,8 @@ export interface MachineAbout {
   git: string | null
   /** The agent CLIs asked on the machine, by the agent's name, with the version each printed (`null` — not on its PATH or silent). */
   agents: Record<string, string | null>
+  /** The version of the machine's own OpenCode while it is 1.x (BTN-2730): `agents` may name Even Keel's copy instead. */
+  openCode1?: string
   /** Whether git there has `user.name` and `user.email`: without them a session's commit fails. */
   gitUser: boolean
   /** Git's `user.name` there (BTN-1307); none — not set, or a machine older than the field. */

@@ -394,6 +394,9 @@ export class OpenCodeCli {
   private readonly waits = new BackgroundWaits()
   /** When the last sign-in through OpenCode 2 began, by the account folder (`undoLogin`). */
   private readonly loginsAt = new Map<string, number>()
+  private holds = 0
+  /** Calls of `counted` under way. */
+  private calls = 0
 
   constructor(
     private readonly bin: () => string,
@@ -411,7 +414,56 @@ export class OpenCodeCli {
     private readonly previous: () => string | undefined = () => undefined,
   ) {}
 
-  async launch(home: AccountHome, start: SessionStart): Promise<string> {
+  /**
+   * No new turn starts till the returned function is called: the machine's own OpenCode is being moved to 2 (BTN-2730).
+   * Sessions are left as they are.
+   */
+  hold(): () => void {
+    this.holds++
+    let held = true
+    return () => {
+      if (held) this.holds--
+      held = false
+    }
+  }
+
+  /** A turn is under way: a call of the CLI, or a session's detached process at work. */
+  async busy(): Promise<boolean> {
+    if (this.calls > 0) return true
+    for (const session of this.registry.unfinished()) {
+      if (await this.turnLive(session) && !stuck(await outputTail(session.out))) return true
+    }
+    return false
+  }
+
+  private refuseHeld(): void {
+    if (this.holds > 0) throw fail('agent.opencodeMoving', {})
+  }
+
+  /** `call` refused while held, and counted as under way till it ends. */
+  private async counted<T>(call: () => Promise<T>): Promise<T> {
+    this.refuseHeld()
+    this.calls++
+    try {
+      return await call()
+    } finally {
+      this.calls--
+    }
+  }
+
+  launch(home: AccountHome, start: SessionStart): Promise<string> {
+    return this.counted(() => this.launchTurn(home, start))
+  }
+
+  resume(home: AccountHome, sessionId: string, start: SessionStart): Promise<string> {
+    return this.counted(() => this.resumeTurn(home, sessionId, start))
+  }
+
+  write(home: AccountHome, turn: OneTurn): Promise<OneTurnAnswer> {
+    return this.counted(() => this.writeTurn(home, turn))
+  }
+
+  private async launchTurn(home: AccountHome, start: SessionStart): Promise<string> {
     const { name, cwd } = start
     const window = sessionWindow(await readCatalogue(home.dir), start.model, start.contextWindow)
     const failure = notice('opencode.startFailed', { task: name, cwd })
@@ -426,7 +478,7 @@ export class OpenCodeCli {
    * OpenCode resumes in the session's own folder, whatever `start.cwd` says, and with the window it started with: a
    * live edit of the setting reaches only new sessions. A session of 1.x goes on with 1.x while its copy is there.
    */
-  async resume(home: AccountHome, sessionId: string, start: SessionStart): Promise<string> {
+  private async resumeTurn(home: AccountHome, sessionId: string, start: SessionStart): Promise<string> {
     const session = await this.registry.get(sessionId)
     if (session === undefined) throw fail('opencode.unknownSession', { session: sessionId })
     const { name, cwd } = session
@@ -476,7 +528,7 @@ export class OpenCodeCli {
   }
 
   /** `writeArgs`' turn; its session leaves the account's database after it, so no transcript counts it as a chain session's. */
-  async write(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
+  private async writeTurn(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
     keepOwnInstructions(home.dir)
     clearDeadLocks(home.dir)
     const major = await this.majorOf(home, cwd)
@@ -497,6 +549,8 @@ export class OpenCodeCli {
    * writes line by line and ends in `process.exit()`: a pipe not read in time gave 86 models of 364.
    */
   async models(home: AccountHome): Promise<string[]> {
+    // An empty list says nothing about the account, and its caller asks again.
+    if (this.holds > 0) return []
     const major = await this.majorOf(home, home.dir)
     await this.beforeMove(home, major)
     // OpenCode 2 reads the config of the folder it runs in: the service's own is not the account's.
@@ -538,6 +592,7 @@ export class OpenCodeCli {
   login(home: AccountHome, method: string | undefined): ChildProcessWithoutNullStreams {
     const args = method === undefined ? undefined : LOGIN_METHODS[method]
     if (method === undefined || args === undefined) throw fail('login.method', { method: method ?? '', known: Object.keys(LOGIN_METHODS) })
+    this.refuseHeld()
     keepOwnInstructions(home.dir)
     const env = this.envOf(home)
     if (this.majorForLogin(home, env) >= 2) {

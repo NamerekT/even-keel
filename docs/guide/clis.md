@@ -41,7 +41,11 @@ With **Yours**, sessions run on the `opencode` you installed (`npm install -g @o
 OpenCode 2 comes in another npm package, `@opencode/cli`; the old `opencode-ai` stays at 1.x. The checked version is now OpenCode 2:
 
 - **On Checked or Latest** the new version downloads by itself after an update of Even Keel. New sessions start on it; a session begun on OpenCode 1 is finished on Even Keel's copy of OpenCode 1, which is removed after the last of them.
-- **On Yours** nothing changes until you install it: `npm uninstall -g opencode-ai`, then `npm install -g @opencode/cli`. Let the sessions in progress finish first: they go on under OpenCode 2 otherwise.
+- **On Yours** nothing changes until you move. While OpenCode 1 is installed on the hub or on a machine, **Move to OpenCode 2** stands under OpenCode's **CLI version** in Settings → Providers and models, and on that machine's page. Its window lists where OpenCode 1 is, shows the commands, and moves every ticked place at once; how each one went is shown there. A running turn is waited out first, no new one starts meanwhile, and your own history is copied to `opencode.db.1x` beside `opencode.db`. If the new version does not install, the old one is put back. A session begun on OpenCode 1 goes on under OpenCode 2 afterwards, so let the sessions in progress finish first if that matters.
+
+Where the button cannot do it (OpenCode not installed with npm, npm's folder closed to Even Keel, `EVEN_KEEL_OPENCODE_BIN` set), the window says why and gives the commands to copy. By hand they are `npm uninstall -g opencode-ai`, then `npm install -g @opencode/cli`; the first one matters, or the second fails on the `opencode` command the old package holds. On Windows, close your own OpenCode before the move. A machine that is off the link, or runs an older Even Keel, is moved once it is back or updated.
+
+You can also leave your OpenCode as it is and pick **Checked**: sessions then run on Even Keel's copy.
 
 At its first run in an account folder OpenCode 2 moves the history and the sign-ins there to its own form, **and there is no way back**: OpenCode 1 does not see what was done since. So Even Keel first copies `data/opencode/opencode.db` of the folder to `opencode.db.1x` beside it, and starts nothing if the copy fails. The copy stays, as large as the history was; delete it once you no longer need it.
 

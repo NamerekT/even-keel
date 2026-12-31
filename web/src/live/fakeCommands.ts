@@ -12,6 +12,7 @@ import { accountCommand, withAccount } from './fakeAccounts.js'
 import { fakeUpdatesCommand } from './fakeUpdates.js'
 import { fakeSettingsCommand } from './fakeConfig.js'
 import { fakeCliCommand, syncFakeCliSources } from './fakeCliCopies.js'
+import { fakeOpenCodeMoveCommand } from './fakeOpenCodeMove.js'
 import { fakeMoveMilestone, fakeReady, fakeRelabel, fakeSetRun, fakeUnready } from './fakeCards.js'
 import { fakeResolve } from './fakeCarry.js'
 import { withoutLanding } from './fakeLandings.js'
@@ -350,6 +351,7 @@ export function fakeCommand(state: EvenKeelState, name: string, body: Record<str
   if (name === 'forward/resolve') return fakeResolve(state, String(body.project))
   const settings =
     fakeCliCommand(state, name, body) ??
+    fakeOpenCodeMoveCommand(state, name, body) ??
     fakeSettingsCommand(state, name, body) ??
     fakeLaunchCommand(state, name, body) ??
     fakeRunLevelCommand(state, name, body) ??

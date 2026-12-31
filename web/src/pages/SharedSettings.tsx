@@ -153,7 +153,8 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
   const errorOf = useFieldErrors(null, [failure, configError], config)
   const leftover = unplaced(null, failure, config)
   const text = (key: string) => draft.edit[key] as string
-  const offered = offeredProviders(state.account, [text('provider')])
+  // OpenCode 1 anywhere shows its card, account or not: "Move to OpenCode 2" stands there (BTN-2730).
+  const offered = offeredProviders(state.account, [text('provider'), ...(state.openCodeMoves?.length ? ['opencode'] : [])])
   // In a container Codex's `sandbox` runs without its own sandbox: the container is it (EKR-165).
   const modeLabel = (mode: string) => (mode === 'sandbox' && state.updates.blocked === 'container' ? t.shared.sandboxContainer : (t.shared.modes[mode] ?? mode))
   const titleOf = (id: GroupId) => t.shared[id]

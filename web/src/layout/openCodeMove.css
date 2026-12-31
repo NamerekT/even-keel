@@ -1,0 +1,22 @@
+/* "Move to OpenCode 2" and its window (BTN-2730). */
+.open-code-move__button { justify-self: start; }
+
+.open-code-move :is(p, h3, ul) { margin: 0; }
+.open-code-move__changes { padding-left: var(--space-16); }
+.open-code-move__places { display: grid; gap: var(--space-8); padding: 0; list-style: none; }
+
+.open-code-move__place {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+
+.open-code-move__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); cursor: pointer; }
+.open-code-move__state, .open-code-move__lead { color: var(--fg-muted); font-size: var(--text-13); }
+.open-code-move__problem { color: var(--lamp-error); font-size: var(--text-13); }
+.open-code-move__keep { display: grid; gap: var(--space-8); justify-items: start; }
+.open-code-move__guide { align-self: start; }
