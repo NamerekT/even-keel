@@ -23,6 +23,8 @@ export function taskLamp(task: Task | undefined, session: SessionView | null, re
   if (held && (session === null || !needsReply(session))) return 'limit'
   if (session === null) return task?.status.category === 'UnStarted' ? 'backlog' : 'ahead'
   if (landing && (session.lamp === 'waiting' || session.lamp === 'finished') && !needsReply(session)) return 'working'
+  // A new session is to take its place (BTN-2734): nothing for the person to mend any more.
+  if (session.relaunch === true) return 'stopped'
   if (session.checkpoint && (session.lamp === 'waiting' || session.lamp === 'finished')) return 'handoff'
   return session.lamp === 'finished' ? 'stopped' : session.lamp
 }

@@ -229,7 +229,7 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
  * the local port runs behind `MachineRunner`, and the two talk through `HubEnd` and `MachineEnd` over a carrier that
  * is a call. Nothing is connected until `start`.
  */
-export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'runsOfProject' | 'runOfTask' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'projectChats' | 'readerTasks' | 'runKeySecret' | 'keptSecrets' | 'stateChanged' | 'access' | 'listen'>, machine: MachineContext): Promise<LinkedMachine> {
+export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext, 'failedLaunches' | 'runsOfProject' |'runOfTask' | 'demo' | 'machineDb' | 'packageHub' | 'protectionAudit' | 'mailRelay' | 'tally' | 'stats' | 'memory' | 'projectChats' | 'readerTasks' | 'runKeySecret' | 'keptSecrets' | 'stateChanged' | 'access' | 'listen'>, machine: MachineContext): Promise<LinkedMachine> {
   const log = (line: string): void => console.log(line)
   const { machineDb } = ctx
   const memoryFolders = new MemoryFolders(ctx.db)
@@ -402,7 +402,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     record: async (sent: MachineEvent) => {
       // Where the task is read from is the hub's to know (BTN-66): the machine's journal entry has no source. A move's
       // entry names no machine either: it is the one that sent it (BTN-1800).
-      const event = sent.type === LAUNCH_EVENT ? { ...sent, payload: ctx.withSource(withLaunchMachine(sent.payload as LaunchEntry, machine())) } : sent
+      // What the session was launched on is the hub's to know too (BTN-2734).
+      const event = sent.type === LAUNCH_EVENT ? { ...sent, payload: ctx.failedLaunches.stamped(ctx.withSource(withLaunchMachine(sent.payload as LaunchEntry, machine()))) } : sent
       if (!await saveMachineRecord(ctx.db, machine(), event)) return
       if (event.type === LAUNCH_EVENT) {
         const entry = event.payload as LaunchEntry

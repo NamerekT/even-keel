@@ -76,6 +76,7 @@ export type ChainContext = Pick<ServiceContext,
   | 'db'
   | 'dispatcher'
   | 'eventLog'
+  | 'failedLaunches'
   | 'getState'
   | 'giveBackAnswer'
   | 'goOnWith'
@@ -253,6 +254,7 @@ export async function wireDispatcher(ctx: ChainContext, machine: MachinePort): P
       return namedBlock(found.block, { id, name: link.network.names()[id] ?? '', own: id === own }, ctx.cliCopies.consented())
     },
     save: (state) => saveChain(ctx, state),
+    failedLaunch: ctx.failedLaunches.of,
     journal: (launched) => {
       const link = ctx.machineLink
       const machine = link.assignments.machineOf(launched.project, launched.task) ?? link.machines.own()

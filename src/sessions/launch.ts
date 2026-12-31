@@ -126,6 +126,16 @@ const nameOf = ({ provider, model }: ProfileFields, on: { provider: string; key:
   provider === null || model === null ? null : names.nameOn({ provider, model }, on)
 
 /**
+ * What a new session of the task is set to run on, as one string to compare (BTN-2734): the account and the profile's
+ * fields as written, before any model name or effort is resolved, which a catalogue read later would change.
+ */
+export function launchSignature(run: TaskRun | undefined, settings: RunSettings): string {
+  const { provider, model, effort, window, prompt } = overProfile(runProfile(run, settings.profiles), settings.profile)
+  const agent = run?.account?.provider ?? settings.provider
+  return JSON.stringify([agent, run?.account?.key ?? settings.accounts[agent] ?? '', provider, model, effort, window, prompt])
+}
+
+/**
  * The run as it is kept (BTN-2104). Where it ends up on another agent than its account's and the change named no
  * account (`accountNamed`), that agent's account of the settings goes with it; unless the change named only a profile
  * or no agent (`agentNamed`) and the account runs its model by another name (BTN-2105). What is the same as the project says is

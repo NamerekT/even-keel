@@ -19,6 +19,7 @@ import { dropLanding, type Landings } from './landings.js'
 import type { LaunchPauses } from './pauses.js'
 import type { LanePlacement } from './placement.js'
 import { unanswered } from './quiet.js'
+import { followRelaunch } from './relaunch.js'
 import type { Reviews } from './reviews.js'
 import { returned as returnedSession, shelve } from './shelved.js'
 import { wasSkipped } from './skippedown.js'
@@ -112,7 +113,7 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
       const over = mark === null ? await fixes.outrun(chain, current) : await fixes.unneeded(chain, current)
       if (!over) {
         if (moved()) return 'again'
-        await handovers.follow(chain, current)
+        await followSession(host, chain, current)
         return 'end'
       }
     }
@@ -122,7 +123,7 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
   if (isCarryName(task)) {
     if ((await carries.follow(chain, current)) || moved()) return 'again'
     if (!unanswered(state, deps, chain.project, current)) {
-      await handovers.follow(chain, current)
+      await followSession(host, chain, current)
       return 'end'
     }
     carries.letGo(chain, 'is let go after its quiet minutes in unattended mode')
@@ -172,12 +173,17 @@ export async function followCurrent(host: StepHost, chain: ActiveChain, current:
     host.release(chain, 'skip', [], true)
   } else if (fixes === null || !(await fixes.yields(chain, current))) {
     if (moved()) return 'again'
-    await handovers.follow(chain, current)
+    await followSession(host, chain, current)
     return 'end'
   }
   deps.save(state)
   if (chain.paused) return 'end'
   return 'on'
+}
+
+/** The moves of the current session: a new one in place of a failed launch, else what its machine follows. */
+async function followSession(host: StepHost, chain: ActiveChain, current: CurrentTask): Promise<void> {
+  if (!(await followRelaunch(host, chain, current))) await host.handovers.follow(chain, current)
 }
 
 /**
@@ -269,8 +275,9 @@ export async function launchNext(host: StepHost, chain: ActiveChain, tasks: Task
   }
   if (live !== undefined && returned === undefined && !resumes) {
     adopt()
-    // The feedback on the task's pull request goes to the session at once.
+    // The feedback on the task's pull request goes to the session at once, and a failed launch is replaced at once.
     if (own === undefined && reviews.feedbackOf(chain.project, task) !== undefined) return 'again'
+    if (deps.failedLaunch?.(chain.project, task, live)?.why !== undefined) return 'again'
     return 'end'
   }
 

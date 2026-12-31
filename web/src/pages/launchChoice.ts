@@ -7,7 +7,7 @@ import { isEmptyProfile, overProfile, profileOf, type ProfileFields, type RunPro
 import type { RunAccount, RunLevel, RunLevels, TaskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState, ProjectForm, SharedForm } from '../../../src/state.js'
 import { limitedUntil } from '../account-state.js'
-import { copilotFree } from '../../../src/opencode/support.js'
+import { copilotFree, copilotOff } from '../../../src/opencode/support.js'
 
 /** A level's own launch choice: each part `null` — as the level above says. */
 export interface LaunchChoice {
@@ -64,6 +64,8 @@ export interface PickRow {
   out: boolean
   /** Copilot's free plan, which chain sessions do not run on. */
   free: boolean
+  /** GitHub refuses its Copilot (BTN-2734): a session on it fails. */
+  off: boolean
   /** Its list does not have the profile's model: the chain would wait (BTN-2113). */
   lacks: boolean
 }
@@ -94,6 +96,7 @@ export function pickGroups(profiles: readonly RunProfile[], view: AccountView | 
       limit: limitedUntil(entry, now),
       out: signedOut(entry),
       free: copilotFree(entry),
+      off: copilotOff(entry),
       lacks: lacksModel(models, runs, entry.key),
     }))
     return { profile, agent, rows: [...rows.filter((row) => !row.lacks), ...rows.filter((row) => row.lacks)] }

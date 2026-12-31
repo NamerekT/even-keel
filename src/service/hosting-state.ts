@@ -25,6 +25,7 @@ import { RAN_SHOWN_MS } from '../tracker/start.js'
 import { runOf } from './demo.js'
 import { folderedProjects } from '../projects/folders.js'
 import type { SessionReads } from '../machine/page.js'
+import { launchErrorOf } from '../sessions/launch-error.js'
 import { placeOf } from '../machine/choice.js'
 import { pinnable, pinWaits, projectMachines } from '../machine/pins.js'
 import { hubSystems } from './task-place.js'
@@ -317,13 +318,23 @@ export function outsideArchiveOf(ctx: HostingContext, project: string, after: st
 // chain waits on keeps both: delivering an answer stops it for a while, and the page shows it working (BTN-695).
 // Every machine's sessions: a task a machine elsewhere runs leaves its start and shows its lamp as the hub's (BTN-1314).
 function pageSessions(ctx: HostingContext, reads: SessionReads = ctx.machineLink.sessions): SessionView[] {
-  return reads.sessions().map((view) =>
-    view.lamp !== 'finished'
-      ? { ...view, raisedAt: ctx.raised.of(view) }
+  return reads.sessions().map((view) => {
+    // Told by the whole view: the feed cut below is what says whether someone wrote after the error.
+    const shown = relaunchDue(ctx, view) ? { ...view, relaunch: true as const } : view
+    return view.lamp !== 'finished'
+      ? { ...shown, raisedAt: ctx.raised.of(view) }
       : ctx.dispatcher.state.active.some((chain) => chain.current?.sessionId === view.sessionId)
-        ? view
-        : { ...view, feed: [], action: null },
-  )
+        ? shown
+        : { ...shown, feed: [], action: null }
+  })
+}
+
+/** The chain is to start a new session in place of this one, the task's last (BTN-2734). */
+function relaunchDue(ctx: HostingContext, view: SessionView): boolean {
+  if (launchErrorOf(view) === undefined) return false
+  const project = ctx.projectOf(view.task)
+  if (project === undefined || ctx.launches.findLast((entry) => entry.project === project && entry.task === view.task)?.sessionId !== view.sessionId) return false
+  return ctx.failedLaunches.of(project, view.task, view.sessionId)?.why !== undefined
 }
 
 function allTaskSessions(ctx: HostingContext, machine: SessionReads = ctx.machineLink.sessions): Record<string, TaskSession[]> {

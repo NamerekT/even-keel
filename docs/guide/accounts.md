@@ -95,7 +95,7 @@ The card shows the monthly allowance, "N left, resets on the 1st", and a spent o
 
 When GitHub gives no numbers, the card says no data is available: look at GitHub's billing page. Where only the spend is known, the card says so: "1500 spent, left unknown". Paid-plan readings have [not been checked live yet](../unverified/copilot.md).
 
-**Copilot turned off or without a plan.** When GitHub refuses the account's Copilot, its row says so, shows no numbers and has **Copilot on GitHub**, which opens the Copilot settings. The chain pauses before the next task and goes on by itself once Copilot answers again, within an hour at the latest. The same holds for an OpenCode account signed in to Copilot alone.
+**Copilot turned off or without a plan.** When GitHub refuses the account's Copilot, its row says so, shows no numbers and has **Copilot on GitHub**, which opens the Copilot settings. The chain pauses before the next task and goes on by itself once Copilot answers again, within an hour at the latest. The same holds for an OpenCode account signed in to Copilot alone. The launch list marks such an account **Copilot off**. A session that already failed on it starts again in a new session once you turn Copilot on or pick another launch ([when something fails](chat-failures.md)).
 
 ## API keys
 

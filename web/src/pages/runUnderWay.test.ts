@@ -4,7 +4,7 @@ import { NO_PROFILE } from '../../../src/sessions/profiles.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { createFakeSource } from '../live/fake.js'
-import { runUnderWay, sameLaunchModel } from './runUnderWay.js'
+import { nextLaunch, runUnderWay, sameLaunchModel } from './runUnderWay.js'
 
 const profile = (id: string, name: string, model: string, effort: string | null = null) => ({ ...NO_PROFILE, id, name, provider: 'claude', model, effort })
 
@@ -22,6 +22,22 @@ function state(patch: Partial<EvenKeelState> = {}): EvenKeelState {
 const jane = { provider: 'claude', key: 'jane.roe' }
 const john = (of: EvenKeelState) => ({ provider: 'claude', key: of.account.accounts.find((each) => each.agent === 'claude' && each.status?.email === 'john.doe@example.com')!.key })
 const at = (of: EvenKeelState, run: Parameters<typeof taskRun>[0]) => runUnderWay(of, 'ABC', 'ABC-6', taskRun(run))
+
+describe('what the next session starts on (BTN-2734)', () => {
+  const next = (run: Parameters<typeof taskRun>[0]) => nextLaunch(state({ runs: { ABC: { 'ABC-6': taskRun(run) } } }), 'ABC', 'ABC-6').name
+
+  it('goes by the profile', () => {
+    expect(next({ profile: 'sonnet' })).toBe('Latest Sonnet')
+  })
+
+  it("goes by the model of a task's own setup, which has no name to read in a sentence", () => {
+    expect(next({ provider: 'claude', model: 'opus', effort: 'low' })).toBe('Opus')
+  })
+
+  it('goes by the agent where nothing names a model', () => {
+    expect(next({ provider: 'codex', account: { provider: 'codex', key: 'codex' } })).toBe('Codex')
+  })
+})
 
 describe('what a live session stays on (BTN-2511)', () => {
   it('says nothing while the session runs on what is picked', () => {

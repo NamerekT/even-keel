@@ -121,7 +121,7 @@ export function LaunchPick({ id, className, choice, fields, above, inheritLabel,
         aside: machineNames(row.account),
         keywords: [words, ...(onlyOn(row.account) ?? [])].join(' '),
         group: head,
-        ...(row.free ? { unavailable: say(copilotFreeNote()) } : row.out ? { note: t.launch.signedOut } : row.lacks ? { note: t.launch.editor.routes.none } : row.limit !== null ? { note: t.launch.limitUntil(formatMoment(row.limit, now)) } : {}),
+        ...(row.free ? { unavailable: say(copilotFreeNote()) } : row.out ? { note: t.launch.signedOut } : row.off ? { note: t.account.copilotOff } : row.lacks ? { note: t.launch.editor.routes.none } : row.limit !== null ? { note: t.launch.limitUntil(formatMoment(row.limit, now)) } : {}),
       }))
     }),
     ...(onOwn === undefined ? [] : [{ value: NEW_OWN, label: t.launch.own, always: true }]),

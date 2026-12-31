@@ -158,6 +158,29 @@ describe('the chain end to end', { timeout: scaled(60_000) }, () => {
     expect(third!.prompt).toContain('Invalid API key')
   })
 
+  it('starts a new session in place of one that failed on its launch, once the chain reaches it with another one', async () => {
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', ends({ fail: 'Forbidden: not licensed' }), commitAndMerge())
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    const failed = () => run.agent.sessionsOf('ABC-1')[0]
+    const shown = () => run.service.getState().sessions.find((view) => view.sessionId === failed()!.sessionId)
+    await run.until(() => shown()?.apiErrorKind === 'error', 'the failed session seen')
+    // On the launch it failed on, the chain waits for the person.
+    await run.pass(60_000)
+    expect(launches()).toHaveLength(1)
+
+    await run.post('chain/stop', { project: PROJECT_ID })
+    await run.post('task/run', { task: 'ABC-1', provider: 'claude', model: 'haiku' })
+    await run.until(() => shown()?.relaunch === true, 'the page told a new session is due')
+    expect(launches()).toHaveLength(1)
+    await run.startChain(PROJECT_ID)
+
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(launches()).toHaveLength(2)
+    expect(launches()[1]).toMatchObject({ task: 'ABC-1', model: 'haiku' })
+  })
+
   it('stops a session the cleanup after Done found mid-turn in the task folder once its turn ends', async () => {
     run.board.add('ABC-1')
     const merge = new Gate()

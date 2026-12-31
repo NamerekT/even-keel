@@ -1,5 +1,6 @@
-import type { ActiveChain, CurrentTask, DispatcherDeps, ReturnReason } from '../chain/model.js'
+import type { ActiveChain, CurrentTask, DispatcherDeps, RelaunchCause, ReturnReason } from '../chain/model.js'
 import type { HandoffReason, HandoffSession } from '../chain/relay.js'
+import { isModelRefusal } from '../sessions/launch-error.js'
 import { sameJson } from './facts.js'
 import { handoverMemory, Handovers, type HandoverMemory } from './handover.js'
 import type { MoveDeps } from './host.js'
@@ -182,7 +183,7 @@ export class MachineMoves {
       note: () => context.note,
     }
     const state = { active: call.active ? [chain] : [] }
-    const handovers = new Handovers(state, deps, (_, notice) => (halt = { notice, keep: notice.code === 'chain.modelUnavailable' }), this.memory)
+    const handovers = new Handovers(state, deps, (_, notice) => (halt = { notice, keep: isModelRefusal(notice.code) }), this.memory)
     const task = (): CurrentTask => {
       if (current === undefined) throw new Error(`the move ${name} needs its task`)
       return current
@@ -218,7 +219,7 @@ export class MachineMoves {
         break
       }
       case 'handOverCurrent': {
-        const [session, reason, extra] = args as [HandoffSession, 'restart' | 'message' | 'checkpoint' | 'review' | ReturnReason, string | undefined]
+        const [session, reason, extra] = args as [HandoffSession, 'restart' | 'message' | 'checkpoint' | 'review' | ReturnReason | RelaunchCause, string | undefined]
         await handovers.handOverCurrent(chain, task(), session, reason, extra)
         break
       }

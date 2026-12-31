@@ -1,4 +1,5 @@
 import { englishOf, NoticeError, type Notice } from '../notice/notice.js'
+import { isModelRefusal } from '../sessions/launch-error.js'
 import { isFixName } from './fix.js'
 import { waitsForLimits } from './limitNotice.js'
 import { laneMachine } from './lanes.js'
@@ -36,7 +37,8 @@ export class LaunchPauses {
     const error = chain.error
     const task = this.firstOf(chain.project, chain)
     const model = error?.code === 'chain.unknownModel'
-    if (!model && !SELF_CLEARING.includes(error?.code ?? '')) return false
+    const relaunch = this.relaunches(chain)
+    if (!model && !relaunch && !SELF_CLEARING.includes(error?.code ?? '')) return false
     if (this.block(chain.project, task, this.machineOf(chain)) !== undefined) return false
     if (model && !(await this.modelFits(chain.project, task))) return false
     // The user may have resumed or stopped the chain while the model list was read.
@@ -44,9 +46,17 @@ export class LaunchPauses {
     chain.paused = false
     chain.error = null
     delete chain.refused
-    this.deps.log(`chain: ${chain.project} goes on: ${model ? `the account of ${task} has its model now` : 'its launch requirement is ready'}`)
+    const why = relaunch ? `a new session of ${task} is due` : model ? `the account of ${task} has its model now` : 'its launch requirement is ready'
+    this.deps.log(`chain: ${chain.project} goes on: ${why}`)
     this.deps.save(this.state)
     return true
+  }
+
+  /** The pause on a refused model, whose session a new launch is due for (BTN-2734). */
+  private relaunches(chain: ActiveChain): boolean {
+    const current = chain.current
+    if (!isModelRefusal(chain.error?.code) || current?.sessionId == null) return false
+    return this.deps.failedLaunch?.(chain.project, current.task, current.sessionId)?.why !== undefined
   }
 
   private async modelFits(project: string, task: string | undefined): Promise<boolean> {

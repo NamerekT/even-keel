@@ -31,6 +31,8 @@ export const sessionEn = {
     unblocked: 'New after the blockers closed',
     unskipped: 'New after Skip was undone',
     message: 'New with your message',
+    relaunch: 'New after the launch changed',
+    recovered: 'New once the account answered again',
   },
   replaced: {
     restart: 'Replaced by hand',
@@ -49,6 +51,8 @@ export const sessionEn = {
     unblocked: 'Replaced after the blockers closed',
     unskipped: 'Replaced after Skip was undone',
     message: 'Replaced, your message went to a new session',
+    relaunch: 'Replaced after the launch changed',
+    recovered: 'Replaced once the account answered again',
   },
   remote: {
     starting: 'Remote Control is starting — the link comes in a couple of seconds.',
@@ -62,6 +66,24 @@ export const sessionEn = {
     action: 'Turn on Remote Control',
     tip: 'Turns Remote Control on for the account: it works from its next session, this one stays without it.',
     done: "Remote Control is on for the account — from its next session; this one stays without it.",
+  },
+  // The card of a session that stands on an error of its launch (BTN-2734).
+  launchFailure: {
+    copilot: 'GitHub refuses Copilot: it is turned off or there is no subscription.',
+    model: (model: string, agent: string) => `The ChatGPT account cannot run ${model} through ${agent}.`,
+    copilotModel: (model: string) => `Copilot cannot use the model “${model}”.`,
+    turnOn: (when: string) => `Turn it on or choose another launch: a new session then starts by itself${when}`,
+    choose: (when: string) => `Choose another launch: a new session then starts by itself${when}`,
+    retry: (when: string) => `Write in the chat to try again, or choose another launch: a new session then starts by itself${when}`,
+    next: 'The next session runs on',
+    starts: (when: string) => `It starts by itself${when}`,
+    when: {
+      now: '.',
+      reached: ' once the chain gets here.',
+      queued: (place: number) => ` once the chain gets here. The project's place in the queue: ${place}.`,
+      stopped: ' once you start the chain.',
+      paused: ' once you resume the chain.',
+    },
   },
   panel: (task: string) => `Session of task ${task}`,
   closePanel: 'Close the panel',
