@@ -168,6 +168,15 @@ describe('a watched tab of a machine elsewhere', { timeout: scaled(180_000) }, (
     const close = vi.spyOn(elsewhere.host.packages, 'closeTab').mockResolvedValue(undefined)
     expect(await done(run.answer('tab/close', { session: sessionId, tab: 'popup-1' }), 'the tab closed')).toEqual({})
     expect(close).toHaveBeenCalledWith({ project: PROJECT_ID, task: 'ABC-1', name: 'popup-1' })
+    // Its sign-ins are read and ended there, the marks to keep are the hub's (BTN-2704).
+    const rows = [{ site: 'example.com', addresses: ['example.com'], openedAt: 1, open: true }]
+    vi.spyOn(elsewhere.host.packages, 'browserSites').mockResolvedValue(rows)
+    const signedOut = vi.spyOn(elsewhere.host.packages, 'signOutBrowser').mockResolvedValue(undefined)
+    const sites = () => done(fetch(`${base()}/api/tab/sites?session=${sessionId}`).then((response) => response.json()), 'the sites')
+    expect(await sites()).toMatchObject({ sites: rows })
+    expect(await done(run.answer('tab/keep', { session: sessionId, site: 'example.com', keep: true }), 'the mark')).toEqual({})
+    expect(await done(run.answer('tab/sign-out', { session: sessionId }), 'the sign-out')).toEqual({})
+    expect(signedOut).toHaveBeenCalledWith(PROJECT_ID, { keep: ['example.com'] })
     stop.abort()
     await run.until(() => closed === 1, 'the tab let go', { step: 100 })
     expect(typed[1]).toMatchObject({ kind: 'mouse', type: 'up', button: 'left' })
