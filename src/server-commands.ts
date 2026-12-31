@@ -216,6 +216,7 @@ export const COMMANDS: Record<string, Command> = {
       clone: cloneOf(body.clone),
       ...(typeof body.folder === 'string' && body.folder.trim() !== '' && { folder: body.folder.trim() }),
       ...(typeof body.copyFrom === 'string' && body.copyFrom !== '' && { copyFrom: body.copyFrom }),
+      ...(body.send === true && { send: typeof body.address === 'string' && body.address.trim() !== '' ? { url: body.address.trim() } : {} }),
     }),
   'machines/enable': ({ pool }, body) => pool?.enable(projectOf(body), textOf(body.machine, 'machine'), switchOf(body.enabled, 'enabled')),
   'machines/remotes': ({ pool }, body) => pool?.addRemotes(projectOf(body), textOf(body.machine, 'machine'), textOf(body.folder, 'folder')),

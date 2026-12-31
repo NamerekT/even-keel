@@ -284,11 +284,14 @@ export const en = {
   'pool.remotesRefused': (p: { folder: string; names: string }) =>
     `git did not add the remotes ${p.names} to ${p.folder} on the machine: a remote of that name is there with another address, so rename it there, then press Add remotes again`,
   'pool.folderNoRemote': (p: { folder: string }) => `The repository in ${p.folder} on the machine has no remote: a machine elsewhere gets its work only through one, so add one there, then Retry`,
-  // `repo` — of the hub's own machine: the folder a clone of the project goes into.
-  'pool.addRemoteFirst': (p: { name: string; repo?: string }) =>
-    p.repo === undefined
-      ? `The project has no remote yet: its repository lives only on ${p.name}. Add a remote to its folder there and push the main branch to it, then connect this machine again`
-      : `This machine has no folder of the project: its repository is only on ${p.name}. Add a remote there if it has none, push the main branch and clone it here into ${p.repo}, then turn this machine on again`,
+  'pool.addRemoteFirst': (p: { name: string }) =>
+    `The project has no remote yet: its repository lives only on ${p.name}. Add a remote to its folder there and push the main branch to it, then connect this machine again`,
+  'pool.hubNoFolder': (p: { name: string }) =>
+    `The hub has no folder of the project: it lives on ${p.name}. Turn the hub on with its switch on the project's tab “Machines”, which asks for the folder`,
+  'pool.addressTaken': (p: { remote: string }) => `There is something in the repository at ${p.remote} already: give an empty one`,
+  'pool.sendFailed': (p: { remote: string }) => `git did not send the project to ${p.remote}: check the address and the git access of the machine that has the project, then Retry`,
+  'pool.outdated': (p: { name: string }) => `${p.name} runs another version of Even Keel and cannot do this: update it on its page, then try again`,
+  'pool.otherProjectFolder': (p: { folder: string }) => `${p.folder} is the folder of another project: name another folder`,
   'pool.otherRemote': (p: { folder: string; remote: string }) => `The repository in ${p.folder} is not this project's: none of its remotes is ${p.remote}`,
   'pool.noBranch': (p: { folder: string; branch: string }) => `The repository in ${p.folder} has no branch ${p.branch}: fetch it there (git fetch), then Retry`,
   'pool.dirtyBranch': (p: { folder: string; branch: string; current: string | null }) =>
@@ -302,7 +305,8 @@ export const en = {
   'pool.serverMissing': (p: { names: string }) => `The machine has no command of these servers of the project's packages: ${p.names}. Install it there, or set the server's command for this machine in the project's tab "Machines", then Retry`,
   'pool.noPush': (p: { remote: string }) => `The machine may not push to ${p.remote}: give its git account the right to push to the repository, then Retry`,
   'pool.folderNotEmpty': (p: { folder: string }) => `${p.folder} on the machine is not empty: a clone goes only into an empty folder, so name another one`,
-  'pool.foreignRepo': (p: { folder: string; remote: string }) => `${p.folder} on the machine holds another repository: none of its remotes is ${p.remote}, so name another folder`,
+  // Short: it stands in the strip under the folder field, which already shows the folder.
+  'pool.foreignRepo': (_: { folder: string; remote: string }) => 'This folder holds another project. Name another folder',
   // `root` names every folder of projects there; `command` adds this one, the page shows it to copy (`addFolderOf`).
   'pool.outside': (p: { folder: string; root: string; command?: string }) =>
     p.command === undefined

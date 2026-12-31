@@ -645,7 +645,7 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     // The project's folder is on no disk of the hub (BTN-2466): it lives on the laptop, and the hub is not turned on.
     const home = { id: laptop, name: 'Example laptop', folder: '/home/example/projects/abc-work' }
     expect((await network.pool(ABC)).home).toEqual(home)
-    await expect(network.setEnabled(ABC, OWN, true)).rejects.toMatchObject({ notice: { code: 'pool.addRemoteFirst', params: { name: 'Example laptop', repo: 'D:\\repos\\example' } } })
+    await expect(network.setEnabled(ABC, OWN, true)).rejects.toMatchObject({ notice: { code: 'pool.hubNoFolder', params: { name: 'Example laptop' } } })
     expect(network.poolOf(ABC)).toEqual([laptop])
     await network.setEnabled(ABC, laptop, false)
     expect(network.homeOf(ABC)).toEqual(home)

@@ -13,6 +13,7 @@ import type { CarryTunnel } from '../link/tunnel.js'
 import { branchHere } from '../machine/branch-here.js'
 import { addRemotes, checkFolderStep, cloneTarget, completeRemotes, probeFolder } from '../machine/folder-check.js'
 import { initFolder, readFolder } from '../machine/folder-read.js'
+import { checkAddress, readSource, sendFolder } from '../machine/git-source.js'
 import { REAL_FOLDERS } from '../projects/folder.js'
 import { taskSessionsHere } from '../machine/scope.js'
 import { readLeakGrowth } from '../leaks/growth.js'
@@ -113,6 +114,9 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
   // A file over the link's limit goes as a handle the hub reads a part at a time (EKR-230).
   const shelf = fileShelf()
   const trust = (folder: string) => trustInJob(ctx.claudeConfigs(), folder)
+  // A project's git server is reached with this machine's access, the project's tokens where it has them (BTN-1541).
+  const gitFor = (project: string) => withCredentials(deps.git ?? runGit, (_folder, urls) => ctx.tell.credentials(project, urls))
+  const askFor = (project: string) => credentialedRemote(runRemoteGit, (urls) => ctx.tell.credentials(project, urls))
   const fileOf = (type: string, path: string, limit?: number) => shelf.file(type, path, limit)
   /** The session's own file alone, whatever it is a copy of. */
   const feedOf = (sessionId: string) => ctx.inHomes((home) => ctx.agentOf(home).feed(home, sessionId, 0))
@@ -218,11 +222,8 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
     },
     records: { restore: deps.restore, launched: deps.launched ?? (async () => {}) },
     folders: {
-      check: (step, spec) => {
-        // The right to push is checked with the token the chain's pushes get (BTN-1541).
-        const git = withCredentials(deps.git ?? runGit, (_folder, urls) => ctx.tell.credentials(spec.project, urls))
-        return checkFolderStep({ git, trust, packages: ctx.packages }, step, spec)
-      },
+      // The right to push is checked with the token the chain's pushes get (BTN-1541).
+      check: (step, spec) => checkFolderStep({ git: gitFor(spec.project), trust, packages: ctx.packages }, step, spec),
       clone: async (spec, source, others) => {
         cloneTarget(spec.folder)
         await (deps.clone ?? cloner(credentialedRemote(runRemoteGit, (urls) => ctx.tell.credentials(spec.project, urls))))({
@@ -247,6 +248,9 @@ export function wireMachineServices(ctx: MachineServicesContext, deps: MachineSe
         // A folder Even Keel made a repository is trusted by it, as a clone it makes; again on a retry.
         if (spec.claude) trust(spec.folder)
       },
+      source: (spec) => readSource(gitFor(spec.project), spec),
+      checkAddress: (spec, url) => checkAddress(gitFor(spec.project), askFor(spec.project), spec, url),
+      send: (spec) => sendFolder(gitFor(spec.project), askFor(spec.project), spec),
     },
     chats: deps.chats ?? noChats,
     git: {

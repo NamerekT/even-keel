@@ -1,6 +1,6 @@
 import type { CloneProgress } from '../git/clone-progress.js'
 import type { MachineRecord } from '../link/hub-store.js'
-import { ASSIGN_COMMAND } from '../link/protocol.js'
+import { API_VERSION, ASSIGN_COMMAND } from '../link/protocol.js'
 import { rootsOf } from '../link/roots.js'
 import type { MachineProjectSettings, ProjectPool } from '../link/view.js'
 import type { MachineFolders } from '../machine/services.js'
@@ -161,7 +161,7 @@ export async function setEnabled(host: NetworkHost, project: string, machine: st
   if (repo === undefined) throw fail('machines.unknownProject', {})
   if (machine === host.options.own()) {
     const home = enabled ? host.homeOf(project) : undefined
-    if (home !== undefined) throw fail('pool.addRemoteFirst', { name: home.name, repo })
+    if (home !== undefined) throw fail('pool.hubNoFolder', { name: home.name })
     await host.options.db.query(
       'insert into project_machines (project_id, machine_id, enabled) values ($1, $2, $3) on conflict (project_id, machine_id) do update set enabled = $3',
       [project, machine, enabled],
@@ -180,6 +180,8 @@ export async function target(host: NetworkHost, machine: string): Promise<PoolTa
   if (machine === host.options.own()) throw fail('pool.ownMachine', {})
   const record = await host.foreign(machine)
   if (record.joinedAt === null) throw fail('machines.notJoined', {})
+  // The hub refuses a machine of another protocol, so it is off the link until it is updated (BTN-2726).
+  if (record.about?.api !== undefined && record.about.api !== API_VERSION && !host.hub.connected(record.id)) throw fail('pool.outdated', { name: record.name })
   const root = record.about?.root ?? null
   if (root === null) throw fail('machines.noRoot', {})
   const cli = record.about?.cli

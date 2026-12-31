@@ -26,6 +26,8 @@ import type { WarmPing } from '../sessions/warm-pings.js'
 import type { CarriedFile } from './carried-file.js'
 import type { MachineFacts } from './facts.js'
 import type { FolderProbe, FolderSpec, FolderStep } from './folder-check.js'
+import type { AddressState } from '../link/view.js'
+import type { FolderSource, SendSpec, SourceSpec } from './git-source.js'
 
 export type { CarriedFile }
 
@@ -232,6 +234,12 @@ export interface MachineFolders {
    * first commit, and trusts it for Claude Code (BTN-2091). A repository with commits already there is left as it is.
    */
   init(spec: Pick<FolderSpec, 'project' | 'folder' | 'branch' | 'claude'>): Promise<void>
+  /** The remotes of the folder the project lives in, and whether the main one has the main branch (BTN-2726). */
+  source(spec: SourceSpec): Promise<FolderSource>
+  /** What an address typed for a project without a remote holds, asked with this machine's git access (BTN-2726). */
+  checkAddress(spec: SourceSpec, url: string): Promise<AddressState>
+  /** Sends the folder's main branch to the git server, adding the address as `origin` first where there is one (BTN-2726). */
+  send(spec: SendSpec): Promise<void>
 }
 
 /** What `MachineFolders.read` reads the draft against on the machine. */
@@ -408,7 +416,7 @@ export const SERVICE_COMMANDS = {
   transcript: ['record', 'feed', 'logbook', 'image', 'call', 'inboxFile', 'sharedFile', 'filePart', 'note', 'context'],
   chat: ['post', 'giveBack', 'dismiss', 'steer', 'tell', 'stopCommand', 'withdraw', 'saveInbox'],
   records: ['restore', 'launched'],
-  folders: ['check', 'clone', 'addRemotes', 'probe', 'read', 'init'],
+  folders: ['check', 'clone', 'addRemotes', 'probe', 'read', 'init', 'source', 'checkAddress', 'send'],
   chats: ['launch', 'send', 'choose', 'stop', 'title', 'past', 'transcriptPart'],
   git: ['identity'],
   branch: ['move', 'back'],

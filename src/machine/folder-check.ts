@@ -63,7 +63,8 @@ async function projectRemote(git: Git, spec: Pick<FolderSpec, 'folder' | 'remote
   return remotes === null ? mainRemote(own) : own.find((remote) => remotes.some((hub) => sameRemote(hub.url, remote.url)))
 }
 
-async function folderRemotes(git: Git, folder: string): Promise<Remote[]> {
+/** The folder's remotes by their names; none where git cannot list them. */
+export async function folderRemotes(git: Git, folder: string): Promise<Remote[]> {
   const urls = await remoteUrls(git, folder)
   return urls.code === 0 ? remotesOf(urls.out) : []
 }

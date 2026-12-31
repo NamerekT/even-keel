@@ -121,7 +121,7 @@ describe("a project whose main machine is a machine elsewhere", { timeout: scale
     const pool = () => run.answer<ProjectPool>('machines/pool', { project })
     const name = (await pool()).machines.find((each) => each.id === machine)!.name
     expect((await pool()).home).toEqual({ id: machine, name, folder: solo })
-    expect(await run.refused('machines/enable', { project, machine: own, enabled: true })).toEqual({ code: 'pool.addRemoteFirst', params: { name, repo: hubFolder } })
+    expect(await run.refused('machines/enable', { project, machine: own, enabled: true })).toEqual({ code: 'pool.hubNoFolder', params: { name } })
     expect((await pool()).machines.find((each) => each.id === own)?.enabled).toBe(false)
     expect(await run.answer('project/branches', { project })).toBeNull()
     expect(run.log.join('\n')).not.toMatch(/were not read/)

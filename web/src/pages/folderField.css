@@ -26,18 +26,54 @@
   flex: 1 0 12em;
 }
 
-/* Several folders of projects (BTN-2126): the pick and the name side by side, one under another where both do not fit. */
+/*
+ * One folder of projects (BTN-2726): it and the name in one frame, so the strip glued under the field stands under the
+ * whole of it.
+ */
+.project-add__folder:not(:has(.project-add__root)) {
+  gap: 0;
+  margin-top: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.project-add__folder:not(:has(.project-add__root)):focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.project-add__folder:not(:has(.project-add__root)) > .project-add__dir {
+  padding-left: 10px;
+}
+
+.project-add__folder:not(:has(.project-add__root)) > .project-add__name {
+  /* Narrower than beside a pick: on a phone the folder of projects is read whole before the name takes the rest. */
+  flex-basis: 8em;
+  min-width: 0;
+  margin-top: 0;
+  padding-left: 1px;
+  border: 0;
+  background: transparent;
+}
+
+.project-add__folder:not(:has(.project-add__root)) > .project-add__name:focus-visible {
+  outline: none;
+}
+
+/* Several folders of projects (BTN-2126): the pick over the name, the strip under the name, each as wide as the field. */
 .project-add__folder:has(.project-add__root) {
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-6);
 }
 
-.project-add__root {
-  flex: 1 1 14em;
+.project-add__folder:has(.project-add__root) > :is(.project-add__root, .project-add__name) {
+  flex: none;
 }
 
-.project-add__folder:has(.project-add__root) .project-add__name {
-  flex: 1 1 12em;
+.field-strip--error > .project-add__folder > .project-add__name {
+  border-color: color-mix(in srgb, var(--lamp-error) 45%, var(--border));
 }
 
 /* The command that adds a folder of projects on the machine, and the check after it (BTN-2126). */

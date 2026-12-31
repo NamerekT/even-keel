@@ -8,7 +8,7 @@ import { MACHINE_PALETTE, machineColors } from '../../../src/link/colors.js'
 import { JOIN_KIND, type JoinRequest } from '../../../src/jobs/model.js'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { TokenAsk } from '../../../src/account/model.js'
-import type { FolderProbe, StateTooLarge } from '../../../src/link/view.js'
+import type { AddressState, FolderProbe, GitSource, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineAccount, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
 import { goKeyExpired, signInBroken } from '../../../src/limits/usage.js'
 import { localDay } from '../stats/period.js'
@@ -107,6 +107,8 @@ export class FakeNetwork {
       if (folder.includes('outside')) return { state: 'taken', notice: outsideRoots(folder, this.aboutOf(String(body.machine))) } satisfies FolderProbe
       return folderProbe(folder, String(body.remote ?? body.project ?? ''), this.completed.has(folder))
     }
+    if (name === 'machines/source') return this.sourceOf(String(body.project))
+    if (name === 'machines/address') return { state: addressState(String(body.url)) }
     if (name !== 'machines/invite') return undefined
     const id = `machine-${this.machines.length + 1}`
     const given = String(body.name ?? '').trim()
@@ -150,7 +152,7 @@ export class FakeNetwork {
     // `pooledCommands` (BTN-1553): the laptop runs its own commands after a green main, the desktop none.
     const desktop: PoolMachine = { id: 'machine-2', name: 'Example desktop', own: false, online: true, folder: `D:/Projects/${folderName(this.repoOf(project))}`, enabled: true, settings: { afterGreenOff: true }, afterGreen: [] }
     const commands: PoolMachine = { ...laptop, settings: { afterGreen: OWN_AFTER_GREEN } }
-    const rows = this.pools.get(project) ?? (this.mode === 'homeAway' ? [{ ...own, enabled: false }, laptop] : this.mode === 'pooledCommands' ? [own, commands, desktop] : this.pooled ? [own, laptop] : [own])
+    const rows = this.pools.get(project) ?? (this.away ? [{ ...own, enabled: false }, laptop] : this.mode === 'pooledCommands' ? [own, commands, desktop] : this.pooled ? [own, laptop] : [own])
     this.pools.set(project, rows)
     return rows
   }
@@ -183,10 +185,29 @@ export class FakeNetwork {
     return { machines: rows, others, servers: FAKE_SERVERS, commands: FAKE_COMMANDS, ...(home !== undefined && { home }) }
   }
 
-  /** `?machines=homeAway` (BTN-2466): the hub has no folder of any project, the laptop has them. */
+  /** `?machines=home…` (BTN-2466): the hub has no folder of any project, the laptop has them. */
+  private get away(): boolean {
+    return this.mode?.startsWith('home') === true
+  }
+
+  /** The projects the hub got a folder of through its window (BTN-2726). */
+  private readonly hubFolders = new Set<string>()
+
   private homeOf(project: string): ProjectPool['home'] {
-    const laptop = this.mode === 'homeAway' ? this.rows(project).find((row) => !row.own) : undefined
+    const laptop = this.away && !this.hubFolders.has(project) ? this.rows(project).find((row) => !row.own) : undefined
     return laptop && { id: laptop.id, name: laptop.name, folder: laptop.folder }
+  }
+
+  /**
+   * What the git server holds of a project (BTN-2726): `homeAway` has no address, `homeNotPushed` an address without the
+   * main branch, `homeOffline` the laptop off the link; `homeReady` and any other mode the project there.
+   */
+  private sourceOf(project: string): GitSource {
+    const home = this.homeOf(project)
+    const said = { from: home?.name ?? OWN_NAME, branch: 'main' }
+    if (this.mode === 'homeOffline') return { ...said, state: 'unreachable', notice: notice('pool.offline', { name: said.from }) }
+    if (this.mode === 'homeAway') return { ...said, state: 'noRemote' }
+    return { ...said, state: this.mode === 'homeNotPushed' ? 'notPushed' : 'ready', address: 'ssh://git@git.example.com:2222/acme/abc.git' }
   }
 
   /** Tells the page's machine readers to read again, as a machine's new snapshot does. */
@@ -437,7 +458,7 @@ export class FakeNetwork {
     if (name === 'machines/enable') {
       const project = String(body.project)
       const home = this.homeOf(project)
-      if (home !== undefined && body.machine === OWN && body.enabled === true) throw fail('pool.addRemoteFirst', { name: home.name, repo: this.repoOf(project) })
+      if (home !== undefined && body.machine === OWN && body.enabled === true) throw fail('pool.hubNoFolder', { name: home.name })
       this.pools.set(project, this.rows(project).map((row) => (row.id === body.machine ? { ...row, enabled: body.enabled === true } : row)))
       this.changed()
       return true
@@ -457,11 +478,15 @@ export class FakeNetwork {
       const project = String(body.project)
       const machine = this.machines.find((each) => each.id === body.machine)
       const rows = this.rows(project)
+      if (body.machine === OWN && connectFailing(body) === undefined) {
+        this.hubFolders.add(project)
+        this.pools.set(project, rows.map((row) => (row.id === OWN ? { ...row, folder: String(body.folder), enabled: true } : row)))
+      }
       if (machine !== undefined && !rows.some((row) => row.id === machine.id)) {
         const folder = String(body.folder ?? '').trim() || this.poolOf(project).others.find((each) => each.id === machine.id)?.folder || ''
         const settings = rows.find((row) => row.id === body.copyFrom)?.settings ?? {}
         // The fake's job fails on the laptop's push check: there the row stays off; elsewhere it is turned on.
-        rows.push({ id: machine.id, name: machine.name, own: false, online: machine.online, folder, enabled: machine.id !== 'machine-1', settings: { ...settings }, afterGreen: [] })
+        rows.push({ id: machine.id, name: machine.name, own: false, online: machine.online, folder, enabled: connectFailing(body) === undefined, settings: { ...settings }, afterGreen: [] })
       }
       this.changed()
       return false
@@ -624,13 +649,22 @@ function withToken(accounts: MachineAccount[], picked: MachineAccount | undefine
 
 const CONNECT_CHECKS = ['repo', 'remote', 'branch', 'trust', 'packages', 'push'].map((step) => `machine-${step}`)
 
+/** What the address typed in the block "Git server" holds (BTN-2726), by a word in it. */
+const addressState = (url: string): AddressState =>
+  !url.includes('://') && !url.includes('@') ? 'invalid' : url.includes('taken') ? 'taken' : url.includes('denied') ? 'denied' : 'empty'
+
+/** The step a fake connection stops at: the laptop's push check, or a send to an address with `nopush` in it. */
+const connectFailing = (body: Record<string, unknown>): string | undefined =>
+  body.machine === 'machine-1' || String(body.address ?? '').includes('nopush') ? 'machine-push' : undefined
+
 /**
- * The job "Connect" starts (BTN-1271): done at once, except on the laptop, whose push check fails with what to do.
+ * The job "Connect" starts (BTN-1271): done at once, except where `connectFailing` names a step, which fails with what to do.
  */
 function connectJob(state: EvenKeelState, body: Record<string, unknown>): StepJob {
   const machine = String(body.machine)
-  const ids = [...(body.clone === true ? ['machine-clone'] : []), 'machine-place', ...CONNECT_CHECKS, 'machine-enable']
-  const failing = machine === 'machine-1' ? ids.indexOf('machine-push') : -1
+  const cloned = body.clone === true || body.send === true || machine === OWN
+  const ids = [...(body.send === true ? ['machine-send'] : []), ...(cloned ? ['machine-clone'] : []), 'machine-place', ...CONNECT_CHECKS, 'machine-enable']
+  const failing = ids.indexOf(connectFailing(body) ?? '')
   const at = new Date().toISOString()
   const steps: JobStep[] = ids.map((id, index) =>
     failing === -1 || index < failing ? { id, state: 'done', startedAt: at, endedAt: at } : index === failing ? { id, state: 'failed', startedAt: at, endedAt: at } : { id, state: 'waiting' },

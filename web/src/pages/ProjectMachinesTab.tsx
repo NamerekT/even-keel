@@ -12,12 +12,11 @@ import { Loading } from '../ui/Loader.js'
 import { MachineMark } from '../ui/MachineIcon.js'
 import { Tipped } from '../ui/Tipped.js'
 import { BranchDriftBand } from './BranchField.js'
-import { ConnectMachineDialog } from './ConnectMachine.js'
-import { JobWindow } from './JobWindow.js'
 import { useMachineLaunch } from './MachineLaunch.js'
 import { cappedWidth, widthMaxOf } from './poolWidth.js'
 import type { PanelFields } from './projectSettingsFields.js'
 import { Field, fieldId, Section, Switch, SwitchField, wholeOf } from './settingsParts.js'
+import { useMachineConnect } from './useMachineConnect.js'
 import { useVocabularies } from './useVocabularies.js'
 import './projectMachines.css'
 
@@ -100,13 +99,7 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
   const { vocabularies } = useVocabularies([project])
   const components = vocabularies.some((each) => (each.components?.length ?? 0) > 0) || on('componentLanes')
   const { send, failure } = useCommand()
-  const [connecting, setConnecting] = useState(false)
-  const job = state?.jobs?.find((each) => each.kind === 'machine' && each.project === project)
-  const done = job?.done === true
-  // A finished connection changed the pool: read it again.
-  useEffect(() => {
-    if (done) reload()
-  }, [done])
+  const connection = useMachineConnect({ project, pool, state, reload })
 
   // A machine's switch shows the press at once (`useOptimistic`) until the pool read again carries it.
   const enabled = useOptimistic<boolean>(Object.fromEntries((pool?.machines ?? []).map((machine) => [machine.id, machine.enabled])), async (machine, on) => {
@@ -149,7 +142,8 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
                         checked={enabled.shown(machine.id, machine.enabled)}
                         busy={enabled.busy(machine.id)}
                         label={t.pool.enable(machine.name)}
-                        onChange={(on) => enabled.set(machine.id, on)}
+                        // The hub with no folder of the project asks for one first (BTN-2726).
+                        onChange={(on) => (on && machine.own && pool.home !== undefined ? connection.turnHubOn() : enabled.set(machine.id, on))}
                       />
                     </div>
                     <dl className="pool__facts">
@@ -178,7 +172,7 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
             {pool.others.length > 0 && (
               <div className="pool__actions">
                 <Tipped tip={t.pool.connectHint} inline align="start">
-                  <button type="button" className="button" onClick={() => setConnecting(true)}>
+                  <button type="button" className="button" onClick={() => connection.connect()}>
                     {t.pool.connect}
                   </button>
                 </Tipped>
@@ -210,27 +204,7 @@ export function ProjectMachinesTab({ fields, project, slot, state }: { fields: P
           </SwitchField>
         )}
       </Section>
-      {connecting && pool !== null && (
-        <ConnectMachineDialog
-          project={project}
-          others={pool.others}
-          pooled={pool.machines}
-          onClose={() => setConnecting(false)}
-          onStarted={() => {
-            setConnecting(false)
-            reload()
-          }}
-        />
-      )}
-      {job !== undefined && (
-        <JobWindow
-          job={job}
-          title={t.pool.window}
-          stepLabel={(id) => t.creation.window.steps[id] ?? id}
-          done={{ label: t.pool.done, onDone: () => void send('job/close', { id: job.id }) }}
-          undoNote={t.pool.undoable}
-        />
-      )}
+      {connection.windows}
     </>
   )
 }

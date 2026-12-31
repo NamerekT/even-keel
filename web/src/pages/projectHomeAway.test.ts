@@ -3,8 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fail } from '../../../src/notice/notice.js'
-import { say, setLanguage, t } from '../i18n/index.js'
+import { setLanguage, t } from '../i18n/index.js'
 import { MachineFilterProvider } from '../layout/MachineFilter.js'
 import { LiveProvider, useLive } from '../live/context.js'
 import { createFakeSource } from '../live/fake.js'
@@ -56,7 +55,7 @@ describe('the settings of a project the hub has no folder of (BTN-2466)', () => 
     expect(shown()).toBe(true)
   })
 
-  it('shows no path in the hub\'s row and refuses its switch in words', async () => {
+  it('shows no path in the hub\'s row and asks for the folder at its switch, leaving it off (BTN-2726)', async () => {
     const { host, repo } = await drawn('homeAway', 'machines')
     await until(() => host.querySelector('.pool__row') !== null)
     const own = [...host.querySelectorAll('.pool__row')].find((row) => row.textContent!.includes(t.pool.own))!
@@ -64,10 +63,12 @@ describe('the settings of a project the hub has no folder of (BTN-2466)', () => 
     expect(own.textContent).not.toContain(repo)
     const control = own.querySelector<HTMLElement>('[role="switch"]')!
     await act(async () => control.click())
-    await until(() => host.querySelector('.ui-band--error') !== null)
-    const refusal = fail('pool.addRemoteFirst', { name: 'Example laptop', repo }).notice
-    expect(host.querySelector('.ui-band--error')!.textContent).toContain(say(refusal))
-    await until(() => control.getAttribute('aria-checked') === 'false')
+    const open = () => document.querySelector<HTMLDialogElement>('dialog.connect-machine:not([data-window-leaving])')
+    await until(() => open()?.querySelector('.git-server input') != null)
+    expect(open()!.textContent).toContain(t.pool.source.noRemote('Example laptop'))
+    expect(control.getAttribute('aria-checked')).toBe('false')
+    await act(async () => open()!.querySelector<HTMLButtonElement>('.panel__close')!.click())
+    expect(open()).toBeNull()
     expect(control.getAttribute('aria-checked')).toBe('false')
   })
 

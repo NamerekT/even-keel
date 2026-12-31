@@ -215,6 +215,8 @@ const POSTS: Record<string, Declared> = {
   'machines/cards': ['hub.machines'],
   'machines/view': ['hub.machines'],
   'machines/folder': ['hub.machines'],
+  'machines/source': ['hub.machines'],
+  'machines/address': ['hub.machines'],
   'machines/invite': ['hub.machines'],
   'machines/admit': ['hub.machines'],
   'machines/decline': ['hub.machines'],
