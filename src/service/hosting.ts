@@ -41,6 +41,7 @@ import { gitSwitchBlock, turnGitOn, uncommittedChanges } from '../projects/git-m
 import { removalBlock } from '../projects/removal.js'
 import { remotesIn, repositoryRemotes, sameRepository } from '../projects/remotes.js'
 import { ruleKey, ruleRows } from '../projects/ruleFiles.js'
+import { hubPlace } from './hub-place.js'
 import { onMachines, poolControl } from './machine-pool.js'
 import { trackerServer } from './hub-brief.js'
 import { machinePageControl } from './machine-page.js'
@@ -334,8 +335,10 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
       if (repo === undefined) throw fail('machines.unknownProject', {})
       const claude = runSettings(ctx.configStore.current, project).provider === CLAUDE
       const away = (await ctx.machineLink.network.pool(project)).machines.filter((each) => !each.own).map(({ id, name }) => ({ id, name }))
-      return { repo, remotes: await repositoryRemotes(runGit, repo), branch: ctx.branchOf(project), claude, away }
+      const home = ctx.machineLink.network.homeOf(project)
+      return { repo, remotes: await repositoryRemotes(runGit, repo), branch: ctx.branchOf(project), claude, away, ...(home !== undefined && { home }) }
     },
+    hub: hubPlace(ctx),
   })
   // A project whose main machine is a machine elsewhere (BTN-2091): its field read and its folder made there.
   const awayDeps: AwayDeps = {

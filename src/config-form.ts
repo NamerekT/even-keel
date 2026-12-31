@@ -274,6 +274,9 @@ function withEntry(raw: unknown, id: string, edit: (entry: Record<string, unknow
   return { ...config, projects: projects.map((entry, at) => (at === index ? edit(entry as Record<string, unknown>) : entry)) }
 }
 
+/** The raw config with `repo` as the project's folder on the hub (BTN-2726). */
+export const withRepo = (raw: unknown, id: string, repo: string): Record<string, unknown> => withEntry(raw, id, (entry) => ({ ...entry, repo }))
+
 /** The raw config with the site among those the project's sessions open without a question: the card's "Allow for the project" (BTN-2209). */
 export const withAllowedSite = (raw: unknown, id: string, site: string): Record<string, unknown> => withSite(raw, id, 'allowed', site, true)
 

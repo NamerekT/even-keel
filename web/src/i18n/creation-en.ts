@@ -57,6 +57,7 @@ export const creationEn: Messages['creation'] = {
       trust: 'Claude Code trust',
       packages: "Project's packages",
       // Connecting a machine elsewhere (BTN-1271): its own window and the wizard's project made on such a machine.
+      'machine-send': 'Sent to the git server',
       'machine-clone': 'Clone on the machine',
       'machine-init': 'Repository on the machine',
       'machine-place': "Folder in the project's pool",

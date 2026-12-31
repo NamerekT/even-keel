@@ -82,6 +82,8 @@ export interface MachineSide {
   hook(request: HookRequest): Promise<HookAnswer | undefined>
   /** From here the servers holding keys are reached over the link (BTN-990): once the first brief may have come. */
   throughHub(): void
+  /** The machine's services as its own process has them: for the hub's own machine, past the link's checks (BTN-2726). */
+  services: MachineServices
 }
 
 /** How often a machine elsewhere reads its CLI folders not added for a sign-in its hub has an account of (BTN-1568). */
@@ -351,6 +353,7 @@ export function wireMachineSide(machine: MachineContext, options: MachineSideOpt
     moves,
     online,
     checkouts,
+    services,
     hook: (request) => words.hook(request),
     throughHub: () => {
       machine.packages.throughHub({ servers: () => machine.brief.hubServers(), relay: (request) => end.mcp(request), tasks: machineTasks(machine, end), logbook: machineLogbook(machine, services.transcript, end) })

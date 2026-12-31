@@ -90,7 +90,7 @@ import { loadMail } from '../sessions/mailbox.js'
 import { restoredPingsSince } from '../sessions/keepwarm.js'
 import { readWarmPings } from '../sessions/warm-pings.js'
 import { adoptMail } from '../sessions/mailbox-store.js'
-import type { CarriedFile, MachineBrowser, MachineChat, MachineServices, TranscriptReads } from '../machine/services.js'
+import { CLONE_PROGRESS_EVENT, type CarriedFile, type CloneTold, type MachineBrowser, type MachineChat, type MachineFolders, type MachineServices, type TranscriptReads } from '../machine/services.js'
 import { elsewhereChat } from '../sessions/chat.js'
 import { BriefSender, hubBrief, trackerServer } from './hub-brief.js'
 import type { MachineContext } from './machine-context.js'
@@ -164,6 +164,8 @@ export interface LinkedMachine {
   offLink(project: string, task: string): boolean
   /** What the page, the hooks and the chat ask of the machine besides the chain: commands over the link. */
   services: MachineServices
+  /** The hub's own machine's folders in the hub's process, past the link's consents: a folder just named (BTN-2726). */
+  ownFolders: MachineFolders
   /** The page's and the hooks' reads of a session's transcript, on the machine of the session (BTN-1574). */
   transcripts: TranscriptReads
   /** A tab of a session's browser, for the page on the device `viewer` to watch (BTN-2208); throws why it cannot be shown. */
@@ -503,6 +505,8 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
       event: async (machine, event) => {
         if (event.type === 'sessions.read') {
           void catchUp().then(() => settleMail(ctx.mailRelay)).catch((error: unknown) => log(`mail: ${messageOf(error)}`))
+        } else if (event.type === CLONE_PROGRESS_EVENT) {
+          network.cloneTold(machine, event.payload as CloneTold)
         } else if (event.type === SELECTION_EVENT) {
           const selection = event.payload as MachineSelection
           if (selection.kind === 'cli') ctx.configStore.saveCli(selection.provider, selection.value as CliSourceName)
@@ -660,7 +664,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
   // The own machine serves every project of its installation, in its folder (`agree`).
   const briefs = new BriefSender(() => briefOf(ctx.configStore.current.projects), (brief) => remote.tellBrief(brief))
 
-  const { end, runner, records, online: first, throughHub } = wireMachineSide(machine, {
+  const { end, runner, records, online: first, throughHub, services: here } = wireMachineSide(machine, {
     transport: new LocalTransport(hub, bearerOf(token)),
     store: machineStore,
     // The hub's file holds the pins it took for a machine elsewhere: they go with that machine's own (BTN-1992).
@@ -886,6 +890,7 @@ export async function wireLinkedMachine(ctx: ChainContext & Pick<ServiceContext,
     mergedElsewhere,
     offLink,
     services,
+    ownFolders: here.folders,
     transcripts,
     tab: (sessionId, name, viewer) => tabPlace(tabs, sessionId, name, viewer),
     downloads,

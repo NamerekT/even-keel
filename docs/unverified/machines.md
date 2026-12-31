@@ -672,3 +672,11 @@ Assumed: the machine's own facts (the live session of the next task, the limits 
 
 To check, on the benches: two projects on one place, the lower one running; give the other a priority above 1000 and a task, watch the running session finish untouched and the next launch go to the higher project; then equal priorities. A row in `docs/verified/machines.md`.
 
+## A project sent to a git server from the window that connects a machine (BTN-2726)
+
+The windows "Turn on <hub>" and "Connect a machine" ask what the git server holds of a project, check a typed address and send the main branch from the machine that has the project ([a project's git server](../machines/git-server.md)). Covered by tests on a real git with a local repository as the server (`git-source.test.ts`), the job's steps over a scripted network (`machine-pool.test.ts`) and `dev:fake`; never run between two installations or against a forge.
+
+Assumed: the git of the machine with the project reaches the address with the access it already has and no one to ask, a forge's refusal of the sign-in reads as `denied`, the push of a whole history fits the link's command timeout, and the clone on the other machine then finds the main branch. If not: the window says the machine is not let in, or the job fails at the send or the clone with Retry.
+
+To check, on the benches: a project only on a machine elsewhere with no remote — turn the hub on with an empty repository over SSH and over HTTPS, then one that needs a sign-in; a project with an address whose main branch was never pushed; a long history; Cancel after the send. A row in `docs/verified/machines.md`.
+

@@ -602,6 +602,11 @@ export class MachineNetwork {
     return pools.watchClone(this.host, machine, project, show)
   }
 
+  /** A clone's progress on the hub's own machine, which this door does not hear (BTN-2726). */
+  cloneTold(machine: string, told: { project: string; progress: CloneProgress }) {
+    this.clones.get(`${machine}\0${told.project}`)?.(told.progress)
+  }
+
   place(target: PoolTarget, project: string, folder: string, copyFrom?: string) {
     return pools.place(this.host, target, project, folder, copyFrom)
   }

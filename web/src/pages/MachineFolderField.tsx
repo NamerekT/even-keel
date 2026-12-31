@@ -71,6 +71,8 @@ export interface MachineFolderFieldProps {
   /** The folder's name when none is typed: the hub's. */
   hubName: string
   probe: FolderProbe | undefined
+  /** The folder cannot be checked now: no strip, the caller says why (BTN-2726). */
+  unchecked?: boolean
   disabled?: boolean
   onChange: (patch: Partial<FolderPick>) => void
   /** Adds the remotes a clone there lacks (BTN-1806); absent — no button, as for a project not made yet. */
@@ -85,14 +87,14 @@ export interface MachineFolderFieldProps {
  * a clone, the project's clone to take, or taken with what to do. The folder decides between a clone and a clone
  * already there; there is no switch.
  */
-export function MachineFolderField({ labels, place, pick, hubName, probe, disabled = false, onChange, onAddRemotes, onRecheck }: MachineFolderFieldProps) {
+export function MachineFolderField({ labels, place, pick, hubName, probe, unchecked = false, disabled = false, onChange, onAddRemotes, onRecheck }: MachineFolderFieldProps) {
   const other = pick.other || place.root === null
   const folder = machineFolder(pick, place, hubName)
   const invalid = probe?.state === 'taken' || undefined
   const lacking = folder !== null && probe?.state === 'clone' && (probe.missing?.length ?? 0) > 0
   return (
     <>
-      <FieldStrip line={stripOf(folder, probe)} wide>
+      <FieldStrip line={unchecked ? null : stripOf(folder, probe)} wide>
       {other ? (
         <input
           className="settings__text settings__text--mono"

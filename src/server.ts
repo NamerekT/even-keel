@@ -110,6 +110,11 @@ export const QUERIES: Record<string, (deps: ServerDeps, body: Record<string, unk
     const of = body.project === undefined ? { remote: textOf(body.remote, 'remote') } : { project: projectOf(body) }
     return pool.probe(textOf(body.machine, 'machine'), textOf(body.folder, 'folder'), of)
   },
+  'machines/source': async ({ pool }, body) => (await pool?.source(projectOf(body), textOf(body.machine, 'machine'))) ?? { state: 'none' },
+  'machines/address': async ({ pool }, body) => {
+    if (pool === undefined) throw fail('machines.unknown', {})
+    return { state: await pool.address(projectOf(body), textOf(body.machine, 'machine'), textOf(body.url, 'url')) }
+  },
   'machines/view': async ({ machinePage }, body) => {
     if (machinePage === undefined) throw fail('machines.unknown', {})
     return machinePage.view(textOf(body.machine, 'machine'))

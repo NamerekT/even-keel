@@ -439,6 +439,10 @@ export interface ServerDeps {
     join(machine: string, requests: JoinRequest[]): Promise<void>
     /** What a folder on a machine elsewhere is to a project with the remote, before it is made (BTN-1297), or to a project made (BTN-1298). */
     probe(machine: string, folder: string, of: import('./service/machine-pool.js').ProbeOf): Promise<import('./machine/folder-check.js').FolderProbe>
+    /** What the git server holds of the project, asked where its folder is (BTN-2726); `machine` — the one being connected. */
+    source(project: string, machine: string): Promise<import('./link/view.js').GitSource>
+    /** What an address typed for a project without a remote holds, asked from the machine of its folder (BTN-2726). */
+    address(project: string, machine: string, url: string): Promise<import('./link/view.js').AddressState>
     /** "Add remotes" of a project's clone already on a machine elsewhere (BTN-1806): the hub folder's remotes it lacks. */
     addRemotes(project: string, machine: string, folder: string): Promise<void>
     /** A machine elsewhere's launch level (BTN-2106), its own with no project, else the project's there; as the page sent it. */

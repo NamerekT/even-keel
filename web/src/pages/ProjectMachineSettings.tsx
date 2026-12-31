@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
@@ -12,14 +12,13 @@ import { packagesOver } from '../tools/packageGroups.js'
 import { Loading } from '../ui/Loader.js'
 import { Tipped } from '../ui/Tipped.js'
 import { WholeText } from '../ui/WholeText.js'
-import { ConnectMachineDialog } from './ConnectMachine.js'
 import { IdentityButton } from './IdentityDialog.js'
-import { JobWindow } from './JobWindow.js'
 import { useMachineLaunch } from './MachineLaunch.js'
 import { MachineOwnValues } from './MachineOwnValues.js'
 import { usePool } from './ProjectMachinesTab.js'
 import { Field, Row, Section, Switch } from './settingsParts.js'
 import { TrackerFix } from './TrackerFixButtons.js'
+import { useMachineConnect } from './useMachineConnect.js'
 import './projectMachines.css'
 
 const ROW = 'settings__field'
@@ -34,19 +33,13 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
   const { state } = useLive()
   const location = useLocation()
   const { send, failure } = useCommand()
-  const [connecting, setConnecting] = useState(false)
+  const connection = useMachineConnect({ project, pool, state, reload })
   const row = pool?.machines.find((each) => each.id === card.id)
   const other = pool?.others.filter((each) => each.id === card.id) ?? []
   const held = card.projects.find((each) => each.project === project && each.packagesBlocked)
   const blocked = held !== undefined
   const { cards } = useMachineFilter()
   const commits = state !== null && hasProject(state, cards, card)
-  const job = state?.jobs?.find((each) => each.kind === 'machine' && each.project === project)
-  const done = job?.done === true
-  // A finished connection put the machine into the pool: read it again.
-  useEffect(() => {
-    if (done) reload()
-  }, [done])
   // The switch shows the press at once (`useOptimistic`) until the pool read again carries it.
   const enabled = useOptimistic<boolean>(row === undefined ? {} : { [row.id]: row.enabled }, async (machine, on) => {
     const ok = await send('machines/enable', { project, machine, enabled: on })
@@ -61,7 +54,7 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
             <div className="pool__outside">
               <p className="pool__empty">{view.outside}</p>
               {other.length > 0 && (
-                <button type="button" className="button button--small" onClick={() => setConnecting(true)}>
+                <button type="button" className="button button--small" onClick={() => connection.connect(card.id)}>
                   {t.pool.connect}
                 </button>
               )}
@@ -79,7 +72,13 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
                 label={view.pool}
                 hint={view.poolHint}
                 control={
-                  <Switch checked={enabled.shown(row.id, row.enabled)} busy={enabled.busy(row.id)} label={t.pool.enable(card.name)} onChange={(on) => enabled.set(row.id, on)} />
+                  <Switch
+                    checked={enabled.shown(row.id, row.enabled)}
+                    busy={enabled.busy(row.id)}
+                    label={t.pool.enable(card.name)}
+                    // The hub with no folder of the project asks for one first (BTN-2726).
+                    onChange={(on) => (on && row.own && pool?.home !== undefined ? connection.turnHubOn() : enabled.set(row.id, on))}
+                  />
                 }
               />
               {state !== null && !row.own && <LaunchHere state={state} machine={row.id} project={project} />}
@@ -144,27 +143,7 @@ export function ProjectMachineSettings({ project, card, onShared }: { project: s
           {view.machinePage}
         </Link>
       </div>
-      {connecting && (
-        <ConnectMachineDialog
-          project={project}
-          others={other}
-          pooled={pool?.machines ?? []}
-          onClose={() => setConnecting(false)}
-          onStarted={() => {
-            setConnecting(false)
-            reload()
-          }}
-        />
-      )}
-      {job !== undefined && (
-        <JobWindow
-          job={job}
-          title={t.pool.window}
-          stepLabel={(id) => t.creation.window.steps[id] ?? id}
-          done={{ label: t.pool.done, onDone: () => void send('job/close', { id: job.id }) }}
-          undoNote={t.pool.undoable}
-        />
-      )}
+      {connection.windows}
     </>
   )
 }

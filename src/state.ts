@@ -270,12 +270,12 @@ export interface TrackerChoice {
 }
 
 export type { DraftMachine, FolderPlace, ProjectDraft, ProjectCheck, ProjectTrust, RepoSource, SourceRead } from './projects/state.js'
-export type { FolderProbe } from './link/view.js'
+export type { AddressState, FolderProbe, GitSource } from './link/view.js'
 export type { CloneProgress } from './git/clone-progress.js'
 export type { JobStep, StepJob } from './jobs/model.js'
 export type { BranchChoice, BranchDrift, BranchMove, RepoBranches } from './projects/branch.js'
 export type { RemoteBranchList } from './projects/remote-branches.js'
-export type { AddressChoice, MachineAbout, MachineAccount, MachineBuildView, MachineCard, MachineCardAccount, MachineInvite, MachineLogin, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, MachineProjectSettings, PoolMachine, PoolServer, ProjectPool, ServerOverride } from './link/view.js'
+export type { AddressChoice, MachineAbout, MachineAccount, MachineBuildView, MachineCard, MachineCardAccount, MachineInvite, MachineLogin, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, MachineProjectSettings, PoolMachine, PoolServer, ProjectHome, ProjectPool, ServerOverride } from './link/view.js'
 import type { BranchDrift } from './projects/branch.js'
 
 /** How a release project's branch goes into the branch of the project it merges into (`mergeInto`, BTN-172). */

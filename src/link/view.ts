@@ -11,6 +11,22 @@ import type { Notice } from '../notice/notice.js'
  */
 export type FolderProbe = { state: 'free' } | { state: 'clone'; notice?: Notice; missing?: Array<{ name: string; url: string }> } | { state: 'taken'; notice: Notice }
 
+/** An address typed for a project that has none (`machines/address`): `empty` — the project can be sent there. */
+export type AddressState = 'empty' | 'taken' | 'denied' | 'invalid'
+
+/**
+ * What the git server holds of a project, read where its folder is (`machines/source`, BTN-2726); `from` — that machine,
+ * `branch` — the main branch. `none` — no machine has the project's folder.
+ */
+export type GitSource =
+  | { state: 'none' }
+  | ({ from: string; branch: string } & (
+      | { state: 'ready' | 'notPushed'; address: string }
+      | { state: 'noRemote' }
+      /** The machine with the folder cannot be asked: `notice` says why. */
+      | { state: 'unreachable'; notice: Notice }
+    ))
+
 /** What a machine tells about itself when it joins and at every handshake: for the hub's page (BTN-1056, BTN-993). */
 export interface MachineAbout {
   host: string

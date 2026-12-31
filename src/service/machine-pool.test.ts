@@ -6,7 +6,7 @@ import type { FolderProbe, FolderSpec, FolderStep } from '../machine/folder-chec
 import { fail, notice, type Notice } from '../notice/notice.js'
 import type { PoolTarget } from './machine-network.js'
 import { JOIN_KIND, stepOf } from '../jobs/model.js'
-import { addRemotesOn, connectPlan, joinPlan, onMachines, probeOn, probeProject, type ConnectDeps, type PoolNetwork } from './machine-pool.js'
+import { addRemotesOn, addressOf, connectPlan, gitSource, joinPlan, onMachines, probeOn, probeProject, type ConnectDeps, type PoolNetwork } from './machine-pool.js'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
 const LAPTOP = '99999999-9999-4999-8999-999999999999'
@@ -275,6 +275,128 @@ describe('a project whose main machine is a machine elsewhere, without a remote 
     expect(checked.view().failure).toMatchObject(first)
     expect(lone).toEqual([])
     expect(calls.some((call) => call.startsWith('clone') || call.startsWith('addRemotes'))).toBe(false)
+  })
+})
+
+describe('a project that lives on one machine, sent to a git server (BTN-2726)', () => {
+  const ADDRESS = 'https://forge.example.com/team/abc.git'
+  const HOME_FOLDER = '/Users/example/projects/abc'
+
+  /** The hub's own machine as the job sees it, and the project's remotes as the folders know them after a send. */
+  function hubAndHome(hubHasFolder: boolean) {
+    const fake = fakeNetwork()
+    const sent: Remote[] = []
+    const folders = (at: string) => ({
+      ...fake.network.folders(TARGET),
+      source: async (spec: { folder: string }) => {
+        fake.calls.push(`source@${at} ${spec.folder}`)
+        return { remotes: [...sent], ...(sent.length > 0 && { published: true }) }
+      },
+      checkAddress: async (_spec: unknown, url: string) => {
+        fake.calls.push(`address@${at} ${url}`)
+        return 'empty' as const
+      },
+      send: async (spec: { folder: string; url?: string }) => {
+        fake.calls.push(`send@${at} ${spec.folder} ${spec.url ?? '-'}`)
+        sent.push({ name: 'origin', url: spec.url! })
+      },
+    })
+    const network: PoolNetwork = { ...fake.network, folders: (target) => folders(target.id === MINI ? 'mini' : 'laptop') }
+    const hub: NonNullable<ConnectDeps['hub']> = {
+      name: () => 'Example hub',
+      folders: () => folders('hub'),
+      taken: (_project, folder) => folder === 'D:\\repos\\other',
+      watchClone: () => () => {},
+      record: async (project, folder) => {
+        fake.calls.push(`record ${project} ${folder}`)
+        return async () => void fake.calls.push(`restore ${project}`)
+      },
+    }
+    const deps: ConnectDeps = {
+      network,
+      own: () => OWN,
+      hub,
+      factsOf: async () => ({
+        repo: 'D:\\repos\\abc',
+        remotes: hubHasFolder ? [...sent] : null,
+        branch: 'trunk',
+        claude: true,
+        away: [{ id: MINI, name: 'Example mini' }],
+        ...(!hubHasFolder && { home: { id: MINI, name: 'Example mini', folder: HOME_FOLDER } }),
+      }),
+    }
+    return { ...fake, network, deps, sent }
+  }
+
+  it("sends from the hub's folder first, then clones from the address just given", async () => {
+    const { deps, calls } = hubAndHome(true)
+    const plan = await connectPlan(deps, PROJECT, { machine: LAPTOP, clone: 'auto', send: { url: ADDRESS } })
+    const { view } = await run(plan)
+    expect(view()).toMatchObject({ done: true, failure: null })
+    expect(view().steps.map((step) => step.id).slice(0, 2)).toEqual(['machine-send', 'machine-clone'])
+    expect(calls.slice(0, 3)).toEqual([`send@hub D:\\repos\\abc ${ADDRESS}`, `probe ${PROJECT} /home/example/projects/abc origin=${ADDRESS}`, `clone origin=${ADDRESS} /home/example/projects/abc`])
+  })
+
+  it('sends from the machine the project lives on where the hub has no folder, and takes the address from there', async () => {
+    const { deps, calls } = hubAndHome(false)
+    const { view } = await run(await connectPlan(deps, PROJECT, { machine: LAPTOP, clone: 'auto', send: { url: ADDRESS } }))
+    expect(view()).toMatchObject({ done: true, failure: null })
+    expect(calls[0]).toBe(`send@mini ${HOME_FOLDER} ${ADDRESS}`)
+    expect(calls).toContain(`clone origin=${ADDRESS} /home/example/projects/abc`)
+  })
+
+  it("turns the hub on: the project sent from its machine, cloned into the hub's folder, recorded and checked", async () => {
+    const { deps, calls } = hubAndHome(false)
+    const plan = await connectPlan(deps, PROJECT, { machine: OWN, folder: 'D:\\repos\\new', clone: 'auto', send: { url: ADDRESS } })
+    expect(plan).toMatchObject({ kind: 'machine', subject: 'Example hub', project: PROJECT })
+    const { view } = await run(plan)
+    expect(view()).toMatchObject({ done: true, failure: null })
+    expect(calls).toEqual([
+      `send@mini ${HOME_FOLDER} ${ADDRESS}`,
+      `source@mini ${HOME_FOLDER}`,
+      `probe ${PROJECT} D:\\repos\\new origin=${ADDRESS}`,
+      `clone origin=${ADDRESS} D:\\repos\\new`,
+      `record ${PROJECT} D:\\repos\\new`,
+      ...['repo', 'remote', 'branch', 'trust', 'packages', 'push'].map((step) => `check ${step} D:\\repos\\new`),
+      `enable ${PROJECT} ${OWN} true`,
+    ])
+  })
+
+  it("puts the hub's folder back on Cancel, and refuses a folder of another project", async () => {
+    const { deps, calls, refusals } = hubAndHome(false)
+    refusals.push = notice('pool.noPush', { remote: ADDRESS })
+    const stopped = await run(await connectPlan(deps, PROJECT, { machine: OWN, folder: 'D:\\repos\\new', clone: 'auto', send: { url: ADDRESS } }))
+    expect(stopped.view().failure).toMatchObject({ code: 'pool.noPush' })
+    await stopped.jobs.cancel(stopped.id)
+    expect(calls).toContain(`restore ${PROJECT}`)
+    const other = await run(await connectPlan(deps, PROJECT, { machine: OWN, folder: 'D:\\repos\\other', clone: 'auto' }))
+    expect(other.view().failure).toMatchObject({ code: 'pool.otherProjectFolder' })
+  })
+
+  it('tells the window what the git server holds: no address, one without the branch, one with the project', async () => {
+    const { deps, sent } = hubAndHome(false)
+    expect(await gitSource(deps, PROJECT, OWN)).toEqual({ state: 'noRemote', from: 'Example mini', branch: 'trunk' })
+    sent.push({ name: 'origin', url: 'https://user:token@forge.example.com/team/abc.git' })
+    expect(await gitSource(deps, PROJECT, OWN)).toEqual({ state: 'ready', from: 'Example mini', branch: 'trunk', address: 'https://forge.example.com/team/abc.git' })
+    const unpushed: ConnectDeps = { ...deps, network: { ...deps.network, folders: (target) => ({ ...deps.network.folders(target), source: async () => ({ remotes: [{ name: 'origin', url: ADDRESS }], published: false }) }) } }
+    expect(await gitSource(unpushed, PROJECT, OWN)).toMatchObject({ state: 'notPushed', address: ADDRESS })
+  })
+
+  it('says the machine of the project cannot be asked, and checks a typed address from there', async () => {
+    const { deps, calls } = hubAndHome(false)
+    expect(await addressOf(deps, PROJECT, OWN, ADDRESS)).toBe('empty')
+    expect(calls).toContain(`address@mini ${ADDRESS}`)
+    const off: ConnectDeps = { ...deps, network: { ...deps.network, folders: () => { throw fail('pool.offline', { name: 'Example mini' }) } } }
+    expect(await gitSource(off, PROJECT, OWN)).toEqual({ state: 'unreachable', from: 'Example mini', branch: 'trunk', notice: { code: 'pool.offline', params: { name: 'Example mini' } } })
+  })
+
+  it("asks the hub's own folder against the project's remotes, and names no remote where there is none", async () => {
+    const { deps, probes, calls } = hubAndHome(false)
+    expect(await probeProject(deps, PROJECT, OWN, 'D:\\repos\\new')).toEqual({ state: 'free' })
+    expect(calls).toContain(`probe ${PROJECT} D:\\repos\\new `)
+    expect(await probeProject(deps, PROJECT, OWN, 'D:\\repos\\other')).toMatchObject({ state: 'taken', notice: { code: 'pool.otherProjectFolder' } })
+    probes['D:\\repos\\full'] = { state: 'taken', notice: notice('pool.hubNoRemote', {}) }
+    expect(await probeProject(deps, PROJECT, OWN, 'D:\\repos\\full')).toEqual({ state: 'taken', notice: { code: 'pool.folderNotEmpty', params: { folder: 'D:\\repos\\full' } } })
   })
 })
 
