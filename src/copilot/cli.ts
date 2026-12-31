@@ -236,7 +236,7 @@ export class CopilotCli {
     const text = outputError(await outputTail(session.out))
     if (text === undefined) return undefined
     const info = await stat(session.out).catch(() => undefined)
-    return info === undefined ? undefined : { at: info.mtime.toISOString(), text }
+    return info === undefined ? undefined : { at: info.mtime.toISOString(), text, since: turnStartedAt(session.out) }
   }
 
   /** `copilot --version`: `GitHub Copilot CLI 1.0.98.` */

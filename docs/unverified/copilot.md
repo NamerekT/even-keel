@@ -34,3 +34,9 @@ The GitHub CLI fallback and its allowance moved to [verified.md](../verified/cop
 On the bench (2026-12-19, `dev` `1c002786e`, one run) a Copilot chain session on Claude Haiku 5.5 took the checkpoint nudge in a tool's result for an injected instruction, said so and carried on; with a line about the nudge in the task's description the same model handed over. Since EKR-229 the `agent-bridge` package tells the session in its system prompt that what the hooks add is the user's (`docs/sessions/copilot.md`). That the text gets there at a launch and a resume was seen on CLI 1.0.129 with a stand-in for the model ([verified](../verified/copilot.md)); that a real model then follows the nudge, a chat message and a standard was not. If it does not, the task goes on in one session to the CLI's own compaction, and a chat message may be ignored: write again once the turn ends.
 
 To check: a project on Copilot with Haiku and a low `stats.checkpointTokens`, a task whose description says nothing of a note. The session ends its turn with the handoff note, and a fresh session continues the task. Then a chat message in the middle of a turn.
+
+## A Copilot refusal written before the result line (EKR-275)
+
+CLI 1.0.114 on a Linux hub printed "Error: Access denied by policy settings", its advice and then a `result` line with `exitCode: 1`; the same minute a Windows turn got no `result`. Both shapes are read in tests from that output. The fix was not seen on a page with a real policy refusal, which needs an organization that bars the CLI; a model call refused by a stand-in was ([verified](../verified/copilot.md)). If the reading is wrong, the session stands as waiting for a reply, or shows only the exit code: the reason is at the end of the newest file in `state/copilot/turns/`.
+
+To check: a project on a Copilot account whose organization disables the CLI. The page shows the `Error:` line.
