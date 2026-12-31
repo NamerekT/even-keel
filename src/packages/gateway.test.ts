@@ -524,6 +524,77 @@ server.listen(Number(process.env.MCP_HTTP_PORT), '127.0.0.1', () => setTimeout((
     expect((await post(`${gateway!.origin}/other`, {})).status).toBe(404)
   })
 
+  describe('a call it cannot make (BTN-2717)', () => {
+    const call = { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'search' } }
+    const revoked: GatewayTarget = {
+      entry: { url: 'https://example.com/mcp', headers: { 'X-Api-Key': 'header-secret' } },
+      npm: null,
+      env: {},
+      oauth: { token: async () => { throw new Error('MCP access was revoked for header-secret Bearer unknown-token') }, refused: vi.fn() },
+    }
+    const toolError = (text: string) => ({ id: 7, result: { isError: true, content: [{ type: 'text', text: expect.stringContaining(text) }] } })
+    /** A stdio server that opens a session and dies on the first call. */
+    const dying: GatewayTarget = {
+      entry: { command: 'node', args: ['-e', "require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => { const { id, method } = JSON.parse(line); if (method === 'initialize') console.log(JSON.stringify({ jsonrpc: '2.0', id, result: {} })); else process.exit(1) })"] },
+      npm: null,
+      env: {},
+    }
+
+    it('answers a tool call with a tool error that says why, without the credentials', async () => {
+      const response = await post(await start(revoked), call)
+      expect(response.status).toBe(200)
+      const answer = await response.text()
+      expect(JSON.parse(answer)).toMatchObject(toolError('echo/echo: MCP access was revoked for [redacted] Bearer [redacted]'))
+      expect(answer).not.toContain('header-secret')
+      expect(answer).not.toContain('unknown-token')
+    })
+
+    it('keeps the 502 of any other request, with a JSON-RPC error that says why on its id', async () => {
+      const url = await start(revoked)
+      const listed = await post(url, { jsonrpc: '2.0', id: 3, method: 'tools/list' })
+      expect(listed.status).toBe(502)
+      expect(await listed.json()).toMatchObject({ id: 3, error: { code: -32000, message: expect.stringContaining('MCP access was revoked') } })
+      const notified = await post(url, { jsonrpc: '2.0', method: 'notifications/initialized' })
+      expect(notified.status).toBe(502)
+      expect(await notified.json()).toMatchObject({ id: null, error: { message: expect.stringContaining('MCP access was revoked') } })
+    })
+
+    it('names the cause of a server it cannot connect to', async () => {
+      const free = createServer()
+      await new Promise<void>((resolve) => free.listen(0, '127.0.0.1', resolve))
+      const { port } = free.address() as { port: number }
+      await new Promise((resolve) => free.close(resolve))
+      const url = await start({ entry: { url: `http://127.0.0.1:${port}/mcp` }, npm: null, env: {} })
+      expect(await (await post(url, call)).json()).toMatchObject(toolError('ECONNREFUSED'))
+    })
+
+    it('says to sign in again when a fresh token is refused too, not the 401 of the server', async () => {
+      upstream = createServer((_req, res) => res.writeHead(401).end())
+      await new Promise<void>((resolve) => upstream!.listen(0, '127.0.0.1', resolve))
+      const { port } = upstream.address() as { port: number }
+      const refused = vi.fn(async () => {})
+      const url = await start({ entry: { url: `http://127.0.0.1:${port}` }, npm: null, env: {}, oauth: { token: async (rejected) => (rejected === undefined ? 'old' : 'new'), refused } })
+      const response = await post(url, call)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject(toolError('connect MCP through OAuth again'))
+      expect(refused).toHaveBeenCalledWith('new')
+    })
+
+    it('answers a call of a bridged server that died with the reason', async () => {
+      const url = await start(dying)
+      const session = (await post(url, { jsonrpc: '2.0', id: 1, method: 'initialize' })).headers.get('mcp-session-id')!
+      const response = await post(url, call, session)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject(toolError('the server exited'))
+    })
+
+    it('says why when the hub’s link fails a call', async () => {
+      const url = await start(revoked)
+      gateway!.throughHub({ servers: () => [routeOf('p-1', 'echo', 'i1', 'echo')], relay: async () => { throw new Error('the link dropped the call') }, tasks: { handle: async () => null } })
+      expect(await (await post(url, call)).json()).toMatchObject(toolError('the link dropped the call'))
+    })
+  })
+
   describe('through the hub (BTN-990)', () => {
     const keyed: GatewayTarget = { entry: { type: 'http', url: 'http://127.0.0.1:1/mcp', headers: { Authorization: 'Bearer secret' } }, npm: null, env: {}, secrets: ['secret'] }
 
