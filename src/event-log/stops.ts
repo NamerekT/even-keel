@@ -11,11 +11,17 @@ import type { EventDraft } from './model.js'
 /** How long a session rests before its stop is news: Even Keel takes a merge or hands the task over within it. */
 export const STOP_QUIET_MS = 2 * 60_000
 
-/** Where a session's turn ended: `at` — its last line, the same however often it is read; `text` — what it said last. */
+/**
+ * Where a session's turn ended: `at` — its last line, the same however often it is read; `text` — what it said last;
+ * `failed` — it stopped on an error, so nothing there is to answer (BTN-2731).
+ */
 export interface Stop {
   at: string
   text: string
+  failed?: true
 }
+
+const failedOf = (session: Pick<SessionView, 'lamp' | 'apiError'>) => (session.lamp === 'error' || session.apiError != null ? { failed: true as const } : {})
 
 export interface StopsInput {
   chain: Pick<EvenKeelState['chain'], 'active' | 'landings'>
@@ -37,7 +43,7 @@ export interface StopsLook {
 export function stopOf(session: Pick<SessionView, 'lamp' | 'feed' | 'apiError'>): Stop | null {
   const last = session.feed.at(-1)
   if (last === undefined || (session.lamp !== 'waiting' && session.lamp !== 'error')) return null
-  return { at: last.at, text: lastWords(session) }
+  return { at: last.at, text: lastWords(session), ...failedOf(session) }
 }
 
 /** How the last message of the session's turn begins, or the error it stopped on; empty — it said nothing. */
@@ -58,7 +64,9 @@ export function skipDraft({ project, task, sessionId }: Pick<LaunchEntry, 'proje
   const stop = session === undefined ? null : stopOf(session)
   const asked = session?.ask?.questions[0]?.question
   const text = asked !== undefined ? pushTextOf(asked) : session === undefined ? '' : lastWords(session)
-  const said = notice('eventLog.skipped', { task, session: sessionId, ...(stop !== null && { at: stop.at }), text })
+  // The question of an open card is what the session waits with, whatever its turn met before it.
+  const failed = session === undefined || asked !== undefined ? {} : failedOf(session)
+  const said = notice('eventLog.skipped', { task, session: sessionId, ...(stop !== null && { at: stop.at }), text, ...failed })
   return { level: 'warning', notice: said, place: { view: 'ask', project, task } }
 }
 

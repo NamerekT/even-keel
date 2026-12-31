@@ -138,7 +138,10 @@ describe('a task session that stopped and waits (BTN-2137)', () => {
 
   it('speaks of an error nothing else tells of, with its words', () => {
     const failed = session({ lamp: 'error', apiErrorKind: 'error', apiError: 'Request failed' })
-    expect(waits(input({ sessions: [failed] }))[0]?.notice.params).toMatchObject({ text: 'Request failed' })
+    expect(waits(input({ sessions: [failed] }))[0]?.notice.params).toMatchObject({ text: 'Request failed', failed: true })
+    // A job the CLI gave up on stops with no error line of its own.
+    expect(waits(input({ sessions: [session({ lamp: 'error' })] }))[0]?.notice.params).toMatchObject({ failed: true })
+    expect(waits(input())[0]?.notice.params).not.toHaveProperty('failed')
   })
 
   it('leaves a task to the skip in unattended mode, and speaks of a fix of main, which holds the chain there', () => {
@@ -197,6 +200,12 @@ describe('a task unattended mode skipped (BTN-2139)', () => {
     expect(skipped({ asking: true, ask: { id: 'q1', questions: [{ question: 'Keep the old format?' }] } })).toMatchObject({ text: 'Keep the old format?' })
     expect(skipped({ lamp: 'finished' })).toEqual({ task: 'ABC-1', session: 's1', text: FLAT })
     expect(launchDraft(entry)).toEqual({ level: 'warning', notice: notice('eventLog.skipped', { task: 'ABC-1', session: 's1', text: '' }), place })
+  })
+
+  it('says that the session stopped on an error, unless a card of it asks (BTN-2731)', () => {
+    const failed = { lamp: 'error', apiErrorKind: 'error', apiError: 'Request failed' }
+    expect(skipped(failed)).toMatchObject({ text: 'Request failed', failed: true })
+    expect(skipped({ ...failed, asking: true, ask: { id: 'q1', questions: [{ question: 'Keep the old format?' }] } })).not.toHaveProperty('failed')
   })
 
   it('is not written for a skip a person pressed', () => {

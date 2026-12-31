@@ -42,7 +42,13 @@ describe('eventPath', () => {
   it("names the machine of its folder's ending sign-in and opens it there (BTN-2602)", () => {
     const ends = event({ kind: 'signInEnds', notice: notice('eventLog.signInEnds', { key: 'Work', at: '2026-12-10T00:00:00Z', agent: 'claude', folder: 'work', on: 'm1', machine: 'Build box' }) })
     expect(eventPath(ends)).toBe('/accounts?signAgent=claude&signOn=m1&signFolder=work')
-    expect(messageText(ends, 'full', 'en', label).body).toBe('A sign-in ends soon: Work · Build box · 2026-12-10')
+    expect(messageText(ends, 'full', 'en', label).body).toBe('A sign-in ends soon: Work on Build box, until 2026-12-10')
+    expect(messageText(ends, 'full', 'ru', label).body).toBe('Вход в аккаунт скоро истечёт: Work на машине Build box, до 2026-12-10')
+  })
+
+  it("says a sign-in of the hub's own folder with no machine", () => {
+    const ends = event({ kind: 'signInEnds', notice: notice('eventLog.signInEnds', { key: 'Work', at: '2026-12-10T00:00:00Z', agent: 'claude', folder: 'work' }) })
+    expect(messageText(ends, 'full', 'en', label).body).toBe('A sign-in ends soon: Work, until 2026-12-10')
   })
 })
 
@@ -50,7 +56,29 @@ describe('messageText', () => {
   const push = event({ kind: 'push', project: 'p1', task: 'SHOP-1', notice: notice('eventLog.push', { task: 'SHOP-1', text: 'Tests are green' }) })
 
   it("gives a session's push its own text as the body (BTN-2053)", () => {
-    expect(messageText(push, 'full', 'en', label)).toEqual({ title: 'Demo · SHOP-1', body: 'Tests are green' })
+    expect(messageText(push, 'full', 'en', label)).toEqual({ title: 'SHOP-1', body: 'Tests are green' })
+  })
+
+  it('titles a task by its number alone, and tells apart two projects of one key (BTN-2731)', () => {
+    const task = event({ kind: 'ask', project: 'p1', task: 'SHOP-1' })
+    expect(messageText(task, 'full', 'en', () => 'SHOP').title).toBe('SHOP-1')
+    expect(messageText(task, 'full', 'en', () => 'SHOP (Old (web) shop)').title).toBe('SHOP-1 (Old (web) shop)')
+  })
+
+  it('titles an event with neither a task nor a chat by its project', () => {
+    expect(messageText(event({ kind: 'chainHeld', project: 'p1' }), 'full', 'en', label).title).toBe('Demo')
+    expect(messageText(event({ kind: 'update' }), 'full', 'en', label).title).toBe('Even Keel')
+  })
+
+  it('says a session stopped on an error, never that it waits for an answer (BTN-2731)', () => {
+    const stopped = (code: 'eventLog.waits' | 'eventLog.skipped', failed: boolean) =>
+      event({ kind: 'ask', project: 'p1', task: 'SHOP-1', notice: notice(code, { task: 'SHOP-1', session: 's1', at: '2026-12-08T09:59:00.000Z', text: 'Forbidden', ...(failed && { failed }) }), question: 'Forbidden' })
+    expect(messageText(stopped('eventLog.waits', false), 'full', 'en', label).body).toBe('A session waits for your answer: Forbidden')
+    expect(messageText(stopped('eventLog.waits', true), 'full', 'en', label).body).toBe('The session stopped on an error: Forbidden')
+    expect(messageText(stopped('eventLog.waits', true), 'full', 'ru', label).body).toBe('Сессия остановилась с ошибкой: Forbidden')
+    expect(messageText(stopped('eventLog.skipped', true), 'full', 'en', label).body).toBe('The task is skipped, its session stopped on an error: Forbidden')
+    expect(messageText(stopped('eventLog.skipped', true), 'event', 'ru', label).body).toBe('Задача пропущена, сессия остановилась с ошибкой')
+    expect(digestText([stopped('eventLog.waits', true)], 'full', 'en', label).body).toBe('SHOP-1: The session stopped on an error: Forbidden')
   })
 
   it('hides the text of a push behind the preview', () => {
@@ -66,10 +94,9 @@ describe('messageText', () => {
 
   it('names a project chat by its name, or as a chat while it has none, never by its id', () => {
     const asked = (name: string | null) => event({ kind: 'ask', project: 'p1', chat: { id: chat, name }, question: 'Which way?' })
-    expect(messageText(asked('Review the log'), 'full', 'en', label)).toEqual({ title: 'Demo · Review the log', body: 'A session waits for your answer: Which way?' })
-    expect(messageText(asked(null), 'full', 'en', label).title).toBe('Demo · Chat')
-    expect(messageText(asked(null), 'full', 'ru', label).title).toBe('Demo · Чат')
-    expect(messageText(event({ kind: 'ask', project: 'p1', task: 'SHOP-1' }), 'full', 'en', label).title).toBe('Demo · SHOP-1')
+    expect(messageText(asked('Review the log'), 'full', 'en', label)).toEqual({ title: 'Demo: Review the log', body: 'A session waits for your answer: Which way?' })
+    expect(messageText(asked(null), 'full', 'en', label).title).toBe('Demo: Chat')
+    expect(messageText(asked(null), 'full', 'ru', label).title).toBe('Demo: Чат')
   })
 
   describe('limit resets that end soon (BTN-981)', () => {

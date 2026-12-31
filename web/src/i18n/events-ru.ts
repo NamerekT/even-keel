@@ -20,6 +20,10 @@ export const eventsRu = {
     'eventLog.exportFailed': 'Проект остаётся на собственном трекере Even Keel. Откройте «Перенести в другой трекер» и нажмите «Продолжить».',
     'eventLog.statusGone': 'Пока его нет, цепочка неверно читает задачи в этом статусе. Выберите статусы заново в «Статусы» правил цепочки.',
   } as Partial<Record<string, string>>,
+  failedHints: {
+    'eventLog.waits': 'Устраните причину и напишите сессии в окне чата.',
+    'eventLog.skipped': 'Цепочка пошла дальше без неё. Устраните причину и напишите сессии в окне чата.',
+  } as Partial<Record<string, string>>,
   titles: {
     'review.notOpened': 'pull request не открыт',
     'review.notCompleted': 'не переведена в Done в трекере',
