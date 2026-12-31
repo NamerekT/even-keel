@@ -6,7 +6,7 @@ import { isAgents } from './openedFiles.js'
 
 /**
  * The line of a message on the tab the person has open beside the chat (BTN-2385), so the agent knows what is on view.
- * It goes only when the tab is not the one told of last, and only the agent sees it.
+ * It goes only when the tab, or the page in it, is not the one told of last, and only the agent sees it.
  */
 
 const KEY = 'even-keel.chat.openTab'
@@ -16,7 +16,7 @@ const KEPT = 50
 const NAMED = 3
 
 type Kept = Pick<Storage, 'getItem' | 'setItem'>
-type Told = [reader: string, tab: string]
+type Told = [reader: string, view: string]
 
 const browserStore = (): Kept | null => {
   try {
@@ -33,6 +33,12 @@ function toldOf(store: Kept | null): Told[] {
   } catch {
     return []
   }
+}
+
+/** What tells one view from another: the tab, and a page's address too, but for the place within it (`#…`). */
+function viewOf(tab: ChatTab): string {
+  const address = tab.kind === 'page' && tab.file === undefined ? tab.url?.split('#', 1)[0] : ''
+  return address ? `${tabId(tab)} ${address}` : tabId(tab)
 }
 
 /** The tab as the agent knows it. */
@@ -58,8 +64,8 @@ export interface OpenTabNote {
  * been told nothing. A command goes as it was typed, and a message of files alone gets no words the person did not write.
  */
 export function openTabNote(reader: string, tab: ChatTab | null, anew = false, store: Kept | null = browserStore()): OpenTabNote {
-  const id = tab === null ? null : tabId(tab)
-  const known = !anew && toldOf(store).some(([to, last]) => to === reader && last === id)
+  const view = tab === null ? null : viewOf(tab)
+  const known = !anew && toldOf(store).some(([to, last]) => to === reader && last === view)
   const says = (text: string) => tab !== null && !known && text.trim() !== '' && !text.trimStart().startsWith('/')
   let said = false
   return {
@@ -70,7 +76,7 @@ export function openTabNote(reader: string, tab: ChatTab | null, anew = false, s
     told: (to = reader) => {
       if (!said) return
       try {
-        store?.setItem(KEY, JSON.stringify([[to, id], ...toldOf(store).filter(([each]) => each !== to)].slice(0, KEPT)))
+        store?.setItem(KEY, JSON.stringify([[to, view], ...toldOf(store).filter(([each]) => each !== to)].slice(0, KEPT)))
       } catch {
         // Told once more with the next message.
       }

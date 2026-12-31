@@ -35,7 +35,7 @@ Select text in an open file and press **Reply**, as with [a phrase of the chat](
 - **On a phone** the quote goes into the reply box, with the file's name and lines over it.
 - **If the file has changed** and the text is no more, your answer stays with the quote as it was.
 
-The session is also told which tab you have open when you send a message, once each time you change it. A file of your own that you have not sent is not mentioned.
+The session is also told which tab you have open when you send a message, once each time you change the tab or go to another page in it. A file of your own that you have not sent is not mentioned.
 
 ## A file from your computer
 
