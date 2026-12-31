@@ -1197,8 +1197,14 @@ export const noticesRu: NoticeTexts = {
   'eventLog.ciRerunFailed': (p) => `упавшие задания ${p.commit} не перезапущены; починка — сразу`,
   'eventLog.ciRunnerRerunFailed': (p) => `${p.commit} не взял ни один раннер, а его задания не перезапущены; перезапустите вручную`,
   'eventLog.ask': () => 'задаёт вопрос',
-  'eventLog.waits': (p) => (p.text === '' ? 'сессия остановилась и ждёт вас' : `сессия остановилась и ждёт вас: «${p.text}»`),
-  'eventLog.skipped': (p) => (p.text === '' ? 'пропущена в режиме без присмотра: сессия ждёт вас' : `пропущена в режиме без присмотра: сессия ждёт вас: «${p.text}»`),
+  'eventLog.waits': (p) => {
+    const what = p.failed === true ? 'сессия остановилась с ошибкой' : 'сессия остановилась и ждёт вас'
+    return p.text === '' ? what : `${what}: «${p.text}»`
+  },
+  'eventLog.skipped': (p) => {
+    const what = `пропущена в режиме без присмотра: сессия ${p.failed === true ? 'остановилась с ошибкой' : 'ждёт вас'}`
+    return p.text === '' ? what : `${what}: «${p.text}»`
+  },
   'eventLog.push': (p) => (p.chat === undefined ? `просит внимания: «${p.text}»` : `${p.name === undefined ? 'чат' : `чат «${p.name}»`} просит внимания: «${p.text}»`),
   'eventLog.chatAsk': (p) => (p.name === undefined ? 'чат задаёт вопрос' : `чат «${p.name}» задаёт вопрос`),
   'eventLog.secret': (p) => (p.chat === undefined ? `ждёт секрет ${p.secret}` : `${p.chatName === undefined ? 'чат' : `чат «${p.chatName}»`} ждёт секрет ${p.secret}`),

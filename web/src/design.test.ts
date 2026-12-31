@@ -200,6 +200,13 @@ describe('the design rules over web/src (docs/design/tokens.md, "Guards")', { ti
     expect(added, 'A fact glued with "·": put each value in a cell, a fact or a plaque (docs/design.md, "Facts are never glued")').toEqual([])
     expect(fewer, 'Fewer glued dots than the baseline: run `npm run design-baseline` and commit web/src/glue-baseline.json').toEqual([])
   })
+  it('no text of a notification glues facts with "·" (BTN-2731)', () => {
+    // The service writes these, not the page: no baseline, they stay clean.
+    const notify = walk(join(root, '../../src/notify')).filter((file) => file.endsWith('.ts') && !/\.(test|fixture)\.ts$/.test(file))
+    const spots = [...notify, join(root, '../../src/reports/label.ts')].flatMap((file) =>
+      glueSpots(file, readFileSync(file, 'utf8')).map((spot) => `${relative(root, file)}:${spot.line} ${spot.text}`))
+    expect(spots, 'A fact glued with "·": say it in words (docs/design.md, "Facts are never glued")').toEqual([])
+  })
   it('no file has more notes and hints under its fields than the baseline, and the baseline is not above what is left', () => {
     const baseline = JSON.parse(noteBaselineText) as Record<string, number>
     const { more, fewer } = compareBaseline(noteCounts(codeFiles), baseline)

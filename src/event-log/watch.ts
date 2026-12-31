@@ -175,7 +175,7 @@ export function watchedOf(state: WatchInput, relative: RelativeOf = () => null, 
   }
   const stops = stopsOf(state, now)
   for (const { key, project, task, session, stop } of stops.told) {
-    conditions.set(key, { level: 'warning', notice: notice('eventLog.waits', { task, session, at: stop.at, text: stop.text }), place: { view: 'ask', project, task } })
+    conditions.set(key, { level: 'warning', notice: notice('eventLog.waits', { task, session, ...stop }), place: { view: 'ask', project, task } })
   }
   const gateway = state.packages.gateway
   if (gateway !== null) conditions.set(`gateway|${JSON.stringify(gateway)}`, { level: 'error', notice: gateway, place: null })

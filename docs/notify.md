@@ -48,6 +48,17 @@ BTN-2139. A task unattended mode skipped because its session waits (`eventLog.sk
 under its own name: "The task is skipped, its session waits for your answer". At night the quiet hours hold it for the
 digest. With an open question card none is sent: the card's `eventLog.ask` went out already.
 
+BTN-2731. A session that stopped on an error (`params.failed` of both entries: lamp `error` or an `apiError`) asks
+nothing, so it has names of its own, "The session stopped on an error" and "The task is skipped, its session stopped on
+an error"; the kind, the setting, the urgency and the tap stay those of `ask`.
+
+### What a message is titled
+
+The task's number alone (`SHOP-142`): it holds the project's key. Two projects of one key are told apart by what
+`projectLabel` puts in brackets, `SHOP-142 (web)`. A project chat is "project: chat", an event with neither is the
+project; reports and limit resets have titles of their own. No text of a message glues facts with "·"
+(`web/src/design.test.ts` reads `src/notify/`).
+
 ### A session's push
 
 BTN-2053. Claude Code's `PushNotification` tool notifies a terminal and, with Remote Control on, a phone; a chain
@@ -64,7 +75,7 @@ inactive)." Even Keel carries the call to its own channels instead:
 - A project chat's session (its id in `state.chats`, BTN-2056) has no task: the entry carries the project, the chat's
   id and name and is placed in the chat (`view: 'chat'`); the notification goes under the project with the chat
   (`chat {id, name}`, task null, glue key the chat and the text), and a tap opens `/p/<project>#<chat id>`.
-- A channel's message has the session's words as its body under "project · task" (the event's name only with the
+- A channel's message has the session's words as its body under the task's number (the event's name only with the
   "event" preview); a tap opens the chat (`eventPath`). The glue key is the task and the text: the same words again
   within 30 minutes are one message.
 - The cut is made once, in the fold, so every channel and the log get the short text; the whole one is in the chat.
@@ -301,7 +312,7 @@ text, an HTML page dropped), or the network error's code — never the address, 
     "project": { "id": "6b1f…", "name": "Demo" },
     "task": "DEMO-12",
     "chat": null,
-    "title": "Demo · DEMO-12",
+    "title": "DEMO-12",
     "text": "A session waits for your answer: Which database should the cache use?",
     "url": "https://even-keel.example.com/p/6b1f…#DEMO-12",
     "path": "/p/6b1f…#DEMO-12",

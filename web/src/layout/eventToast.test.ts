@@ -50,6 +50,14 @@ describe('toastOf (BTN-1149)', () => {
     const ask: EventEntry = { id: '2', at: '2026-11-14T10:00:00Z', level: 'warning', notice: notice('eventLog.ask', { task: 'ABC-4' }), place: { view: 'ask', project: 'p-1', task: 'ABC-4' } }
     expect(toastOf(ask)).toEqual({ subject: { task: 'ABC-4', project: 'p-1' }, title: 'asks a question', body: 'Answer it in the session’s chat window.' })
   })
+
+  it('never asks for an answer to a session that stopped on an error (BTN-2731)', () => {
+    const stopped = (failed: boolean): EventEntry => ({ id: '3', at: '2026-11-14T10:00:00Z', level: 'warning', notice: notice('eventLog.waits', { task: 'ABC-4', session: 's1', at: '2026-11-14T09:59:00Z', text: 'Forbidden', ...(failed && { failed }) }), place: { view: 'ask', project: 'p-1', task: 'ABC-4' } })
+    expect(toastOf(stopped(false))).toMatchObject({ title: 'stopped and waits for you: “Forbidden”', body: 'The chain goes on after your answer in the session’s chat window.' })
+    expect(toastOf(stopped(true))).toMatchObject({ title: 'stopped on an error: “Forbidden”', body: 'Fix what broke, then write to the session in its chat window.' })
+    setLanguage('ru')
+    expect(toastOf(stopped(true))).toMatchObject({ title: 'сессия остановилась с ошибкой: «Forbidden»', body: 'Устраните причину и напишите сессии в окне чата.' })
+  })
 })
 
 describe('the length of a toast as the page shows it (docs/web/language.md, "Short messages")', () => {

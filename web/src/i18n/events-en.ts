@@ -21,6 +21,11 @@ export const eventsEn = {
     'eventLog.exportFailed': 'The project stays on Even Keel’s own tracker. Open “Move to another tracker” and press “Continue”.',
     'eventLog.statusGone': 'While it is missing, the chain misreads the tasks in that status. Pick the statuses again under “Statuses” of the chain rules.',
   } as Partial<Record<string, string>>,
+  /** Over `hints` for an entry of a session that stopped on an error (`params.failed`): there is no question to answer. */
+  failedHints: {
+    'eventLog.waits': 'Fix what broke, then write to the session in its chat window.',
+    'eventLog.skipped': 'The chain went on without it. Fix what broke, then write to the session in its chat window.',
+  } as Partial<Record<string, string>>,
   /** A paused chain's toast title by the code of its error, read after the task: shorter than the error's own text, which names the task again. */
   titles: {
     'review.notOpened': 'pull request not opened',

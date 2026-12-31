@@ -45,7 +45,7 @@ These four only send: a notification has no buttons and comes with a link to its
     "project": { "id": "6b1f…", "name": "Demo" },
     "task": "DEMO-12",
     "chat": null,
-    "title": "Demo · DEMO-12",
+    "title": "DEMO-12",
     "text": "A session waits for your answer: Which database should the cache use?",
     "url": "https://even-keel.example.com/p/6b1f…#DEMO-12",
     "path": "/p/6b1f…#DEMO-12",

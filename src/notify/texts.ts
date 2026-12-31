@@ -30,6 +30,11 @@ const TEXTS = {
     },
     /** An `ask` of a task unattended mode skipped (BTN-2139). */
     skipped: 'The task is skipped, its session waits for your answer',
+    /** The names of an `ask` whose session stopped on an error: there is nothing to answer (BTN-2731). */
+    failed: 'The session stopped on an error',
+    skippedFailed: 'The task is skipped, its session stopped on an error',
+    /** A sign-in that ends soon: its account, the machine of a folder elsewhere, the day. */
+    signIn: (account: string, machine: string | null, day: string) => `${account}${machine === null ? '' : ` on ${machine}`}, until ${day}`,
     waiting: 'Even Keel waits for you',
     digest: (count: number) => `While it was quiet: ${count} ${count === 1 ? 'event' : 'events'}`,
     test: 'A test message: this channel works',
@@ -77,6 +82,9 @@ const TEXTS = {
       update: 'Новая версия Even Keel',
     },
     skipped: 'Задача пропущена, сессия ждёт ответа',
+    failed: 'Сессия остановилась с ошибкой',
+    skippedFailed: 'Задача пропущена, сессия остановилась с ошибкой',
+    signIn: (account: string, machine: string | null, day: string) => `${account}${machine === null ? '' : ` на машине ${machine}`}, до ${day}`,
     waiting: 'Even Keel ждёт тебя',
     digest: (count: number) => `За тихие часы: событий — ${count}`,
     test: 'Пробное сообщение: канал работает',
@@ -185,15 +193,32 @@ export function eventPath(event: NotifyEvent): string {
 }
 
 /** What the event comes with for "full": the question, the commit, the version, the account to switch to. */
-function detailOf(event: NotifyEvent): string {
+function detailOf(event: NotifyEvent, language: Language): string {
   const params = event.notice.params as Record<string, unknown>
   if (event.kind === 'ask') return event.question ?? ''
   if (event.kind === 'push') return String(params.text ?? '')
   if (event.kind === 'red' || event.kind === 'fixRed') return String(params.commit ?? '')
   if (event.kind === 'update') return String(params.version ?? '')
-  if (event.kind === 'signInEnds') return [params.key, params.machine, String(params.at ?? '').slice(0, 10)].filter((each) => each !== undefined).join(' · ')
+  if (event.kind === 'signInEnds') return textsOf(language).signIn(String(params.key), params.machine === undefined ? null : String(params.machine), String(params.at).slice(0, 10))
   if (event.kind === 'limitSwitch' && event.action?.kind === 'switch') return event.action.name
   return ''
+}
+
+/** The event's name: by its kind, but an `ask` also says whether its task is skipped and whether there is a question at all. */
+function nameOf(event: NotifyEvent, language: Language): string {
+  const texts = textsOf(language)
+  const skipped = event.notice.code === 'eventLog.skipped'
+  if ((event.notice.params as { failed?: unknown }).failed === true) return skipped ? texts.skippedFailed : texts.failed
+  return skipped ? texts.skipped : texts.events[event.kind]
+}
+
+/**
+ * The task's number names its project by itself; two projects of one key are told apart by what `projectLabel` puts
+ * after it in brackets (BTN-2731).
+ */
+function taskTitle(task: string, project: string): string {
+  const apart = project.indexOf(' (')
+  return apart === -1 ? task : `${task}${project.slice(apart)}`
 }
 
 /**
@@ -205,13 +230,12 @@ export function messageText(event: NotifyEvent, preview: NotifyPreview, language
   const texts = textsOf(language)
   if (preview === 'none') return { title: 'Even Keel', body: texts.waiting }
   const project = event.project === null ? 'Even Keel' : label(event.project)
-  const name = event.notice.code === 'eventLog.skipped' ? texts.skipped : texts.events[event.kind]
+  const name = nameOf(event, language)
   if (preview === 'event') return { title: project, body: name }
   if (event.kind === 'resetEnds') return resetText(event, language, zone)
   if (event.kind === 'report') return reportText(event, language, project)
-  const detail = detailOf(event)
-  const subject = event.chat !== null ? (event.chat.name ?? texts.chat) : event.task
-  const title = subject === null ? project : `${project} · ${subject}`
+  const detail = detailOf(event, language)
+  const title = event.chat !== null ? `${project}: ${event.chat.name ?? texts.chat}` : event.task === null ? project : taskTitle(event.task, project)
   // A session's own words say it all: the event's name would only push them off a lock screen (BTN-2053).
   if (event.kind === 'push' && detail !== '') return { title, body: detail }
   return { title, body: detail === '' ? name : `${name}: ${detail}` }

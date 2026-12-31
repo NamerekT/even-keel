@@ -164,14 +164,14 @@ describe('Notifier: a closed event', () => {
     const { notifier, closed, kept, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone'), channel('c2', ['ask'])] }, { sessions: [asking('SHOP-1', 'q1')] })
     notifier.entry(ask())
     await flush()
-    expect(kept.at(-1)).toEqual([{ channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'P1 · SHOP-1', path: '/p/p1#SHOP-1', at: '2026-12-08T10:00:00.000Z', ask: { subject: 'SHOP-1', ask: 'q1' }, action: null }])
+    expect(kept.at(-1)).toEqual([{ channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'SHOP-1', path: '/p/p1#SHOP-1', at: '2026-12-08T10:00:00.000Z', ask: { subject: 'SHOP-1', ask: 'q1' }, action: null }])
     notifier.review()
     expect(closed).toEqual([])
     state.sessions = [asking('SHOP-1', null)]
     notifier.review()
     notifier.review()
     await flush()
-    expect(closed).toEqual([{ channel: 'c1', closed: { key: 'ask|p1|SHOP-1|q1', title: 'P1 · SHOP-1', body: 'Answered', path: '/p/p1#SHOP-1' } }])
+    expect(closed).toEqual([{ channel: 'c1', closed: { key: 'ask|p1|SHOP-1|q1', title: 'SHOP-1', body: 'Answered', path: '/p/p1#SHOP-1' } }])
     expect(kept.at(-1)).toEqual([])
   })
 
@@ -198,13 +198,13 @@ describe('Notifier: a closed event', () => {
       await flush()
       return closed
     }
-    expect(await closingOf([])).toEqual([{ channel: 'c1', closed: { key: 'ask|p1|chat-1|q5', title: 'P1 · Release', body: 'Chat archived', path: '/p/p1#chat-1' } }])
+    expect(await closingOf([])).toEqual([{ channel: 'c1', closed: { key: 'ask|p1|chat-1|q5', title: 'P1: Release', body: 'Chat archived', path: '/p/p1#chat-1' } }])
     expect((await closingOf([{ id: 'chat-2', project: 'p1', name: null, previous: 'chat-1' }])).map((each) => each.closed.body)).toEqual(['Continued in a new chat'])
     expect((await closingOf([release])).map((each) => each.closed.body)).toEqual(['Session ended'])
   })
 
   it('leaves a question still open after the hub restarts, before its session is in the state again', async () => {
-    const pushed: PushedRecord[] = [{ channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'P1 · SHOP-1', path: '/p/p1#SHOP-1', at: '2026-12-08T09:44:00.000Z', ask: { subject: 'SHOP-1', ask: 'q1' }, action: null }]
+    const pushed: PushedRecord[] = [{ channel: 'c1', key: 'ask|p1|SHOP-1|q1', title: 'SHOP-1', path: '/p/p1#SHOP-1', at: '2026-12-08T09:44:00.000Z', ask: { subject: 'SHOP-1', ask: 'q1' }, action: null }]
     const { notifier, closed, state, flush } = setup({ channels: [channel('c1', ['ask'], 'phone')] }, { pushed })
     notifier.review()
     state.sessions = [asking('SHOP-1', 'q1')]
