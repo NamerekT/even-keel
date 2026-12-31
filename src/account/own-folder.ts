@@ -27,15 +27,17 @@ export function folderMark(folders: OwnFolders, home: AccountHome): AccountMark 
 }
 
 /**
- * The organization a folder's account is of (BTN-2679): by the full sign-in on disk there, else by what its token was
- * said to be of — the hub's account, or the folder picked; `undefined` — unknown.
+ * The organization a folder's account is of (BTN-2679): by the full sign-in on disk there, else by the account its
+ * token was said to be of; the folder picked speaks only for a token kept without one, as it may be signed in to
+ * another account since (BTN-2739). `undefined` — unknown.
  */
 export function folderOrg(homes: AccountHomes, home: AccountHome): string | undefined {
   const own = homes.accountMark(home).org
   if (own !== undefined) return own
   const token = homes.longTokenOf(home)
+  if (token?.account !== undefined) return token.account.org
   const same = token?.sameAs === undefined ? undefined : homes.find(token.sameAs)
-  return token?.account?.org ?? (same === undefined ? undefined : homes.accountMark(same).org)
+  return same === undefined ? undefined : homes.accountMark(same).org
 }
 
 /** The folders that may hold a long token. */

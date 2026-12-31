@@ -126,14 +126,14 @@ function whoseToken(of: ReturnType<typeof tokenPlace>['of']): string {
 /**
  * The machine signed in on the long token the hub's folder `from` runs on (BTN-1501), in a folder of the same name:
  * the page names only the folder, the token goes from the hub's folder into the command's payload as `token`'s does.
- * Tied to the account the hub's folder was said to be of — its full sign-in `sameAs`, else the account its token file
- * names; neither — none, and the machine finds its folder by that name (BTN-1512). `folder` — the machine's folder a
- * refusal named as that account's (BTN-2711).
+ * Tied to the account its token file names; a token kept without one — to the account of its full sign-in `sameAs`,
+ * which may be signed in to another one since (BTN-2739). Neither — none, and the machine finds its folder by that
+ * name (BTN-1512). `folder` — the machine's folder a refusal named as that account's (BTN-2711).
  */
 export async function sharedToken(host: NetworkHost, machine: string, from: string, folder?: string): Promise<void> {
   const held = host.options.hubLongToken?.(from)
   if (held === undefined) throw fail('account.unknown', { key: from })
-  const of = (held.sameAs === undefined ? undefined : host.options.hubAccount?.(held.sameAs)) ?? held.account ?? null
+  const of = held.account ?? (held.sameAs === undefined ? undefined : host.options.hubAccount?.(held.sameAs)) ?? null
   const control = await accountsOf(host, machine)
   host.options.log(`machines: the long token of the hub's folder ${from} is added on machine ${machine}`)
   await control.addLongToken(from, held.token, folder ?? null, of)

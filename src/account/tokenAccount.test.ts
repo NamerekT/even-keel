@@ -217,6 +217,16 @@ describe('long-token accounts (BTN-1005)', () => {
       await expect(replaceToken(accounts, homes.find('spare')!, NEXT)).rejects.toThrow(other('john.doe@example.com'))
     })
 
+    it('does not take the organization of the picked folder for a token whose account is kept without one (BTN-2739)', async () => {
+      mkdirSync(join(root, 'claude', 'spare'), { recursive: true })
+      writeLongToken(join(root, 'claude', 'spare'), TOKEN, NOW, { sameAs: 'main', account: { account: 'uuid-hub', email: 'jane.doe@example.com' } })
+      // Signed in since to another account than the token's.
+      signedIn('main', OTHER)
+      tells(ORG)
+      await replaceToken(accounts, homes.find('spare')!, NEXT)
+      expect(tokenIn(homes.find('spare')!)).toBe(NEXT)
+    })
+
     it('gives a new folder to an account of another organization than the hub’s folder here', async () => {
       signedIn('main', ORG)
       tells(OTHER)

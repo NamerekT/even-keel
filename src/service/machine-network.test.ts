@@ -80,6 +80,8 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
         'hub-token': { token: 'sk-ant-oat01-hub-hub-hub-hub-hub-hub', sameAs: 'hub-folder' },
         'bare-token': { token: 'sk-ant-oat01-bare-bare-bare-bare-bare' },
         'told-token': { token: 'sk-ant-oat01-told-told-told-told-told', account: { account: 'uuid-2', email: 'jane.roe@example.com' } },
+        // Its picked folder is signed in to another account since (BTN-2739).
+        'moved-token': { token: 'sk-ant-oat01-moved-moved-moved-moved', sameAs: 'hub-folder', account: { account: 'uuid-3', email: 'jim.poe@example.com' } },
       } as Record<string, { token: string; sameAs?: string; account?: { account: string; email: string | null } }>)[key],
       log,
     })
@@ -846,10 +848,13 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
     await network.sharedToken(joined.machine, 'hub-token')
     await network.sharedToken(joined.machine, 'bare-token')
     await network.sharedToken(joined.machine, 'told-token')
+    await network.sharedToken(joined.machine, 'moved-token')
     expect(sent('account.addLongToken').slice(5)).toEqual([
       { args: ['hub-token', 'sk-ant-oat01-hub-hub-hub-hub-hub-hub', null, { account: 'uuid-1', email: 'john.doe@example.com' }] },
       { args: ['bare-token', 'sk-ant-oat01-bare-bare-bare-bare-bare', null, null] },
       { args: ['told-token', 'sk-ant-oat01-told-told-told-told-told', null, { account: 'uuid-2', email: 'jane.roe@example.com' }] },
+      // Whose the token file says it is, not who is in the picked folder now.
+      { args: ['moved-token', 'sk-ant-oat01-moved-moved-moved-moved', null, { account: 'uuid-3', email: 'jim.poe@example.com' }] },
     ])
     await expect(network.sharedToken(joined.machine, 'hub-folder')).rejects.toThrow(/hub-folder/)
     // A token the machine's CLI issues (BTN-2562): whose it is goes as a pasted one's does, and no token through the hub.
