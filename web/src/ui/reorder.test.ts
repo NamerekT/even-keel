@@ -54,6 +54,11 @@ describe('edgeStep', () => {
     expect(edgeStep(990, view, 8) * 2).toBeCloseTo(edgeStep(990, view, 16))
   })
 
+  it('takes a shallower edge of a short box', () => {
+    expect(edgeStep(960, view, 16, 32)).toBe(0)
+    expect(edgeStep(1000, view, 16, 32)).toBe(edgeStep(1000, view, 16))
+  })
+
   it('does not leap after a stalled frame', () => {
     expect(edgeStep(990, view, 900)).toBeLessThan(60)
   })

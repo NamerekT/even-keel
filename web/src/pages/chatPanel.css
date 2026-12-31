@@ -129,13 +129,15 @@
   flex: none;
 }
 
+/* All of one width, as a browser's: short of room they narrow together, and past the least one the strip scrolls. */
 .panel-tab {
   position: relative;
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--space-2);
-  max-width: 200px;
+  width: 180px;
+  min-width: 110px;
   height: 30px;
   padding-right: var(--space-4);
   border-radius: var(--radius-control);
@@ -143,6 +145,39 @@
   transition:
     background-color var(--motion-fast),
     color var(--motion-fast);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* A mouse has closed one and is still here: the next cross stays under it. */
+.side-panel__tabs[data-held] > .panel-tab {
+  flex: none;
+  width: var(--tab-held);
+}
+
+/* A tab is dragged: the others make room. */
+.side-panel__tabs[data-sorting] > .panel-tab {
+  transition:
+    translate var(--motion-fast) ease,
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+/* Over the ones it passes, so nothing shows through, and no more the one on view than it was. */
+.side-panel__tabs[data-sorting] > .panel-tab.panel-tab--dragged {
+  z-index: 1;
+  transition: none;
+  background: color-mix(in srgb, var(--fg) 6%, var(--surface));
+  color: var(--fg);
+}
+
+.side-panel__tabs[data-sorting] > .panel-tab--on.panel-tab--dragged {
+  background: var(--surface-muted);
+}
+
+.side-panel__tabs[data-sorting] * {
+  cursor: grabbing;
 }
 
 .panel-tab--on {
@@ -162,12 +197,15 @@
 
 .panel-tab__tip {
   display: flex;
+  flex: 1;
   min-width: 0;
   height: 100%;
 }
 
+/* The whole tab but its cross, which stands at the right edge whatever the name. */
 .panel-tab__name {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--space-6);
   min-width: 0;
@@ -199,7 +237,8 @@
 }
 
 .panel-tab__field {
-  width: 140px;
+  flex: 1;
+  width: 0;
   min-width: 0;
   height: 100%;
   box-sizing: border-box;
@@ -297,7 +336,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .transcript__chat,
-  .side-edge {
+  .side-edge,
+  .side-panel__tabs[data-sorting] > .panel-tab {
     transition: none;
   }
 }
@@ -411,7 +451,6 @@
   }
 
   .panel-tab {
-    max-width: 240px;
     height: 44px;
     padding-right: 0;
   }

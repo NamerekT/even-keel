@@ -236,6 +236,148 @@ describe('the strip as a title grows (BTN-2394)', () => {
   })
 })
 
+describe('the order of the tabs (BTN-2720)', () => {
+  const NOTES: ChatTab = { kind: 'file', ref: 'docs/notes.md', title: 'notes.md' }
+  const WIDTH = 100
+  const STEP = 104
+  const HOLD = 350
+  const strip = () => find('.side-panel__tabs')!
+  const tab = (name: string) => [...host.querySelectorAll<HTMLElement>('.panel-tab')].find((each) => each.querySelector('.panel-tab__title')?.textContent === name)!
+  const button = (name: string) => tab(name).querySelector<HTMLButtonElement>('[role=tab]')!
+  const middle = (place: number) => place * STEP + WIDTH / 2
+  const point = (at: Element, type: string, clientX: number, more: PointerEventInit = {}) =>
+    does(() => at.dispatchEvent(new PointerEvent(type, { clientX, clientY: 10, pointerId: 1, button: 0, buttons: 1, isPrimary: true, pointerType: 'mouse', bubbles: true, ...more })))
+  /** The press, the way and the release, with the click a browser sends after them. */
+  const carry = async (name: string, to: number, more: PointerEventInit = {}) => {
+    const held = button(name)
+    const from = middle(names().indexOf(name))
+    await point(held, 'pointerdown', from, more)
+    await point(held, 'pointermove', from + 6, more)
+    await point(held, 'pointermove', to, more)
+    await point(held, 'pointerup', to, more)
+    await does(() => held.click())
+    await pass(0)
+  }
+  const escape = () => does(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })))
+  const key = (name: string, arrow: string) => does(() => button(name).dispatchEvent(new KeyboardEvent('keydown', { key: arrow, ctrlKey: true, shiftKey: true, bubbles: true })))
+
+  beforeEach(async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(WIDTH)
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return [...(this.parentElement?.children ?? [])].indexOf(this) * STEP
+    })
+    HTMLElement.prototype.setPointerCapture = () => {}
+    await show()
+    await does(() => panel.open(FILE))
+    await does(() => panel.open(NOTES))
+    await does(() => panel.open(PAGE))
+    strip().getBoundingClientRect = () => new DOMRect(0, 0, 2000, 30)
+  })
+
+  it('is changed by dragging a tab, without going to it, and is kept', async () => {
+    await carry('order.ts', middle(2))
+    expect(names()).toEqual(['notes.md', 'Shop', 'order.ts'])
+    expect(picked()).toBe('Shop')
+    await reload()
+    await show()
+    expect(names()).toEqual(['notes.md', 'Shop', 'order.ts'])
+  })
+
+  it('makes room while the tab is held, which stays within the strip', async () => {
+    await point(button('order.ts'), 'pointerdown', middle(0))
+    await point(button('order.ts'), 'pointermove', middle(1))
+    expect([tab('order.ts').style.translate, tab('notes.md').style.translate]).toEqual([`${STEP}px`, `${-STEP}px`])
+    await point(button('order.ts'), 'pointermove', middle(9))
+    expect(tab('order.ts').style.translate).toBe(`${2 * STEP}px`)
+    await point(button('order.ts'), 'pointermove', -500)
+    expect(tab('order.ts').style.translate).toBe('0px')
+  })
+
+  it('takes a press that strayed a few pixels for a press', async () => {
+    const held = button('order.ts')
+    await point(held, 'pointerdown', middle(0))
+    await point(held, 'pointermove', middle(0) + 3)
+    await point(held, 'pointerup', middle(0) + 3)
+    await does(() => held.click())
+    expect(picked()).toBe('order.ts')
+  })
+
+  it('is as it was after Escape, and the release that follows picks nothing', async () => {
+    const held = button('order.ts')
+    await point(held, 'pointerdown', middle(0))
+    await point(held, 'pointermove', middle(2))
+    await escape()
+    expect(tab('order.ts').style.translate).toBe('')
+    await point(held, 'pointerup', middle(2))
+    await does(() => held.click())
+    expect(names()).toEqual(['order.ts', 'notes.md', 'Shop'])
+    expect(picked()).toBe('Shop')
+  })
+
+  it('leaves a finger that moves to the scroll, and lifts the tab under one that holds', async () => {
+    const touch = { pointerType: 'touch' }
+    await carry('order.ts', middle(2), touch)
+    expect(names()).toEqual(['order.ts', 'notes.md', 'Shop'])
+    await point(button('order.ts'), 'pointerdown', middle(0), touch)
+    await pass(HOLD)
+    await point(button('order.ts'), 'pointermove', middle(2), touch)
+    await point(button('order.ts'), 'pointerup', middle(2), touch)
+    expect(names()).toEqual(['notes.md', 'Shop', 'order.ts'])
+  })
+
+  it('takes nothing from the cross and from another button of the mouse', async () => {
+    for (const [at, more] of [[tab('order.ts').querySelector('.panel-tab__close')!, {}], [button('order.ts'), { button: 1 }]] as const) {
+      await point(at, 'pointerdown', middle(0), more)
+      await point(at, 'pointermove', middle(2), more)
+      await point(at, 'pointerup', middle(2), more)
+    }
+    expect(names()).toEqual(['order.ts', 'notes.md', 'Shop'])
+  })
+
+  it('moves the tab in focus by Ctrl+Shift and an arrow, not round the ends', async () => {
+    button('notes.md').focus()
+    await key('notes.md', 'ArrowRight')
+    expect(names()).toEqual(['order.ts', 'Shop', 'notes.md'])
+    expect(picked()).toBe('Shop')
+    expect(document.activeElement).toBe(button('notes.md'))
+    await key('notes.md', 'ArrowRight')
+    expect(names()).toEqual(['order.ts', 'Shop', 'notes.md'])
+    await key('notes.md', 'ArrowLeft')
+    expect(names()).toEqual(['order.ts', 'notes.md', 'Shop'])
+  })
+
+  describe('as tabs are closed by the cross', () => {
+    const cross = async (name: string, pointerType = 'mouse') => {
+      const close = tab(name).querySelector<HTMLButtonElement>('.panel-tab__close')!
+      await point(close, 'pointerdown', 0, { pointerType })
+      await does(() => close.click())
+    }
+    const held = () => strip().style.getPropertyValue('--tab-held')
+    const leave = () => does(() => find('.side-panel__strip')!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })))
+
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 150, 30))
+    })
+
+    it('holds the width of the others until the mouse leaves the strip', async () => {
+      await cross('order.ts')
+      expect(held()).toBe('150px')
+      await cross('notes.md')
+      expect(held()).toBe('150px')
+      await leave()
+      expect(held()).toBe('')
+    })
+
+    it('holds nothing for a finger, and lets go when a tab comes', async () => {
+      await cross('order.ts', 'touch')
+      expect(held()).toBe('')
+      await cross('notes.md')
+      await does(() => panel.open(FILE))
+      expect(held()).toBe('')
+    })
+  })
+})
+
 describe('the edge', () => {
   const FRAME = 1000
   const share = () => Number(find('.transcript__frame')!.style.getPropertyValue('--chat-share'))

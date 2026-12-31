@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { MAX_LABEL } from '../../../src/browser/live.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { appTabs } from '../desktop/tabs.js'
@@ -22,6 +22,7 @@ import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
 import { ReadFailure } from './ReadFailure.js'
 import { toggleTip } from './TranscriptParts.js'
 import { tabViews, type ChatPanelState } from './useChatPanel.js'
+import { useTabDrag } from './useTabDrag.js'
 import { DropZone, TileLiftContext, useTileDrag, type Carry } from './useTileDrag.js'
 
 /** A tab's content has its size for this long, ms: only then the tab hears of it. */
@@ -344,6 +345,31 @@ interface StripProps {
   onClose: (id: string) => void
 }
 
+/**
+ * The width the tabs keep once a mouse has closed one, until it leaves the strip: the next cross comes under it. A tab
+ * that comes ends it too. `null` — none.
+ */
+function useHeldWidth(strip: RefObject<HTMLElement | null>, count: number) {
+  const [width, setWidth] = useState<number | null>(null)
+  const had = useRef(count)
+
+  useLayoutEffect(() => {
+    if (count > had.current) setWidth(null)
+    had.current = count
+  }, [count])
+
+  useEffect(() => {
+    // "+" is part of the strip too.
+    const area = strip.current?.parentElement
+    if (width === null || !area) return
+    const release = () => setWidth(null)
+    area.addEventListener('pointerleave', release)
+    return () => area.removeEventListener('pointerleave', release)
+  }, [width])
+
+  return { width, hold: (tab: Element) => setWidth(tab.getBoundingClientRect().width) }
+}
+
 function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
   const [naming, setNaming] = useState<string | null>(null)
   const strip = useRef<HTMLDivElement>(null)
@@ -351,7 +377,11 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
   const refocus = useRef(false)
   /** The strip was scrolled off the active tab: a title that changes does not bring it back. */
   const away = useRef(false)
+  /** A finger pressed the cross: it has no pointer to keep a cross under. */
+  const byFinger = useRef(false)
   const { tabs } = panel
+  const held = useHeldWidth(strip, tabs.length)
+  const sorting = useTabDrag({ stripRef: strip, ids: tabs.map(tabId), onMove: panel.move, reveal: (id) => bringTab(strip.current, `[data-tab="${CSS.escape(id)}"]`) })
 
   useEffect(() => (strip.current === null ? undefined : sidewaysWheel(strip.current)), [])
 
@@ -363,7 +393,8 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
     refocus.current = false
   }, [active, tabs.length])
 
-  const titles = tabs.map((tab) => tab.title).join('\n')
+  // Whatever their order: a tab the person moved leaves the strip where it is.
+  const titles = tabs.map((tab) => tab.title).sort().join('\n')
   useLayoutEffect(() => {
     if (!away.current) bringTab(strip.current, ACTIVE_TAB)
   }, [titles])
@@ -380,11 +411,21 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
     refocus.current = strip.current?.contains(document.activeElement) ?? false
     onClose(id)
   }
+  const closeByMouse = (id: string, tab: Element | null) => {
+    if (tab !== null) held.hold(tab)
+    close(id)
+  }
   const onKeyDown = (event: KeyboardEvent) => {
-    const held = active ?? tabId(tabs[0]!)
-    const now = tabs.findIndex((each) => tabId(each) === held)
+    if (event.ctrlKey && event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      const id = (event.target as Element).closest<HTMLElement>('[data-tab]')?.dataset.tab
+      if (id !== undefined) sorting.nudge(id, event.key === 'ArrowLeft' ? -1 : 1)
+      event.preventDefault()
+      return
+    }
+    const on = active ?? tabId(tabs[0]!)
+    const now = tabs.findIndex((each) => tabId(each) === on)
     const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: tabs.length - 1 }[event.key]
-    if (event.key === 'Delete') close(held)
+    if (event.key === 'Delete') close(on)
     else if (event.key === 'F2' && rename !== null) setNaming(active)
     else if (to === undefined) return
     else {
@@ -400,6 +441,9 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
       className="side-panel__tabs"
       role="tablist"
       aria-label={t.session.chat.beside.panel}
+      data-sorting={sorting.drag !== null || undefined}
+      data-held={held.width !== null || undefined}
+      style={held.width === null ? undefined : ({ '--tab-held': `${held.width}px` } as CSSProperties)}
       onKeyDown={onKeyDown}
       onScroll={(event) => {
         away.current = isCut(event.currentTarget, ACTIVE_TAB)
@@ -409,17 +453,20 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
         const id = tabId(tab)
         const on = id === active
         const Icon = iconOf(tab)
+        const shift = sorting.drag?.by.get(id)
         return (
           <div
             key={id}
             role="presentation"
-            className={`panel-tab${on ? ' panel-tab--on' : ''}${mark(id, index)}`}
+            data-tab={id}
+            className={`panel-tab${on ? ' panel-tab--on' : ''}${sorting.drag?.id === id ? ' panel-tab--dragged' : ''}${mark(id, index)}`}
+            style={shift === undefined ? undefined : { translate: `${shift}px` }}
             onMouseDown={(event) => {
               // The middle button's scroll of the browser.
               if (event.button === 1) event.preventDefault()
             }}
             onAuxClick={(event) => {
-              if (event.button === 1) close(id)
+              if (event.button === 1) closeByMouse(id, event.currentTarget)
             }}
           >
             {on && naming === id && rename !== null ? (
@@ -435,6 +482,7 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
                 inline
                 acts
                 align="start"
+                off={sorting.drag !== null}
                 className="panel-tab__tip"
                 tip={on && rename !== null ? [tab.title, t.session.chat.live.renameTip].map((line) => <span key={line} className="transcript__tip-line">{line}</span>) : tab.title}
               >
@@ -452,7 +500,14 @@ function TabStrip({ panel, active, rename, carry, onClose }: StripProps) {
                 </button>
               </Tipped>
             )}
-            <button type="button" className="icon-button icon-button--dense panel-tab__close" tabIndex={-1} aria-label={t.session.chat.beside.close(tab.title)} onClick={() => close(id)}>
+            <button
+              type="button"
+              className="icon-button icon-button--dense panel-tab__close"
+              tabIndex={-1}
+              aria-label={t.session.chat.beside.close(tab.title)}
+              onPointerDown={(event) => (byFinger.current = event.pointerType === 'touch')}
+              onClick={(event) => (byFinger.current ? close(id) : closeByMouse(id, event.currentTarget.parentElement))}
+            >
               <CloseIcon />
             </button>
           </div>

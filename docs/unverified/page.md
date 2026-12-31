@@ -600,3 +600,9 @@ Unit and end-to-end tests cover the waiting, its waking, the fix of a red `main`
 A press of "Add project" that cannot create the project focuses the first field that holds it and, on a touch screen, scrolls its block right under the header ([how it works](../web/project-wizard.md#adding-and-removing)). Tests and shots in Chromium with a phone's size and touches showed where the field stands. Not seen: a real Android phone or iPhone, where the keyboard opens over the page, iOS scrolls on its own at a focus, and a focus after a check asked anew comes too late for a keyboard.
 
 **What to check:** on a phone open "Add project", press it empty; then fill all but one field far up or down and press again; then give a folder that is refused and press. **If it is wrong:** the field or its reason is hidden by the header or the keyboard; scroll to it by hand.
+
+## The panel's tabs dragged by a real finger (BTN-2720)
+
+A finger's swipe, hold and drag of a tab ran in Playwright's Chromium as a phone, with touches sent by the browser's protocol; the mouse and the keys in Chromium, WebKit and Firefox on Linux ([how it works](../web/session-panel/side-panel.md#tabs)). Not seen: a real Android phone or iPhone, above all Safari, where a touch may be cut by the strip's scroll, a hold may select text or open a system menu, and there is no vibration; whether 350 ms feels right, and whether a name cut to a few letters at 110 px is enough to tell the tabs apart.
+
+**What to check:** on a phone open the panel with four tabs, scroll the strip by a quick swipe, hold a tab and carry it to the other end, then tap the cross of two tabs. **If it is wrong:** the strip does not scroll or the tab is not taken; the tabs work by a tap as before.

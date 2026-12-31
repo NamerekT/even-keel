@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { motionMs, stillMotion } from '../ui/landing.js'
-import { addTab, closeTab, openTab, readTabs, retitle, startTab, swapTab, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
+import { addTab, closeTab, moveTab, openTab, readTabs, retitle, startTab, swapTab, tabId, writeTabs, type ChatTab, type ChatTabs, type TabKind, type TabNews } from './chatTabs.js'
 import { canReopen } from './openedFiles.js'
 import { readPlace, writePlace, type PanelPlace } from './panelSplit.js'
 
@@ -60,6 +60,8 @@ export interface ChatPanelState {
   /** Puts `tab` in the place of the tab `id`, with the view as it is. */
   swap: (id: string, tab: ChatTab) => void
   pick: (id: string) => void
+  /** Puts the tab `id` in the place `to` of the strip, with the view as it is. */
+  move: (id: string, to: number) => void
   tell: (id: string, what: TabNews) => void
   show: (shown: boolean) => void
   /** Brings the start screen on view. */
@@ -161,6 +163,8 @@ export function useChatPanel(chat: string, narrow: boolean, starts = false): Cha
     close: actions.close,
     swap: actions.swap,
     pick: actions.pick,
+    // With no tab chosen the first one is on view: it stays there wherever it is moved.
+    move: (id, to) => actions.change((each) => moveTab({ ...each, active: each.active ?? (active === null ? null : tabId(active)) }, id, to)),
     tell: actions.tell,
     show,
     start: actions.start,

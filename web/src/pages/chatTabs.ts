@@ -1,4 +1,5 @@
 /** The tabs of a chat's side panel (BTN-2219): which are open, which is shown, and their record in this browser. */
+import { moveItem } from '../ui/drag.js'
 
 export type TabKind = 'page' | 'file' | 'media'
 
@@ -93,6 +94,13 @@ export function swapTab(now: ChatTabs, id: string, tab: ChatTab): ChatTabs {
   const next = tabId(tab)
   const there = now.tabs.some((each) => tabId(each) === next)
   return { ...now, tabs: there ? now.tabs.toSpliced(place, 1) : now.tabs.with(place, tab), active: now.active === id ? next : now.active }
+}
+
+/** The person moves a tab to the place `to`; the view stays where it was. */
+export function moveTab(now: ChatTabs, id: string, to: number): ChatTabs {
+  const from = now.tabs.findIndex((each) => tabId(each) === id)
+  if (from < 0 || to === from || to < 0 || to >= now.tabs.length) return now
+  return { ...now, tabs: moveItem(now.tabs, from, to) }
 }
 
 /** The start screen comes on view, the tabs stay in the strip. */

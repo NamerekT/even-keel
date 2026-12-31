@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addTab, closeTab, findTab, KEPT_CHATS, NO_TABS, openTab, readTabs, retitle, startTab, swapTab, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
+import { addTab, closeTab, findTab, KEPT_CHATS, moveTab, NO_TABS, openTab, readTabs, retitle, startTab, swapTab, tabId, writeTabs, type ChatTab, type ChatTabs } from './chatTabs.js'
 
 const file = (ref: string, title = ref): ChatTab => ({ kind: 'file', ref, title })
 const page = (ref: string, title = ref): ChatTab => ({ kind: 'page', ref, title })
@@ -67,6 +67,25 @@ describe('opening a tab', () => {
     expect(refs(tabs)).toEqual(['a', 'b', 'c'])
     expect([tabs.active, tabs.open]).toEqual([tabId(file('a')), false])
     expect(addTab(tabs, page('b', 'B renamed'))).toBe(tabs)
+  })
+})
+
+describe('moving a tab (BTN-2720)', () => {
+  const now = opened(file('a'), file('b'), file('c'))
+
+  it('takes the new place and leaves the one on view', () => {
+    const moved = moveTab(now, tabId(file('a')), 2)
+    expect(refs(moved)).toEqual(['b', 'c', 'a'])
+    expect(moved.active).toBe(now.active)
+  })
+
+  it.each([
+    ['one that is gone', 'z', 0],
+    ['to its own place', 'a', 0],
+    ['past the first', 'a', -1],
+    ['past the last', 'c', 3],
+  ])('does nothing with %s', (_, ref, to) => {
+    expect(moveTab(now, tabId(file(ref)), to)).toBe(now)
   })
 })
 

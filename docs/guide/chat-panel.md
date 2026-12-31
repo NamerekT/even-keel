@@ -13,7 +13,9 @@ A panel at the side of [the chat](chat.md) holds sites and files in tabs, so you
 
 Press the panel button in the chat's head, left of ✕, or Ctrl+Alt+B (Cmd+Option+B on a Mac; [Hotkeys](page.md#hotkeys) changes it). You do not have to wait for the session to open something: the panel opens empty and offers a site and files. **+** in the strip of tabs brings the same screen. The same button closes the panel, and so does closing its last tab.
 
-Even Keel remembers for each chat, in this browser, which tabs it has and whether the panel is open. In a chat you can only read, the button is there only when the chat has a tab.
+Drag a tab to put it elsewhere in the strip; with a finger, hold it for a moment first. From the keyboard, Ctrl+Shift+← or → moves the tab in focus. Close tabs by the cross one after another: the next cross comes under the pointer.
+
+Even Keel remembers for each chat, in this browser, which tabs it has, their order and whether the panel is open. In a chat you can only read, the button is there only when the chat has a tab.
 
 On a phone the panel covers the chat, and **‹** goes back to it.
 
