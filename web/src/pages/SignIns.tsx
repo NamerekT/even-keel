@@ -76,7 +76,7 @@ export function SignIns({ source, project, onClose }: Props) {
     if (box === null) return
     const style = getComputedStyle(box)
     const room = box.clientHeight - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0)
-    const row = box.querySelector<HTMLElement>('.sign-ins__row')?.offsetHeight || (narrow ? ROW.narrow : ROW.wide)
+    const row = box.querySelector<HTMLElement>('.site-logins__row')?.offsetHeight || (narrow ? ROW.narrow : ROW.wide)
     const fits = Math.max(1, Math.floor(room / row))
     if (room > 0 && fits !== size) setSize(fits)
   }
@@ -128,7 +128,7 @@ export function SignIns({ source, project, onClose }: Props) {
   return (
     <>
       <ListWindow
-        className="sign-ins"
+        className="site-logins"
         title={text.title}
         note={note}
         find={text.find}
@@ -142,7 +142,7 @@ export function SignIns({ source, project, onClose }: Props) {
             {failed !== null && (
               <Band
                 tone="error"
-                className="sign-ins__band"
+                className="site-logins__band"
                 action={
                   <>
                     <button type="button" className="button button--small" onClick={() => setAttempt((now) => now + 1)}>
@@ -161,7 +161,7 @@ export function SignIns({ source, project, onClose }: Props) {
             {refused !== null && !asking && (
               <Band
                 tone="error"
-                className="sign-ins__band"
+                className="site-logins__band"
                 action={
                   <button type="button" className="icon-button" aria-label={t.common.close} onClick={() => setRefused(null)}>
                     <CloseIcon />
@@ -183,7 +183,7 @@ export function SignIns({ source, project, onClose }: Props) {
             ) : (
               <Pager label={text.title} text={text.range(shown.from, shown.to, found.length)} page={shown.page} last={shown.page === shown.pages - 1} touch onPage={setPage} />
             )}
-            <button type="button" className="button button--danger sign-ins__all" disabled={leaving.length === 0 || busy !== null} onClick={() => setAsking(true)}>
+            <button type="button" className="button button--danger site-logins__all"disabled={leaving.length === 0 || busy !== null} onClick={() => setAsking(true)}>
               {marked === 0 ? text.all : text.allBut(marked)}
             </button>
           </>
@@ -198,16 +198,16 @@ export function SignIns({ source, project, onClose }: Props) {
               {shown.items.map((row) => {
                 const gone = out.has(row.site)
                 return (
-                  <li key={row.site} className="sign-ins__row" data-out={gone || undefined}>
-                    <span className="sign-ins__site" title={`${row.site}: ${row.addresses.join(', ')}`}>
+                  <li key={row.site} className="site-logins__row" data-out={gone || undefined}>
+                    <span className="site-logins__site" title={`${row.site}: ${row.addresses.join(', ')}`}>
                       <WebPageIcon />
-                      <span className="sign-ins__name">{row.site}</span>
+                      <span className="site-logins__name">{row.site}</span>
                     </span>
-                    <span className="sign-ins__when">{gone ? text.out : when(row)}</span>
-                    <button type="button" className="icon-button sign-ins__keep" aria-label={text.keep(row.site)} title={text.keep(row.site)} aria-pressed={kept.has(row.site)} disabled={gone} onClick={() => keep(row.site)}>
+                    <span className="site-logins__when">{gone ? text.out : when(row)}</span>
+                    <button type="button" className="icon-button site-logins__keep"aria-label={text.keep(row.site)} title={text.keep(row.site)} aria-pressed={kept.has(row.site)} disabled={gone} onClick={() => keep(row.site)}>
                       {kept.has(row.site) ? <LockIcon /> : <LockOpenIcon />}
                     </button>
-                    <button type="button" className="button button--small sign-ins__out" aria-label={text.signOutOf(row.site)} aria-busy={busy === row.site || undefined} disabled={gone || (busy !== null && busy !== row.site)} onClick={() => busy === null && signOut(row.site, [row.site])}>
+                    <button type="button" className="button button--small site-logins__out" aria-label={text.signOutOf(row.site)} aria-busy={busy === row.site || undefined} disabled={gone || (busy !== null && busy !== row.site)} onClick={() => busy === null && signOut(row.site, [row.site])}>
                       {text.signOut}
                     </button>
                   </li>

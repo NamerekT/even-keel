@@ -40,13 +40,13 @@ const type = async (value: string) => {
   })
   await settle()
 }
-const rows = () => [...host.querySelectorAll('.sign-ins__row')]
-const names = () => rows().map((row) => row.querySelector('.sign-ins__name')!.textContent)
-const row = (name: string) => rows().find((each) => each.querySelector('.sign-ins__name')!.textContent === name)!
-const whenOf = (name: string) => row(name).querySelector('.sign-ins__when')!.textContent
-const keepOf = (name: string) => row(name).querySelector<HTMLButtonElement>('.sign-ins__keep')!
-const outOf = (name: string) => row(name).querySelector<HTMLButtonElement>('.sign-ins__out')!
-const all = () => host.querySelector<HTMLButtonElement>('.sign-ins__all')!
+const rows = () => [...host.querySelectorAll('.site-logins__row')]
+const names = () => rows().map((row) => row.querySelector('.site-logins__name')!.textContent)
+const row = (name: string) => rows().find((each) => each.querySelector('.site-logins__name')!.textContent === name)!
+const whenOf = (name: string) => row(name).querySelector('.site-logins__when')!.textContent
+const keepOf = (name: string) => row(name).querySelector<HTMLButtonElement>('.site-logins__keep')!
+const outOf = (name: string) => row(name).querySelector<HTMLButtonElement>('.site-logins__out')!
+const all = () => host.querySelector<HTMLButtonElement>('.site-logins__all')!
 const confirm = () => host.querySelector('.add-package')
 
 beforeEach(() => {
@@ -77,7 +77,7 @@ describe('the sign-ins window', () => {
     await show()
     expect(names()).toEqual(['one.example', 'two.example', 'three.example'])
     expect(['one.example', 'two.example', 'three.example'].map(whenOf)).toEqual(['open now', 'today', '6 days ago'])
-    expect(row('three.example').querySelector('.sign-ins__site')!.getAttribute('title')).toBe('three.example: mail.three.example, docs.three.example')
+    expect(row('three.example').querySelector('.site-logins__site')!.getAttribute('title')).toBe('three.example: mail.three.example, docs.three.example')
     expect(host.querySelector('.list-window__about')!.textContent).toContain('on bench')
   })
 

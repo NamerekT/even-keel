@@ -1,13 +1,13 @@
-/* The window of sign-ins: what is its own over `ListWindow`. */
-.sign-ins .list-window__box {
+/* The window of a browser's sign-ins: what is its own over `ListWindow`. `.sign-ins` is the settings' list of devices. */
+.site-logins .list-window__box {
   --list-window-width: 620px;
 }
 
-.sign-ins__band {
+.site-logins__band {
   margin: 0 var(--space-24) var(--space-12);
 }
 
-.sign-ins__row {
+.site-logins__row {
   display: flex;
   align-items: center;
   gap: var(--space-12);
@@ -16,7 +16,7 @@
   padding: 0 var(--space-12);
 }
 
-.sign-ins__site {
+.site-logins__site {
   display: flex;
   flex: 1;
   align-items: center;
@@ -24,35 +24,35 @@
   min-width: 0;
 }
 
-.sign-ins__site .icon {
+.site-logins__site .icon {
   flex: none;
   color: var(--fg-muted);
 }
 
-.sign-ins__name {
+.site-logins__name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sign-ins__when {
+.site-logins__when {
   flex: none;
   color: var(--fg-muted);
   font-size: var(--text-13);
   white-space: nowrap;
 }
 
-.sign-ins__keep[aria-pressed='true'] {
+.site-logins__keep[aria-pressed='true'] {
   color: var(--accent);
 }
 
-.sign-ins__keep:disabled,
-.sign-ins__row[data-out] .sign-ins__site {
+.site-logins__keep:disabled,
+.site-logins__row[data-out] .site-logins__site {
   opacity: 0.45;
   cursor: default;
 }
 
-.sign-ins .list-window__foot {
+.site-logins .list-window__foot {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
@@ -61,31 +61,31 @@
   padding: var(--space-8) var(--space-16) var(--space-8) var(--space-24);
 }
 
-.sign-ins__all {
+.site-logins__all {
   margin-inline-start: auto;
 }
 
 @media (max-width: 760px) {
-  .sign-ins__band {
+  .site-logins__band {
     margin-inline: var(--space-12);
   }
 
-  .sign-ins__row {
+  .site-logins__row {
     gap: var(--space-8);
     height: 60px;
   }
 
-  .sign-ins__keep {
+  .site-logins__keep {
     width: 44px;
     height: 44px;
   }
 
-  .sign-ins__out,
-  .sign-ins__all {
+  .site-logins__out,
+  .site-logins__all {
     min-height: 44px;
   }
 
-  .sign-ins .list-window__foot {
+  .site-logins .list-window__foot {
     padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
   }
 }
