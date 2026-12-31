@@ -92,7 +92,8 @@ export function assembleOpenCodeMove(ctx: Pick<MachineContext, 'runtimes' | 'mac
   let prefix: string | null | undefined
   const agent = () => ctx.runtimes.get(OPENCODE)
   return new OpenCodeUpgrade({
-    target: AGENTS[OPENCODE]!.checked,
+    // Without the adapter (the e2e bench) there is no installed version either, so nothing is ever moved to it.
+    target: AGENTS[OPENCODE]?.checked ?? '',
     platform: process.platform,
     own: () => ctx.cliVersions.installedOf(OPENCODE),
     npm: () => openCodeNpmState({
