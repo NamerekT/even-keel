@@ -140,6 +140,14 @@ describe('askCopilot', () => {
       reason: notice('usage.copilotUnlimited', {}),
     })
   })
+
+  it('gives the structure of an answer it cannot read (BTN-2724)', async () => {
+    const body = { login: 'john-doe', quota_snapshots: { chat: { left: '12' } } }
+    expect(await askCopilot('gho_fake', AT, 1000, routes({ [COPILOT_USER_URL]: { status: 200, body } }))).toMatchObject({
+      kind: 'unknown',
+      shape: '{login: string, quota_snapshots: {chat: {left: string}}}',
+    })
+  })
 })
 
 describe('askCopilotToken', () => {
@@ -154,6 +162,13 @@ describe('askCopilotToken', () => {
   it('falls back to the billing usage of the token’s user', async () => {
     const fetchImpl = routes({ [USER]: { status: 200, body: { login: 'octocat' } }, [USAGE]: { status: 200, body: BILLING } })
     expect(await askCopilotToken('github_pat_x', AT, 1000, fetchImpl)).toMatchObject({ kind: 'limits', limits: { month: { used: 52.5 }, pool: 'copilot:octocat' } })
+  })
+
+  it('gives the structure of the billing answer it cannot read, or of a user with no login (BTN-2724)', async () => {
+    const billing = routes({ [USER]: { status: 200, body: { login: 'octocat' } }, [USAGE]: { status: 200, body: { user: 'octocat' } } })
+    expect(await askCopilotToken('github_pat_x', AT, 1000, billing)).toMatchObject({ kind: 'unknown', shape: '{user: string}' })
+    const user = routes({ [USER]: { status: 200, body: { id: 1 } } })
+    expect(await askCopilotToken('github_pat_x', AT, 1000, user)).toMatchObject({ kind: 'unknown', shape: '{id: number}' })
   })
 
   it('names the permission the token lacks', async () => {

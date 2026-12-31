@@ -62,3 +62,9 @@ To check: turn Copilot off for a GitHub account without a plan (or use one that 
 CLI 1.0.114 on a Linux hub printed "Error: Access denied by policy settings", its advice and then a `result` line with `exitCode: 1`; the same minute a Windows turn got no `result`. Both shapes are read in tests from that output. The fix was not seen on a page with a real policy refusal, which needs an organization that bars the CLI; a model call refused by a stand-in was ([verified](../verified/copilot.md)). If the reading is wrong, the session stands as waiting for a reply, or shows only the exit code: the reason is at the end of the newest file in `state/copilot/turns/`.
 
 To check: a project on a Copilot account whose organization disables the CLI. The page shows the `Error:` line.
+
+## The structure of an unreadable limits answer in the log (BTN-2724)
+
+The "answered without readable limits" line now ends with the answer's field names and types. Unit tests only: a provider cannot be made to send an unreadable answer. Assumed: a real answer fits in the 4,000 characters. **If it is wrong:** the line is cut before the part that changed.
+
+To check, at the next such line in `logs/even-keel.log`: its `its fields:` part has no values and does not end with `…`.

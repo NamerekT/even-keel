@@ -1,5 +1,6 @@
 import type { KeyVerdict } from '../account/keycheck.js'
 import type { LimitWindow, RateLimits } from '../limits/model.js'
+import { answerShape } from '../limits/shape.js'
 import type { UsageAnswer } from '../limits/usage.js'
 import { notice } from '../notice/notice.js'
 
@@ -20,8 +21,9 @@ export async function goUsage(key: string, at: string, timeoutMs: number, fetchI
   if (response.status === 403) return { kind: 'missing', reason: notice('usage.openCodeNone', {}) }
   if (response.status === 401) return { kind: 'missing', reason: notice('usage.goKeyExpired', {}) }
   if (!response.ok) throw new Error(`OpenCode Go usage answer was ${response.status}`)
-  const limits = goLimits(await response.json().catch(() => undefined), at)
-  return limits === undefined ? { kind: 'unknown', reason: notice('usage.goUnread', {}) } : { kind: 'limits', limits }
+  const body: unknown = await response.json().catch(() => undefined)
+  const limits = goLimits(body, at)
+  return limits === undefined ? { kind: 'unknown', reason: notice('usage.goUnread', {}), shape: answerShape(body) } : { kind: 'limits', limits }
 }
 
 /** A 403 is a valid Console key without Go; the public models list does not validate keys. */

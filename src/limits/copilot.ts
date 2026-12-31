@@ -1,5 +1,6 @@
 import { notice } from '../notice/notice.js'
 import type { LimitWindow, RateLimits } from './model.js'
+import { answerShape } from './shape.js'
 import type { UsageAnswer } from './usage.js'
 import { copilotOverage, githubOverage, isCopilotBillingProduct } from './overage.js'
 
@@ -110,8 +111,9 @@ export async function askCopilotToken(token: string, at: string, timeoutMs: numb
   const user = await get(`${GITHUB_API}/user`, auth, timeoutMs, fetchImpl)
   if (user.status === 401) return { kind: 'missing', reason: notice('usage.copilotSignIn', {}) }
   if (!user.ok) throw new Error(`GitHub's user answer was ${user.status}`)
-  const login: unknown = ((await user.json().catch(() => ({}))) as Record<string, unknown>).login
-  if (typeof login !== 'string' || login === '') return { kind: 'unknown', reason: notice('usage.copilotUnread', {}) }
+  const profile: unknown = await user.json().catch(() => undefined)
+  const login: unknown = isRecord(profile) ? profile.login : undefined
+  if (typeof login !== 'string' || login === '') return unread(profile)
   const base = `${GITHUB_API}/users/${encodeURIComponent(login)}/settings/billing`
   for (const report of ['premium_request', 'ai_credit']) {
     const usage = await get(`${base}/${report}/usage`, auth, timeoutMs, fetchImpl)
@@ -124,7 +126,7 @@ export async function askCopilotToken(token: string, at: string, timeoutMs: numb
     if (limits !== undefined) return { kind: 'limits', limits: { ...limits, ...(pool !== undefined && { pool }) } }
     const empty = isRecord(body) && Array.isArray(body.usageItems) &&
       !body.usageItems.some((item) => isRecord(item) && isCopilotBillingProduct(item.product))
-    if (!empty) return { kind: 'unknown', reason: notice('usage.copilotUnread', {}) }
+    if (!empty) return unread(body)
   }
   return { kind: 'missing', reason: notice('usage.copilotBillingEmpty', {}) }
 }
@@ -142,7 +144,11 @@ function quotaAnswer(body: unknown, at: string): UsageAnswer {
   if (typeof limits !== 'object' && saysNoCopilot(body)) return { kind: 'missing', reason: notice('account.copilotOff', {}) }
   if (limits === 'unlimited') return { kind: 'missing', reason: notice('usage.copilotUnlimited', {}) }
   if (limits === 'no-quota') return { kind: 'missing', reason: notice('usage.copilotNoQuota', {}) }
-  return limits === undefined ? { kind: 'unknown', reason: notice('usage.copilotUnread', {}) } : { kind: 'limits', limits }
+  return limits === undefined ? unread(body) : { kind: 'limits', limits }
+}
+
+function unread(body: unknown): UsageAnswer {
+  return { kind: 'unknown', reason: notice('usage.copilotUnread', {}), shape: answerShape(body) }
 }
 
 function get(url: string, authorization: string, timeoutMs: number, fetchImpl: typeof fetch): Promise<Response> {

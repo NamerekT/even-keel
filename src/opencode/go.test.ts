@@ -55,7 +55,7 @@ describe('OpenCode Go limits', () => {
   })
 
   it('keeps unreadable data and transport failure distinct', async () => {
-    expect(await goUsage(KEY, AT, 1000, answering({}))).toMatchObject({ kind: 'unknown', reason: { code: 'usage.goUnread' } })
+    expect(await goUsage(KEY, AT, 1000, answering({}))).toMatchObject({ kind: 'unknown', reason: { code: 'usage.goUnread' }, shape: '{}' })
     await expect(goUsage(KEY, AT, 1000, answering({}, 429))).rejects.toThrow('429')
     await expect(goUsage(KEY, AT, 1000, vi.fn(async () => { throw new Error('offline') }))).rejects.toThrow('offline')
   })

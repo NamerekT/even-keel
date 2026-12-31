@@ -329,7 +329,8 @@ export class LimitsWatcher {
         return
       }
       if (account.health.state !== 'unread' || !sameNotice(account.health.reason, answer.reason)) {
-        this.options.onError(new Error(`the usage poll of ${home.key} answered without readable limits: ${englishOf(answer.reason)}`))
+        const fields = answer.shape === undefined ? '' : `; its fields: ${answer.shape}`
+        this.options.onError(new Error(`the usage poll of ${home.key} answered without readable limits: ${englishOf(answer.reason)}${fields}`))
       }
       setHealth(account, 'unread', answer.reason, at)
     } else {
