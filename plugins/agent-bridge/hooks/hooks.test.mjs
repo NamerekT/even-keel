@@ -539,13 +539,17 @@ describe("the OpenCode plugin", () => {
   let saved;
   let repo;
   const prompts = [];
+  /** Per subagent's session, the session that started it; `mute` — OpenCode does not give that session. */
+  const parents = new Map();
+  const mute = new Set();
+  const get = async ({ path: { id } }) => (mute.has(id) ? { error: {} } : { data: { id, parentID: parents.get(id) } });
   beforeAll(async () => {
     saved = process.env.EVEN_KEEL_URL;
     process.env.EVEN_KEEL_URL = url;
     repo = mkdtempSync(join(tmpdir(), "merge-check-"));
     execFileSync("git", ["init", "-q", "-b", "abc-12/task"], { cwd: repo });
     const { server } = await import("../opencode/agent-bridge.mjs");
-    hooks = await server({ directory: repo, client: { session: { promptAsync: async (request) => void prompts.push(request) } } });
+    hooks = await server({ directory: repo, client: { session: { get, promptAsync: async (request) => void prompts.push(request) } } });
     before = hooks["tool.execute.before"];
     after = hooks["tool.execute.after"];
     complete = hooks["experimental.text.complete"];
@@ -654,6 +658,45 @@ describe("the OpenCode plugin", () => {
     await after({ tool: "read", sessionID: session, callID: "call_6", args: { filePath: join(repo, "web", "Panel.tsx") } }, output);
     expect(output.output).toContain("Cards, not text dumps.");
     rmSync(join(tmpdir(), "claude-context-checkpoint", `${session}.standards.json`), { force: true });
+  });
+
+  /** A session with a subagent, and that subagent with one of its own. */
+  const family = () => {
+    const [root, child, grandchild] = [sessionOf(), sessionOf(), sessionOf()];
+    parents.set(child, root).set(grandchild, child);
+    return { root, child, grandchild };
+  };
+
+  it("refuses a subagent's shell call by what Even Keel says of the session that started it", async () => {
+    const { root, child, grandchild } = family();
+    answers.set(`/api/sessions/${root}/check`, { commands: ['node -e "process.exit(4)"'], branch: "main", git: false, ownAddress: true });
+    for (const session of [child, grandchild]) {
+      await expect(shell(session, `curl ${url}/api/state`)).rejects.toThrow(/Even Keel's own address/);
+      await expect(shell(session, "git status")).rejects.toThrow(/git is turned off for this project/);
+    }
+    answers.set(`/api/sessions/${root}/check`, { commands: ['node -e "process.exit(4)"'], branch: "main" });
+    await expect(shell(grandchild, merge)).rejects.toThrow(/exited with code 4/);
+  });
+
+  it("holds a subagent to the standards of that session, with marks of its own", async () => {
+    const { root, child } = family();
+    mkdirSync(join(repo, "docs"), { recursive: true });
+    writeFileSync(join(repo, "docs", "design.md"), "# Design\n\nCards, not text dumps.\n");
+    answers.set(`/api/sessions/${root}/standards`, { standards: [{ doc: "docs/design.md", files: ["web/**/*.tsx"], except: [], shots: false }] });
+    const editPanel = (session) => before({ tool: "edit", sessionID: session, callID: "call_7" }, { args: { filePath: join(repo, "web", "Panel.tsx") } });
+    await expect(editPanel(root)).rejects.toThrow(/Cards, not text dumps\./);
+    await expect(editPanel(child)).rejects.toThrow(/Cards, not text dumps\./);
+    await expect(editPanel(child)).resolves.toBeUndefined();
+    for (const session of [root, child]) rmSync(join(tmpdir(), "claude-context-checkpoint", `${session}.standards.json`), { force: true });
+  });
+
+  it("asks for the parent again after OpenCode did not give it", async () => {
+    const { root, child } = family();
+    answers.set(`/api/sessions/${root}/check`, { commands: [], branch: "main", git: false });
+    mute.add(child);
+    await expect(shell(child, "git status")).resolves.toBeUndefined();
+    mute.delete(child);
+    await expect(shell(child, "git status")).rejects.toThrow(/git is turned off/);
   });
 
   /** A text part as `experimental.text.complete` gets it; the result is the text the transcript keeps. */

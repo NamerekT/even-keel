@@ -13,13 +13,37 @@ const SHELLS = new Set(["bash", "shell"]);
 const WRITES = new Set(["write", "edit", "multiedit"]);
 // Even Keel counts the note when it is among the turn's last three tool calls (`noteWritten` in src/sessions/note.ts).
 const NEAR_END = 3;
+const PARENT_WAIT_MS = 2000;
 
 export const reminder = (text) => `\n\n<system-reminder>\n${text}\n</system-reminder>`;
 
-/** `directory` — the session's folder, a task's worktree. A call is `(session, tool, args)`. */
-export function toolGuard(directory) {
+const inTime = (answer) => Promise.race([answer, new Promise((_, reject) => setTimeout(reject, PARENT_WAIT_MS).unref())]);
+
+/** A subagent runs in a session of its own, which Even Keel does not know: the session it all started from. */
+function rootFinder(parentOf) {
+  const roots = new Map();
+  return async (session) => {
+    if (roots.has(session)) return roots.get(session);
+    let id = session;
+    try {
+      for (let parent = await inTime(parentOf(id)); parent; parent = await inTime(parentOf(id))) id = parent;
+      roots.set(session, id);
+    } catch {
+      // OpenCode did not answer: ask about the highest session reached, and look again at the next call.
+    }
+    return id;
+  };
+}
+
+/**
+ * `directory` — the session's folder, a task's worktree; `parentOf(session)` — the session that started it as a
+ * subagent, if any. A call is `(session, tool, args)`. What Even Keel refuses or gives by the project is asked about
+ * the root session, while what a session has had, its nudge, mail and note stay its own.
+ */
+export function toolGuard(directory, parentOf) {
   // Per session, the tool calls since this process saw it write the note, and whether that call was nested in another.
   const sinceNote = new Map();
+  const rootOf = rootFinder(parentOf);
 
   // What a call gets from the project's standards and the rules files; Even Keel not answering leaves the call alone.
   // No text goes before a call, only a refusal: a rule an edit brings without one comes after it.
@@ -27,7 +51,7 @@ export function toolGuard(directory) {
     const shell = SHELLS.has(tool);
     const call = shell ? shellCall(args?.command, args?.workdir ?? directory) : callOf(tool, args);
     if (call === null || (moment === "before" && !due(moment, call))) return null;
-    const gates = await gatesOf(session).catch(() => null);
+    const gates = await gatesOf(await rootOf(session)).catch(() => null);
     if (gates === null) return null;
     const standard = shell ? null : standardsOn(moment, call, directory, gates.standards, givenStore(STATE_DIR, session));
     const marks = rulesHad(STATE_DIR, session);
@@ -40,16 +64,11 @@ export function toolGuard(directory) {
     /** The reason to refuse the call, or null. Even Keel not answering, or git failing, must never block a merge. */
     refusal: async (session, tool, args) => {
       if (!SHELLS.has(tool)) return gate("before", session, tool, args).catch(() => null);
-      const check = () => guardsOf(session);
+      const ofRoot = (ask) => async (...given) => ask(await rootOf(session), ...given);
+      const check = ofRoot(guardsOf);
       const banned = (await gitRefusal(args?.command, check)) ?? (await addressRefusal(args?.command, check));
       if (banned !== null) return banned;
-      return mergeRefusal(
-        args?.command,
-        directory,
-        () => checkOf(session),
-        (tree, commands) => reportCheck(session, tree, commands),
-        (files) => outsiderHeld(session, files),
-      ).catch(() => null);
+      return mergeRefusal(args?.command, directory, ofRoot(checkOf), ofRoot(reportCheck), ofRoot(outsiderHeld)).catch(() => null);
     },
 
     /** Counts a call made, for `markOwed`. `nested` — it ran inside another tool, whose own call is counted after it. */

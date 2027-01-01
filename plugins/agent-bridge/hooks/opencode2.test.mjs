@@ -67,6 +67,8 @@ async function setUp(options = {}) {
   const hook = async (name, run) => void (hooks[name] = run);
   const session = `ses_${randomUUID()}`;
   sessions.push(session);
+  /** Per subagent's session, the session that started it. */
+  const parents = new Map();
   const cleanup = await plugin.setup({
     options,
     location: { directory: repo },
@@ -74,14 +76,15 @@ async function setUp(options = {}) {
     tool: { hook },
     session: {
       hook,
+      get: async ({ sessionID }) => ({ id: sessionID, parentID: parents.get(sessionID) }),
       prompt: async (request) => void prompts.push(request),
       synthetic: async (request) => void requests.push(request),
       context: async () => messages,
     },
   });
   cleanups.push(cleanup);
-  const call = async (tool, input, { codemode = false, error = false, content = SAVED } = {}) => {
-    const event = { tool, sessionID: session, id: randomUUID(), codemode, input };
+  const call = async (tool, input, { codemode = false, error = false, content = SAVED, sessionID = session } = {}) => {
+    const event = { tool, sessionID, id: randomUUID(), codemode, input };
     await hooks["execute.before"](event);
     const after = error ? { ...event, status: "error", error: { message: "failed" } } : { ...event, status: "completed", result: { content } };
     await hooks["execute.after"](after);
@@ -95,7 +98,13 @@ async function setUp(options = {}) {
     return requests.map((request) => request.text);
   };
   const api = (route, value) => answers.set(`/api/sessions/${session}/${route}`, value);
-  return { session, call, end, api, events, prompts, requests, cleanup, hooks };
+  /** A subagent's session of `parent`. */
+  const subagent = (parent = session) => {
+    const child = `ses_${randomUUID()}`;
+    parents.set(child, parent);
+    return child;
+  };
+  return { session, subagent, call, end, api, events, prompts, requests, cleanup, hooks };
 }
 
 const checkpoint = (context) => ({ context, threshold: 200_000, handoffs: 0 });
@@ -134,6 +143,16 @@ describe("a tool call", () => {
     api("check", { commands: ['node -e "process.exit(4)"'], branch: "main" });
     await expect(call("shell", { command: "git merge --no-edit abc-12/task" })).rejects.toThrow(/exited with code 4/);
     await expect(call("shell", { command: "git merge main" })).resolves.toEqual(SAVED);
+  });
+
+  it("of a subagent, nested too, is refused by what Even Keel says of the session that started it", async () => {
+    const { subagent, call, api } = await setUp();
+    api("check", { commands: [], branch: "main", git: false, ownAddress: true });
+    const child = subagent();
+    for (const sessionID of [child, subagent(child)]) {
+      await expect(call("shell", { command: "git status" }, { sessionID })).rejects.toThrow(/git is turned off for this project/);
+      await expect(call("shell", { command: "curl http://even-keel.test:80/api/state" }, { sessionID })).rejects.toThrow(/Even Keel's own address/);
+    }
   });
 
   it("gets a standard's document after a read and is refused the first edit without it, again after a compaction", async () => {

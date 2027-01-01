@@ -29,7 +29,7 @@ function lastText(messages) {
 export default {
   id: "even-keel.agent-bridge",
   async setup(ctx) {
-    const guard = toolGuard(ctx.location.directory);
+    const guard = toolGuard(ctx.location.directory, async (sessionID) => (await ctx.session.get({ sessionID })).parentID);
     const mail = mailPost({
       mailOf,
       post: (sessionID, text) => ctx.session.prompt({ sessionID, text, metadata: mailMark(text), delivery: "steer" }),

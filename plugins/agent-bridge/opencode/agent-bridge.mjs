@@ -13,8 +13,9 @@
 // shell call that names such a file and, when it is not strict, after the edit itself.
 // `opencode run` has no Stop to block, so a turn that wrote the handoff note and ends without the CHECKPOINT line gets
 // the line added to its text as it completes; for the same reason PR mode's mark is not held for the standards. A
-// subagent runs in a session of its own, which Even Keel does not know, so it is left alone. Only `server` is
-// exported: OpenCode takes the module's exports for plugins.
+// subagent runs in a session of its own, which Even Keel does not know: its calls are refused and gated by what Even
+// Keel says of the root session, and it gets no nudge, mail or CHECKPOINT line. Only `server` is exported: OpenCode
+// takes the module's exports for plugins.
 import { mailOf } from "../hooks/evenkeel.mjs";
 import { markOf } from "../hooks/handoff.mjs";
 import { mailPost } from "../hooks/mailpost.mjs";
@@ -22,7 +23,7 @@ import { reminder, toolGuard } from "../hooks/opencode.mjs";
 
 export const server = async ({ client, directory }) => {
   const mail = mailPost({ client, mailOf });
-  const guard = toolGuard(directory);
+  const guard = toolGuard(directory, async (id) => (await client.session.get({ path: { id } })).data.parentID);
 
   return {
     "tool.execute.before": async (input, output) => {
