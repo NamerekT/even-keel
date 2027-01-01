@@ -11,6 +11,8 @@ import type { Drawn } from './drawn.js'
 const SLICE_MS = 8
 /** As long as the machine waits between its two looks. */
 const APART_MS = 700
+/** So far above and below a row of the grid: nothing this high or higher is then between all the rows looked at. */
+const NEAR = Math.floor(GRID / 3)
 
 const inner = (node: Element): Document | null => (node.localName === 'iframe' ? (node as HTMLIFrameElement).contentDocument : null)
 const upOf = (node: Element): Element | null => parentOf(node) ?? node.ownerDocument.defaultView?.frameElement ?? null
@@ -36,7 +38,8 @@ function hit(document: Document, x: number, y: number): Element | null {
   return null
 }
 
-async function once(drawn: Drawn, doc: string): Promise<Look> {
+/** `finely` — what is between the grid's rows too. */
+async function once(drawn: Drawn, doc: string, finely = false): Promise<Look> {
   const { document } = drawn
   const { innerWidth: width, innerHeight: height } = drawn.window
   const idOf = (node: Element) => drawn.mirror.getId(node)
@@ -58,23 +61,31 @@ async function once(drawn: Drawn, doc: string): Promise<Look> {
     }
   }
   open(document)
-  const grid: number[] = []
   let began = performance.now()
-  for (let y = GRID / 2; y < height; y += GRID) {
-    for (let x = GRID / 2; x < width; x += GRID) {
-      const at = hit(document, x, y)
-      grid.push(isElement(at) ? known(at) : 0)
-      if (performance.now() - began <= SLICE_MS) continue
-      await new Promise((done) => setTimeout(done))
-      began = performance.now()
+  const onTop = async (rows: number[]): Promise<number[]> => {
+    const ids: number[] = []
+    for (const y of rows) {
+      for (let x = GRID / 2; x < width; x += GRID) {
+        const at = hit(document, x, y)
+        ids.push(isElement(at) ? known(at) : 0)
+        if (performance.now() - began <= SLICE_MS) continue
+        await new Promise((done) => setTimeout(done))
+        began = performance.now()
+      }
     }
+    return ids
   }
-  return { doc, width, height, grid, layer }
+  const rows: number[] = []
+  for (let y = GRID / 2; y < height; y += GRID) rows.push(y)
+  const grid = await onTop(rows)
+  if (!finely) return { doc, width, height, grid, layer }
+  const between = await onTop(rows.flatMap((y) => [y - NEAR, y + NEAR]))
+  return { doc, width, height, grid, layer, between: [...new Set(between)] }
 }
 
 /** Two looks a moment apart, and only what they agree on; `undefined` — the page was written anew between them. */
 export async function lookAt(drawn: Drawn, doc: () => string): Promise<Look | undefined> {
   const first = await once(drawn, doc())
   await new Promise((done) => setTimeout(done, APART_MS))
-  return steady(first, await once(drawn, doc()))
+  return steady(first, await once(drawn, doc(), true))
 }
