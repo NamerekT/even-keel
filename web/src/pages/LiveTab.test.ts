@@ -245,6 +245,17 @@ describe('a tab of the session and the desktop app (BTN-2365)', () => {
     expect(find('.live-tab__failed')?.textContent).toContain('stays on the machine of the session')
   })
 
+  it.each(['captcha', 'blocked'] as const)('puts the move first in the line over a %s page (BTN-2803)', async (wall) => {
+    const url = `https://${wall}-here.example.com/`
+    await show({ ...TAB, url })
+    await live({ url, wall })
+    const line = () => [...host.querySelectorAll<HTMLElement>('.live-tab__wall .button')]
+    expect(line().map((each) => each.textContent)).toEqual(['Open here', 'Open in browser'])
+    expect(line()[0]!.classList).toContain('button--primary')
+    await does(() => line()[0]!.click())
+    expect(move).toHaveBeenCalledWith('s-1', 'main', 'app-1')
+  })
+
   it('offers no move for a file of the session, whose address ends with its tab', async () => {
     await show({ ...TAB, file: { ref: 'f-1', path: 'a.html' } })
     await live()
@@ -450,6 +461,7 @@ describe('the page drawn from its markup (BTN-2369)', () => {
 
 describe('a site in the way (BTN-2705)', () => {
   const CAPTCHA = 'asks you to prove you are not a robot'
+  const DISTRUSTED = 'may not trust this browser'
   const BLOCKED = 'took this browser for a robot'
   const APP = 'Even Keel app for Windows'
   const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
@@ -464,6 +476,8 @@ describe('a site in the way (BTN-2705)', () => {
     await live({ url: tab.url!, wall })
     return tab.url!
   }
+  /** The ways out the line offers, as they stand; the main one is marked. */
+  const exits = () => [...host.querySelectorAll('.live-tab__wall .button')].map((each) => `${each.textContent}${each.classList.contains('button--primary') ? ' *' : ''}`)
   beforeEach(() => void as(WINDOWS))
 
   describe('over the mirror', () => {
@@ -482,20 +496,36 @@ describe('a site in the way (BTN-2705)', () => {
       for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
     }
 
-    it('says of a captcha that it is passed only as video, and shows the video', async () => {
+    it('puts the app before the video for a captcha, and keeps its line over the video (BTN-2803)', async () => {
       await mirrored('https://wall-mirror.example.com/', 'captcha')
       expect(says()).toContain(CAPTCHA)
+      expect(says()).toContain(DISTRUSTED)
+      expect(says()).toContain(APP)
       // One line at a time: the captcha is why the mirror is off.
       expect(says()).not.toContain('inaccurately')
+      expect(exits()).toEqual(['Get the app *', 'Show video', 'Open in browser'])
       await press('Show video')
       expect(last().options.onMirror).toBeUndefined()
       await live({ url: 'https://wall-mirror.example.com/', wall: 'captcha' })
-      expect(says()).not.toContain(CAPTCHA)
+      expect(says()).toContain(CAPTCHA)
+      expect(exits()).toEqual(['Get the app *', 'Open in browser'])
+    })
+
+    it('puts the person’s own browser before the video for a captcha elsewhere', async () => {
+      as(PHONE)
+      await mirrored('https://wall-mirror-phone.example.com/', 'captcha')
+      expect(says()).toContain(DISTRUSTED)
+      expect(says()).not.toContain(APP)
+      expect(exits()).toEqual(['Open in browser *', 'Show video'])
     })
   })
 
-  it('says nothing of a captcha shown as video', async () => {
-    await walled('wall-video', 'captcha')
+  it('says nothing of a captcha of a tab in the app shown as video: it is answered there', async () => {
+    await show(own('wall-away-video'))
+    await does(() => last().options.onState({ at: 'live', app: true }))
+    await does(() => last().options.onPage({ ...PAGE, url: own('wall-away-video').url!, wall: 'captcha' }))
+    await does(() => last().options.onFrame(FRAME))
+    for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
     expect(says()).not.toContain(CAPTCHA)
   })
 

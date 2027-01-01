@@ -396,6 +396,13 @@ html[data-app-tab] body {
   margin-left: auto;
 }
 
+/* Where the line wraps, the close button takes the button before it along rather than stand alone. */
+.live-tab__wall-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
 .live-field {
   box-sizing: border-box;
   height: 40px;

@@ -410,8 +410,10 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const { mode, marks, under, onPick, onMark, onPoint, onMoved } = places
   const picturing = { onInput: input, onKeys: setKeys, handle: pictureRef, mode, marks, under, onPick, onMark, onPoint, onMoved, pickKeys, onPickKey }
   const [, closedLine] = useState(0)
+  const tabInApp = app !== null || away
+  const onHere = home !== null && live && !blank ? () => void openHere() : undefined
   /** A captcha or a refusal of the browser (BTN-2705). */
-  const wall = live && !source ? wallShown(page, mirrored) : null
+  const wall = live && !source ? wallShown(page, mirrored, tabInApp) : null
   /** The mirror of this page differs from it even drawn anew (BTN-2483); behind a wall that is no news. */
   const inexact = mirrored && live && page?.wall === undefined && page?.inexact !== undefined && page.inexact === bareAddress(page.url) && !toldOff.has(page.inexact) ? page.inexact : null
   const consent = useConsentShown(host.chat, tab.ref)
@@ -438,7 +440,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
           )}
           download={onFile && file.source !== null && file.url !== null && <DownloadButton name={file.source.name} url={file.url} />}
           onHub={host.onHub}
-          {...(home !== null && live && !blank && { onHere: () => void openHere() })}
+          {...(onHere !== undefined && { onHere })}
           inApp={app !== null}
           onSignIns={() => setSignIns(app === null ? machineSignIns(session) : appSignIns(session, project ?? '', appSites()))}
           onInput={input}
@@ -490,8 +492,9 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
                 wall={wall}
                 url={page!.url}
                 address={opensHere(address, { page: location.hostname, onHub: host.onHub }) === 'yes' ? address : null}
-                tabInApp={app !== null || away}
-                onVideo={() => onAsVideo(true)}
+                tabInApp={tabInApp}
+                {...(onHere !== undefined && { onHere })}
+                {...(mirrored && { onVideo: () => onAsVideo(true) })}
                 onClosed={() => closedLine((now) => now + 1)}
               />
             )}

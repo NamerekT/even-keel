@@ -58,7 +58,7 @@ They go through the session's machine, for a dev server on its `localhost` is cl
 
 A canvas, a video, WebGL and a frame of another site have no markup the recorder could read. While one of them is in view (`pictures`), the machine casts the page as before and names in each frame where these parts are (`FrameInfo.boxes`); the mirror cuts them out and lays them over their elements. A viewer of the mirror gets no other frames.
 
-**A captcha is not shown at all**, such as the check of a human on npm: it stands in a closed shadow root, which no script reads into, so the machine does not know of it either. **Show as video** is for it.
+**A captcha is not shown at all**, such as the check of a human on npm: it stands in a closed shadow root, which no script reads into, so the machine does not know of it either. **Show as video** shows it; whether the site then believes this browser is another matter ([live.md](live.md#a-site-in-the-way)).
 
 While the parts move fast (10 frames in half a second), every fourth frame of the page is taken. Not always: of a page that stands still Chromium would then send none, and of one that stopped not its last.
 

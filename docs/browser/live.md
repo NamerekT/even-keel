@@ -161,7 +161,10 @@ BTN-2705: `WallWatch` (`src/browser/wall.ts`) tells a captcha from a site that r
 - **`blocked`**: the main document answered 403 or 429 **and** its text is a known block page. The status alone is no sign: a page without rights answers 403 too.
 - **When it looks**: at each answer of the agent's tools and, while the tab is watched, every second with the rest of the state, since a captcha may come by the page's own script. A look has 500 ms; a page that does not answer is said to have no wall.
 - **The agent** reads one line in the answers of `tab_open`, `tab_look`, `tab_act`, `tab_shot`, `tab_motion` and `tab_grid` (`WALLED` in `tab.ts`), or it looks for the fault in its own code.
-- **The person** gets `PageState.wall` and a band over the page (`WallBand.tsx`). A captcha has its band only over a mirror, with "Show video"; shown as video it is answered right there. A block offers the own browser where the address opens from the person's device, and on Windows, outside the app, the app too: it may open there, nothing is promised, a block may be by the IP address. The close button hides the band for that site while the page of Even Keel is open. Behind a wall the line about an inexact mirror is not shown.
+- **The person** gets `PageState.wall` and a band over the page (`WallBand.tsx`), over the mirror and the video alike, except a captcha of a tab in the desktop app: there it has a band only over a mirror.
+- **No captcha is promised to pass in the video** (BTN-2803): Cloudflare's check looped there and reCAPTCHA's demo went on past five rounds (2027-01-01), while the app passed both. The cause is not known; the machine's browser is headless and says so. So "Show video", offered over a mirror, is never the main button.
+- **The ways out of the band**, the main one first: **Open here** where the person sits in the app and the tab can move there; **Get the app** on Windows outside it; else the own browser, where the address opens from the person's device. The app may open what is refused here, nothing is promised: a block may be by the IP address.
+- The close button hides the band for that site while the page of Even Keel is open. Behind a wall the line about an inexact mirror is not shown.
 - **"Get the app"** leads to the guide's page of the app on the docs site, until the site has a download of its own.
 
 ## The page's module
