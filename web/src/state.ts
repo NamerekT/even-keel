@@ -11,6 +11,7 @@ import type { HeldFacts } from '../../src/chain/held.js'
 import type { FixEpisode, TaskSession } from '../../src/chain/launches.js'
 import { ancestorsOf, chainOrder, nextTask, precedence, withWaiting } from '../../src/chain/order.js'
 import type { LimitSpent } from '../../src/chain/limitNotice.js'
+import type { BlockerRef } from '../../src/chain/model.js'
 import type { LimitHold } from '../../src/chain/relay.js'
 import { isOpen, type StatusCategory, type Task, type TaskPriority } from '../../src/tracker/model.js'
 import type { Lamp } from '../../src/sessions/agents.js'
@@ -52,7 +53,7 @@ export interface CardTask {
  * The lamp of a task, the same wherever the task shows: `handoff` — its session ended on a checkpoint nobody took up;
  * `fixed` — a fix of a red main that is over, landed or dropped.
  */
-export type BlockLamp = 'done' | 'working' | 'waiting' | 'handoff' | 'stopped' | 'error' | 'limit' | 'ahead' | 'backlog' | 'canceled' | 'fixed'
+export type BlockLamp = 'done' | 'working' | 'waiting' | 'handoff' | 'stopped' | 'error' | 'limit' | 'ahead' | 'backlog' | 'canceled' | 'fixed' | 'unknown'
 
 /** A row that is over and goes to the archive: a closed task or a fix of main that ended. */
 export function isClosedLamp(lamp: BlockLamp): boolean {
@@ -277,24 +278,26 @@ export function withParents(tasks: Task[], parents: Task[]): Task[] {
 }
 
 /**
- * The open tasks an open task waits for and the open ones waiting for it; a closed task holds nothing.
- * A blocker missing from `tasks` stays, as it cannot be told closed.
+ * The open tasks an open task waits for and the open ones waiting for it; a closed task holds nothing. `unlisted` are the
+ * blockers `tasks` lacks (`ProjectOrder.blockers`); one in neither stays, as it cannot be told closed.
  */
-export function taskLinks(tasks: Task[], sessions: SessionView[], lanes: readonly ActiveChainView[] = []): (id: string) => TaskLinks {
+export function taskLinks(tasks: Task[], sessions: SessionView[], lanes: readonly ActiveChainView[] = [], unlisted: readonly BlockerRef[] = []): (id: string) => TaskLinks {
   const byId = new Map(tasks.map((task) => [task.id, task]))
+  const known = new Map<string, BlockerRef>([...unlisted, ...tasks].map((task) => [task.id, task]))
   const waiting = new Map<string, string[]>()
   for (const task of tasks) {
     if (!isOpen(task.status)) continue
     for (const blocker of task.blockedBy) waiting.set(blocker, [...(waiting.get(blocker) ?? []), task.id])
   }
   const live = (id: string) => {
-    const task = byId.get(id)
+    const task = known.get(id)
     return task === undefined || isOpen(task.status)
   }
   const linked = (ids: string[]): LinkedTask[] =>
     ids.toSorted(byNumber).map((id) => {
-      const task = byId.get(id)
-      return { id, title: task?.title ?? null, lamp: taskLamp(task, taskSession(sessions, id) ?? null, false, limitHeld(lanes, id)) }
+      const task = known.get(id)
+      if (task === undefined) return { id, title: null, lamp: 'unknown' }
+      return { id, title: task.title, lamp: taskLamp(task, taskSession(sessions, id) ?? null, false, limitHeld(lanes, id)) }
     })
   return (id) => {
     const task = byId.get(id)

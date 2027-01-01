@@ -16,7 +16,7 @@ export function limitHeld(lanes: readonly Pick<ActiveChainView, 'current'>[], ta
  * limit the chain waits out (`held`) lights the limit, not a stopped session. A session whose merge the dispatcher lands
  * (`landing`, BTN-1779) is at work until the task is done, unless it asks something.
  */
-export function taskLamp(task: Task | undefined, session: SessionView | null, refused = false, held = false, landing = false): BlockLamp {
+export function taskLamp(task: Pick<Task, 'status'> | undefined, session: SessionView | null, refused = false, held = false, landing = false): BlockLamp {
   if (task?.status.category === 'Won') return 'done'
   if (task?.status.category === 'Lost') return 'canceled'
   if (refused && (session === null || !needsReply(session))) return 'error'

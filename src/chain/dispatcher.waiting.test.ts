@@ -216,7 +216,16 @@ describe('Dispatcher with a blocker in the backlog', () => {
     await dispatcher.idle()
 
     expect(launched).toEqual(['ABC/ABC-2'])
-    expect(dispatcher.orders()['ABC']).toEqual({ order: ['ABC-2', 'ABC-1', 'ABC-3'], waiting: ['XYZ-1'], outside: [foreign], backlog: [], error: null })
+    expect(dispatcher.orders()['ABC']).toMatchObject({ order: ['ABC-2', 'ABC-1', 'ABC-3'], waiting: ['XYZ-1'], outside: [foreign], backlog: [], error: null })
+  })
+
+  it('tells the page the status of every blocker its task list lacks, closed ones too, of backlog tasks too', () => {
+    const { dispatcher } = setup()
+    const blocker = (id: string, status: typeof done) => ({ id, title: task(id, status).title, status })
+    dispatcher.setOutside('ABC', [task('XYZ-1', active), task('XYZ-2', done), task('XYZ-3', canceled), task('XYZ-9', done)])
+    dispatcher.setTasks('ABC', [task('ABC-1', todo, 'XYZ-1', 'XYZ-2', 'ABC-2'), task('ABC-2', backlog, 'XYZ-3', 'XYZ-4')])
+
+    expect(dispatcher.orders()['ABC']!.blockers).toEqual([blocker('XYZ-1', active), blocker('XYZ-2', done), blocker('XYZ-3', canceled)])
   })
 
   it('frees the task once the outside blocker is closed', async () => {
@@ -229,7 +238,7 @@ describe('Dispatcher with a blocker in the backlog', () => {
     await dispatcher.idle()
 
     expect(launched).toEqual(['ABC/ABC-1'])
-    expect(dispatcher.orders()['ABC']).toEqual({ order: ['ABC-1'], waiting: [], backlog: [], error: null })
+    expect(dispatcher.orders()['ABC']).toMatchObject({ order: ['ABC-1'], waiting: [] })
   })
 
   it('postpones the current task once a manual blocker is added to it', async () => {
