@@ -40,8 +40,10 @@ Each agent gets the rules in its own form: Claude Code as permission deny rules,
 | Recursive deletes of wide targets | yes | yes, more spellings (`C:\`, `~/`, `../*`…) | the plain spellings |
 | A command inside `bash -c`, `pwsh -Command`, `cmd /c`, or with a redirection or a variable | may slip through | slips through | slips through |
 | Merged or split flags (`-uf`, `-Rf`, `-r -f`) | slip through | slip through | slip through |
+| A flag, a branch or a path in quotes (`git push origin "+main"`, `rm -rf "$HOME/x"`), extra spaces, `git` as `git.exe`, `env git` or by its path | slip through (seen on OpenCode) | may slip through | may slip through |
+| PowerShell's and cmd's own deletes (`Remove-Item -Recurse -Force`, `rmdir /s`) | slip through (seen on OpenCode) | may slip through | may slip through |
 
-Claude Code and OpenCode check commands joined by `;`, `&&` or `|` one by one. Huly's deleting tools are also denied in the agent's own rules for Claude Code, Copilot and OpenCode. On OpenCode, Even Keel puts its denies after the account's and the project's permissions, so a broad allow there does not override Protection.
+Claude Code and OpenCode check commands joined by `;`, `&&` or `|` one by one. OpenCode also runs code from the repository itself, the plugins and tools in `.opencode/`, and the rules do not reach what that code does: look at it before you run a chain on a repository you do not trust. Huly's deleting tools are also denied in the agent's own rules for Claude Code, Copilot and OpenCode. On OpenCode, Even Keel puts its denies after the account's and the project's permissions, so a broad allow there does not override Protection.
 
 ### Writing a rule of your own
 
