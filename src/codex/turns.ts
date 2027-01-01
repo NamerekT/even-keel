@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { open, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AgentEntry } from '../sessions/agents.js'
+import { CLAUDE_COMPACTION_GAP } from '../stats/checkpoint.js'
 import { writeAtomic } from '../storage/atomic.js'
 import { JsonFolder } from '../storage/json-folder.js'
 import { SCHEMA_VERSION } from '../storage/schema.js'
@@ -132,7 +133,9 @@ export function parseSession(raw: string): CodexSession | undefined {
  */
 export function entryOf(session: CodexSession, live: boolean, kind = CODEX, cut = false): AgentEntry {
   const { sessionId, name, cwd, account, startedAt } = session
-  const window = session.contextWindow === undefined ? {} : { contextWindow: session.contextWindow, compactAt: compactionLimit(session.contextWindow) }
+  // OpenCode reserves the same 32k however large the window is (`windowConfig`); Codex has a ceiling of its own.
+  const compactAtOf = (set: number) => (kind === CODEX ? compactionLimit(set) : set - CLAUDE_COMPACTION_GAP)
+  const window = session.contextWindow === undefined ? {} : { contextWindow: session.contextWindow, compactAt: compactAtOf(session.contextWindow) }
   const entry: AgentEntry = { id: sessionId, sessionId, kind, name, cwd, account, startedAt, ...window }
   if (session.stopped === true) return { ...entry, state: 'stopped' }
   if (live) return { ...entry, pid: session.pid, processStartedAt: turnStartedAt(session.out) ?? startedAt, status: 'busy', state: 'working' }

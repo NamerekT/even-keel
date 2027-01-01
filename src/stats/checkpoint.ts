@@ -4,6 +4,7 @@
 // by small steps and by large ones (`docs/sessions/checkpoint.md`, "Why the tokens spent").
 
 import { CLAUDE } from '../claude/name.js'
+import { CODEX } from '../codex/name.js'
 import type { TokenTotals } from '../sessions/feed.js'
 import type { CheckpointShares } from '../state.js'
 
@@ -62,13 +63,17 @@ export interface SessionCheckpoint {
  */
 export const DEFAULT_SHARES: Readonly<CheckpointShares> = Object.freeze({ first: 72, late: 85, hard: 95 })
 
-/**
- * How far short of its window an agent compacts its context by itself (BTN-377): Claude Code about 32k, measured on
- * 56 auto-compactions of a 250k window at 216–227k and on a 400k window at a median 369k. An agent not here keeps
- * the shares alone until its point is measured.
- */
 export const CLAUDE_COMPACTION_GAP = 32_000
-const COMPACTION_GAP: Readonly<Record<string, number>> = { [CLAUDE]: CLAUDE_COMPACTION_GAP }
+/**
+ * Where an agent compacts its context by itself, by the window it reports. Claude Code: about 32k short of it (BTN-377),
+ * measured on 56 auto-compactions of a 250k window at 216–227k and on a 400k window at a median 369k. Codex: at 90% of
+ * the model's raw window, of which it reports 95% (codex-cli 0.179.0, BTN-2768). An agent not here keeps the shares
+ * alone until its point is measured.
+ */
+const COMPACTION_POINT: Readonly<Record<string, (window: number) => number>> = {
+  [CLAUDE]: (window) => window - CLAUDE_COMPACTION_GAP,
+  [CODEX]: (window) => (window * 18) / 19,
+}
 /**
  * How far before that point every threshold comes at least: room for two or three steps of 10–20k and the note
  * (EKR-206: 30k, and 15k for a held task, let the compaction come first). On a small window at most a quarter of the
@@ -82,10 +87,10 @@ const shareOf = (window: number, percent: number) => thousands((window * percent
 
 /**
  * The context thresholds of one session: one not pinned over the share of its window goes down to it, and it, the late
- * and the hard ones are capped by theirs and, for an agent whose compaction is measured, by that point less the margin.
- * One pinned in the settings stays as it is, past the window too, with the hook's own later thresholds: whoever pinned
- * it meant it. `compactAt` — where Even Keel set the session to compact (a Codex session started with its profile's
- * `window`), over the agent's measured gap.
+ * and the hard ones are capped by theirs and, where the session's compaction point is known, by that point less the
+ * margin. One pinned in the settings stays as it is, past the window too, with the hook's own later thresholds: whoever
+ * pinned it meant it. `compactAt` — where Even Keel set the session to compact (a Codex or OpenCode session started
+ * with its profile's `window`); of it and the agent's own point the earlier one counts.
  */
 export function withinWindow(
   threshold: Pick<SessionCheckpoint, 'first' | 'source'>,
@@ -95,12 +100,10 @@ export function withinWindow(
   compactAt: number | null = null,
 ): Pick<SessionCheckpoint, 'first' | 'source' | 'late' | 'hard'> {
   if (window === null || threshold.source === 'config') return { ...threshold, late: null, hard: null }
-  const gap = agent === null ? undefined : COMPACTION_GAP[agent]
-  const point = compactAt ?? (gap === undefined ? undefined : window - gap)
-  const capped = (key: keyof CheckpointShares) => {
-    const share = shareOf(window, shares[key])
-    return point === undefined ? share : Math.min(share, thousands(point - marginOf(point)))
-  }
+  const own = agent === null ? undefined : COMPACTION_POINT[agent]?.(window)
+  // `Infinity` — no point known: the share alone stands.
+  const point = Math.min(compactAt ?? Infinity, own ?? Infinity)
+  const capped = (key: keyof CheckpointShares) => Math.min(shareOf(window, shares[key]), thousands(point - marginOf(point)))
   const cap = capped('first')
   const first = threshold.first > cap ? { first: cap, source: 'window' as const } : threshold
   return { ...first, late: capped('late'), hard: capped('hard') }

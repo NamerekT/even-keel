@@ -44,11 +44,16 @@ describe('withinWindow', () => {
     expect(hard).toBeLessThan(window - CLAUDE_COMPACTION_GAP)
   })
 
-  it('keeps the thresholds of a Codex session before the compaction point Even Keel set, and only the shares without one', () => {
+  it('keeps the thresholds of a Codex session before the compaction point Even Keel set, and before its own without one', () => {
     const claude = withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'claude')
     expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'codex', 218_000)).toEqual(claude)
     expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 237_500, DEFAULT_SHARES, 'codex', 218_000)).toMatchObject({ late: 173_000, hard: 173_000 })
-    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'codex')).toMatchObject({ late: 212_000, hard: 237_000 })
+    // 258400 is 95% of the model's 272000; Codex compacts at 90% of that, 244800.
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 258_400, DEFAULT_SHARES, 'codex')).toEqual({ first: 186_000, source: 'window', late: 199_000, hard: 199_000 })
+  })
+
+  it('takes the Codex own point when the one set comes after it', () => {
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 258_400, DEFAULT_SHARES, 'codex', 368_000)).toMatchObject({ late: 199_000, hard: 199_000 })
   })
 
   it('takes the share when it comes before the compaction', () => {
@@ -60,11 +65,11 @@ describe('withinWindow', () => {
     const shares = { first: 90, late: 92, hard: 95 }
     expect(withinWindow({ first: 250_000, source: 'spent' }, 250_000, shares, 'claude')).toMatchObject({ first: 173_000, source: 'window' })
     expect(withinWindow({ first: 300_000, source: 'spent' }, 400_000, DEFAULT_SHARES, 'claude')).toMatchObject({ first: 288_000, source: 'window' })
-    expect(withinWindow({ first: 250_000, source: 'spent' }, 250_000, shares, 'codex')).toMatchObject({ first: 225_000, source: 'window' })
+    expect(withinWindow({ first: 250_000, source: 'spent' }, 250_000, shares, 'opencode')).toMatchObject({ first: 225_000, source: 'window' })
   })
 
   it('leaves the shares alone for an agent whose compaction is not measured, and a pinned threshold alone for Claude', () => {
-    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'codex')).toMatchObject({ late: 212_000, hard: 237_000 })
+    expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 250_000, DEFAULT_SHARES, 'opencode')).toMatchObject({ late: 212_000, hard: 237_000 })
     expect(withinWindow({ first: 999_999, source: 'config' }, 250_000, DEFAULT_SHARES, 'claude')).toEqual({ first: 999_999, source: 'config', late: null, hard: null })
   })
 })

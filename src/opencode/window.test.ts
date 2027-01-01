@@ -78,6 +78,10 @@ describe('the window of a session Even Keel set one for', () => {
     expect(entryOf(session, false, OPENCODE).contextWindow).toBeUndefined()
   })
 
+  it("keeps OpenCode's point 32k before a large window, where Codex's would come earlier", () => {
+    expect(entryOf({ ...session, contextWindow: 1_000_000 }, false, OPENCODE).compactAt).toBe(968_000)
+  })
+
   it("is the one the page shows, not the model's own from the catalogue", async () => {
     const summary = foldSession([{ id: 'm1', at: 1, data: JSON.stringify({ role: 'assistant', providerID: 'openrouter', modelID: 'minimax/minimax-m3.1-flash' }) }], [])
     const entry = entryOf({ ...session, contextWindow: 250_000 }, false, OPENCODE)
