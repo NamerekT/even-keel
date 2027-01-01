@@ -76,7 +76,7 @@ There are two ways to reach it from elsewhere.
 
 **A proxy on the same machine** (recommended):
 
-1. Start the proxy. For example a Tailscale Service, `tailscale serve --service=svc:even-keel --https=443 http://localhost:4747`, which also gives the page HTTPS, so it can be installed as an app.
+1. Start the proxy. For example a Tailscale Service, `tailscale serve --service=svc:even-keel --https=443 http://localhost:4747`, which also gives the page HTTPS, so it can be installed as an app. nginx refuses a request over 1 MB unless told otherwise, so files attached to a task do not get through: give it `client_max_body_size 100m;`, or more if you raised **Attachment size limit, MB** above that.
 2. The proxy forwards the name it was reached by: add that name, such as `even-keel.example.ts.net`, under Settings → **Sign-in and devices** → **Other names of the page**.
 3. Turn the sign-in on: invite your first device ([below](#signing-in-on-a-new-device)) or set the owner key (`EVEN_KEEL_TOKEN` in `.env`). From then a request by the proxy's name is asked to sign in. Until then who gets in is decided by the proxy alone — the tailnet's access rules — and the settings say "Sign-in is not set up".
 
