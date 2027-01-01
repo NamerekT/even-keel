@@ -3,6 +3,7 @@ import { fail, notice, type Notice } from '../notice/notice.js'
 import type { Capture } from './capture.js'
 import { FileDrag } from './drag.js'
 import type { Hidden } from './hidden.js'
+import { FramedFields } from './mirror-fields.js'
 import { Mirror } from './mirror.js'
 import { PICTURE, type Cast, type PageAsset } from './mirror-shape.js'
 import { Held, queueInput, type DropAt, type TabChannel, type TabFrame, type TabInput, type TabSink } from './live.js'
@@ -98,6 +99,9 @@ export async function watchPage(page: Page, name: string, sink: PageSink, onClos
 class WatchedPage implements PageChannel {
   private closed = false
   private newest: TabFrame | undefined
+  /** The last frame a mirror took parts of. */
+  private parted: TabFrame | undefined
+  private readonly fields: FramedFields
   private sending = false
   private readonly queue: TabInput[] = []
   private typing: Promise<void> | undefined
@@ -152,6 +156,7 @@ class WatchedPage implements PageChannel {
   ) {
     this.verify = verify && new Verify({ ...verify, url: () => page.url(), look: async () => this.mirror?.look(), redraw: async () => this.mirror?.redraw() })
     this.drag = new FileDrag(page, cdp)
+    this.fields = new FramedFields(page, () => this.refielded())
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
     this.noShots = onShots(page, (taking) => {
@@ -255,7 +260,17 @@ class WatchedPage implements PageChannel {
   private async framed(frame: TabFrame): Promise<void> {
     const boxes = this.mirror === undefined ? undefined : await this.mirror.boxes()
     if (this.closed || (!this.want.picture && !boxes?.length)) return
-    this.newest = boxes === undefined ? frame : { ...frame, info: { ...frame.info, boxes } }
+    this.newest = boxes === undefined ? frame : { ...frame, info: { ...frame.info, boxes: this.fields.of(boxes) } }
+    this.parted = boxes === undefined ? undefined : this.newest
+    void this.send()
+  }
+
+  /** The fields of its frames have come or moved: the last picture with parts goes once more with them. */
+  private refielded(): void {
+    const { parted } = this
+    if (this.closed || this.mirror === undefined || parted?.info.boxes === undefined) return
+    this.parted = { ...parted, info: { ...parted.info, boxes: this.fields.with(parted.info.boxes) } }
+    this.newest = this.parted
     void this.send()
   }
 
@@ -480,6 +495,7 @@ class WatchedPage implements PageChannel {
     clearTimeout(this.hand)
     this.newest = undefined
     this.queue.length = 0
+    this.fields.stop()
     this.noShots()
     this.video?.close()
     this.page.off('close', this.onClose)

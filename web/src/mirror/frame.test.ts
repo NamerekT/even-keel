@@ -106,6 +106,12 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       '/foreign': `<title>Foreign</title><body style="margin:0"><input id="field"><script>for (const type of ['click', 'keydown', 'wheel', 'touchstart']) addEventListener(type, () => fetch('/seen?' + type))
 addEventListener('mouseup', () => field.focus())
 addEventListener('load', () => fetch('/seen?loaded'))</script>`,
+      '/form': (_req, res) =>
+        void res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<title>Form</title><style>body{margin:0} input,label,iframe{position:absolute;left:20px;margin:0;padding:0;border:0}</style>
+<input id="mail" type="email" style="top:20px;width:150px;height:30px"><label for="mail" style="top:60px;width:150px;height:30px">Mail</label>
+<iframe src="${real.origin}/inner-form" style="left:200px;top:0;width:90px;height:60px"></iframe>
+<script>mail.addEventListener('focus', () => fetch('/seen?focused')); mail.addEventListener('input', () => fetch('/seen?typed=' + mail.value))</script>`),
+      '/inner-form': '<body style="margin:0"><input inputmode="tel" style="margin:10px 0 0;width:80px;height:20px">',
       '/scrolled': `<!doctype html>${SCROLLED}`,
       '/scrolled-quirks': SCROLLED,
       // Its scroll is over before it has loaded, so that only the snapshot of it tells the place.
@@ -348,6 +354,44 @@ addEventListener('load', () => fetch('/seen?loaded'))</script>`,
       at.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [finger], changedTouches: [finger] }))
       at.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [finger] })) }`)
     await felt('touchstart')
+  })
+
+  it("brings up a phone's keyboard for a field in a frame of another site, and types into it (BTN-2819)", async () => {
+    await page.evaluate(`document.querySelector('#f').contentWindow.postMessage({ t: 'open', assets: 'key', phone: true, mac: false }, '*')`)
+    run(`document.querySelector('#room').innerHTML = '<iframe src="${real.origin.replace('127.0.0.1', 'localhost')}/form" style="width:300px;height:150px;border:5px solid"></iframe>'`)
+    await vi.waitFor(async () => expect(await inner().evaluate(`document.querySelector('iframe[data-foreign]') !== null`)).toBe(true), 5_000)
+    const mirror = () => page.mainFrame().childFrames()[0]!
+    const keyboard = () => mirror().evaluate(`[document.activeElement.className, document.activeElement.inputMode].join()`)
+    const tap = (x: number, y: number) =>
+      inner().evaluate(`{ const at = document.querySelector('iframe[data-foreign]').contentDocument.body
+        const finger = new Touch({ identifier: 1, target: at, clientX: ${x}, clientY: ${y} })
+        at.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [finger], changedTouches: [finger] }))
+        at.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [finger] })) }`)
+    // A field of the page itself had the focus: the page tells where it went.
+    run(`document.querySelector('#word').focus()`)
+    // Where the fields stand comes with a picture of the frame, a moment after its markup.
+    await vi.waitFor(async () => {
+      await tap(40, 30)
+      expect(await keyboard()).toBe('catcher,email')
+    }, 5_000)
+    // The page says its focus is in the frame now, and the mirror does not take the keyboard into it.
+    await vi.waitFor(() => expect(seen).toContain('focused'), 5_000)
+    run(`document.querySelector('#room').append(document.createElement('hr'))`)
+    await page.waitForTimeout(800)
+    expect(await keyboard()).toBe('catcher,email')
+    await page.keyboard.type('ab')
+    await vi.waitFor(() => expect(seen).toContain('typed=ab'), 5_000)
+
+    await tap(40, 120)
+    expect(await keyboard()).not.toContain('catcher')
+    // A label gives its field the keyboard too.
+    await tap(40, 70)
+    expect(await keyboard()).toBe('catcher,email')
+    // A field of a frame of yet another site inside it.
+    await vi.waitFor(async () => {
+      await tap(210, 20)
+      expect(await keyboard()).toBe('catcher,tel')
+    }, 5_000)
   })
 
   it('keeps the room of a picture the page has not loaded yet', async () => {

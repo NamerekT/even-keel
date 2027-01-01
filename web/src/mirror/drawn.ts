@@ -1,7 +1,7 @@
 import { Replayer } from '@rrweb/replay'
 import type { FrameInfo } from '../../../src/browser/live.js'
-import { CARET, DEFINED, FILLED, FOCUS, FULLSCREEN, POPOVER, ROOM, STATE, type Caret, type Filled, type Fullscreen, type MirrorHead, type Popover, type Room, type ScriptState } from '../../../src/browser/mirror-shape.js'
-import { focusedIn, isDialog, isDocument, isEditable, isElement, isTextField, outermost, type TextField } from './dom.js'
+import { CARET, DEFINED, FILLED, FOCUS, FULLSCREEN, POPOVER, ROOM, STATE, type Caret, type Filled, type Fullscreen, type FramedField, type MirrorHead, type Popover, type Room, type ScriptState } from '../../../src/browser/mirror-shape.js'
+import { focusedIn, isDialog, isDocument, isEditable, isElement, isForeign, isTextField, outermost, type TextField } from './dom.js'
 import { Fills } from './filled.js'
 import { BAR_RULES, hideBars, Rooms } from './rooms.js'
 import { Screen } from './screen.js'
@@ -75,6 +75,8 @@ export class Drawn {
   private readonly screen: Screen
   private readonly states: States
   private readonly parts = new Map<number, { canvas: HTMLCanvasElement; dx: number; dy: number }>()
+  /** The text fields of the frames of other sites, as the last picture told them. */
+  private framed = new Map<number, FramedField[]>()
 
   constructor(
     private readonly root: HTMLElement,
@@ -183,6 +185,7 @@ export class Drawn {
 
   /** Draws what only a picture shows: each part of it over its element. */
   async picture({ width, height, boxes = [] }: FrameInfo, jpeg: Uint8Array<ArrayBuffer>): Promise<void> {
+    this.framed = new Map(boxes.flatMap(({ id, fields }) => (fields === undefined ? [] : [[id, fields] as const])))
     const picture = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }))
     const [across, down] = [picture.width / width, picture.height / height]
     const seen = new Set(boxes.map(({ id }) => id))
@@ -205,6 +208,11 @@ export class Drawn {
     }
     picture.close()
     this.move()
+  }
+
+  /** The field at this point of the view of a frame of another site. */
+  fieldAt(frame: Element, x: number, y: number): FramedField | undefined {
+    return this.framed.get(this.mirror.getId(frame))?.find(({ box }) => x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height)
   }
 
   /** The parts go with their elements. */
@@ -501,6 +509,8 @@ export class Drawn {
     const wanted = this.focused === 0 ? null : this.mirror.getNode(this.focused)
     if (wanted === now || (wanted === null && (now === null || now === this.document.body))) return
     if (!isElement(wanted)) return void (now as HTMLElement | null)?.blur()
+    // A field of a frame of another site is typed into through the hidden field: the empty frame would close the keyboard.
+    if (isForeign(wanted) && document.activeElement?.className === 'catcher') return
     ;(wanted as HTMLElement).focus({ preventScroll: true })
     if (this.stands !== undefined) this.caret(this.stands)
   }

@@ -35,6 +35,15 @@ export interface PicturedBox {
   /** Where `box` starts inside the element. */
   dx: number
   dy: number
+  /** The text fields in a frame of another site, for a phone's keyboard (BTN-2819). */
+  fields?: FramedField[]
+}
+
+/** A text field, or its label, inside a frame of another site: `box` is in the frame's own view. */
+export interface FramedField {
+  box: Box
+  /** The keyboard the field asks for (`inputmode`); empty — the usual one. */
+  mode: string
 }
 
 export interface MirrorHead {

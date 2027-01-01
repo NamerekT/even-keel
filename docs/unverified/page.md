@@ -618,3 +618,9 @@ The page's own drag ran in Playwright's headless Chromium on `dev:fake`: onto th
 The drop ran on Linux only, by an XDND source on Xvfb, in Chromium and Firefox with the hub and the tab on one machine ([how it works](../browser/files.md#a-person-drops-a-file-on-the-page)). Not seen: a drag from Explorer under a real hand, Safari (which tells no kinds of the held files), and a tab of another machine, where the files take a while to arrive.
 
 **What to check:** from Explorer drop files on an upload zone and a file field in Chrome and Firefox, in the mirror and as video, then past any receiver; the same on a tab of another machine; from Safari if a Mac is at hand. **If it is wrong:** the site gets nothing or the drop is refused; choose the files by the site's own button.
+
+## A phone's keyboard for a field in a frame of another site (BTN-2819)
+
+A tap on such a field in a mirrored tab brings up the keyboard by where the machine told the field stands ([how it works](../browser/mirror.md#the-persons-hands)). Seen in headless Chromium on Linux with made touches, the keyboard taken as the focus of the hidden field. Not seen: a real phone, where the keyboard itself must come up and stay, and a real sign-in or payment frame.
+
+**What to check:** on an iPhone and an Android phone, in a mirrored tab, tap a field of a sign-in or payment form of another site and its label, type, erase, press Enter, then tap beside the fields. The keyboard comes with the tap, the site gets the text once, and it goes away beside the fields. **If it is wrong:** no keyboard or it closes at once: switch the tab to **Show as video** and press the keyboard button over the page.

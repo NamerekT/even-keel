@@ -1,5 +1,5 @@
 import type { DropAt, OnElement, TabInput, TouchPoint } from '../../../src/browser/live.js'
-import { ADDRESS } from '../../../src/browser/mirror-shape.js'
+import { ADDRESS, type FramedField } from '../../../src/browser/mirror-shape.js'
 import { comboOf } from '../../../src/hotkeys.js'
 import { carriesOwnFiles, draggedTypes, refuseFiles, takenFiles } from '../pages/chatFiles.js'
 import { buttonOf, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from '../pages/liveInput.js'
@@ -18,6 +18,13 @@ const DRAG_LEFT_MS = 700
 /** What the hidden field holds while nothing is typed: something for a phone's Backspace to erase. */
 const NOTHING_TYPED = '  '
 
+interface Tap {
+  x: number
+  y: number
+  at: number
+  target: Element | null
+}
+
 interface Options {
   drawn: Drawn
   tell: (message: FromFrame) => void
@@ -35,7 +42,7 @@ export class Acts {
   private clicks = 1
   private moved: TabInput | undefined
   private touchedAt = -Infinity
-  private tap: { x: number; y: number; at: number; target: Element | null } | undefined
+  private tap: Tap | undefined
   /** The fingers are the page's own until the last one is lifted. */
   private fingers = false
   private readonly pressed = new Map<string, KeyDown>()
@@ -266,26 +273,36 @@ export class Acts {
     const target = elementOf(event)
     this.touchedAt = performance.now()
     if (type === 'start' && event.touches.length === 1) this.fingers = this.foreign(target) || takesTouch(target)
+    const tap = this.tapOf(event, type, target)
     if (this.fingers) {
-      this.tap = undefined
       if (this.foreign(target)) event.preventDefault()
       const points: TouchPoint[] = [...event.touches].map((each) => ({ id: each.identifier, ...this.point(each, each.target as Node) }))
       this.send({ kind: 'touch', type, points: type === 'cancel' ? [] : points, ...(type === 'start' && points.length === 1 && this.on(event.touches[0]!, target)) })
       if (event.touches.length === 0) this.fingers = false
+      if (tap !== undefined) this.tappedFrame(tap)
       return
     }
+    if (tap !== undefined) this.tapped(event, tap)
+  }
+
+  /** The tap this event ends: one finger that neither went far nor stayed long. */
+  private tapOf(event: TouchEvent, type: 'start' | 'move' | 'end' | 'cancel', target: Element | null): Tap | undefined {
     const [finger] = event.changedTouches
-    if (type === 'start') this.tap = event.touches.length === 1 && finger !== undefined ? { x: finger.clientX, y: finger.clientY, at: performance.now(), target } : undefined
-    if (this.tap === undefined || type === 'start') return
-    const far = finger === undefined || Math.hypot(finger.clientX - this.tap.x, finger.clientY - this.tap.y) > TAP_PX
-    if (type === 'cancel' || far || performance.now() - this.tap.at > TAP_MS) return void (this.tap = undefined)
+    if (type === 'start') {
+      this.tap = event.touches.length === 1 && finger !== undefined ? { x: finger.clientX, y: finger.clientY, at: performance.now(), target } : undefined
+      return
+    }
+    const { tap } = this
+    if (tap === undefined) return
+    const far = finger === undefined || Math.hypot(finger.clientX - tap.x, finger.clientY - tap.y) > TAP_PX
+    if (type === 'cancel' || far || performance.now() - tap.at > TAP_MS) return void (this.tap = undefined)
     if (type === 'move') return
-    this.tapped(event, this.tap)
     this.tap = undefined
+    return tap
   }
 
   /** A tap goes to the page whole at its end: until then it may be a scroll, which is the person's own. */
-  private tapped(event: TouchEvent, { x, y, target }: { x: number; y: number; target: Element | null }): void {
+  private tapped(event: TouchEvent, { x, y, target }: Tap): void {
     this.press()
     const at = { clientX: x, clientY: y }
     this.send({ kind: 'touch', type: 'start', points: [{ id: 0, ...this.point(at, target ?? document) }], ...this.on(at, target) })
@@ -293,6 +310,31 @@ export class Acts {
     this.deps.pressed()
     if (!isEditable(target)) return
     event.preventDefault()
+    this.bringKeyboard()
+  }
+
+  /**
+   * The finger of a frame of another site has gone to the page already. The keyboard comes up only inside the tap, so
+   * it goes by where the fields of the frame were told to stand (BTN-2819); a tap beside them puts it away.
+   */
+  private tappedFrame({ x, y, target }: Tap): void {
+    const frame = this.standsFor(target)
+    if (frame === null) return
+    this.press()
+    const field = this.deps.drawn.fieldAt(frame, x, y)
+    if (field === undefined) this.catcher.blur()
+    else this.bringKeyboard(field)
+  }
+
+  /** Brings up a phone's keyboard over the hidden field; `framed` — for a field of a frame of another site. */
+  private bringKeyboard(framed?: FramedField): void {
+    const mode = framed?.mode ?? ''
+    // A keyboard that is up keeps its kind until it comes anew.
+    if (this.catcher.inputMode !== mode) this.catcher.blur()
+    this.catcher.inputMode = mode
+    // Such a field may be a password or a card's number: nothing of it is to be corrected.
+    this.catcher.spellcheck = framed === undefined
+    this.catcher.setAttribute('autocorrect', framed === undefined ? 'on' : 'off')
     this.catcher.focus({ preventScroll: true })
   }
 
