@@ -33,6 +33,15 @@ export function withBlockers(state: EvenKeelState, params: URLSearchParams): Eve
     const order = chain.projects['ABC']!
     chain.projects['ABC'] = { ...order, waiting: ['ABC-16', 'ABC-22', 'DEMO-31'], outside: [other], landing: { ...order.landing, 'ABC-16': 'ABC-10' } }
   }
+  if (params.get('chain') === 'closedBlockers') {
+    // Blockers the task list lacks (EKR-276): ABC-8 waits only for a task closed long ago; ABC-9 also for an open one of a
+    // project Even Keel does not read and one the tracker did not give.
+    const { tasks, chain } = state
+    const blockers: Record<string, string[]> = { 'ABC-8': ['ABC-40'], 'ABC-9': ['ABC-40', 'XYZ-7', 'XYZ-9'] }
+    state.tasks = tasks.map((each) => ({ ...each, blockedBy: [...each.blockedBy, ...(blockers[each.id] ?? [])] }))
+    const unlisted = [task('ABC-40', 'Первая схема базы статистики', 'Done', 'Won'), task('XYZ-7', 'Общий сервер ключей', 'In Progress', 'Active')]
+    chain.projects['ABC'] = { ...chain.projects['ABC']!, blockers: unlisted.map(({ id, title, status }) => ({ id, title, status })) }
+  }
   if (params.get('outside') === 'waiting') {
     // Waiting blockers an excluding label keeps out (BTN-1768): ABC-22 holds ABC-10, ABC-24 holds ABC-14 through ABC-23.
     const { tasks, chain } = state

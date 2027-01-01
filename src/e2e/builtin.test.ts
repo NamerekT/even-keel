@@ -62,6 +62,22 @@ describe('the built-in tracker end to end', { timeout: scaled(120_000) }, () => 
     expect(shown()).toMatchObject({ milestone: { label: 'v1' }, priority: 'high', labels: ['Bug'] })
   })
 
+  it('a blocker closed in a milestone with nothing open left reaches the page as closed, so it draws no lock (EKR-276)', async () => {
+    run.project.tracker = 'builtin'
+    await run.start()
+    await run.post('builtin/milestone', { project: PROJECT_ID, name: 'v1', date: null })
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Closed long ago', milestone: 'v1' })
+    await run.post('builtin/create', { project: PROJECT_ID, title: 'Blocked by it' })
+    await run.post('builtin/relate', { task: 'ABC-1', other: 'ABC-2', kind: 'blocks' })
+    await run.post('builtin/edit', { task: 'ABC-1', field: 'status', from: (await statusOf(1))!, to: 'Done' })
+    await run.service.refreshProject(PROJECT_ID)
+
+    const state = run.service.getState()
+    expect(state.tasks.map((task) => task.id)).not.toContain('ABC-1')
+    expect(state.tasks.find((task) => task.id === 'ABC-2')?.blockedBy).toEqual(['ABC-1'])
+    expect(state.chain.projects[PROJECT_ID]?.blockers).toMatchObject([{ id: 'ABC-1', status: { category: 'Won' } }])
+  })
+
   it('a session splits its task through the tasks server: the chain runs the blocker, then the subtask, then closes the parent (BTN-768)', async () => {
     run.project.tracker = 'builtin'
     let created = ''
