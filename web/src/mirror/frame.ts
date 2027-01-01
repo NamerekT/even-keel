@@ -22,7 +22,7 @@ const drawn = new Drawn(root, {
     tell({ t: 'input', input: { kind: 'scroll', id, x, y } })
   },
   written: (document) => acts.wire(document),
-  blank: (document) => acts.files(document),
+  blank: (document) => acts.wire(document),
   rooted: (root) => acts.wireRoot(root),
 })
 const checker = new Checker(drawn, tell)

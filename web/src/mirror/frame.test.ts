@@ -102,6 +102,10 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       // A file field on top at seven points of the grid's first row, at y 20: more than the 1% that is noise.
       '/files': '<title>Files</title><body style="margin:0"><input type="file" style="display:block;margin:8px 0 0 8px">',
       '/rooms': ROOMS,
+      // Of another site for the page that frames it; a press on it takes the keyboard to its field.
+      '/foreign': `<title>Foreign</title><body style="margin:0"><input id="field"><script>for (const type of ['click', 'keydown', 'wheel', 'touchstart']) addEventListener(type, () => fetch('/seen?' + type))
+addEventListener('mouseup', () => field.focus())
+addEventListener('load', () => fetch('/seen?loaded'))</script>`,
       '/scrolled': `<!doctype html>${SCROLLED}`,
       '/scrolled-quirks': SCROLLED,
       // Its scroll is over before it has loaded, so that only the snapshot of it tells the place.
@@ -294,6 +298,56 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       const at = document.querySelector('#room > div').shadowRoot.querySelector('iframe').contentDocument.body
       !at.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data }))
     }`)).toBe(true), 5_000)
+  })
+
+  it('takes a press, a key, the wheel and a finger over a frame of another site to the page, as over its element', async () => {
+    const framed = `<iframe src="${real.origin.replace('127.0.0.1', 'localhost')}/foreign" style="width:300px;height:150px;border:5px solid"></iframe>`
+    const over = () => inner().locator('iframe[style*="300px"]')
+    /** What the page of the other site has felt since the last asking; one of each is enough. */
+    const felt = async (...types: string[]) => {
+      await vi.waitFor(() => expect(seen).toEqual(expect.arrayContaining(types)), 5_000)
+      seen.length = 0
+    }
+    const presses = () => inputs().filter((each) => each.kind === 'mouse' && each.type === 'down')
+    const press = async () => {
+      const box = (await over().boundingBox())!
+      await page.mouse.click(box.x + 40, box.y + 30)
+    }
+
+    // A wheel over a frame with nothing to scroll would turn the page under it.
+    run(`document.body.style.cssText = 'height:auto;overflow:hidden'; document.querySelector('#room').innerHTML = '${framed}'`)
+    await vi.waitFor(async () => expect(await inner().evaluate(`document.querySelector('iframe[data-foreign]') !== null`)).toBe(true), 5_000)
+    await felt('loaded')
+    await press()
+    await felt('click')
+    expect(presses()[0]).toMatchObject({ on: { id: expect.any(Number) } })
+    // The field inside has the keyboard now.
+    await page.keyboard.press('a')
+    await felt('keydown')
+    await page.mouse.wheel(0, 100)
+    await felt('wheel')
+    // Each is told once, though the frame is wired again and again.
+    run(`document.querySelector('#room').append(document.createElement('hr'))`)
+    await vi.waitFor(async () => expect(await inner().evaluate(`document.querySelector('#room > hr') !== null`)).toBe(true), 5_000)
+    await press()
+    await felt('click')
+    expect(presses()).toHaveLength(2)
+
+    // One in a shadow root is not among the document's frames.
+    run(`{ const host = document.createElement('div'); document.querySelector('#room').replaceChildren(host); host.attachShadow({ mode: 'open' }).innerHTML = '${framed}' }`)
+    await vi.waitFor(async () => expect(await inner().evaluate(`document.querySelector('#room > div')?.shadowRoot?.querySelector('iframe')?.contentDocument?.body != null`)).toBe(true), 5_000)
+    await felt('loaded')
+    await press()
+    await felt('click')
+    await page.mouse.wheel(0, 100)
+    await felt('wheel')
+    expect(presses()).toHaveLength(3)
+    // A finger last: the mouse right after one is the browser's own echo of it.
+    await inner().evaluate(`{ const at = document.querySelector('#room > div').shadowRoot.querySelector('iframe').contentDocument.body
+      const finger = new Touch({ identifier: 1, target: at, clientX: 40, clientY: 30 })
+      at.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [finger], changedTouches: [finger] }))
+      at.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [finger] })) }`)
+    await felt('touchstart')
   })
 
   it('keeps the room of a picture the page has not loaded yet', async () => {

@@ -66,8 +66,8 @@ export class Acts {
   wireRoot(root: ShadowRoot): void {
     root.addEventListener('scroll', this.scrolled, { capture: true })
     root.addEventListener('load', this.loaded, { capture: true })
-    // A frame in a shadow root is not among its document's frames: a file dropped there must not be opened either.
-    for (const frame of root.querySelectorAll('iframe')) if (frame.contentDocument !== null) this.files(frame.contentDocument)
+    // A frame in a shadow root is not among its document's frames.
+    for (const frame of root.querySelectorAll('iframe')) if (frame.contentDocument !== null) this.wire(frame.contentDocument)
   }
 
   private readonly scrolled = (event: Event): void => this.deps.drawn.scrolled(event.target as Document | Element)
@@ -75,35 +75,40 @@ export class Acts {
   /** A style or a font that came late moves the page from where it stood. */
   private readonly loaded = (): void => this.deps.drawn.settle()
 
-  /** Listens in a document of the mirrored page. */
+  /**
+   * Listens in a document of the mirrored page, and in the empty one that stands for a frame of another site, whose
+   * events stay in it. The same listeners each time, so a document wired again gets them once.
+   */
   wire(page: Document): void {
-    const on = <K extends keyof DocumentEventMap>(type: K, act: (event: DocumentEventMap[K]) => void, active = false) => page.addEventListener(type, act, { capture: true, ...(active && { passive: false }) })
-    on('mousedown', (event) => this.mousedown(event))
-    on('mousemove', (event) => this.mousemove(event))
-    on('mouseup', (event) => this.mouseup(event))
-    on('click', (event) => this.click(event))
-    on('contextmenu', (event) => this.menu(event))
-    for (const type of ['auxclick', 'submit', 'dragstart', 'reset'] as const) on(type, (event) => event.preventDefault())
-    on('wheel', (event) => this.wheel(event), true)
-    on('scroll', this.scrolled)
-    on('touchstart', (event) => this.touch(event, 'start'), true)
-    on('touchmove', (event) => this.touch(event, 'move'), true)
-    on('touchend', (event) => this.touch(event, 'end'), true)
-    on('touchcancel', (event) => this.touch(event, 'cancel'))
-    on('load', this.loaded)
-    on('focusin', (event) => {
-      const at = elementOf(event)
-      if (isTextField(at)) this.deps.drawn.note(at)
-    })
+    for (const [type, listener, active] of this.pageListeners) page.addEventListener(type, listener, { capture: true, ...(active && { passive: false }) })
     this.keyboard(page)
     this.presence(page.defaultView!)
     this.files(page)
   }
 
+  private readonly pageListeners = [
+    listener('mousedown', (event) => this.mousedown(event)),
+    listener('mousemove', (event) => this.mousemove(event)),
+    listener('mouseup', (event) => this.mouseup(event)),
+    listener('click', (event) => this.click(event)),
+    listener('contextmenu', (event) => this.menu(event)),
+    ...(['auxclick', 'submit', 'dragstart', 'reset'] as const).map((type) => listener(type, (event) => event.preventDefault())),
+    listener('wheel', (event) => this.wheel(event), true),
+    listener('scroll', (event) => this.scrolled(event)),
+    listener('touchstart', (event) => this.touch(event, 'start'), true),
+    listener('touchmove', (event) => this.touch(event, 'move'), true),
+    listener('touchend', (event) => this.touch(event, 'end'), true),
+    listener('touchcancel', (event) => this.touch(event, 'cancel')),
+    listener('load', () => this.loaded()),
+    listener('focusin', (event) => {
+      const at = elementOf(event)
+      if (isTextField(at)) this.deps.drawn.note(at)
+    }),
+  ]
+
   /**
    * The drags of a frame do not reach Even Keel's page, so its files are taken here (BTN-2814); a picture or a link
-   * dragged off a page is refused, as elsewhere. Also of the empty document that stands for a frame of another site:
-   * left alone, the browser opens the file dropped there. The same listeners each time, so a document gets them once.
+   * dragged off a page is refused, as elsewhere. Left alone, the browser opens the file dropped there.
    */
   files(page: Document): void {
     page.addEventListener('dragover', this.dragover, true)
@@ -137,14 +142,16 @@ export class Acts {
     this.deps.tell({ t: 'drop', files, at: this.dragged(event) })
   }
 
-  /** Where a drag is; over a frame of another site, which the page does not know inside, the place is on its element. */
   private dragged(event: DragEvent): DropAt {
     const target = elementOf(event)
-    const place = { ...this.point(event, target ?? document), ...heldMods(event) }
-    const frame = target?.ownerDocument.defaultView?.frameElement
-    if (!frame || !isForeign(frame)) return { ...place, ...this.on(event, target) }
-    const box = frame.getBoundingClientRect()
-    return { ...place, ...this.on({ clientX: box.x + frame.clientLeft + event.clientX, clientY: box.y + frame.clientTop + event.clientY }, frame) }
+    return { ...this.point(event, target ?? document), ...heldMods(event), ...this.on(event, target) }
+  }
+
+  /** The frame of another site in whose empty document the element is: the page knows only the frame's element. */
+  private standsFor(node: Element | null): Element | null {
+    const inside = node?.ownerDocument
+    const frame = inside?.defaultView?.frameElement
+    return frame && !(this.deps.drawn.mirror.getId(inside!) > 0) ? frame : null
   }
 
   private send(input: TabInput): void {
@@ -158,7 +165,12 @@ export class Acts {
 
   /** The nearest element the page knows, and the place inside it. */
   private on(event: { clientX: number; clientY: number }, target: Element | null): { on?: OnElement } {
-    for (let node = target; node !== null; node = parentOf(node)) {
+    const frame = this.standsFor(target)
+    if (frame !== null) {
+      const box = frame.getBoundingClientRect()
+      event = { clientX: box.x + frame.clientLeft + event.clientX, clientY: box.y + frame.clientTop + event.clientY }
+    }
+    for (let node = frame ?? target; node !== null; node = parentOf(node)) {
       const id = this.deps.drawn.mirror.getId(node)
       if (!(id > 0)) continue
       const box = node.getBoundingClientRect()
@@ -235,11 +247,16 @@ export class Acts {
     setTimeout(() => link.setAttribute('href', written))
   }
 
+  /** What handles the hands by itself, out of the mirror's reach. */
+  private foreign(target: Element | null): boolean {
+    return target !== null && (isForeign(target) || this.standsFor(target) !== null)
+  }
+
   private wheel(event: WheelEvent): void {
     // The person's own zoom of the whole page.
     if (event.ctrlKey) return
     const target = elementOf(event)
-    const own = target !== null && (target.localName === 'canvas' || isForeign(target))
+    const own = target?.localName === 'canvas' || this.foreign(target)
     if (!own && scrolls(target, event.shiftKey ? event.deltaY : event.deltaX, event.shiftKey ? 0 : event.deltaY)) return
     event.preventDefault()
     this.send({ kind: 'wheel', ...this.point(event, target ?? document), ...wheelPixels(event, this.deps.drawn.window.innerHeight), ...heldMods(event) })
@@ -248,10 +265,10 @@ export class Acts {
   private touch(event: TouchEvent, type: 'start' | 'move' | 'end' | 'cancel'): void {
     const target = elementOf(event)
     this.touchedAt = performance.now()
-    if (type === 'start' && event.touches.length === 1) this.fingers = takesTouch(target)
+    if (type === 'start' && event.touches.length === 1) this.fingers = this.foreign(target) || takesTouch(target)
     if (this.fingers) {
       this.tap = undefined
-      if (target !== null && isForeign(target)) event.preventDefault()
+      if (this.foreign(target)) event.preventDefault()
       const points: TouchPoint[] = [...event.touches].map((each) => ({ id: each.identifier, ...this.point(each, each.target as Node) }))
       this.send({ kind: 'touch', type, points: type === 'cancel' ? [] : points, ...(type === 'start' && points.length === 1 && this.on(event.touches[0]!, target)) })
       if (event.touches.length === 0) this.fingers = false
@@ -279,26 +296,33 @@ export class Acts {
     this.catcher.focus({ preventScroll: true })
   }
 
-  private keyboard(page: Document): void {
-    page.addEventListener('keydown', (event) => this.keydown(event), true)
-    page.addEventListener('keyup', (event) => this.keyup(event), true)
-    page.addEventListener('paste', (event) => {
+  private readonly keyListeners = [
+    listener('keydown', (event) => this.keydown(event)),
+    listener('keyup', (event) => this.keyup(event)),
+    listener('paste', (event) => {
       event.preventDefault()
       const text = event.clipboardData?.getData('text/plain') ?? ''
       if (text !== '') this.send({ kind: 'text', text })
-    }, true)
+    }),
     // The key itself has gone to the page, which cuts its own text.
-    page.addEventListener('cut', (event) => {
+    listener('cut', (event) => {
       event.preventDefault()
       const at = elementOf(event)
-      const text = isTextField(at) ? at.value.slice(at.selectionStart ?? 0, at.selectionEnd ?? 0) : String(page.getSelection() ?? '')
+      const text = isTextField(at) ? at.value.slice(at.selectionStart ?? 0, at.selectionEnd ?? 0) : String((event.currentTarget as Document).getSelection() ?? '')
       if (text !== '') event.clipboardData?.setData('text/plain', text)
-    }, true)
-    if (page === document) return
-    page.addEventListener('beforeinput', (event) => this.beforeinput(event), true)
-    page.addEventListener('input', (event) => this.input(event as InputEvent), true)
-    page.addEventListener('compositionstart', (event) => this.compose(elementOf(event)), true)
-    page.addEventListener('compositionend', (event) => this.composedText(event), true)
+    }),
+  ]
+
+  private readonly typingListeners = [
+    listener('beforeinput', (event) => this.beforeinput(event)),
+    listener('input', (event) => this.input(event as InputEvent)),
+    listener('compositionstart', (event) => this.compose(elementOf(event))),
+    listener('compositionend', (event) => this.composedText(event)),
+  ]
+
+  private keyboard(page: Document): void {
+    // In Even Keel's own document the only field is the hidden one, which reads its text itself.
+    for (const [type, listener] of page === document ? this.keyListeners : [...this.keyListeners, ...this.typingListeners]) page.addEventListener(type, listener, true)
   }
 
   private keydown(event: KeyboardEvent): void {
@@ -395,7 +419,12 @@ export class Acts {
 
   /** The keyboard comes to the frame and leaves it by any of its windows. */
   private presence(of: Window): void {
-    const look = () => setTimeout(() => {
+    of.addEventListener('focus', this.presentLater)
+    of.addEventListener('blur', this.presentLater)
+  }
+
+  private readonly presentLater = (): void => {
+    setTimeout(() => {
       const on = document.hasFocus()
       if (on === this.keys) return
       this.keys = on
@@ -403,7 +432,10 @@ export class Acts {
       this.deps.tell({ t: 'keys', on })
       if (on) this.deps.drawn.settle()
     })
-    of.addEventListener('focus', look)
-    of.addEventListener('blur', look)
   }
+}
+
+/** A listener of a document, typed by its event and added by any name. */
+function listener<K extends keyof DocumentEventMap>(type: K, act: (event: DocumentEventMap[K]) => void, active = false): [K, EventListener, boolean] {
+  return [type, act as EventListener, active]
 }
