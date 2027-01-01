@@ -267,6 +267,7 @@ describe('finishWorktree', () => {
       'ls-remote --exit-code --heads origin refs/heads/abc-7/task',
       'push origin --delete abc-7/task',
       'config --get alias.sync',
+      'rev-parse --quiet --verify MERGE_HEAD',
       'sync',
       'rev-parse --verify --quiet main',
       'rev-parse --verify --quiet main^{tree}',

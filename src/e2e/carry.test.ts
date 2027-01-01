@@ -1,6 +1,7 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { commitAndMerge } from './agent.fixture.js'
 import { CARRY, carryOf, FORWARD_REF, TICK } from './carry.fixture.js'
 import { Harness, PROJECT_ID, RELEASE_BRANCH, RELEASE_ID } from './service.fixture.js'
 import { scaled } from '../../test/slow-runner.js'
@@ -121,5 +122,47 @@ describe('a release project carried forward end to end', { timeout: scaled(90_00
     rmSync(hook)
     run.git('push', '-q', 'origin', 'main')
     await run.until(() => view()?.last?.push === null, 'the push warning lifted')
+  })
+
+  it('stays out of the checkout while a stopped chain’s task is still landing, "Carry now" too (EKR-277)', async () => {
+    const gate = join(run.dir, 'gate.txt')
+    const script = join(run.dir, 'check.js')
+    writeFileSync(
+      script,
+      `const fs = require('fs')\nconst end = Date.now() + 60000\nconst wait = () => fs.existsSync(${JSON.stringify(gate)}) || Date.now() > end ? process.exit(0) : setTimeout(wait, 50)\nwait()\n`,
+    )
+    run.project.commands = { check: [[process.execPath, script].map((path) => `"${path.replaceAll('\\', '/')}"`).join(' ')] }
+    run.board.add('ABC-1')
+    // The remote's main moved meanwhile, so the landing merges it and checks the merge.
+    run.agent.script('ABC-1', async (turn) => {
+      const other = join(run.dir, 'other')
+      run.gitIn(run.dir, 'clone', '-q', '-c', 'core.autocrlf=false', run.remote, other)
+      writeFileSync(join(other, 'elsewhere.txt'), 'elsewhere\n')
+      run.gitIn(other, 'add', 'elsewhere.txt')
+      run.gitIn(other, '-c', 'user.name=John Doe', '-c', 'user.email=john@example.com', 'commit', '-q', '-m', 'Elsewhere')
+      run.gitIn(other, 'push', '-q', 'origin', 'main')
+      return commitAndMerge('one.txt')(turn)
+    })
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    const underway = () => (run.service.dispatcher.landingFacts()[PROJECT_ID] ?? []).some((each) => each.underway === true)
+    await run.until(underway, 'the landing of ABC-1 under way', { step: 5_000 })
+    await run.post('chain/stopAfter', { project: PROJECT_ID, on: true })
+    await run.until(() => run.service.dispatcher.state.active.length === 0, 'the chain stopped')
+
+    fixed()
+    // Called without moving the clock: a step waits up to 10 s of real time while the check's process runs.
+    await run.service.forwards.tick()
+    expect(view()).toMatchObject({ behind: 1, held: false, hold: { code: 'forward.busy' } })
+    const now = run.service.forwards.carry(RELEASE_ID)
+    await run.pass(1_000)
+    expect(subjects(run.repo)).not.toContain('Release fix')
+
+    writeFileSync(gate, 'go\n')
+    await run.until(() => view()?.last !== undefined, 'the release branch carried once the landing is over')
+    await now
+    expect(view()).toMatchObject({ behind: 0, hold: null, held: false })
+    expect(subjects(run.remote)).toEqual(expect.arrayContaining(['[ABC-1] Work', 'Elsewhere', 'Release fix']))
+    expect(clean(run.repo)).toBe(true)
   })
 })

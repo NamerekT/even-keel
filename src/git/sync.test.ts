@@ -20,13 +20,24 @@ function fakeGit(answers: Record<string, Partial<GitResult> | Partial<GitResult>
 
 const rejected = { code: 1, out: ' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs' }
 
+const underWay = 'rev-parse --quiet --verify MERGE_HEAD'
+
 const builtIn = { 'config --get alias.sync': { code: 1 }, 'branch --show-current': { out: 'main' } }
 
 describe('syncMain', () => {
   it('runs the git sync alias when the repository or the user has one', async () => {
     const { git, calls } = fakeGit({ 'config --get alias.sync': { out: '!sh ~/.githooks/git-sync.sh' } })
     expect(await syncMain(git, repo, ['origin'])).toBeNull()
-    expect(calls).toEqual(['config --get alias.sync', 'sync'])
+    expect(calls).toEqual(['config --get alias.sync', underWay, 'sync'])
+  })
+
+  it.each([
+    ['its own merge', builtIn],
+    ['the alias, which may abort the merge itself', {}],
+  ])('leaves a merge already under way alone: %s (EKR-277)', async (_name, answers) => {
+    const { git, calls } = fakeGit({ ...answers, [underWay]: { out: 'd'.repeat(40) } })
+    expect(await syncMain(git, repo, ['origin'])).toEqual(notice('sync.merging', { repo }))
+    expect(calls.filter((call) => call.startsWith('merge') || call.startsWith('push') || call === 'sync')).toEqual([])
   })
 
   it('reports a failed alias with its output', async () => {
@@ -42,9 +53,11 @@ describe('syncMain', () => {
       'branch --show-current',
       'fetch origin',
       'rev-parse --verify --quiet refs/remotes/origin/main',
+      underWay,
       'merge --no-edit origin/main',
       'fetch mirror',
       'rev-parse --verify --quiet refs/remotes/mirror/main',
+      underWay,
       'merge --no-edit mirror/main',
       'push origin main',
       'push mirror main',
@@ -70,6 +83,7 @@ describe('syncMain', () => {
       'branch --show-current',
       'fetch origin',
       'rev-parse --verify --quiet refs/remotes/origin/master',
+      underWay,
       'merge --no-edit origin/master',
       'push origin master',
     ])
@@ -78,7 +92,7 @@ describe('syncMain', () => {
   it('runs the repository’s own alias whatever the main branch is called', async () => {
     const { git, calls } = fakeGit({ 'config --local --get alias.sync': { out: '!sh sync.sh' } })
     expect(await syncMain(git, repo, ['origin'], 'master')).toBeNull()
-    expect(calls).toEqual(['config --local --get alias.sync', 'sync'])
+    expect(calls).toEqual(['config --local --get alias.sync', underWay, 'sync'])
   })
 
   it('names the main branch it expected when the checkout is elsewhere', async () => {

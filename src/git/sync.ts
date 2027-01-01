@@ -1,4 +1,5 @@
 import { notice, type Notice } from '../notice/notice.js'
+import { inCheckoutTurn } from './in-turn.js'
 import type { Git, GitResult } from './types.js'
 
 /**
@@ -52,7 +53,11 @@ export interface MergeCheck {
 // since such an alias is written for main. Without it the main branch is merged from every remote and pushed
 // back to each, the same as the alias the project was built with. A push rejected because another clone of the
 // remote pushed between the fetch and the push (BTN-210) gets the whole sync once more; with a merge check, twice.
-export async function syncMain(git: Git, repo: string, remotes: string[], main = 'main', check?: MergeCheck): Promise<Notice | null> {
+export function syncMain(git: Git, repo: string, remotes: string[], main = 'main', check?: MergeCheck): Promise<Notice | null> {
+  return inCheckoutTurn(repo, () => syncRepeated(git, repo, remotes, main, check))
+}
+
+async function syncRepeated(git: Git, repo: string, remotes: string[], main: string, check?: MergeCheck): Promise<Notice | null> {
   let result = await syncOnce(git, repo, remotes, main, check)
   for (let repeat = check === undefined ? 1 : 2; repeat > 0; repeat--) {
     if (result === null || !(result.code === 'sync.push' || result.code === 'sync.alias') || !REJECTED.test(result.detail ?? '')) return result
@@ -69,6 +74,7 @@ export async function syncAlias(git: Git, repo: string, main: string): Promise<b
 
 async function syncOnce(git: Git, repo: string, remotes: string[], main: string, check?: MergeCheck): Promise<Notice | null> {
   if (await syncAlias(git, repo, main)) {
+    if (await mergeUnderWay(git, repo)) return notice('sync.merging', { repo })
     const synced = await git(repo, ['sync'])
     return synced.code === 0 ? null : (readOnly(synced) ?? notice('sync.alias', { exit: synced.code }, { detail: synced.out }))
   }
@@ -84,6 +90,7 @@ async function syncOnce(git: Git, repo: string, remotes: string[], main: string,
     const theirs = `refs/remotes/${remote}/${main}`
     if ((await git(repo, ['rev-parse', '--verify', '--quiet', theirs])).code !== 0) continue
     if (check !== undefined && !mixed) mixed = await diverged(git, repo, theirs)
+    if (await mergeUnderWay(git, repo)) return notice('sync.merging', { repo })
     const merged = await git(repo, ['merge', '--no-edit', `${remote}/${main}`])
     if (merged.code !== 0) {
       await git(repo, ['merge', '--abort'])
@@ -104,6 +111,15 @@ async function syncOnce(git: Git, repo: string, remotes: string[], main: string,
     if (pushed.code !== 0) return readOnly(pushed) ?? notice('sync.push', { remote, main }, { detail: pushed.out })
   }
   return null
+}
+
+/**
+ * Whether a merge is under way in the checkout, a person's or a session's: git would not start another one, and
+ * `merge --abort`, ours or a `git sync` alias's own, would drop that one (EKR-277).
+ */
+export async function mergeUnderWay(git: Git, repo: string): Promise<boolean> {
+  const head = await git(repo, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
+  return head.code === 0 && head.out.trim() !== ''
 }
 
 /** A push the remote refused for writing with a profile's token (BTN-1541): the profile is named, with git's words. */
@@ -145,7 +161,7 @@ export async function fastForwardTo(git: Git, repo: string, main: string, commit
   if ((await git(repo, ['branch', '--show-current'])).out.trim() !== main) return 'offMain'
   const status = await git(repo, ['status', '--porcelain', '--untracked-files=no'])
   if (status.code !== 0 || status.out.trim() !== '') return 'dirty'
-  if ((await git(repo, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])).code === 0) return 'merging'
+  if (await mergeUnderWay(git, repo)) return 'merging'
   const remotes = (await git(repo, ['remote'])).out.split(/\s+/).filter(Boolean)
   for (const remote of remotes) await git(repo, ['fetch', remote])
   return (await git(repo, ['merge', '--ff-only', commit])).code === 0 ? 'forwarded' : 'notFastForward'

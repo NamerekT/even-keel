@@ -312,6 +312,7 @@ export const noticesRu: NoticeTexts = {
   'branch.machineFailed': (p) => `папка проекта ${p.project} на машине ${p.name} не перешла на новую ветку; ничего не изменено`,
 
   'sync.alias': (p) => `git sync завершился с кодом ${p.exit}`,
+  'sync.merging': (p) => `в ${p.repo} идёт незаконченный мерж — доведите или отмените его там, до этого ничего другого не сливается`,
   'sync.notMain': (p) => `${p.repo} стоит на ${p.branch || 'отцепленном HEAD'}, а не на ${p.main} — переключите его на ${p.main}`,
   'sync.fetch': (p) => `не удалось получить ${p.remote}`,
   'sync.merge': (p) => `${p.remote}/${p.main} не сливается в ${p.main} чисто — слейте вручную`,
@@ -327,7 +328,7 @@ export const noticesRu: NoticeTexts = {
   'git.readOnly': (p) =>
     `токену профиля ${p.profile} не дают пушить в ${p.url}: дайте токену запись в содержимое репозитория в «Трекеры и CI»`,
 
-  'forward.busy': (p) => `цепочка ${p.into} работает — релизная ветка вольётся, когда она затихнет`,
+  'forward.busy': (p) => `в ${p.into} идёт работа, посадка или уборка — релизная ветка вольётся, когда всё затихнет`,
   'forward.notOnBranch': (p) => `${p.repo} стоит на ${p.current || 'отцепленном HEAD'}, а не на ${p.branch} — релизная ветка ждёт`,
   'forward.dirty': (p) => `в ${p.repo} есть незакоммиченные правки — релизная ветка ждёт`,
   'forward.fetch': (p) => `не удалось получить ветку ${p.from}`,

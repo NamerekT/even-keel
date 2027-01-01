@@ -256,6 +256,23 @@ describe('landTask (BTN-1581)', { timeout: 60_000 }, () => {
     expect(landed.state === 'failed' && landed.failure.detail).toContain('pushes are closed')
   })
 
+  it.each([
+    ['its own merge', false],
+    ['the repository alias', true],
+  ])('leaves a conflicted merge a person has under way, landing by %s (EKR-277)', async (_name, alias) => {
+    if (alias) await git(first, 'config', '--local', 'alias.sync', `!git fetch origin && git merge --no-edit origin/${MAIN} && git push origin ${MAIN}`)
+    await git(first, 'checkout', '-q', '-b', 'hand')
+    await write(first, 'shared.txt', 'by hand')
+    await git(first, 'checkout', '-q', MAIN)
+    await mergeTask('ours')
+    await expect(git(first, 'merge', '--no-edit', 'hand')).rejects.toThrow()
+    const before = await git(first, 'rev-parse', MAIN)
+
+    expect(await land()).toMatchObject({ state: 'failed', transient: null, failure: { code: 'sync.merging' } })
+    expect(await git(first, 'rev-parse', MAIN)).toBe(before)
+    expect(await git(first, 'diff', '--name-only', '--diff-filter=U')).toBe('shared.txt')
+  })
+
   it('lands through the repository own git sync alias and returns its conflict', async () => {
     await git(first, 'config', '--local', 'alias.sync', `!git fetch origin && git merge --no-edit origin/${MAIN} && git push origin ${MAIN}`)
     const before = await mergeTask('ours')

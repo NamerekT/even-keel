@@ -113,6 +113,7 @@ describe('syncMain with a merge check, pushes rejected (BTN-995)', () => {
       calls.push(command)
       if (command === 'config --local --get alias.sync') return { code: 1, out: '' }
       if (command === 'branch --show-current') return { code: 0, out: MAIN }
+      if (command.endsWith('MERGE_HEAD')) return { code: 1, out: '' }
       if (command.startsWith('merge-base --is-ancestor')) return { code: 1, out: '' }
       if (command.startsWith('push')) return { code: 0, out: '', ...(push.length > 1 ? push.shift() : push[0]) }
       return { code: 0, out: 'abc' }
