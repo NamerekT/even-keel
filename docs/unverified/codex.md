@@ -4,10 +4,6 @@ One area of [What has not been verified](../unverified.md), which says what an e
 
 Checked live on codex-cli 0.162.1 (BTN-168): a detached turn outlives its parent killed hard, `exec resume <id>` goes on with the history, a resume of an unknown id fails instead of starting a new thread, `CODEX_HOME`, `rate_limits` and the context fill in the rollout. The rest:
 
-## A package server and a Codex server of the same name
-
-A Codex chain session called the Linear server of its package through the gateway (`-c mcp_servers.<name>.url=<gateway address>`) on a fresh install from the Windows service (BTN-161, 18.10.2026). If Codex also has a server of the same name in its own `config.toml`, which one wins is unknown. **Workaround:** remove that server from Codex's config or give the tools through the package alone (`docs/packages.md`).
-
 ## Sign-in from the page
 <!-- checked against: BTN-822, BTN-823, BTN-824 -->
 
