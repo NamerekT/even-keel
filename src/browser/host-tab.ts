@@ -63,6 +63,7 @@ export function keepTab(host: TabHost, browser: Running, caller: Caller, name: s
     ...(deps.own !== undefined && { own: deps.own }),
   })
   tab.lasts = lasts
+  tab.stands = deps.leaves !== undefined ? 'leavable' : deps.context !== undefined ? 'app' : 'machine'
   tab.usedAt = host.now()
   const dark = host.dark.get(caller.project)
   if (dark !== undefined) void tab.paint(dark)

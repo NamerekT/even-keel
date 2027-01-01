@@ -102,6 +102,14 @@ describe.skipIf(engine === undefined)('WallWatch', { timeout: 30_000 }, () => {
     expect(await tab.open(at('/plain'))).not.toMatch(said)
   })
 
+  // A captcha is rarely passed in a machine's browser (BTN-2803). The tabs of the app: `host-aside.test.ts`.
+  it('sends the agent to the desktop app with a captcha met on a machine', async () => {
+    const said = await tab.open(at('/checkbox'))
+    expect(said).toContain('open the address with tab_open and where app, leave them that tab with tab_leave')
+    expect(said).toContain('do without the page')
+    expect(said).not.toContain('pass it in this tab')
+  })
+
   it('tells whoever watches the tab of the wall', async () => {
     await tab.visit(at('/blocked'))
     const told: PageState[] = []
