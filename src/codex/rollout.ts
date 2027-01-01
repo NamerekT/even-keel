@@ -31,6 +31,7 @@ import {
   type TokenTotals,
   type TranscriptSummary,
 } from '../sessions/transcript.js'
+import { packageServerName } from './mcp.js'
 import { rolloutImagePath, rolloutImages } from './rolloutImages.js'
 
 /**
@@ -317,7 +318,7 @@ export class RolloutFold {
       }
       this.advanceStage('edit')
     } else if (typeof item.server === 'string' && typeof item.tool === 'string') {
-      const name = `mcp__${item.server}__${item.tool}`
+      const name = `mcp__${packageServerName(item.server)}__${item.tool}`
       const input = record(item.arguments) ?? {}
       const line: FeedLine = { at, kind: 'tool', text: describeTool(name, input, undefined) }
       if (this.whole) Object.assign(line, this.callOf(item, name, input))

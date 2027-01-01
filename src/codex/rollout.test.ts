@@ -205,6 +205,11 @@ describe('RolloutFold', () => {
     ])
   })
 
+  it("names a call to a package server under its own name when it ran under another one (BTN-2767)", () => {
+    const each = fold([item({ type: 'McpToolCall', server: 'linear_even_keel', tool: 'list_issues', arguments: {} })], true)
+    expect(each.summary().feed[0]!.name).toBe('mcp__linear__list_issues')
+  })
+
   it('reads a tracker call as the task stage', () => {
     const summary = fold([item({ type: 'McpToolCall', server: 'huly', tool: 'get_issue', arguments: { identifier: 'BTN-1' } })]).summary()
     expect(summary.feed[0]?.text).toBe('huly get_issue BTN-1')
