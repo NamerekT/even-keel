@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandGuards, DEFAULT_PROTECTION, deletesRecord,guardsOwnAddress, PROTECTION_GROUPS, protectionRules, TRACKER_GROUPS } from './protection.js'
+import { commandGuards, DEFAULT_PROTECTION, deletesRecord, guardsOwnAddress, PROTECTION_GROUPS, protectionRules, TRACKER_GROUPS } from './protection.js'
 import { chainSettings } from '../tools/panel.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import { turnArgs as copilotArgs } from '../copilot/cli.js'
