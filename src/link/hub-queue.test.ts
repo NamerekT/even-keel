@@ -54,13 +54,13 @@ describe("the hub's queue of a machine's work", () => {
     await tick()
     expect(settled.sort()).toEqual(['post', 'send'])
     await expect(posted).resolves.toEqual({ lastEvent: 1 })
-    // The post checks the token before it takes its turn, so the plain send goes first.
-    expect(frames).toEqual(['first 1 example.after', `first 2 ${ASSIGN_COMMAND}`])
+    // The post takes its turn as it is called, so its handler's send goes before the plain one.
+    expect(frames).toEqual([`first 1 ${ASSIGN_COMMAND}`, 'first 2 example.after'])
 
     const second = hub.open(authorization, { api: API_VERSION, host: 'example-host', lastCommand: 1 }, sink('second'))
     await tick()
     await expect(second).resolves.toMatchObject({ connection: expect.any(String) })
-    expect(frames.at(-1)).toBe(`second 2 ${ASSIGN_COMMAND}`)
+    expect(frames.at(-1)).toBe('second 2 example.after')
   })
 
   it('answers a post while the handler of an event set aside runs, never runs it twice, and takes it once it ends (BTN-1912)', async () => {

@@ -225,7 +225,8 @@ export function createHubServer(options: HubServerOptions): Server {
         return answerOf(response, taken ? {} : { refused: 'connection' })
       }
       // Nobody's body is read before the door knows them (BTN-1873): the socket closes on the rest unread.
-      if (!asking && !(await options.hub.admitted(request.headers.authorization, path === JOIN_PATH))) return refuse(response, { refused: 'token' })
+      const admitted = asking ? undefined : await options.hub.admitted(request.headers.authorization, path === JOIN_PATH)
+      if (!asking && admitted === undefined) return refuse(response, { refused: 'token' })
       if (asking && askingReads >= MAX_ASKING_READS) {
         // A new request is told the door is full; a machine waiting for its answer takes the error and polls again.
         if (path === REQUEST_PATH) return refuse(response, { refused: 'full' })
@@ -248,11 +249,11 @@ export function createHubServer(options: HubServerOptions): Server {
       const body = await bodyOf(request, path === MCP_PATH ? mcpLimit : limit)
       const { authorization } = request.headers
       if (path === EVENTS_PATH) return answerOf(response, await options.hub.events(authorization, eventsOf(body)))
-      if (path === MCP_PATH) return answerOf(response, await options.hub.mcp(authorization, mcpOf(body)))
-      if (path === HOOK_PATH) return answerOf(response, await options.hub.hook(authorization, hookOf(body)))
-      if (path === TALLY_PATH) return answerOf(response, await options.hub.tally(authorization, tallyOf(body)))
-      if (path === CREDENTIALS_PATH) return answerOf(response, await options.hub.credentials(authorization, credentialsPostOf(body)))
-      if (path === GIT_PATH) return answerOf(response, await options.hub.git(authorization, gitPostOf(body)))
+      if (path === MCP_PATH) return answerOf(response, await options.hub.mcp(authorization, mcpOf(body), admitted))
+      if (path === HOOK_PATH) return answerOf(response, await options.hub.hook(authorization, hookOf(body), admitted))
+      if (path === TALLY_PATH) return answerOf(response, await options.hub.tally(authorization, tallyOf(body), admitted))
+      if (path === CREDENTIALS_PATH) return answerOf(response, await options.hub.credentials(authorization, credentialsPostOf(body), admitted))
+      if (path === GIT_PATH) return answerOf(response, await options.hub.git(authorization, gitPostOf(body), admitted))
       if (path === JOIN_PATH) return answerOf(response, await options.hub.join(authorization, joinOf(body)))
       const post = postOf(body)
       const snapshot: SnapshotPost = { connection: post.connection, lastCommand: post.lastCommand, snapshot: post.snapshot }
