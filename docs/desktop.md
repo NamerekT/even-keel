@@ -80,7 +80,7 @@ Quitting takes the app's notifications off the screen: a button pressed later wo
 npm run desktop -- http://localhost:4747
 ```
 
-`scripts/desktop.ts` installs the folder's packages on the first run, builds and starts the app over any hub: the service, a bench or `npm run dev:fake`. Without an address it takes the last one. The app from the sources keeps its settings and sign-ins apart (`Even Keel (dev)` in the user's application data) and runs beside an installed one; it looks for no updates.
+`scripts/desktop.ts` runs `npm ci` in `desktop/` when its packages are not those of `package-lock.json`, as the installer does, builds and starts the app over any hub: the service, a bench or `npm run dev:fake`. Without an address it takes the last one. The app from the sources keeps its settings and sign-ins apart (`Even Keel (dev)` in the user's application data) and runs beside an installed one; it looks for no updates.
 
 A change in `web/` or on the server needs no rebuild of the app, only a reload of the page; a change in `desktop/src` needs a new run of the command, and a new installer only to reach people.
 
@@ -89,6 +89,8 @@ Electron makes a shortcut `Electron.lnk` in the Start menu for a run from the so
 ## The installer
 
 `npm --prefix desktop run installer` builds `desktop/release/Even-Keel-Setup-<version>.exe` (NSIS, one click, for the current user, about 113 MB), its `.blockmap` and `latest.yml` (`desktop/electron-builder.yml`). It is not signed, and Windows warns about it; a paid signature is the maintainer's decision.
+
+Before the build `scripts/desktop-packages.ts` compares what is installed in `desktop/node_modules` with `package-lock.json` and with the dependencies of `package.json`, and runs `npm ci` when they differ; a package still not there then fails the build with its name. electron-builder alone only prints `cannot find path for dependency` and builds an app that dies at its start.
 
 Of the service's code the installer packs only what the app loads, by the `files` list of `electron-builder.yml`. `desktop/src/package.test.ts` fails when the list and the imports part, or when a package the code imports or only resolves (`createRequire(…).resolve('…')`) is missing in `desktop/package.json` or has another version than the service's. From the sources a missing one goes unseen: it is found in the root `node_modules`.
 

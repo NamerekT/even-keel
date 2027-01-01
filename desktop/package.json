@@ -19,7 +19,7 @@
   "scripts": {
     "build": "tsc -p .",
     "typecheck": "tsc -p . --noEmit",
-    "installer": "npm run build && electron-builder --win --publish never"
+    "installer": "node ../scripts/desktop-packages.ts && npm run build && electron-builder --win --publish never"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

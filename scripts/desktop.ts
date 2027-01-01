@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { matchPackages } from './desktop-packages.js'
 
 const folder = join(import.meta.dirname, '..', 'desktop')
 const address = process.argv[2]
@@ -16,7 +17,7 @@ function run(command: string): void {
   if (status !== 0) process.exit(status ?? 1)
 }
 
-if (!existsSync(join(folder, 'node_modules', 'electron'))) run('npm ci')
+matchPackages()
 if (!existsSync(join(folder, 'node_modules', 'electron', 'path.txt'))) run('npx install-electron')
 run('npm run build')
 
