@@ -45,6 +45,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | ---: | --- | --- | --- | --- |
 | 176 | [The chain over the link in a live installation](unverified/machines.md#the-chain-over-the-link-in-a-live-installation-btn-1216) | every installation from the version with machines on; journal, session and chat events since BTN-1219; moves of a session on the machine since BTN-1221; independent account, package and monitor assembly and key-spend events since BTN-1250 | the chain pauses on a refused command; a missed follow leaves a limit or checkpoint waiting; a failed record holds later events and leaves the page stale; the log names the command or record | BTN-1228 |
 | 177 | [MCP servers through the hub in a live installation](unverified/machines.md#mcp-servers-through-the-hub-in-a-live-installation-btn-990) | every installation from the version with machines on: a write the hub made but never took | a session's tracker calls answer "hub unreachable" or time out, and the chain waits on `noResponse`; a kept comment lands twice; the log names the refused or failed request | — |
+| BTN-2769 | [A named Claude launch found by its printed job](unverified/sessions.md#a-named-claude-launch-found-by-its-printed-job-btn-2769) | every Claude `--bg` launch of a chain session | the launch waits out `claude.notShown` and the project pauses; start the chain again | — |
 
 ### Then
 
