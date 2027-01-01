@@ -231,6 +231,8 @@ export class AccountSettings {
   /** Every key or none: a key that is no edit any more refuses them all. Takes effect at the next transfer, which the caller starts. */
   resolve(home: AccountHome, keys: string | readonly string[], choice: EditChoice): void {
     const list = typeof keys === 'string' ? [keys] : keys
+    // Before the edits: an unreadable global file hides most of them, and the refusal has to say why.
+    if (choice === 'share') requireRewritable(join(this.globalDir, 'settings.json'))
     const edits = this.edits(home)
     const missing = list.find((key) => !edits.includes(key))
     if (missing !== undefined) throw fail('account.settingsNoEdit', { account: home.key, key: missing })
@@ -336,6 +338,17 @@ function fileStamp(file: string): string | undefined {
   } catch {
     return undefined
   }
+}
+
+/** Refuses a file a rewrite would lose: one that is there, is not blank and is no JSON object. */
+function requireRewritable(file: string): void {
+  if (readJson(file) !== undefined) return
+  try {
+    if (readFileSync(file, 'utf8').trim() === '') return
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+  }
+  throw fail('account.settingsUnreadable', { file })
 }
 
 function readJson(file: string): Json | undefined {

@@ -549,6 +549,7 @@ export const noticesRu: NoticeTexts = {
     `В аккаунте ${p.account} напрямую ${p.count === 1 ? 'поменяли настройку' : `поменяли ${p.count} ${plural('ru', p.count, { one: 'настройку', few: 'настройки', many: 'настроек', other: 'настройки' })}`}; правки остаются там, пока вы не решите, что делать с каждой`,
   'account.settingsNoEdit': (p) => `у ${p.account} больше нет правки «${p.key}»: обновите страницу`,
   'account.settingsNoOwn': (p) => `у ${p.account} больше нет своего «${p.key}»: обновите страницу`,
+  'account.settingsUnreadable': (p) => `${p.file} не читается как JSON-объект: общим ничего не сделано, файл не тронут. Исправьте файл и нажмите ещё раз`,
   'account.remoteNoSignIn': (p) => `${p.key} вошёл не через claude.ai, а Remote Control работает только при таком входе`,
   'account.apiKeyInvalid': () => 'API-ключ — одно слово длиннее 20 символов, вроде sk-ant-api03-…',
   'account.apiKeyRejected': () => 'Anthropic не принимает этот ключ: он неверный, отозван или организация отключена',
