@@ -389,3 +389,11 @@ The tabs of the panel beside a chat are dragged into any order ([how it works](.
 **Check**: open two sites in tabs of a chat in the app, type into a form on one, drag the tabs both ways, the pointer straying down over the site too. The site keeps the text and does not blink, and the tab drops where it was let go.
 
 If it is wrong: the site loads again or flashes at a move, or a tab let go over the site goes back; drag along the strip, or move it by Ctrl+Shift and an arrow.
+
+## A dev server's page in a tab of the installed app (BTN-2779)
+
+The machine's end of the tunnel to its `localhost` takes any number of stream resets ([how it works](../browser/app.md#traps)). Checked with the real proxy, the machine's end and a Vite server's 1552 modules on one computer; before the change the installed app answered 502 there. Not seen in the app since.
+
+**Check**: once the machine's Even Keel has this change, run `npm run dev:fake` on it, open `/stats` with `tab_open` and `where: app`, and reload twice. The page is whole each time and no request fails.
+
+If it is wrong: something else ends the tunnel too; open the page with `where: machine` and read the service's log.
