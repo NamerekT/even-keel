@@ -141,8 +141,8 @@ function feedLine(line: FeedLine): string {
 /**
  * A linked worktree of the repository the folder lies in, as a chain task's place is: from Claude Code 2.1.306 a
  * background session writes files only in one, and in a main checkout it is refused until it calls `EnterWorktree`.
- * Outside a repository a plain folder: the CLI guards no writes there. Either way it takes the trust of the checkout it
- * lies in. Returns the repository, or null for a plain folder.
+ * Outside a repository a plain folder: the CLI guards no writes there. Returns the repository, or null for a plain
+ * folder.
  */
 async function freshFolder(dir: string): Promise<string | null> {
   mkdirSync(dirname(dir), { recursive: true })
@@ -297,7 +297,9 @@ async function checkVersion<S>(options: CliCheckOptions<S>, steps: Steps): Promi
       skillOverrides: accountSkillsOff(home.dir),
       enabledPlugins: packages.otherPlugins(NAME, NAME, [readSettings(home.dir), readSettings(cwd), readSettings(cwd, 'settings.local.json')]),
     })
-    const start = { name: NAME, cwd, prompt: PROMPTS[options.agent]!, model: options.model, ...set, settings, noMemory: true }
+    // Nobody accepts a trust dialog in the check's folder, and an installation from npm has no checkout to lend its trust.
+    const place = { cwd, trustedRepo: cwd, outsideRepo: repo === null }
+    const start = { name: NAME, ...place, prompt: PROMPTS[options.agent]!, model: options.model, ...set, settings, noMemory: true }
     report = await check(agent, options, steps, start, hooks.requests, (next) => (handle = next))
   } finally {
     if (handle !== undefined) await agent.stop(home, handle).catch(() => {})
