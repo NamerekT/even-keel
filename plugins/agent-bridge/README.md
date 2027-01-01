@@ -44,7 +44,7 @@ A project added to Even Keel "Without git" works in a folder that may still be a
 
 ## Force pushes and recursive deletes
 
-Of the project's Protection, the same hook and OpenCode's plugin also refuse the force pushes, mirror and delete pushes and recursive deletes of wide targets whose groups are on, by the command's words (`hooks/protectban.mjs`): a quoted flag, `-uf`, `env git`, `sh -c "…"` do not pass, as they do past the agents' text patterns ([what is read and what is not](../../docs/sessions/protection.md#the-commands-words-btn-2758)).
+Of the project's Protection, the same hook and OpenCode's plugin also refuse the force pushes, mirror and delete pushes and recursive deletes of wide targets whose groups are on, by the command's words (`hooks/protectban.mjs`): deletes are read in PowerShell's and cmd's words too (`Remove-Item -Recurse`, `rmdir /s`), and a quoted flag, `-uf`, `env git`, `sh -c "…"` do not pass, as they do past the agents' text patterns ([what is read and what is not](../../docs/sessions/protection.md#the-commands-words-btn-2758)).
 
 ## Even Keel's own address
 
@@ -52,7 +52,7 @@ Even Keel lets a request from its own machine through without the page's token, 
 
 ## A second full test run
 
-A Claude Code session that starts a full test run (`npm test`, `npx vitest run`) while its first one still runs in the background in the same folder is refused: two at once only slow each other down. The reason names the first run's command id, to wait for or to stop with `TaskStop`. A run of some files, the types, the lint and the build go through, and so does everything Even Keel is not sure of: it answers after looking at the processes of the first run ([how it decides](../../docs/sessions/protection.md#one-full-test-run-at-a-time-btn-2423)). Without Even Keel nothing is refused.
+A Claude Code session that starts a full test run (`npm test`, `npx vitest run`) while its first one still runs in the background in the same folder is refused: two at once only slow each other down. The reason names the first run's command id, to wait for or to stop with `TaskStop`. A run of some files, the types, the lint and the build go through, and so does everything Even Keel is not sure of: it answers after looking at the processes of the first run ([how it decides](../../docs/sessions/test-runs.md#one-full-test-run-at-a-time-btn-2423)). Without Even Keel nothing is refused.
 
 ## Messages from the chat
 

@@ -30,7 +30,7 @@ export type TestRunGuard = (sessionId: string, command: string, cwd: string) => 
 
 /**
  * Whether `command`, about to run in `cwd`, begins a full test run the session already has in the background in the same
- * folder (BTN-2423, `docs/sessions/protection.md`, "One full test run at a time"). `null` — no, or not known for sure.
+ * folder (BTN-2423, `docs/sessions/test-runs.md`, "One full test run at a time"). `null` — no, or not known for sure.
  * Runs on the session's machine; the processes are listed last, only when all the rest says yes.
  */
 export function testRunGuard(deps: TestRunGuardDeps): TestRunGuard {

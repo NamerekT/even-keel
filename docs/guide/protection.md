@@ -36,14 +36,14 @@ The push and delete groups are checked twice:
 Even Keel's check refuses:
 
 - a force push of any branch (`--force`, `--force-with-lease`, `-f`, `+branch`), a mirror push, and deleting a branch or a tag on the remote (`--delete`, `-d`, `:branch`);
-- `rm` that is both recursive and forced, of any path that starts at a drive or `/`, in the home folder or above the working folder;
+- a recursive delete, forced or not, of any path that starts at a drive or `/`, in the home folder or above the working folder: `rm -r`, PowerShell's `Remove-Item -Recurse` and its short names (`rm`, `ri`, `rd`, `del`, `rmdir`, `erase`), cmd's `rmdir /s`, `rd /s`, `del /s`;
 - all of these in their usual spellings: flags merged or split (`-uf`, `-r -f`), in quotes, `${HOME}`, `./../x`, a second target, git's options before `push`, `git.exe` or a path to git, `env git`, inside `sh -c`, `cmd /c`, `pwsh -Command` or `eval`.
 
 What goes past both, for every agent:
 
 - what a script the session wrote does, `node -e`, `find -delete`;
 - a git alias, a force refspec in the remote's settings, a variable set earlier in the command;
-- PowerShell's and cmd's own deletes (`Remove-Item -Recurse -Force`, `rmdir /s`).
+- a delete of what a pipeline hands over (`Get-ChildItem … | Remove-Item`) and a call of .NET's own delete methods.
 
 Even Keel's check follows the switches at once, in running sessions too. Your own rules are enforced by the agent alone.
 
