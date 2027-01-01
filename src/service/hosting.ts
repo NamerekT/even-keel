@@ -61,7 +61,7 @@ import { shareNoteOf } from '../sessions/share.js'
 import { taskNoteOf } from './task-note.js'
 import { holdsTask } from '../sessions/view-index.js'
 import type { TaskFile } from '../tracker/source.js'
-import { guardsOwnAddress } from '../sessions/protection.js'
+import { commandGuards, guardsOwnAddress } from '../sessions/protection.js'
 import { root, source, stateDirOf } from '../locations.js'
 import { profileFor } from '../profiles/model.js'
 import { cleanRules, projectRules, rulesWith } from '../profiles/rules.js'
@@ -998,10 +998,13 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
 /** What the `agent-bridge` hooks hold a session of `project` to: a chain session's and a project chat's alike (BTN-2202). */
 function projectGates(config: EvenKeelConfig, project: string) {
   const settings = config.settings[project]
+  const protection = settings?.protection ?? config.protection
+  const refuse = commandGuards(protection)
   return {
     standards: settings?.standards ?? [],
     rules: ruleRows(settings?.ruleFiles ?? {}),
     ...(isPlain(config, project) ? { git: false as const } : {}),
-    ...(guardsOwnAddress(settings?.protection ?? config.protection) ? { ownAddress: true as const } : {}),
+    ...(guardsOwnAddress(protection) ? { ownAddress: true as const } : {}),
+    ...(refuse.length > 0 ? { refuse } : {}),
   }
 }

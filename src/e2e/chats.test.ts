@@ -78,7 +78,7 @@ describe('idle project chats end to end', { timeout: scaled(60_000) }, () => {
       return { say: 'Three tasks.' }
     })
     await run.until(() => gates !== undefined, 'the chat turn asked for its rules')
-    expect(gates).toEqual({ standards: [standard], rules: [{ place: 'user', file: 'docs/style.md', strict: true, shots: false, except: [] }], git: false, ownAddress: true })
+    expect(gates).toEqual({ standards: [standard], rules: [{ place: 'user', file: 'docs/style.md', strict: true, shots: false, except: [] }], git: false, ownAddress: true, refuse: expect.arrayContaining(['forcePush', 'deleteParent']) })
   })
 
   it('resumes an idle warm chat session with a second message instead of refusing it as working (BTN-1335)', async () => {

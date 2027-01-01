@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PROTECTION, deletesRecord, guardsOwnAddress, PROTECTION_GROUPS, protectionRules, TRACKER_GROUPS } from './protection.js'
+import { commandGuards, DEFAULT_PROTECTION, deletesRecord,guardsOwnAddress, PROTECTION_GROUPS, protectionRules, TRACKER_GROUPS } from './protection.js'
 import { chainSettings } from '../tools/panel.js'
 import { ADAPTERS } from '../tracker/adapters.js'
 import { turnArgs as copilotArgs } from '../copilot/cli.js'
@@ -42,6 +42,11 @@ describe('session protection', () => {
     expect(guardsOwnAddress({ ...DEFAULT_PROTECTION, disabled: ['ownAddress'] })).toBe(false)
     const without = protectionRules({ ...DEFAULT_PROTECTION, disabled: ['ownAddress'] })
     expect(protectionRules(DEFAULT_PROTECTION)).toEqual(without)
+  })
+
+  it('names the push and delete groups that are on for the agent-bridge hook (BTN-2758)', () => {
+    expect(commandGuards(DEFAULT_PROTECTION)).toEqual(['forcePush', 'mirrorPush', 'deleteRemote', 'deleteRoot', 'deleteHome', 'deleteParent'])
+    expect(commandGuards({ ...DEFAULT_PROTECTION, disabled: ['forcePush', 'deleteHome', 'ownAddress'] })).toEqual(['mirrorPush', 'deleteRemote', 'deleteRoot', 'deleteParent'])
   })
 
   it('keeps the native Huly rules with the Huly group only: the other trackers are the gateway\'s', () => {
