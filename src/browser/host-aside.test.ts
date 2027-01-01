@@ -82,7 +82,10 @@ describe.skipIf(engine === undefined)('a tab left to the person in the desktop a
   }
 
   beforeAll(async () => {
-    local = await site({ '/': '<title>Start</title><h1>Start</h1><button onclick="this.textContent=\'Pressed\'">Press</button>' })
+    local = await site({
+      '/': '<title>Start</title><h1>Start</h1><button onclick="this.textContent=\'Pressed\'">Press</button>',
+      '/wall': (_req, res) => res.writeHead(403, { 'content-type': 'text/html', 'cf-mitigated': 'challenge' }).end('<title>Just a moment...</title>'),
+    })
   })
   afterAll(() => local.close())
   // A browser a test: its end closes the bridge, as the app's own ends with it.
@@ -188,6 +191,19 @@ describe.skipIf(engine === undefined)('a tab left to the person in the desktop a
     await app.handOver(ONE, 'main')
     await expect(app.watch(ONE, 'main', {} as never)).rejects.toMatchObject({ notice: { code: 'browser.inApp' } })
     expect(app.asideOf(ONE)).toHaveLength(1)
+  })
+
+  it('is what the agent is told to do with a captcha', async () => {
+    const said = await app.open(ONE, 'main', `${local.origin}/wall`)
+    expect(said).toContain('leave the person the tab with tab_leave and ask them to pass it')
+  })
+
+  it('is not named with a captcha by an app that cannot leave a tab', async () => {
+    await app.close()
+    app = make({ leaves: undefined })
+    const said = await app.open(ONE, 'main', `${local.origin}/wall`)
+    expect(said).toContain('ask the person to pass it in this tab')
+    expect(said).not.toContain('tab_leave')
   })
 
   it("is for a tab of the desktop app only: a machine's browser says so", async () => {

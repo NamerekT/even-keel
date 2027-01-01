@@ -169,7 +169,7 @@ describe('BrowserRoad', () => {
     await openInApp()
     answers.push({ at: 'app', reply: toolReply(7, 'there is no tool tab_leave', true), tabs: ['main'], files: [] })
     const reply = (await road.handle(call('tab_leave'), SCOPE))!
-    expect(textOfReply(reply)).toBe("the user's desktop app is of a version that cannot leave them a tab, so nothing was changed: ask them to update the app, or to sign in in the tab as it stands")
+    expect(textOfReply(reply)).toBe("the user's desktop app is of a version that cannot leave them a tab, so nothing was changed: ask them to update the app, or to sign in or pass the captcha in the tab as it stands")
     expect((reply.result as { isError?: boolean }).isError).toBe(true)
   })
 
