@@ -58,6 +58,10 @@ describe("protectedGroups of a push", () => {
     ]);
   });
 
+  it("reads on past a quoted Windows path that ends in a backslash, as PowerShell takes it", () => {
+    expectGroup("forcePush", ['cd "C:\\abc\\"; git push -f', 'git -C "C:\\abc\\" push -f']);
+  });
+
   it("lets through a plain push and a command that only names a force push", () => {
     for (const command of [
       "git push",

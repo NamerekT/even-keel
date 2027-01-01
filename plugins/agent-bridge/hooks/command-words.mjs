@@ -68,7 +68,9 @@ function split(text) {
     } else if (char === '"') {
       word ??= "";
       for (i += 1; i < text.length && text[i] !== '"'; i += 1) {
-        if (text[i] === "\\" && (text[i + 1] === '"' || text[i + 1] === "\\")) word += text[(i += 1)];
+        // `"C:\dir\"` in PowerShell and cmd ends the word: a backslash escapes nothing there.
+        if (text[i] === "\\" && text[i + 1] === '"' && /^[A-Za-z]:\\/.test(word) && /^[\s;|&)]?$/.test(text[i + 2] ?? "")) word += text[i];
+        else if (text[i] === "\\" && (text[i + 1] === '"' || text[i + 1] === "\\")) word += text[(i += 1)];
         else if (text[i] === "$" && text[i + 1] === "(") {
           const close = closingOf(text, i + 1);
           nested.push(text.slice(i + 2, close));
