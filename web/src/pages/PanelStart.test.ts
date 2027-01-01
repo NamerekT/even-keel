@@ -62,18 +62,21 @@ interface Props {
   tabHost?: TabHostState | null
   own?: Record<string, boolean>
   chat?: string
+  /** `false` — a chat that is only read. */
+  starts?: boolean
+  narrow?: boolean
 }
 
-function Window({ lines = [], tabHost = HOST, own, chat = 'ABC/ABC-5' }: Props) {
-  panel = useChatPanel(chat, false, true)
+function Window({ lines = [], tabHost = HOST, own, chat = 'ABC/ABC-5', starts = true, narrow = false }: Props) {
+  panel = useChatPanel(chat, narrow, starts)
   draft = useChatDraft({ project: 'p-1', task: `T-${task}` }, 's-1')
   const media = useMemo(() => transcriptMedia(lines, { image: (tool, index) => urls.imageUrl('s-1', tool, index), file: (name) => urls.sentFileUrl('s-1', name), shared: (tool, index) => urls.sharedUrl('s-1', tool, index), holder: () => 's-1' }, 'picture'), [lines])
   const open = useOpenFile(panel)
   const files = useMemo<ChatFilesState>(() => ({ sent: (path) => sentFile(path, 's-1', urls), shared: (share, tool, index) => sharedFile(share, tool, index, 's-1', urls), open }), [open])
   useSentTabs(panel, { session: 's-1', lines, media, files })
   const start = { lines, media, files, attach: draft.attach, ...(own !== undefined && { packages: own }) }
-  const chatBox = createElement('header', { className: 'panel__head' }, createElement(PanelToggle, { panel, narrow: false }))
-  const frame = createElement(ChatFrame, { panel, narrow: false, onClose: () => {}, children: chatBox })
+  const chatBox = createElement('header', { className: 'panel__head' }, createElement(PanelToggle, { panel, narrow }))
+  const frame = createElement(ChatFrame, { panel, narrow, onClose: () => {}, children: chatBox })
   return createElement(TabHost.Provider, { value: tabHost }, createElement(ChatFiles.Provider, { value: files }, createElement(PanelStartContext.Provider, { value: start }, frame)))
 }
 
@@ -362,5 +365,135 @@ describe('the files of the start screen', () => {
     expect(panel.tabs).toEqual([])
     expect(find('.panel-start__left')?.textContent).toBe(words.unread(['notes.txt']) + words.unshown(['budget.xlsx']))
     expect(draft.files.map(({ name }) => name)).toEqual(['budget.xlsx'])
+  })
+})
+
+describe('a file of the computer dragged over the panel (BTN-2797)', () => {
+  /** The head with two tabs of 100 px from 510, and the content under it. */
+  const BOXES: [string, [left: number, top: number, right: number, bottom: number]][] = [
+    ['.side-panel__head', [500, 0, 1000, 45]],
+    ['.panel-tab:nth-child(1)', [510, 5, 610, 35]],
+    ['.panel-tab:nth-child(2)', [614, 5, 714, 35]],
+  ]
+  const ON_BODY = { x: 700, y: 300 }
+  const BETWEEN = { x: 612, y: 20 }
+  const drop = t.session.chat.beside.drop
+
+  const carried = (files: File[], types: string[]) => ({
+    types,
+    dropEffect: 'none',
+    items: files.map((file) => ({ kind: 'file', getAsFile: () => file, webkitGetAsEntry: () => ({ isDirectory: false }) })),
+  })
+  /** One drag event on the element `selector`; answers whether the page took it. */
+  const drag = async (type: string, selector: string, at = ON_BODY, files: File[] = [notes()], types = ['Files'], to: Element | null = null) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, relatedTarget: to })
+    Object.defineProperty(event, 'dataTransfer', { value: carried(files, types) })
+    await does(() => find(selector)!.dispatchEvent(event))
+    return event.defaultPrevented
+  }
+  const zone = () => find('.drop-zone--over')?.textContent ?? null
+  const inField = () => draft.files.map(({ name }) => name)
+  const shop = () => panel.open({ kind: 'page', ref: 'main', title: 'Shop' })
+  const blog = () => panel.open({ kind: 'page', ref: 'blog', title: 'Blog' })
+  const leftLine = () => find('.panel-start__left')?.textContent ?? null
+
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const [left, top, right, bottom] = BOXES.find(([selector]) => this.matches(selector))?.[1] ?? [0, 0, 0, 0]
+      return { left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top } as DOMRect
+    })
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('is taken by the start screen anywhere on it, and opens as by the button', async () => {
+    await show()
+    await toggle()
+    expect(await drag('dragover', '.panel-start')).toBe(true)
+    expect(zone()).toBe(drop.panel)
+    await drag('drop', '.panel-start')
+    expect(zone()).toBeNull()
+    expect(titles()).toEqual(['notes.txt'])
+    expect(inField()).toEqual(['notes.txt'])
+  })
+
+  it('is taken by the strip into the place between two tabs, several in order with the last on view', async () => {
+    await show()
+    await does(shop)
+    await does(blog)
+    expect(await drag('dragover', '.side-panel__head', BETWEEN)).toBe(true)
+    expect(zone()).toBe(drop.panel)
+    expect(find('.panel-tab--before .panel-tab__title')?.textContent).toBe('Blog')
+    await drag('drop', '.side-panel__head', BETWEEN, [notes(), shot()])
+    expect(titles()).toEqual(['Shop', 'notes.txt', 'shot.png', 'Blog'])
+    expect(panel.active?.title).toBe('shot.png')
+    expect(inField()).toEqual(['notes.txt', 'shot.png'])
+  })
+
+  it('is not taken over the content of a tab', async () => {
+    await show()
+    await does(shop)
+    await drag('dragover', '.side-panel__head', BETWEEN)
+    expect(await drag('dragover', '.side-panel__tab')).toBe(false)
+    expect(zone()).toBeNull()
+    expect(await drag('drop', '.side-panel__tab')).toBe(false)
+    expect(titles()).toEqual(['Shop'])
+    expect(inField()).toEqual([])
+  })
+
+  it('shows its place until it leaves the panel', async () => {
+    await show()
+    await toggle()
+    await drag('dragenter', '.panel-start')
+    await drag('dragleave', '.panel-start', ON_BODY, [], ['Files'], find('.side-panel__head'))
+    expect(zone()).toBe(drop.panel)
+    await drag('dragleave', '.panel-start', ON_BODY, [], ['Files'], document.body)
+    expect(zone()).toBeNull()
+  })
+
+  it.each([
+    ['a picture of another page', ['text/uri-list', 'text/html', 'Files']],
+    ['a link', ['text/uri-list', 'text/plain']],
+    ['a text', ['text/plain']],
+  ])('is not %s', async (_what, types) => {
+    await show()
+    await toggle()
+    await drag('dragover', '.panel-start', ON_BODY, [shot()], types)
+    expect(zone()).toBeNull()
+    await drag('drop', '.panel-start', ON_BODY, [shot()], types)
+    expect([titles(), inField()]).toEqual([[], []])
+  })
+
+  it.each([
+    ['a chat that is only read', { starts: false }],
+    ['a phone', { narrow: true }],
+  ])('is not taken in %s', async (_where, props) => {
+    await show(props)
+    await does(shop)
+    expect(await drag('dragover', '.side-panel__head', BETWEEN)).toBe(false)
+    expect(await drag('drop', '.side-panel__head', BETWEEN)).toBe(false)
+    expect(titles()).toEqual(['Shop'])
+  })
+
+  it('says over the tab on view what it cannot show, until another tab is picked', async () => {
+    await show()
+    await does(shop)
+    await drag('drop', '.side-panel__head', BETWEEN, [new File(['x'], 'budget.xlsx')])
+    expect(find('.view')?.textContent).toBe('main')
+    expect(leftLine()).toBe(words.unshown(['budget.xlsx']))
+    expect(inField()).toEqual(['budget.xlsx'])
+    await does(blog)
+    expect(leftLine()).toBeNull()
+    await does(() => panel.pick('page:main'))
+    expect(leftLine()).toBeNull()
+  })
+
+  it('says it over the tab the others opened in, and the line is closed by its cross', async () => {
+    await show()
+    await toggle()
+    await pick(notes(), new File(['x'], 'budget.xlsx'))
+    expect(titles()).toEqual(['notes.txt'])
+    expect(leftLine()).toBe(words.unshown(['budget.xlsx']))
+    await does(() => find<HTMLButtonElement>('.side-panel__left button')!.click())
+    expect(leftLine()).toBeNull()
   })
 })

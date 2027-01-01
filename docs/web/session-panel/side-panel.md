@@ -50,6 +50,15 @@ What a panel with no tab on view shows (BTN-2382): `PanelStart.tsx`, `panelStart
 - **The chat's files** (`startFiles.ts`): what the person and the sessions sent, the newest first, each path once; not the pictures a call merely returned. A press opens the file's usual tab; a file the page cannot show is downloaded, with the arrow at its right. The tip has the whole path, since two files may share a name. Ten on a page (`FILES_PAGE`, BTN-2510) with a [pager](../../design/blocks.md#folds-loading-windows) under them, so the screen fits a laptop's without scrolling; ten or fewer have none. A last page of a few files keeps a full one's height. A file that comes leaves the page's number, fewer files show the last page there is, and the screen opened anew starts from the first.
 - **A file from the device** opens in a tab and goes into the message field, so the agent gets it with the next message and no turn starts without the person's words. What could not be read, or has no tab to open in, is named over the list.
 
+### A file dropped on the panel
+
+BTN-2797, `panelFiles.tsx`. The same as the button (`useOwnFiles`), by the browser's own drag; the chat's drop into the message field is the window's `useFileDrop` and stays as it was.
+
+- **Where.** The start screen takes a file anywhere on the panel; with a tab on view only the head does, whatever the tab's kind, and the file gets a place between two tabs as a carried tile does (`placeInPanel`). Over a tab's content the panel takes nothing: in the desktop app the site there gets the drag itself. A chat only read and a phone take none.
+- **What.** Only files of the computer: a drag with `text/uri-list` or `text/html` is off a page, though it carries `Files` too (`carriesOwnFiles`). Folders are left out (`takenFiles`).
+- **The place shown** is the tile's: `DropZone` and the mark in the strip, from a `Carry` of its own.
+- **The line of what was left out** stands over the list on the start screen, else as a band over the tab on view, with a cross; another view takes it away.
+
 ### A file from the device in its tab
 
 `openedFiles.ts` holds the `File` itself (an object URL for a picture or a video) by the tab's `ref`, `local/…`: nothing is uploaded for the sake of the tab.

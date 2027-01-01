@@ -15,7 +15,7 @@ import { AttachSheet, FileInput, FILES } from './ComposerFiles.js'
 import { useDownload } from './Download.js'
 import { fileKind, useChatFiles, type ChatFile } from './feedFiles.js'
 import { newTab, tabWays, useTabHost, type TabHostState } from './liveTabs.js'
-import { openedTab } from './openedFiles.js'
+import { LeftNotice, type useOwnFiles } from './panelFiles.js'
 import { HelpTip } from './settingsParts.js'
 import { PanelStartContext, startFiles, type PanelStartState, type StartFile } from './startFiles.js'
 import { tabViews, type ChatPanelState } from './useChatPanel.js'
@@ -32,15 +32,17 @@ export function focusStart(within: Element | null): void {
   requestAnimationFrame(() => within?.querySelector<HTMLElement>('.panel-start__address input')?.focus({ preventScroll: true }))
 }
 
+type OwnFiles = ReturnType<typeof useOwnFiles>
+
 /** What the side panel offers to open, with no tab on view: a site by its address, and files (BTN-2382). */
-export function PanelStart({ panel }: { panel: ChatPanelState }) {
+export function PanelStart({ panel, own }: { panel: ChatPanelState; own: OwnFiles }) {
   const start = useContext(PanelStartContext)
   const host = useTabHost()
   return (
     <div className="panel-start">
       <div className="panel-start__column">
         {host !== null && tabViews.page !== undefined && <Site panel={panel} host={host} {...(start?.packages !== undefined && { packages: start.packages })} />}
-        {start !== null && <Files panel={panel} start={start} />}
+        {start !== null && <Files panel={panel} start={start} own={own} />}
       </div>
     </div>
   )
@@ -171,37 +173,17 @@ const Failure = ({ of }: { of: Notice | null }) => (
 )
 
 /** The files of the chat, and one of the person's own: it opens beside the chat and goes into the message field. */
-function Files({ panel, start }: { panel: ChatPanelState; start: PanelStartState }) {
+function Files({ panel, start, own }: { panel: ChatPanelState; start: PanelStartState; own: OwnFiles }) {
   const text = t.session.chat.beside.start
   const files = useMemo(() => startFiles(start), [start])
   const [page, setPage] = useState(0)
   const shown = pageOf(files, page, FILES_PAGE)
   const paged = shown.pages > 1
   const root = useRef<HTMLDivElement>(null)
-  /** Of the last files picked: those not read and those the page cannot show. */
-  const [left, setLeft] = useState<{ unread: string[]; unshown: string[] } | null>(null)
-  const { chat } = panel
-  const pick = async (picked: File[]) => {
-    setLeft(null)
-    const frame = root.current?.closest<HTMLElement>('.transcript__frame') ?? null
-    const { added, unread } = await start.attach(picked)
-    if (!panel.isOf(chat)) return
-    const tabs = added.map((file) => ({ file, tab: openedTab(file) }))
-    setLeft({ unread, unshown: tabs.flatMap(({ file, tab }) => (tab === null ? [file.name] : [])) })
-    const shown = tabs.flatMap(({ tab }) => (tab === null ? [] : [tab]))
-    for (const tab of shown) panel.open(tab)
-    if (shown.at(-1)?.kind === 'media') focusMedia(frame)
-  }
+  const pick = (picked: File[]) => void own.take(picked, root.current?.closest<HTMLElement>('.transcript__frame') ?? null)
   return (
-    <Card title={text.files} beside={<HelpTip text={text.filesHelp} />} actions={<Pick onPick={(picked) => void pick(picked)} />}>
-      <FoldPresence>
-        {left !== null && left.unread.length + left.unshown.length > 0 && (
-          <div className="notice panel-start__left" role="status">
-            {left.unread.length > 0 && <p>{text.unread(left.unread)}</p>}
-            {left.unshown.length > 0 && <p>{text.unshown(left.unshown)}</p>}
-          </div>
-        )}
-      </FoldPresence>
+    <Card title={text.files} beside={<HelpTip text={text.filesHelp} />} actions={<Pick onPick={pick} />}>
+      <FoldPresence>{own.left !== null && <LeftNotice left={own.left} />}</FoldPresence>
       <div ref={root}>
         {files.length === 0 ? (
           <p className="panel-start__state">{text.empty}</p>
