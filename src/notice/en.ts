@@ -736,6 +736,8 @@ export const en = {
 
   'request.tooLarge': (p: { limit: number }) =>
     `the request is larger than ${sizeShown(p.limit, { kb: 'KB', mb: 'MB' })}, the limit of this action: shorten the text or move a part of it into an attached file`,
+  'request.proxyTooLarge': () =>
+    'a proxy in front of Even Keel did not let the file through: raise its request size limit (client_max_body_size in nginx) or attach a smaller file',
   'request.noAnswer': () => 'Even Keel did not answer: it may be restarting. Try again in a moment.',
   'request.notJson': () => 'request body is not JSON',
   'request.notObject': () => 'request body must be an object',
