@@ -248,7 +248,9 @@ export class ClaudeCli {
   async launch(home: AccountHome, task: string, cwd: string, prompt: string, model: string | null, extras: SessionExtras = {}): Promise<AgentEntry> {
     const launchedAt = Date.now()
     const printed = await this.start(home, [...sessionArgs(task, model, extras), promptArg(mentionPictures(prompt))], [], cwd, notice('claude.startFailed', { task, cwd }))
-    return this.appear(home, launchedAs(task, cwd, launchedAt, jobOf(extras, printed)), notice('claude.notShown', { task }))
+    // The printed job even for a named session: one of the same name stopped just before is within `CLOCK_SKEW_MS` too (BTN-2769).
+    const job = launchedJob(printed) ?? jobOf(extras, printed)
+    return this.appear(home, launchedAs(task, cwd, launchedAt, job), notice('claude.notShown', { task }))
   }
 
   async resume(
@@ -589,14 +591,15 @@ export function launchedJob(stdout: string): string | null {
   return /backgrounded\s*·\s*([\w-]+)/.exec(stdout)?.[1] ?? null
 }
 
-/** The job a session started without a name is found by (`launchedAs`); `undefined` — it is found by its name. */
+/** The job a session started without a name is found by (`launchedAs`); `undefined` — it has a name to be found by. */
 function jobOf(extras: SessionExtras, printed: string): string | null | undefined {
   return extras.autoTitle === true ? launchedJob(printed) : undefined
 }
 
 /**
- * A named session by its name; one started without a name (`job` given) by the job the CLI printed, as the name it is
- * listed under floats — the prompt, then its title (BTN-1772); with none printed, any job of the folder since.
+ * By the job the CLI printed, when `job` is given; `undefined` — by the session's name. `null` — a session started
+ * without a name and no job printed: any job of the folder since, as the name it is listed under floats — the prompt,
+ * then its title (BTN-1772).
  */
 function launchedAs(task: string, cwd: string, since: number, job?: string | null): (agent: AgentEntry) => boolean {
   const own = (agent: AgentEntry) =>
