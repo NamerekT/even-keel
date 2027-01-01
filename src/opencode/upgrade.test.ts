@@ -42,15 +42,18 @@ interface Setup {
   fails?: string[]
   /** What the new CLI answers after its install; undefined — the version installed. */
   answers?: string | null
+  /** The version a move cut short by a restart began from. */
+  begun?: string
 }
 
-function setup({ own = '1.19.6', fails = [], answers }: Setup = {}) {
+function setup({ own = '1.19.6', fails = [], answers, begun }: Setup = {}) {
   const ran: string[] = []
   const events: string[] = []
   let version = own
   let busy = 0
   let held = false
   const sleeps: (() => void)[] = []
+  let kept = begun
   const options: OpenCodeUpgradeOptions = {
     target: '2.6.7',
     own: () => version,
@@ -63,6 +66,13 @@ function setup({ own = '1.19.6', fails = [], answers }: Setup = {}) {
       busy: async () => busy > 0,
     },
     database: async () => { events.push('copy') },
+    begun: {
+      read: async () => kept,
+      write: async (from) => {
+        kept = from
+        events.push(from === undefined ? 'forget' : `keep ${from}`)
+      },
+    },
     run: async (command, output) => {
       ran.push(command)
       events.push(command)
@@ -85,6 +95,7 @@ function setup({ own = '1.19.6', fails = [], answers }: Setup = {}) {
   return {
     upgrade, options, ran, events,
     held: () => held,
+    kept: () => kept,
     turns: (count: number) => { busy = count },
     wake: () => sleeps.splice(0).forEach((resolve) => resolve()),
     lose: () => { version = null },
@@ -111,7 +122,7 @@ describe('the move to OpenCode 2', () => {
     const { upgrade, events, held } = setup()
     upgrade.start()
     await settled()
-    expect(events).toEqual(['copy', 'npm uninstall -g opencode-ai', 'npm install -g @opencode/cli@2.6.7'])
+    expect(events).toEqual(['copy', 'keep 1.19.6', 'npm uninstall -g opencode-ai', 'npm install -g @opencode/cli@2.6.7', 'forget'])
     expect(upgrade.view()).toMatchObject({ state: 'done', version: '2.6.7' })
     expect(upgrade.view()!.output).toContain('npm install -g @opencode/cli@2.6.7')
     expect(held()).toBe(false)
@@ -177,6 +188,41 @@ describe('the move to OpenCode 2', () => {
     upgrade.start()
     await settled()
     expect(upgrade.view()).toMatchObject({ state: 'failed', error: { code: 'openCodeMove.inUse' } })
+  })
+
+  it('finishes a move a restart cut after the removal, without copying the database again', async () => {
+    const { upgrade, events, kept, held } = setup({ own: null, begun: '1.19.6' })
+    await upgrade.resume()
+    expect(upgrade.moving()).toBe(true)
+    await settled()
+    expect(events).toEqual(['npm uninstall -g opencode-ai', 'npm install -g @opencode/cli@2.6.7', 'forget'])
+    expect(upgrade.view()).toMatchObject({ state: 'done', version: '2.6.7' })
+    expect(kept()).toBeUndefined()
+    expect(held()).toBe(false)
+  })
+
+  it('remembers a move that left no OpenCode, so the next start tries again', async () => {
+    const { upgrade, kept } = setup({ own: null, begun: '1.19.6', fails: ['npm install'] })
+    await upgrade.resume()
+    await settled()
+    expect(upgrade.view()).toMatchObject({ state: 'failed', error: { code: 'openCodeMove.lost', params: { version: '1.19.6' } }, commands: moveCommands('2.6.7') })
+    expect(kept()).toBe('1.19.6')
+  })
+
+  it.each([['1.x was not removed yet', '1.19.6'], ['2.x is in already', '2.6.7']])('runs nothing after a restart when %s', async (_what, own) => {
+    const { upgrade, ran, kept } = setup({ own, begun: '1.19.6' })
+    await upgrade.resume()
+    await settled()
+    expect(ran).toEqual([])
+    expect(kept()).toBeUndefined()
+  })
+
+  it('installs nothing at a start with no move begun', async () => {
+    const { upgrade, ran } = setup({ own: null })
+    await upgrade.resume()
+    await settled()
+    expect(ran).toEqual([])
+    expect(upgrade.view()).toBeUndefined()
   })
 
   it('refuses a second start, a blocked machine and an install under way', async () => {

@@ -23,6 +23,7 @@ type LifecycleContext = Pick<ServiceContext,
   | 'listen'
   | 'memory'
   | 'monitor'
+  | 'openCodeMove'
   | 'owners'
   | 'packages'
   | 'packageHub'
@@ -85,6 +86,7 @@ export function start(ctx: LifecycleContext): void {
   ctx.cliVersions.start()
   ctx.modelsDev.start()
   ctx.cliCopies.resume()
+  void ctx.openCodeMove.resume().catch((error: unknown) => console.warn(`opencode: ${String(error)}`))
   ctx.account.start()
   ctx.vscode.start()
   ctx.configStore.watch()

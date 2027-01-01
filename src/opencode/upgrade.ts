@@ -76,6 +76,8 @@ export interface OpenCodeUpgradeOptions {
   turns: { hold(): () => void; busy(): Promise<boolean> }
   /** The copy of the person's own database; throws when it could not be made. */
   database: () => Promise<void>
+  /** The version a move began from, kept across restarts till an OpenCode answers here again. */
+  begun: { read: () => Promise<string | undefined>; write: (from: string | undefined) => Promise<void> }
   /** One npm command; `false` — it failed. */
   run: (command: string, output: (text: string) => void) => Promise<boolean>
   /** The version of the CLI found now, read anew; `null` — none answers. */
@@ -125,29 +127,49 @@ export class OpenCodeUpgrade {
     if ('blocker' in npm) throw fail('openCodeMove.manual', {})
     const installing = this.options.otherInstall()
     if (installing !== undefined) throw fail('agent.installRunning', { title: installing })
-    const view: OpenCodeMoveView = { version: npm.version, commands: moveCommands(this.options.target), state: 'waiting', output: '' }
-    this.current = view
     this.options.log(`opencode: moving ${npm.version} to ${this.options.target}`)
-    void this.move(view, npm.version)
+    this.begin(npm.version, (view) => this.replace(view, npm.version))
   }
 
-  private async move(view: OpenCodeMoveView, previous: string): Promise<void> {
+  /** At the service's start: finishes a move that a restart left without an OpenCode here (BTN-2756). */
+  async resume(): Promise<void> {
+    const from = await this.options.begun.read()
+    if (from === undefined) return
+    if ((await this.options.installed()) !== null) return this.options.begun.write(undefined)
+    if (this.moving()) return
+    this.options.log(`opencode: finishing the move of ${from} to ${this.options.target} cut short`)
+    this.begin(from, (view) => this.swap(view, from))
+  }
+
+  private begin(previous: string, work: (view: OpenCodeMoveView) => Promise<Notice | undefined>): void {
+    const view: OpenCodeMoveView = { version: previous, commands: moveCommands(this.options.target), state: 'waiting', output: '' }
+    this.current = view
+    void this.move(view, work)
+  }
+
+  private async move(view: OpenCodeMoveView, work: (view: OpenCodeMoveView) => Promise<Notice | undefined>): Promise<void> {
     const release = this.options.turns.hold()
     let error: Notice | undefined
     this.options.onChange()
     try {
       while (await this.options.turns.busy()) await this.options.sleep(POLL_MS)
-      error = await this.replace(view, previous)
+      error = await work(view)
     } catch (thrown) {
       error = notice('openCodeMove.failed', {}, { detail: (thrown as Error).message })
     } finally {
       release()
     }
     await this.options.onEnd().catch((thrown: unknown) => this.options.log(`opencode: after the move: ${String(thrown)}`))
+    await this.forget().catch((thrown: unknown) => this.options.log(`opencode: after the move: ${String(thrown)}`))
     if (error !== undefined) view.error = error
     view.state = error === undefined ? 'done' : 'failed'
     this.options.log(error === undefined ? `opencode: moved to ${view.version}` : `opencode: the move failed (${error.code})`)
     this.options.onChange()
+  }
+
+  /** With no OpenCode left the next start finishes the move, so only one that answers ends it. */
+  private async forget(): Promise<void> {
+    if ((await this.options.installed()) !== null) await this.options.begun.write(undefined)
   }
 
   /** The copy, the removal and the install; the error to show, `undefined` — moved. */
@@ -158,6 +180,11 @@ export class OpenCodeUpgrade {
     } catch (error) {
       return notice('openCodeMove.copyFailed', {}, { detail: (error as Error).message })
     }
+    await this.options.begun.write(previous)
+    return this.swap(view, previous)
+  }
+
+  private async swap(view: OpenCodeMoveView, previous: string): Promise<Notice | undefined> {
     this.step(view, 'installing')
     const [remove, install] = moveCommands(this.options.target) as [string, string]
     if (!(await this.run(view, remove))) {

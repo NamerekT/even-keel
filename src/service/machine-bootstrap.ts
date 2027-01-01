@@ -87,7 +87,7 @@ export function assembleCliInstaller(ctx: Pick<MachineContext, 'runtimes' | 'mac
 }
 
 /** The page's "Move to OpenCode 2" of this machine's own OpenCode 1.x (BTN-2730). */
-export function assembleOpenCodeMove(ctx: Pick<MachineContext, 'runtimes' | 'machineChanged' | 'account' | 'cliVersions'>, installer: CliInstaller): OpenCodeUpgrade {
+export function assembleOpenCodeMove(ctx: Pick<MachineContext, 'runtimes' | 'machineChanged' | 'account' | 'cliVersions' | 'machineDb'>, installer: CliInstaller): OpenCodeUpgrade {
   // `npm config get prefix` starts npm, and the panel asks for the move's state at each pass.
   let prefix: string | null | undefined
   const agent = () => ctx.runtimes.get(OPENCODE)
@@ -103,6 +103,10 @@ export function assembleOpenCodeMove(ctx: Pick<MachineContext, 'runtimes' | 'mac
     }),
     turns: { hold: () => agent()?.turns?.hold() ?? (() => {}), busy: async () => (await agent()?.turns?.busy()) === true },
     database: () => copyDatabaseBeforeMove(personalDatabase(process.env, homedir())),
+    begun: {
+      read: async () => ((await machineValue(ctx.machineDb, 'opencode.moving')) as string | null | undefined) ?? undefined,
+      write: (from) => setMachineValue(ctx.machineDb, 'opencode.moving', from ?? null),
+    },
     run: (command, output) => new Promise((resolve) => runInstallCommand(command, {
       platform: process.platform, env: process.env, execPath: process.execPath, timeoutMs: CLI_INSTALL_TIMEOUT_MS, output,
       done: (ok, why) => {

@@ -267,6 +267,7 @@ const context = {
   get newTally() { return newTally },
   get occupantsOf() { return occupantsOf },
   get online() { return online },
+  get openCodeMove() { return openCodeMove },
   get ownerOfReader() { return ownerOfReader },
   get owners() { return owners },
   get packages() { return packages },
@@ -563,7 +564,7 @@ const {
   keyOrganizations, managementKeys, savedLimits, mailbox, inboxes, limitsFile, accountFile, transcriptWatch, homes, accountSettings, claudeConfigs,
   packages, approvals, runtimes, agentOf, envOf, models, modelsDev, modelNames, requireModel, secretsSaid, sayBlankedSecrets, cliLease, launchIn, resumeIn, stopIn,
   lingering, journal, gitFound, saveAccounts, homeOf, reach, keySpend, online, spendsByKey, limitRetries, retryAfterLimit, limits,
-  cliVersions, cliChecks, daemons, cliCopies, chatTitles, vscode, account, owners, emailAt, sessionAccount, accountNow, contextWindows,
+  cliVersions, cliChecks, daemons, cliCopies, openCodeMove, chatTitles, vscode, account, owners, emailAt, sessionAccount, accountNow, contextWindows,
   monitor, wedgedSessions, logStartupDialogs, liveView, agentStatus, hasAccount, places, warmable, keepWarm, works, inHomes, stopLingering,
 } = machineHost
 /** The shared pool's Claude entry: whose `.claude.json` and tools the Claude-only checks read. */
