@@ -44,6 +44,18 @@ export interface SignState {
   account: { accounts: AccountEntry[] }
   machineSignIns?: MachineSignIn[]
   ownMachine?: string
+  liveMachines?: string[]
+  machineNames?: Record<string, string>
+}
+
+/**
+ * The machines elsewhere the window names. One that has told nothing since the hub started is not in `machineSignIns`,
+ * whose readers take a machine there as one whose accounts are known: here it stands off the link (BTN-2699).
+ */
+export function machinePlaces(state: SignState): Pick<MachineSignIn, 'machine' | 'name' | 'online'>[] {
+  const told = state.machineSignIns ?? []
+  const silent = (state.liveMachines ?? []).filter((id) => id !== state.ownMachine && !told.some((each) => each.machine === id))
+  return [...told, ...silent.map((id) => ({ machine: id, name: state.machineNames?.[id] ?? id, online: false }))]
 }
 
 /** The steps the window walks for `target`; null — it can not: the machine or the folder is gone, or a cloud. */
@@ -52,7 +64,7 @@ export function signPlan(state: SignState, target: SignTarget): Plan | null {
   const again = target.folder !== undefined || target.account !== undefined
   const machines = state.machineSignIns ?? []
   const told = agent === undefined ? {} : { agent }
-  if (!again && target.on === undefined && machines.length > 0) return { ...told, step: { do: 'where' } }
+  if (!again && target.on === undefined && machinePlaces(state).length > 0) return { ...told, step: { do: 'where' } }
   const onHub = target.on === undefined || target.on === HUB_PLACE || target.on === state.ownMachine
   const machine = onHub ? undefined : machines.find((each) => each.machine === target.on)
   if (!onHub && machine === undefined) return null

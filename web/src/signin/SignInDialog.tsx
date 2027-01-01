@@ -33,7 +33,7 @@ import { MachineKeyForm } from './MachineKey.js'
 import { MachineWays } from './MachineWays.js'
 import { markArrival } from './open.js'
 import { PlacePick, type Place } from './PlaceStep.js'
-import { namedAccount, signPlan, type Plan } from './plan.js'
+import { machinePlaces, namedAccount, signPlan, type Plan } from './plan.js'
 import { RunningSignIn } from './RunningSignIn.js'
 import { HUB_PLACE, ownsLogin, signInOf, withoutSignIn, withSignIn, type SignTarget } from './target.js'
 import '../tools/addPackage.css'
@@ -216,7 +216,7 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
   const chosen = target.account === undefined || agent === undefined ? undefined : namedAccount(account.accounts, agent, target)?.key
   const who = target.account ?? (hubEntry === undefined ? target.folder ?? '' : accountName(hubEntry, account.accounts))
   const title = again
-    ? t.addAccount.inWindow.title(agentLabel(provider), who, machine?.name ?? ((state.machineSignIns?.length ?? 0) > 0 ? hubName : null))
+    ? t.addAccount.inWindow.title(agentLabel(provider), who, machine?.name ?? (machinePlaces(state).length > 0 ? hubName : null))
     : machine !== undefined ? t.machinePanel.view.addTitle(machine.name)
       : agent === undefined ? t.addAccount.title : t.addAccount.titleOf(t.account.agents[agent])
 
@@ -228,7 +228,7 @@ function SignInWindow({ state, target, plan }: { state: EvenKeelState; target: S
   )
   const places = (): Place[] => [
     { id: HUB_PLACE, machine: state.ownMachine ?? '', name: hubName, color: state.machineColors?.[state.ownMachine ?? ''], online: true },
-    ...(state.machineSignIns ?? []).map((each) => ({ id: each.machine, machine: each.machine, name: each.name, color: state.machineColors?.[each.machine], online: each.online })),
+    ...machinePlaces(state).map((each) => ({ id: each.machine, machine: each.machine, name: each.name, color: state.machineColors?.[each.machine], online: each.online })),
   ]
 
   const agentStep = (): ReactNode => (

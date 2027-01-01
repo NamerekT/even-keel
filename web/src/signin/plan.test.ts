@@ -65,6 +65,12 @@ describe('what the window asks of "Add account" (the task\'s table)', () => {
     expect(step(state([], machine({ online: false })), {})).toBe('where')
   })
 
+  it('still asks the machine after a hub restart that no machine has answered yet (BTN-2699)', () => {
+    const silent = { ...state([]), liveMachines: ['own', 'm-1'], machineNames: { own: 'Hub', 'm-1': 'Example box' } }
+    expect(step(silent, {})).toBe('where')
+    expect(step({ ...silent, liveMachines: ['own'] }, {})).toBe('agent')
+  })
+
   it('asks the way of the first setup, which is always the hub\'s', () => {
     expect(step(box(), { on: 'hub', agent: 'claude' })).toBe('add')
   })

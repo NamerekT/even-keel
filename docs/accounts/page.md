@@ -76,7 +76,7 @@ Every button that signs an account in opens one window over the current page (`S
   | "Sign in", "Renew", "Sign in again" of a row's menu, a machine's label, a pause, the chat's card, a notification's link | the way |
   | First setup | the way; the place is the hub |
 
-  With no machine elsewhere the machine is never asked; with all of them off the link it still is, the machines greyed.
+  With no machine elsewhere the machine is never asked; with all of them off the link it still is, the machines greyed. So is one that has told nothing since the hub started (`machinePlaces`, BTN-2699): the page's state lists it in `liveMachines` but not in `machineSignIns`, which holds only machines whose accounts are known.
 - **Only this folder sends the commands that sign in** (`account/add`, `account/renew`, `account/token`, `account/api`, `account/key`, `account/cloud` and the `machines/*` ones, `signin/commands.ts`); `signin/commands.test.ts` fails on one sent from anywhere else.
 - **A way that needs no answer starts by itself** when a button opened the window; a reload of the address does not start it again.
 - **A running sign-in** shows its steps in the same window, on the hub and on a machine alike. The window of an address shows the sign-in that is its own (`ownsLogin`); with no address it shows any sign-in under way, the hub's first (`RunningSignIn.tsx`), which follows the server's `account.login`, not the click, so it is there in every tab and after a reload, and goes once the sign-in ends.

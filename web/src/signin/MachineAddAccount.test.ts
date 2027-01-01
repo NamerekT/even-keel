@@ -48,6 +48,19 @@ async function type(input: HTMLInputElement, value: string) {
   })
 }
 
+describe('the pick of the place', () => {
+  it('greys a machine that has told nothing since the hub started, and leaves a revoked one out (BTN-2699)', async () => {
+    const { host, card } = await open({
+      liveMachines: ['hub', 'machine-1', 'machine-2'],
+      machineNames: { hub: 'Example hub', 'machine-1': 'Example laptop', 'machine-2': 'Example mini', 'machine-9': 'Old tower' },
+    }, '?signAgent=')
+    expect([...host.querySelectorAll('.account-add__way-title')].map((each) => each.textContent)).toEqual(['Example hub', 'Example laptop', 'Example mini'])
+    expect(card('Example laptop')!.querySelector('input')!.disabled).toBe(false)
+    expect(card('Example mini')!.querySelector('input')!.disabled).toBe(true)
+    expect(card('Example mini')!.textContent).toContain(t.addAccount.place.offline)
+  })
+})
+
 describe('"Add account" on a machine elsewhere: the hub\'s providers and ways (BTN-1999)', () => {
   it("offers the hub's four providers, no tile of its own for a key, the one with no CLI marked", async () => {
     const { host, button } = await open()
