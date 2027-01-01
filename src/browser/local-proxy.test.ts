@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createServer, request, type IncomingMessage, type OutgoingHttpHeaders, type Server } from 'node:http'
-import { performServerHandshake } from 'node:http2'
+import { connect as overHttp2, performServerHandshake } from 'node:http2'
 import { connect, createServer as listenRaw, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -87,6 +87,28 @@ describe('the localhost of the machine for a tab in the app', () => {
     const many = await Promise.all(Array.from({ length: 8 }, (_, at) => ask(`http://${at % 2 === 0 ? 'app.localhost' : '127.0.0.1'}:${ports.site}/large`)))
     expect(many.map(({ text }) => text.length)).toEqual(Array(8).fill(3_000_000))
     expect(tunnels).toHaveLength(1)
+  })
+
+  // The proxy resets the stream of each request, and a dev server's page asks for each module by itself.
+  it('keeps the tunnel through resets of thousands of streams', async () => {
+    const [here, there] = await socketPair()
+    serveLocal(there, new Addresses({ ports: () => [], urls: () => [] }))
+    const session = overHttp2('http://machine', { createConnection: () => here }).on('error', () => {})
+    const askAndReset = () =>
+      new Promise<number>((resolve, reject) => {
+        // Refused at once, so no site is needed.
+        const stream = session.request({ ':method': 'CONNECT', ':authority': 'example.com:80' }, { endStream: false })
+        stream.on('error', reject).once('response', (headers) => {
+          stream.close()
+          resolve(Number(headers[':status']))
+        })
+      })
+    try {
+      for (let round = 0; round < 30; round++) await Promise.all(Array.from({ length: 50 }, askAndReset))
+      expect(await askAndReset()).toBe(403)
+    } finally {
+      session.destroy()
+    }
   })
 
   it('carries a WebSocket both ways', async () => {

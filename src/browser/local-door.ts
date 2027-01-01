@@ -5,6 +5,11 @@ import { isLoopbackAddress, type Addresses } from './addresses.js'
 import { parsed } from './sites.js'
 
 const CONNECT_MS = 10_000
+/**
+ * Resets of streams a tunnel takes, at once and a second: the most there is. By default a session ends past 1000 resets
+ * and 33 a second, and the proxy resets about a stream a request, of which a dev server's page has hundreds (BTN-2779).
+ */
+const ANY_RESETS = 2 ** 32 - 1
 
 /**
  * The end of a tunnel at a session's machine (BTN-2365, `docs/browser/app.md`, "`localhost` of the machine"): each stream is
@@ -12,7 +17,7 @@ const CONNECT_MS = 10_000
  * own ports are closed as they are to the browser here.
  */
 export function serveLocal(tunnel: Duplex, addresses: Pick<Addresses, 'placeOf'>): void {
-  const session = performServerHandshake(tunnel)
+  const session = performServerHandshake(tunnel, { streamResetBurst: ANY_RESETS, streamResetRate: ANY_RESETS })
   session.on('error', () => tunnel.destroy())
   session.on('stream', (stream, headers) => {
     stream.on('error', () => {})
