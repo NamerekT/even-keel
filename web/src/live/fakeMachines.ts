@@ -11,6 +11,8 @@ import type { TokenAsk } from '../../../src/account/model.js'
 import type { AddressState, FolderProbe, GitSource, StateTooLarge } from '../../../src/link/view.js'
 import type { EvenKeelState, JobStep, MachineAbout, MachineAccount, MachineCard, MachineInvite, MachineKind, MachinePage, MachineProject, MachineRequest, MachineSignIn, MachineView, PoolMachine, ProjectPool, StepJob } from '../../../src/state.js'
 import { goKeyExpired, signInBroken } from '../../../src/limits/usage.js'
+import { COPILOT } from '../../../src/copilot/name.js'
+import { OPENCODE } from '../../../src/opencode/name.js'
 import { localDay } from '../stats/period.js'
 import { fakePlaces } from './fakePlaces.js'
 import type { FakePlaceOf } from './fakeProjects.js'
@@ -337,7 +339,15 @@ export class FakeNetwork {
   private cardAccounts(state: EvenKeelState, id: string, own: boolean, until: Date): Pick<MachineCard, 'accounts' | 'active'> {
     const posted = own ? undefined : state.machineSignIns?.find((each) => each.machine === id)
     if (posted !== undefined) {
-      const accounts = posted.accounts.map((each) => ({ ...each, name: null, limits: each.signedIn && !signInBroken(each.usage) && !goKeyExpired(each.usage) ? state.limits : null }))
+      const accounts = posted.accounts.map((each) => {
+        const hub = state.account.accounts.find((entry) => entry.agent === each.agent && entry.key === each.key)
+        // OpenCode and Copilot have the hub folder's own windows or none; another agent's key has none.
+        const read = each.agent === OPENCODE || each.agent === COPILOT ? hub?.limits ?? null : each.paysPerToken ? null : state.limits
+        return {
+          ...each, name: null, limits: each.signedIn && !signInBroken(each.usage) && !goKeyExpired(each.usage) ? read : null,
+          ...(hub?.cloud !== undefined ? { cloud: hub.cloud } : each.paysPerToken && { apiKey: true as const }),
+        }
+      })
       return { accounts, active: accounts.find((each) => each.signedIn)?.key ?? null }
     }
     const spent = { fiveHour: { usedPercentage: 100, resetsAt: until.toISOString() }, sevenDay: null, updatedAt: new Date().toISOString(), source: 'usage' } as unknown as NonNullable<EvenKeelState['limits']>
@@ -754,6 +764,9 @@ export function fakeMachineSignIns(state: EvenKeelState, mode: string | null, co
         key: entry.key, agent: entry.agent, email: entry.status?.email ?? entry.lastEmail ?? null, signedIn: true,
         ...((mode === 'token' || alone || differ) && { longToken: true as const }),
         ...(entry.loginExpiresAt !== null && { loginExpiresAt: entry.loginExpiresAt }),
+        ...((entry.apiKey || entry.cloud !== undefined) && { paysPerToken: true as const }),
+        ...(entry.heldKey !== undefined && { heldKey: entry.heldKey }),
+        ...(entry.agent === OPENCODE && { openCode: { authMethod: entry.status?.authMethod ?? null, providers: entry.status?.subscriptionType ?? null } }),
         ...(signInBroken(entry.usage) && { usage: entry.usage }),
         ...(goKeyExpired(entry.usage) && { usage: entry.usage, keyReplaceable: true as const }),
         ...(alone && { sessionsOnly: true as const }),

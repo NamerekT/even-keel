@@ -44,12 +44,13 @@ function panelAccountOf(entry: AccountView['accounts'][number], panel: AccountVi
     ...(entry.transport !== undefined && { transport: entry.transport }),
     ...(entry.removing && { removing: true as const }),
     ...(entry.apiKey && { apiKey: true as const }),
+    ...(entry.cloud !== undefined && { cloud: entry.cloud }),
   }
 }
 
 /**
- * What the card of a machine elsewhere shows of its accounts, without the limits: they change with every turn there, so
- * the page takes them at its own pace. A change of the rest is worth a `machines` event (EKR-232).
+ * What the card of a machine elsewhere shows of its accounts, without the limits, a key's too: they change with every
+ * turn there, so the page takes them at its own pace. A change of the rest is worth a `machines` event (EKR-232).
  */
 export function cardAccountFacts(facts: MachineFacts | undefined): unknown {
   const panel = facts?.panel
@@ -87,6 +88,8 @@ export async function machineCards(deps: MachineCardsDeps): Promise<MachineCard[
       ...(!isOwn && deps.linked?.(record.id, entry.key) !== undefined && { linked: deps.linked(record.id, entry.key)! }),
       ...(!isOwn && deps.outgrown?.(record.id, entry.key) !== undefined && { outgrown: deps.outgrown(record.id, entry.key)! }),
       limits: isOwn ? entry.limits : mirror!.page.limits(entry.key),
+      ...(entry.keyLimit !== undefined && { keyLimit: entry.keyLimit }),
+      ...(entry.balance !== undefined && { balance: entry.balance }),
       ...(!isOwn && entry.projects?.length > 0 && { projects: entry.projects }),
     }))
     const online = isOwn || deps.online(record.id)

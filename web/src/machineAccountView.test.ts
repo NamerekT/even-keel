@@ -46,6 +46,28 @@ describe('machineAccountView', () => {
     expect([...view.here]).toEqual([['john', 'claude:folder'], ['mary', 'claude:mary'], ['jane', 'hub:jane']])
   })
 
+  it("gives a key what is left of it from the hub's folder on the same key, the newest reading, never from another key's (BTN-2721)", () => {
+    const keyLimit = (remaining: number, at: string) => ({ remaining, limit: 10, reset: 'monthly' as const, at })
+    const key = (name: string, print: string, patch: Partial<MachineCardAccount> = {}) =>
+      account(name, { agent: 'opencode', email: null, apiKey: true, heldKey: { kind: 'openrouter', tail: '1234', print }, ...patch })
+    const held = (name: string, print: string, patch: Partial<AccountEntry>) => entry(name, { agent: 'opencode', apiKey: true, limits: null, heldKey: { kind: 'openrouter', tail: '1234', print }, ...patch })
+    const accounts = [
+      key('same', 'p1', { keyLimit: keyLimit(8, '2026-12-30T10:00:00.000Z') }),
+      key('linked', 'p2', { linked: 'hub-p1' }),
+      key('refused', 'p3'),
+    ]
+    const hubAccounts = [
+      held('hub-p1', 'p1', { keyLimit: keyLimit(7, '2026-12-30T11:00:00.000Z'), balance: { usd: 12, at: '2026-12-30T11:00:00.000Z' } }),
+      held('hub-p3', 'p3', { balance: { rejected: true, at: '2026-12-30T11:00:00.000Z' } }),
+    ]
+    const view = machineAccountView(hub(hubAccounts), card({ accounts }), signIn(accounts))
+    expect(view.view.accounts.slice(0, 3).map((each) => [each.key, each.keyLimit?.remaining, each.balance])).toEqual([
+      ['opencode:same', 7, { usd: 12, at: '2026-12-30T11:00:00.000Z' }],
+      ['opencode:linked', undefined, undefined],
+      ['opencode:refused', undefined, undefined],
+    ])
+  })
+
   it("says a folder's ChatGPT sign-in was revoked there, the folder still signed in (BTN-2609)", () => {
     const usage = { state: 'stale', reason: notice('usage.chatGptRevoked', {}), since: null } as const
     const accounts = [account('work', { agent: 'opencode', usage })]

@@ -222,6 +222,11 @@ export interface MachineCardAccount extends MachineAccount {
   removing?: true
   /** It pays from a key there: its removal asks "Remove the folder with the key?" (BTN-1584). */
   apiKey?: true
+  /** The cloud a Claude folder there runs on (`AccountEntry.cloud`), its group in the view (BTN-2721). */
+  cloud?: import('../account/model.js').AccountEntry['cloud']
+  /** What the machine last read of an OpenRouter key there (`AccountEntry.keyLimit`, `balance`, BTN-2721). */
+  keyLimit?: import('../account/model.js').AccountEntry['keyLimit']
+  balance?: import('../account/model.js').AccountEntry['balance']
   /** The projects whose sessions run on it there by their pool entry (`AccountEntry.projects`, EKR-168); none — none. */
   projects?: string[]
 }

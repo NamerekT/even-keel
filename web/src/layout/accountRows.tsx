@@ -94,7 +94,9 @@ export function AccountGroups({ entries, ...props }: RowsProps & { entries?: Acc
 
 function AccessBlock({ agent, access, rows, ...props }: RowsProps & { agent: string; access: Access; rows: AccountEntry[] }) {
   const { view, page = false } = props
-  const measure = measureOf(rows)
+  // A row a machine is not signed in to has "Sign in" under the head, no numbers.
+  const shown = rows.filter((entry) => props.machine?.away.has(entry.key) !== true)
+  const measure = measureOf(shown.length > 0 ? shown : rows)
   const owner = ACCESS_OWNER[access]
   const columns = measure === 'limits' ? [t.account.limitsLabel] : [t.account.tokensToday, t.account.tokensMonth]
   return <section className={owner === null ? 'account-access' : `account-access account-access--${owner}`} aria-label={accessLabel(access, agent)}>
@@ -108,7 +110,7 @@ function AccessBlock({ agent, access, rows, ...props }: RowsProps & { agent: str
     </div>
     <ul className="account-rows">{rows.map((entry) => <li key={entry.key} id={accountAnchor(entry.key)} style={seriesStyle(rowSlot(view, entry, props.machine))}>
       {props.machine === undefined ? <AccountRow entry={entry} access={access} named={measure === 'limits'} {...props} />
-        : <MachineRow entry={entry} machine={props.machine} now={props.now} page={page} />}
+        : <MachineRow entry={entry} named={measure === 'limits'} machine={props.machine} now={props.now} spend={props.spend} tokens={props.tokens} page={page} />}
     </li>)}</ul>
   </section>
 }
@@ -120,11 +122,12 @@ function groupCount(rows: AccountEntry[], machine: MachineRows | undefined): str
 }
 
 /**
- * A row of a machine elsewhere's view (BTN-1570): the limits the machine read and the levels it takes the account at.
- * Its own folder has the hub row's menu, each item done on the machine (BTN-1584); one the machine is not signed in
+ * A row of a machine elsewhere's view (BTN-1570): the limits the machine read, or its own sums where the hub's row has
+ * sums (BTN-2721), and the levels it takes the account at. Its own folder has the hub row's menu, each item done on the machine (BTN-1584); one the machine is not signed in
  * to says so in a note's tone, with "Sign in" there. A folder on a long token is tagged so, with its note under the row.
  */
-function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machine: MachineRows; now: Date; page: boolean }) {
+function MachineRow({ machine, page, ...measured }: MeasuresProps & { machine: MachineRows; page: boolean }) {
+  const { entry, now } = measured
   const away = machine.away.get(entry.key)
   const uses = machine.uses.get(entry.key) ?? []
   const token = machine.tokens.get(entry.key)
@@ -155,10 +158,7 @@ function MachineRow({ entry, machine, now, page }: { entry: AccountEntry; machin
         <div className="account-away__sign">{machine.signIn(away)}</div>
       </> : <>
         {page && chips}
-        <div className="account-windows">
-          {limitSpans(entry.limits).map((span) => <AccountMeter key={span} entry={entry} span={span} now={now} />)}
-          {entry.limits?.models?.weeks.map((week) => <ModelMeter key={`model:${week.model}`} entry={entry} week={week} now={now} />)}
-        </div>
+        <Measures {...measured} />
         {page && <><OverageValue entry={entry} now={now} /><div className="account-detail"><AccountWork entry={entry} view={machine.view} /></div><div className="account-detail"><TransportNote entry={entry} brief /></div></>}
         <div className="account-compact">{resets.icon}<CompactLimit entry={entry} now={now} bare /></div>
       </>}
@@ -200,7 +200,40 @@ function sameName(entry: AccountEntry, accounts: AccountEntry[]): string | undef
   return same === undefined ? undefined : accountName(same, accounts)
 }
 
-/** `named` — the head says only "Limits", so each value in the row names its window or period itself. */
+interface MeasuresProps {
+  entry: AccountEntry
+  /** The head says only "Limits", so each value in the row names its window or period itself. */
+  named: boolean
+  now: Date
+  spend: Spend
+  tokens: Tokens
+}
+
+/** What a row of the hub or of a machine shows under its group's head: the plan's windows, else the sums of today and of 30 days. */
+function Measures({ entry, named, now, spend, tokens }: MeasuresProps) {
+  if (copilotOff(entry)) return <div className="account-windows"><span className="account-compact__none">—</span></div>
+  const byKey = spendsByKey(entry)
+  const note = limitsNote(entry)
+  if (!byKey && note === null) return <div className="account-windows">
+    {limitSpans(entry.limits).map((span) => <AccountMeter key={span} entry={entry} span={span} now={now} />)}
+    {entry.limits?.models?.weeks.map((week) => <ModelMeter key={`model:${week.model}`} entry={entry} week={week} now={now} />)}
+  </div>
+  const measured = byKey ? spend : tokens
+  const sums = measured?.[entry.key]
+  const tip = entry.cloud !== undefined ? t.account.cloudSpendTitle : byKey ? t.account.spendTitle : <>
+    <span>{note}</span>
+    <span className="tip__muted">{t.account.tokensTitle}</span>
+    {entry.lastLimitAt != null && <span>{t.account.lastLimit(formatAgo(entry.lastLimitAt, now))}</span>}</>
+  return <div className="account-windows">
+    {(['day', 'month'] as const).map((period) => <Tipped key={period} className="account-sum" tip={tip} align="start" focusable>
+      {named && <span className="account-meter__name">{period === 'day' ? t.account.tokensToday : t.account.tokensMonth}</span>}
+      <strong>{measured === undefined ? '…' : measured === null ? '—' : (byKey ? formatUsd : formatTokens)(sums?.[period] ?? 0)}</strong>
+    </Tipped>)}
+    {byKey && entry.keyLimit !== undefined && <KeyLeft entry={entry} now={now} />}
+    {byKey && entry.balance !== undefined && <Balance entry={entry} now={now} />}
+  </div>
+}
+
 function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: AccountEntry; access: Access; named: boolean }) {
   const { view, now, send, sending, spend, tokens, page = false, fresh = [] } = props
   const held = rolesOf(entry, view, send).filter((role) => role.held)
@@ -210,13 +243,6 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
   const roles = <div className="account-role-chips">{held.length === 0 ? <span className="account-role account-role--none">{unsupported ? t.account.notSupported : t.account.rolesNone}</span> :
     held.map((role) => <span key={role.label} className={`account-role account-role--${role.label === 'Even Keel' ? 'chain' : 'app'}`}>{role.label}</span>)}</div>
   const counted = limitsNote(entry) !== null
-  const sums = spendsByKey(entry) ? spend?.[entry.key] ?? null : tokens?.[entry.key] ?? null
-  const tip = entry.cloud !== undefined ? t.account.cloudSpendTitle : spendsByKey(entry) ? t.account.spendTitle : <>
-    <span>{limitsNote(entry)}</span>
-    <span className="tip__muted">{t.account.tokensTitle}</span>
-    {entry.lastLimitAt != null && <span>{t.account.lastLimit(formatAgo(entry.lastLimitAt, now))}</span>}</>
-  const measured = spendsByKey(entry) ? spend : tokens
-  const loaded = measured != null
   const resets = useRowResets(entry, now)
   return <AccountRowMenu entry={entry} view={view} send={send} sending={sending} fresh={fresh.includes(entry.key)} head={<NarrowMenuHead entry={entry} now={now} />} resets={resets.item}>
     <div className="account-grid">
@@ -237,19 +263,7 @@ function AccountRow({ entry, access, named, ...props }: RowsProps & { entry: Acc
       </div>
       {page && roles}
       {props.machines === true && <div className="account-detail account-machine-cell"><AccountMachines entry={entry} sending={sending} /></div>}
-      <div className="account-windows">
-        {copilotOff(entry) ? <span className="account-compact__none">—</span> : spendsByKey(entry) || counted ? <>
-          {(['day', 'month'] as const).map((period) => <Tipped key={period} className="account-sum" tip={tip} align="start" focusable>
-            {named && <span className="account-meter__name">{period === 'day' ? t.account.tokensToday : t.account.tokensMonth}</span>}
-            <strong>{measured === undefined ? '…' : !loaded ? '—' : spendsByKey(entry) ? formatUsd(sums?.[period] ?? 0) : formatTokens(sums?.[period] ?? 0)}</strong>
-          </Tipped>)}
-          {spendsByKey(entry) && entry.keyLimit !== undefined && <KeyLeft entry={entry} now={now} />}
-          {spendsByKey(entry) && entry.balance !== undefined && <Balance entry={entry} now={now} />}
-        </> : <>
-          {limitSpans(entry.limits).map((span) => <AccountMeter key={span} entry={entry} span={span} now={now} />)}
-          {entry.limits?.models?.weeks.map((week) => <ModelMeter key={`model:${week.model}`} entry={entry} week={week} now={now} />)}
-        </>}
-      </div>
+      <Measures entry={entry} named={named} now={now} spend={spend} tokens={tokens} />
       {page && <><OverageValue entry={entry} now={now} /><div className="account-detail"><AccountWork entry={entry} view={view} /></div><div className="account-detail"><TransportNote entry={entry} brief /></div></>}
       <div className="account-compact">
         {resets.icon}

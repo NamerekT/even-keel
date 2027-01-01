@@ -22,6 +22,7 @@ import { formatMoment } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { tokenProblem, tokenTip } from '../longToken.js'
+import { machineSums } from '../machineAccountView.js'
 import { loginLeft, loginWindowTip } from '../state.js'
 import { loadedData, useStatsAnswer, type Loaded } from '../stats/common.js'
 import { formatUsd } from '../stats/format.js'
@@ -31,6 +32,7 @@ import { Tipped } from '../ui/Tipped.js'
 import { CommandBlock } from '../ui/blocks.js'
 import { installCommand } from './cliText.js'
 import { keyWord } from './keyWord.js'
+import type { MachineRows } from './machineRows.js'
 import './accountAdd.css'
 
 export type Send = (name: string, body?: Record<string, unknown>) => Promise<boolean>
@@ -41,23 +43,31 @@ export type Send = (name: string, body?: Record<string, unknown>) => Promise<boo
  */
 export type Spend = Record<string, AccountSpend> | null | undefined
 
-/** The spend by account folder from Tally, read only while there is an API account to show it for. */
-export function useSpend(account: AccountView): Spend {
+/**
+ * The spend by account folder from Tally, read only while there is an API account to show it for. `machine` — `account`
+ * is a machine elsewhere's view: its own folders' sums by the view's keys (`machineSums`).
+ */
+export function useSpend(account: AccountView | undefined, machine?: MachineRows | null): Spend {
   const { statsSpend } = useLive()
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
-  const wanted = account.accounts.some(spendsByKey)
-  return readingOr(wanted, useStatsAnswer(wanted ? `spend|${tz}` : null, () => statsSpend(tz)))
+  const wanted = account?.accounts.some(spendsByKey) === true
+  const spend = readingOr(wanted, useStatsAnswer(wanted ? `spend|${tz}` : null, () => statsSpend(tz)))
+  return machine == null ? spend : machineSums(spend, machine)
 }
 
 /** The tokens of today and of 30 days by account folder key; `undefined` while Tally is still reading, null — no data. */
 export type Tokens = Record<string, AccountTokens> | null | undefined
 
-/** The tokens from Tally, read only while there is an account whose limit nothing tells to show them for (BTN-342). */
-export function useTokens(account: AccountView): Tokens {
+/**
+ * The tokens from Tally, read only while there is an account whose limit nothing tells to show them for (BTN-342);
+ * `machine` as in `useSpend`.
+ */
+export function useTokens(account: AccountView | undefined, machine?: MachineRows | null): Tokens {
   const { statsTokens } = useLive()
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
-  const wanted = account.accounts.some((entry) => !spendsByKey(entry) && !limitSpans(entry.limits).some((span) => entry.limits?.[span] != null))
-  return readingOr(wanted, useStatsAnswer(wanted ? `tokens|${tz}` : null, () => statsTokens(tz)))
+  const wanted = account?.accounts.some((entry) => !spendsByKey(entry) && !limitSpans(entry.limits).some((span) => entry.limits?.[span] != null)) === true
+  const tokens = readingOr(wanted, useStatsAnswer(wanted ? `tokens|${tz}` : null, () => statsTokens(tz)))
+  return machine == null ? tokens : machineSums(tokens, machine)
 }
 
 function readingOr<T>(wanted: boolean, loaded: Loaded<T> | null): T | null | undefined {

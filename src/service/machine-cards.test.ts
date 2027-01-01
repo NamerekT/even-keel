@@ -165,6 +165,20 @@ describe('machineCards', () => {
     expect(cards[0]!.pool).toBeUndefined()
   })
 
+  it("carries a folder's cloud and what is left of its key, the latter no news worth an event (BTN-2721)", async () => {
+    const at = '2026-11-17T15:00:00.000Z'
+    const money = { keyLimit: { remaining: 7, limit: 10, reset: 'monthly', at }, balance: { usd: 12, at } } as const
+    const cloud = { cloud: 'bedrock', region: 'us-east-1', way: 'profile', models: {}, shortLived: false } as const
+    const key = { ...entry('k', 'opencode', null), apiKey: true } as AccountEntry
+    const page = mirror([{ ...key, ...money }, { ...entry('c', 'claude', null), cloud }])
+    const cards = await machineCards(deps({ mirror: (machine) => (machine === 'laptop' ? page : undefined) }))
+    expect(cards[1]!.accounts.map(({ keyLimit, balance, cloud }) => ({ keyLimit, balance, cloud }))).toEqual([
+      { ...money, cloud: undefined },
+      { keyLimit: undefined, balance: undefined, cloud },
+    ])
+    expect(cardAccountFacts(mirror([{ ...key, ...money }]).facts())).toEqual(cardAccountFacts(mirror([key]).facts()))
+  })
+
   it("carries how an OpenCode folder there is signed in, and nothing of it for another agent (BTN-1982)", async () => {
     const gpt = entry('x', 'opencode', null) as AccountEntry
     gpt.status = { ...gpt.status!, authMethod: 'oauth', subscriptionType: 'openai, github-copilot' }

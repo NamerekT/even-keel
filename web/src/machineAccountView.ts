@@ -2,6 +2,7 @@ import { GLOBAL_ACCOUNT, type AccountEntry, type AccountView } from '../../src/a
 import type { AccountLevel } from '../../src/account/header-levels.js'
 import { levelsOn } from '../../src/sessions/runs.js'
 import type { EvenKeelState, MachineCard, MachineCardAccount, MachineSignIn } from '../../src/state.js'
+import { machineAccount } from '../../tally/src/machine-account.js'
 import { BLANK_ENTRY, folderAccount, hubFoldersOf, machineEntry, type FolderPlace } from './accountName.js'
 import { hubGapsOn } from './machineAdd.js'
 import { folderLimits } from './machineLimits.js'
@@ -68,6 +69,34 @@ export interface MachineUse {
 const keyOf = (account: Pick<MachineCardAccount, 'agent' | 'key'>): string => `${account.agent}:${account.key}`
 
 /**
+ * Tally's sums by the row keys of a machine's view (BTN-2721): its folders are apart there (`machineAccount`), so the
+ * hub's folder of the same name never stands in. `null` also when nothing of the machine is counted: it may keep no
+ * statistics, so its sums are unknown, not zero.
+ */
+export function machineSums<T>(sums: Record<string, T> | null | undefined, { card, folders }: { card: Pick<MachineCard, 'id'>; folders: ReadonlyMap<string, string> }): Record<string, T> | null | undefined {
+  if (sums == null) return sums
+  if (!Object.keys(sums).some((key) => key.endsWith(machineAccount('', card.id)))) return null
+  return Object.fromEntries([...folders].flatMap(([row, folder]) => {
+    const sum = sums[machineAccount(folder, card.id)]
+    return sum === undefined ? [] : [[row, sum]]
+  }))
+}
+
+/**
+ * What is left of a folder's key: the newest reading of the machine's own and of the hub's folders holding the same key
+ * (its print, never a link by hand or an e-mail). A management key refused on the hub is the hub's problem, not told here.
+ */
+function keyMoney(hub: AccountView, account: MachineCardAccount): Pick<AccountEntry, 'keyLimit' | 'balance'> {
+  const print = account.heldKey?.print
+  const same = print === undefined ? [] : hub.accounts.filter((each) => each.agent === account.agent && each.heldKey?.print === print)
+  const newest = <T extends { at: string }>(reads: Array<T | undefined>): T | undefined =>
+    reads.reduce((best, each) => (each !== undefined && (best === undefined || Date.parse(each.at) > Date.parse(best.at)) ? each : best), undefined)
+  const keyLimit = newest([account.keyLimit, ...same.map((each) => each.keyLimit)])
+  const balance = newest([account.balance, ...same.map((each) => each.balance)].filter((each) => each !== undefined && 'usd' in each))
+  return { ...(keyLimit !== undefined && { keyLimit }), ...(balance !== undefined && { balance }) }
+}
+
+/**
  * The view a machine elsewhere's header and accounts page show in the hub's blocks: an account of the machine takes
  * the name and plan of the hub's folder it stands for (`hubFoldersOf`), one name for the hub and every machine
  * (BTN-1584); one the hub lacks its own name there (`machineEntry`, the chat's too). The limits are the machine's own,
@@ -117,6 +146,8 @@ export function machineAccountView(hub: AccountView, card: MachineCard, signIn: 
       ...(account.transport !== undefined && { transport: account.transport }),
       ...(account.removing === true && { removing: true }),
       ...(account.apiKey === true && { apiKey: true }),
+      ...(account.cloud !== undefined && { cloud: account.cloud }),
+      ...(account.signedIn && keyMoney(hub, account)),
     }
   })
   const gaps = signIn === undefined ? [] : hubGapsOn(hub.accounts, signIn).map(({ entry, gap }): AccountEntry => {

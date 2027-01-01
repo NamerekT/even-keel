@@ -36,11 +36,8 @@ interface BlockProps {
 /** The server's launch choice in the header; pointing shows its inheritance and pressing opens the accounts drawer. */
 export function AccountBlock({ account, now, levels = [{ account: account.active, source: 'shared' }], machine, out = [] }: BlockProps) {
   const { open, setOpen, rootRef, mounted, leaving } = usePopover()
-  const hubSpend = useSpend(account)
-  const hubTokens = useTokens(account)
-  // Tally counts the hub's folders: a machine's view has no spend or tokens of its own.
-  const spend = machine === undefined ? hubSpend : null
-  const tokens = machine === undefined ? hubTokens : null
+  const spend = useSpend(account, machine)
+  const tokens = useTokens(account, machine)
   const selected = { ...account, active: levels[0]?.account ?? account.active }
   const badge = accountBadge(selected)
   const active = account.accounts.find((entry) => entry.key === selected.active)

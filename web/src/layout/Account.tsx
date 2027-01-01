@@ -40,7 +40,9 @@ function HubPanel({ account, ...panel }: Pick<PanelProps, 'account' | 'onClose' 
 
 function MachinePanel({ card, ...panel }: { card: MachineCard } & Pick<PanelProps, 'onClose' | 'leaving'>) {
   const rows = useMachineRows(card)
-  return rows === null ? null : <AccountPanel account={rows.view} spend={null} tokens={null} machine={rows} {...panel} />
+  const spend = useSpend(rows?.view, rows)
+  const tokens = useTokens(rows?.view, rows)
+  return rows === null ? null : <AccountPanel account={rows.view} spend={spend} tokens={tokens} machine={rows} {...panel} />
 }
 
 /**

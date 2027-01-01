@@ -3,6 +3,7 @@ import type { EvenKeelState, MachineCard } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { AccountGroups } from '../layout/accountRows.js'
+import { useSpend, useTokens } from '../layout/accountParts.js'
 import { useOpenSignIn } from '../signin/open.js'
 import { machineAccountsNone, useMachineRows } from '../layout/MachineAccounts.js'
 import { useNow } from '../layout/useNow.js'
@@ -43,6 +44,8 @@ export function MachineAccountsPage({ card }: { card: MachineCard }) {
   const { state } = useLive()
   const openSignIn = useOpenSignIn()
   const rows = useMachineRows(card)
+  const spend = useSpend(rows?.view, rows)
+  const tokens = useTokens(rows?.view, rows)
   if (rows === null) return null
   const add = rows.online ? (
     <button type="button" className="button" disabled={rows.addOff} onClick={() => openSignIn({ on: card.id })}>
@@ -63,7 +66,7 @@ export function MachineAccountsPage({ card }: { card: MachineCard }) {
       <FoldSlot>{rows.failure !== null && <p className="notice notice--error">{say(rows.failure)}</p>}</FoldSlot>
       {state !== null && !empty && <MachineLevel state={state} machine={card.id} />}
       {empty ? <EmptyState action={add}>{machineAccountsNone(card, state?.machineSignIns)}</EmptyState>
-        : <AccountGroups view={rows.view} now={now} spend={null} tokens={null} sending={rows.busy} send={async () => false} machine={rows} page />}
+        : <AccountGroups view={rows.view} now={now} spend={spend} tokens={tokens} sending={rows.busy} send={async () => false} machine={rows} page />}
     </div>
   )
 }

@@ -108,6 +108,8 @@ export function fakeSpend(mode: string | null): StatsAnswer<Record<string, Accou
       'codex-key': { day: 0, month: 0 },
       'opencode-anthropic': { day: 0, month: 0.03 },
       'opencode-openai': { day: 0, month: 0 },
+      'api@machine-2': { day: 0.61, month: 8.9 },
+      'opencode-openrouter@machine-2': { day: 1.37, month: 22.4 },
     },
   }
 }
@@ -115,7 +117,8 @@ export function fakeSpend(mode: string | null): StatsAnswer<Record<string, Accou
 export function fakeTokens(mode: string | null): StatsAnswer<Record<string, AccountTokens>> {
   return failure<Record<string, AccountTokens>>(mode) ?? {
     state: 'ok',
-    data: { opencode: { day: 4_820_000, month: 61_300_000 }, 'opencode-zen': { day: 0, month: 20_000_000 }, copilot: { day: 0, month: 912_000 } },
+    data: { opencode: { day: 4_820_000, month: 61_300_000 }, 'opencode-zen': { day: 0, month: 20_000_000 }, copilot: { day: 0, month: 912_000 },
+      'opencode@machine-2': { day: 1_150_000, month: 9_400_000 }, 'copilot@machine-2': { day: 0, month: 240_000 } },
   }
 }
 

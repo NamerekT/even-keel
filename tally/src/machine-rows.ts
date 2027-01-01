@@ -60,11 +60,7 @@ export function serviceRowsOf(batch: Batch): Pick<MachineRows, (typeof OPTIONAL)
 export const noRows = (rows: MachineRows): boolean =>
   [...LISTS, ...OPTIONAL].every((name) => (rows[name]?.length ?? 0) === 0)
 
-/**
- * The account of a machine's row in the hub's database: `global` there is another folder than the hub's `global`, and
- * the limit shares and the spend by account must not mix them.
- */
-export const machineAccount = (account: string, machine: string): string => `${account}@${machine}`
+export { machineAccount } from './machine-account.js'
 
 const LISTS = ['lines', 'messages', 'calls', 'results', 'sessions'] as const
 /** In the order a post carries them: a shape's blocks before the shape, the shape before a session's use of it. */
