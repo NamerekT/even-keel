@@ -48,7 +48,7 @@ Turned down, not to be copied:
 - **An empty state** says what is missing and has the button that adds it: `EmptyState` (an empty package catalog); a list's empty line is `*__empty` with its own button.
 - **Words, not internals.** A person reads labels; a variable name, a config path, a CLI flag, `/usage` or a raw id go into a tip or nowhere. A project is named by its label (`ProjectLabel`), never by its id.
 - **A table** only when its columns differ from row to row. A column that says the same thing in every row becomes one line above the table ("all read within a minute"), and only the rows that differ are marked.
-- **A table that sorts keeps its columns' widths** under every sort. The arrow stands in the head's own padding (`position: absolute`), never in the line of the label, and a column is as wide as its widest value among all the rows, not the shown ones: a sort brings others up. A column with one value for every row, such as the project when one is picked, is not drawn.
+- **A table that sorts keeps its columns' widths** under every sort. The arrow stands in the head's own padding (`position: absolute`), never in the line of the label, and a column is as wide as its widest value among all the rows, not the shown ones: a sort brings others up. A column with one value for every row, such as the project when one is picked, is not drawn. The row of heads selects nothing, as a turning strip does ([`blocks.md`](design/blocks.md)): two quick presses read as a double click and would select the label. The cells stay selectable.
 - **Facts are never glued** (BTN-1370, BTN-1373): no two facts share a line joined by ` · ` (nor `•`, `|` or `—` as a separator); each value stands in its own column, fact cell or plaque. The model's label "Claude | opus" is the one accepted `|`. A guard counts every `·` the page can show ([`tokens.md`](design/tokens.md#guards)); a task that clears an area's glues lowers its counts. In place of a glue:
   - a word and a number — the word and a grey `.count-badge` ("Comments (2)");
   - two facts of one level — columns with a heading or captioned fact cells (branch and folder, not "branch · folder");
@@ -70,7 +70,7 @@ Before the merge, for every screen the task built or changed:
    - Is any part of the screen empty while the content is squeezed or glued to one side?
    - Does every title read as a title, larger and bolder than the text under it, and every group sit in a card?
    - Is any fact shown twice, or any table column the same in every row?
-   - Does every column of a table that sorts keep its width when each head is pressed, both ways?
+   - Does every column of a table that sorts keep its width when each head is pressed, both ways, and does a double click on a head select nothing?
    - Is there a variable name, a path, a flag, an id or a code in the text a person reads?
    - Does every problem on the screen have its action next to it, and every empty state its button?
    - Is there more than one primary button in a card or a dialog?
