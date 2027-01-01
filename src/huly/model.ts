@@ -70,6 +70,7 @@ export interface HulyCardDocs {
   /** The ids of the issues blocked by this one. */
   blocks: string[]
   milestones: HulyMilestoneDoc[]
+  components: HulyComponentDoc[]
   labels: HulyLabelDoc[]
   comments: HulyCommentDoc[]
   /** The replies in the threads of `comments` (`chunter:class:ThreadMessage`). */
@@ -250,6 +251,7 @@ export function toCard(docs: HulyCardDocs): TrackerCard {
   const linked = new Map(docs.linked.map((doc) => [doc._id, { id: doc.identifier, title: doc.title, status: statusOf(doc) }]))
   const refs = (ids: string[]): TaskRef[] => ids.flatMap((id) => linked.get(id) ?? [])
   const milestone = issue.milestone ? docs.milestones.find((doc) => doc._id === issue.milestone) : undefined
+  const component = issue.component ? docs.components.find((doc) => doc._id === issue.component) : undefined
   const byTime = (list: HulyCommentDoc[]) => [...list].sort((a, b) => a.createdOn - b.createdOn)
   const commentOf = (doc: HulyCommentDoc): TaskComment => {
     const name = doc.createdBy === undefined ? undefined : docs.people.get(doc.createdBy)
@@ -264,6 +266,7 @@ export function toCard(docs: HulyCardDocs): TrackerCard {
     priority: HULY_PRIORITIES[issue.priority ?? 0] ?? 'none',
     labels: docs.labels.filter((doc) => doc.attachedTo === issue._id).map((doc) => doc.title),
     milestone: milestone === undefined ? null : { label: milestone.label, targetDate: milestone.targetDate },
+    ...(component === undefined ? {} : { component: component.label }),
     parent: issue.attachedTo === undefined ? null : (linked.get(issue.attachedTo) ?? null),
     blockedBy: refs((issue.blockedBy ?? []).map((ref) => ref._id)),
     blocks: refs(docs.blocks),

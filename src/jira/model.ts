@@ -223,6 +223,7 @@ export function toCard(issue: JiraIssue, comments: readonly JiraComment[], order
     priority: task.priority,
     labels: task.labels,
     milestone: task.milestone,
+    ...(task.component === undefined ? {} : { component: task.component }),
     parent: fields.parent == null ? null : refOf(fields.parent),
     blockedBy: links.flatMap((link) => (isBlocks(link) && link.inwardIssue !== undefined ? [refOf(link.inwardIssue)] : [])),
     blocks: links.flatMap((link) => (isBlocks(link) && link.outwardIssue !== undefined ? [refOf(link.outwardIssue)] : [])),

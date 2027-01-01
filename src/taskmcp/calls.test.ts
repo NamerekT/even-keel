@@ -1004,6 +1004,16 @@ describe('the rest', () => {
     )
   })
 
+  it('task_read names the component between the milestone and the labels, and says nothing without one (BTN-2776)', () => {
+    const card: TrackerCard = {
+      id: 'ABC-1', title: 'Task', description: 'Body', status: { name: 'Todo', category: 'ToDo' }, priority: 'none', labels: ['Bug'],
+      milestone: { label: 'v0.3', targetDate: null }, component: 'UI', parent: null, blockedBy: [], blocks: [], related: [], attachments: [], comments: [],
+    }
+    expect(cardText(card, 1, false)).toContain('\n\nTodo · milestone v0.3 · component UI · labels Bug · rev 1\n\n')
+    expect(cardText({ ...card, component: null }, 1, false)).not.toContain('component')
+    expect(cardText({ ...card, component: undefined }, 1, false)).not.toContain('component')
+  })
+
   it('task_read opens an outsider\'s task with whose text it is (BTN-1124)', () => {
     const card: TrackerCard = {
       id: 'ABC-1', title: 'Task', description: 'Body', status: { name: 'Todo', category: 'ToDo' }, priority: 'none', labels: [], milestone: null,
@@ -1442,6 +1452,7 @@ describe('components and attachments (BTN-895)', () => {
     expect(await call('tasks_create', { tasks: [{ title: 'Read', component: 'parser' }] })).toBe('ABC-2 · Todo (in the chain) · Read')
     expect((await store.get({ project: ABC, number: 2 }))!.component).toBe('Parser')
     expect(await call('task_update', { key: 'ABC-1', component: 'Parser' })).toBe('ABC-1: component → Parser')
+    expect(await call('task_read', { key: 'ABC-1' })).toContain(' · component Parser · ')
     expect(await refusal(call('task_update', { key: 'ABC-1', component: 'Docs' }))).toMatch(/^there is no component "Docs", only the user makes one here\. The components are:\n  Parser\n/)
     expect((await store.components(ABC)).map((each) => each.name)).toEqual(['Parser'])
     const history = (await store.history((await store.get({ project: ABC, number: 1 }))!)).at(-1)

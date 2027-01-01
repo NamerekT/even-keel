@@ -273,6 +273,7 @@ describe('toCard', () => {
     linked: [],
     blocks: [],
     milestones: [],
+    components: [],
     labels: [],
     comments: [],
     replies: [],
@@ -324,6 +325,13 @@ describe('toCard', () => {
   it('reads the estimate in hours back as minutes', () => {
     expect(toCard(docs({ issue: { ...issue('i1', 'ABC-1', 'tracker:status:Backlog'), estimation: 0.33 } })).estimate).toBe(20)
     expect(toCard(docs({ issue: { ...issue('i1', 'ABC-1', 'tracker:status:Backlog'), estimation: 0 } })).estimate).toBeUndefined()
+  })
+
+  it('names the component of the issue by its label, and none for one without (BTN-2776)', () => {
+    const components = [{ _id: 'c-ui', label: 'UI' }]
+    const part = { ...issue('i1', 'ABC-1', 'tracker:status:Backlog'), component: 'c-ui' }
+    expect(toCard(docs({ issue: part, components })).component).toBe('UI')
+    expect('component' in toCard(docs({ components }))).toBe(false)
   })
 
   it('links the parent, blockers, blocked and related issues it got', () => {
