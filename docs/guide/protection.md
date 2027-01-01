@@ -2,7 +2,7 @@
 
 Chain sessions run without asking you before each command. Protection is a set of deny rules Even Keel gives every session, so that a force push, a recursive delete or a deleted tracker record is refused whatever the task says. It reduces accidents and is not a sandbox: read [what each agent enforces](#what-each-agent-enforces) before you rely on it, and [Security](security.md) for whose text a session reads.
 
-The groups are in **Settings** → **Sessions** → **Protection** for all projects, and on a project's **Sessions** tab for one. They start on. A project can use the shared protection, turn a group off, or add rules of its own in the agent's own syntax. A change applies when a session starts; running sessions keep what they started with.
+The groups are in **Settings** → **Sessions** → **Protection** for all projects, and on a project's **Sessions** tab for one. They start on. A project can use the shared protection, turn a group off, or add rules of its own in the agent's own syntax. A change applies when a session starts; running sessions keep the agent's rules they started with, while [Even Keel's own check](#what-each-agent-enforces) follows the switches at once.
 
 - [The groups](#the-groups)
 - [What each agent enforces](#what-each-agent-enforces)
@@ -11,7 +11,7 @@ The groups are in **Settings** → **Sessions** → **Protection** for all proje
 
 ## The groups
 
-The push and delete groups refuse force pushes and deletes of the main branch and recursive deletes of wide targets (a drive, the home folder, the parent folder). How much of that each agent holds is in [What each agent enforces](#what-each-agent-enforces).
+The push and delete groups refuse force pushes, deletes on the remote and recursive deletes of wide targets (a drive, the home folder, the parent folder). Which spellings are caught is in [What each agent enforces](#what-each-agent-enforces).
 
 ### Requests to Even Keel's address
 
@@ -28,22 +28,26 @@ The push and delete groups refuse force pushes and deletes of the main branch an
 
 ## What each agent enforces
 
-Each agent gets the rules in its own form: Claude Code as permission deny rules, Copilot as tool deny rules, Codex as command-prefix rules (which hold in its full-access mode too), OpenCode as command patterns in its session configuration. Codex and Copilot match a command's literal start only, so they catch fewer spellings:
+The push and delete groups are checked twice:
 
-| | Claude Code and OpenCode | Codex | Copilot |
-| --- | --- | --- | --- |
-| A force push of the main branch, in the usual flag orders (`git push -f`, `git push origin -f`, `+main`) | yes | yes | yes |
-| A flag after the branch (`git push origin main --force`) | yes | no | no |
-| git's options before `push` (`git -C <dir> push --force`) | yes | only `-C .` and `--no-pager` | only `-C .` and `--no-pager` |
-| A force refspec of another branch (`git push origin +feature`) | yes | no | no |
-| Deleting the main branch on the remote (`git push origin :main`) | yes, any branch | yes | no |
-| Recursive deletes of wide targets | yes | yes, more spellings (`C:\`, `~/`, `../*`…) | the plain spellings |
-| A command inside `bash -c`, `pwsh -Command`, `cmd /c`, or with a redirection or a variable | may slip through | slips through | slips through |
-| Merged or split flags (`-uf`, `-Rf`, `-r -f`) | slip through | slip through | slip through |
-| A flag, a branch or a path in quotes (`git push origin "+main"`, `rm -rf "$HOME/x"`), extra spaces, `git` as `git.exe`, `env git` or by its path | slip through (seen on OpenCode) | may slip through | may slip through |
-| PowerShell's and cmd's own deletes (`Remove-Item -Recurse -Force`, `rmdir /s`) | slip through (seen on OpenCode) | may slip through | may slip through |
+1. **By Even Keel**, the same for every agent: its plugin reads a shell command word by word before it runs.
+2. **By the agent's own deny rules**, which compare the text of a command: Claude Code's permission rules, Copilot's tool rules, Codex's command prefixes (which hold in its full-access mode too), OpenCode's command patterns. They hold without Even Keel too, but catch fewer spellings, Codex and Copilot the fewest.
 
-Claude Code and OpenCode check commands joined by `;`, `&&` or `|` one by one. OpenCode also runs code from the repository itself, the plugins and tools in `.opencode/`, and the rules do not reach what that code does: look at it before you run a chain on a repository you do not trust. Huly's deleting tools are also denied in the agent's own rules for Claude Code, Copilot and OpenCode. On OpenCode, Even Keel puts its denies after the account's and the project's permissions, so a broad allow there does not override Protection.
+Even Keel's check refuses:
+
+- a force push of any branch (`--force`, `--force-with-lease`, `-f`, `+branch`), a mirror push, and deleting a branch or a tag on the remote (`--delete`, `-d`, `:branch`);
+- `rm` that is both recursive and forced, of any path that starts at a drive or `/`, in the home folder or above the working folder;
+- all of these in their usual spellings: flags merged or split (`-uf`, `-r -f`), in quotes, `${HOME}`, `./../x`, a second target, git's options before `push`, `git.exe` or a path to git, `env git`, inside `sh -c`, `cmd /c`, `pwsh -Command` or `eval`.
+
+What goes past both, for every agent:
+
+- what a script the session wrote does, `node -e`, `find -delete`;
+- a git alias, a force refspec in the remote's settings, a variable set earlier in the command;
+- PowerShell's and cmd's own deletes (`Remove-Item -Recurse -Force`, `rmdir /s`).
+
+Even Keel's check follows the switches at once, in running sessions too. Your own rules are enforced by the agent alone.
+
+OpenCode also runs code from the repository itself, the plugins and tools in `.opencode/`, and Protection does not reach what that code does: look at it before you run a chain on a repository you do not trust. Huly's deleting tools are also denied in the agent's own rules for Claude Code, Copilot and OpenCode. On OpenCode, Even Keel puts its denies after the account's and the project's permissions, so a broad allow there does not override Protection.
 
 ### Writing a rule of your own
 

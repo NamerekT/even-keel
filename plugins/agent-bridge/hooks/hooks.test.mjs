@@ -500,6 +500,24 @@ describe.each(Object.entries(agents))("the git ban on %s input", (_agent, input)
     expect(await run("git-ban.mjs", shell(session, `grep -rn "${url}" docs`))).toEqual({ code: 0, stdout: "" });
   });
 
+  it("denies a spelling of a Protection group that is on, of a chain session and of a chat (BTN-2758)", async () => {
+    const session = sessionOf();
+    const push = shell(session, 'cd sub && env git push "--force"');
+    answers.set(`/api/sessions/${session}/check`, { commands: [], branch: "main" });
+    expect(await run("git-ban.mjs", push)).toEqual({ code: 0, stdout: "" });
+    for (const route of ["check", "standards"]) {
+      const chat = sessionOf();
+      answers.set(`/api/sessions/${chat}/${route}`, { commands: [], standards: [], rules: [], refuse: ["forcePush"] });
+      const denied = await run("git-ban.mjs", shell(chat, 'env git push "--force"', "PowerShell"));
+      expect(JSON.parse(denied.stdout).hookSpecificOutput).toEqual({
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason: expect.stringMatching(/"Force pushes"/),
+      });
+      expect(await run("git-ban.mjs", shell(chat, 'rm -rf "../x"'))).toEqual({ code: 0, stdout: "" });
+    }
+  });
+
   it("denies a second full test run while Even Keel names the first one, and only then (BTN-2423)", async () => {
     const session = sessionOf();
     const event = (command) => ({ ...shell(session, command), cwd: "/abc" });

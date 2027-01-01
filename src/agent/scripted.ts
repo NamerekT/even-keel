@@ -33,7 +33,7 @@ export interface TurnContext {
   /** Asks the service for the chat's mail on `event`, as the `agent-bridge` plugin's mailbox hook does; `null` — none. */
   mail(event: MailEvent): Promise<string | null>
   /** Asks for the project's standards, rules switches and guards, as the `agent-bridge` plugin's `gates.mjs` does; `null` — not 200. */
-  gates(): Promise<{ standards: unknown[]; rules: Record<string, unknown>[]; git?: false; ownAddress?: true } | null>
+  gates(): Promise<{ standards: unknown[]; rules: Record<string, unknown>[]; git?: false; ownAddress?: true; refuse?: string[] } | null>
   /**
    * Waits to have the call approved, as the `agent-bridge` plugin's permission hook does while the CLI shows its dialog:
    * the session is `waiting` and the hook asks the service every second until it decides.
@@ -390,7 +390,7 @@ export class ScriptedAgent implements Agent {
         if (this.address === undefined) throw new Error('script: no address for the standards')
         const { host, port } = this.address(cwd)
         const response = await fetch(`http://${host}:${port}/api/sessions/${sessionId}/standards`)
-        return response.ok ? ((await response.json()) as { standards: unknown[]; rules: Record<string, unknown>[]; git?: false; ownAddress?: true }) : null
+        return response.ok ? ((await response.json()) as { standards: unknown[]; rules: Record<string, unknown>[]; git?: false; ownAddress?: true; refuse?: string[] }) : null
       },
       permission: async (tool, input) => {
         if (this.address === undefined) throw new Error('script: no address for the permission hook')

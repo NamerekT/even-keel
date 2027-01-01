@@ -6,6 +6,7 @@ import { chainSession, checkOf, checkpointNote, gatesOf, guardsOf, noteAtEnd, ou
 import { gitRefusal } from "./gitban.mjs";
 import { hasMark, isKeptCall, isMessageNote, isNotePath, KEPT } from "./handoff.mjs";
 import { mergeRefusal } from "./merges.mjs";
+import { protectionRefusal } from "./protectban.mjs";
 import { clearRulesHad, rulesHad, rulesOn } from "./rule-gate.mjs";
 import { callOf, clearGiven, due, givenStore, shellCall, standardsOn } from "./standards.mjs";
 
@@ -66,7 +67,7 @@ export function toolGuard(directory, parentOf) {
       if (!SHELLS.has(tool)) return gate("before", session, tool, args).catch(() => null);
       const ofRoot = (ask) => async (...given) => ask(await rootOf(session), ...given);
       const check = ofRoot(guardsOf);
-      const banned = (await gitRefusal(args?.command, check)) ?? (await addressRefusal(args?.command, check));
+      const banned = (await gitRefusal(args?.command, check)) ?? (await protectionRefusal(args?.command, check)) ?? (await addressRefusal(args?.command, check));
       if (banned !== null) return banned;
       return mergeRefusal(args?.command, directory, ofRoot(checkOf), ofRoot(reportCheck), ofRoot(outsiderHeld)).catch(() => null);
     },

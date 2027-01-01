@@ -19,6 +19,14 @@ export const TRACKER_GROUPS: Readonly<Record<string, ProtectionGroup>> = { huly:
  */
 export const guardsOwnAddress = (value: Protection): boolean => !value.disabled.includes('ownAddress')
 
+const COMMAND_GROUPS = ['forcePush', 'mirrorPush', 'deleteRemote', 'deleteRoot', 'deleteHome', 'deleteParent'] as const
+
+/**
+ * The push and delete groups that are on, for the `agent-bridge` hook (BTN-2758): beside the native rules below it
+ * compares a shell command's words, so a quoted flag or `env git` does not pass.
+ */
+export const commandGuards = (value: Protection): ProtectionGroup[] => COMMAND_GROUPS.filter(group => !value.disabled.includes(group))
+
 const wordsOf = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/)
 
 /**

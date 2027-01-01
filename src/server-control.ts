@@ -35,6 +35,7 @@ import type { CallIo, CallIoQuery } from './sessions/callIo.js'
 import type { Check } from './sessions/checks.js'
 import type { TestRunGuard } from './sessions/test-run-guard.js'
 import type { MailEvent } from './sessions/mail.js'
+import type { ProtectionGroup } from './sessions/protection.js'
 import type { MailReceipt } from './sessions/mailHandouts.js'
 import type { HookMail } from './sessions/mailRelay.js'
 import type { ChangelogOp, ChangelogView, FeedDraft, ProjectCheck, ProjectDraft, ProjectForm, ProjectTrust, SharedForm, Standard } from './state.js'
@@ -572,16 +573,18 @@ export interface ServerDeps {
    * `git: false` — a project without git: the `agent-bridge` hook refuses its sessions' calls of git (BTN-1052).
    * `ownAddress: true` — the project's Protection group is on: the same hook refuses requests to Even Keel's address (BTN-1127).
    * `outsider: true` — the task came from an outsider's issue: the hook sends the branch's files to `outsiderFiles` (BTN-1207).
+   * `refuse` — the push and delete groups of the project's Protection that are on: the same hook refuses them by the
+   * command's words, beside the agent's own rules (BTN-2758).
    * `rules` — the rules files with switches of their own (BTN-2183), one turned off too: to a session of an agent that
    * does not load them the hook gives every other one on the disk (BTN-2185).
    */
-  mergeCheck: (sessionId: string) => { commands: string[]; branch: string; standards: Standard[]; rules?: HeldRule[]; git?: false; ownAddress?: true; outsider?: true } | undefined
+  mergeCheck: (sessionId: string) => { commands: string[]; branch: string; standards: Standard[]; rules?: HeldRule[]; git?: false; ownAddress?: true; refuse?: ProtectionGroup[]; outsider?: true } | undefined
   /**
-   * For the standards hook (`gates.mjs`): the standards, rules, `git` and `ownAddress` as `mergeCheck` has them, of a
-   * chain session and of a project chat alike (BTN-2201, BTN-2202): a chat merges no task, so `mergeCheck` does not
-   * know it, and the git and address bans ask here then. `undefined` for any other session.
+   * For the standards hook (`gates.mjs`): the standards, rules, `git`, `ownAddress` and `refuse` as `mergeCheck` has
+   * them, of a chain session and of a project chat alike (BTN-2201, BTN-2202): a chat merges no task, so `mergeCheck`
+   * does not know it, and the command bans ask here then. `undefined` for any other session.
    */
-  gates: (sessionId: string) => { standards: Standard[]; rules: HeldRule[]; git?: false; ownAddress?: true } | undefined
+  gates: (sessionId: string) => { standards: Standard[]; rules: HeldRule[]; git?: false; ownAddress?: true; refuse?: ProtectionGroup[] } | undefined
   /**
    * For the merge hook (BTN-1207): of the branch's changed `files`, those an outsider's task may not merge by itself;
    * any — the chain is paused on the task. Empty for a task of no outsider, `undefined` for a session the chain did not start.
