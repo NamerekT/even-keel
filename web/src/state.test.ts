@@ -450,9 +450,27 @@ describe('taskLinks', () => {
     expect(links('ABC-9')).toEqual({ blockers: [], dependents: [] })
   })
 
-  it('keeps a blocker it does not know, without a title', () => {
+  it('keeps a blocker nobody knows, without a title and not as a task ahead', () => {
     const links = taskLinks([task('ABC-1', 'ToDo', ['XYZ-5'])], [])
-    expect(links('ABC-1').blockers).toEqual([{ id: 'XYZ-5', title: null, lamp: 'ahead' }])
+    expect(links('ABC-1').blockers).toEqual([{ id: 'XYZ-5', title: null, lamp: 'unknown' }])
+  })
+
+  it('drops a blocker known closed only outside the task list', () => {
+    const closed = [task('ABC-1', 'Won'), task('ABC-2', 'Lost')]
+    const links = taskLinks([task('ABC-3', 'ToDo', ['ABC-1']), task('ABC-4', 'ToDo', ['ABC-2', 'ABC-5']), task('ABC-5')], [], [], closed)
+    expect(links('ABC-3')).toEqual({ blockers: [], dependents: [] })
+    expect(ids(links('ABC-4').blockers)).toEqual(['ABC-5'])
+  })
+
+  it('names and lights an open blocker from outside the task list', () => {
+    const outside = task('XYZ-5', 'UnStarted')
+    const links = taskLinks([task('ABC-1', 'ToDo', ['XYZ-5'])], [], [], [outside])
+    expect(links('ABC-1').blockers).toEqual([{ id: 'XYZ-5', title: outside.title, lamp: 'backlog' }])
+  })
+
+  it('takes the task list over what is known of a blocker outside it', () => {
+    const links = taskLinks([task('ABC-1'), task('ABC-2', 'ToDo', ['ABC-1'])], [], [], [task('ABC-1', 'Won')])
+    expect(ids(links('ABC-2').blockers)).toEqual(['ABC-1'])
   })
 
   it('lights a linked task by its status and session, as its chain block is lit', () => {

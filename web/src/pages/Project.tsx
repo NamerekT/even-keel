@@ -213,7 +213,7 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const feedSwitcher = narrow ? undefined : switcher
   const feedFocus = focus === BACKLOG_HASH || focus === SETTINGS_HASH || chatsOpen || helpOpen || ciAt.open ? '' : focus
   const tracker = state.trackers.find((view) => view.projects.includes(key))
-  const links = taskLinks(withParents(state.tasks, state.parents?.[key] ?? []), state.sessions, lanesOf(state.chain, key))
+  const links = taskLinks(withParents(state.tasks, state.parents?.[key] ?? []), state.sessions, lanesOf(state.chain, key), state.chain.projects[key]?.blockers)
   const opened = new URLSearchParams(location.search).get(CARD_PARAM)
   const openCard = (task: string) => {
     const search = new URLSearchParams(location.search)

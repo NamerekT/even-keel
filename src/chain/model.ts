@@ -310,11 +310,19 @@ export interface Launched {
   fallback?: string
 }
 
+/** What the page needs of a blocker to tell whether it still holds and to name it. */
+export type BlockerRef = Pick<Task, 'id' | 'title' | 'status'>
+
 export interface ProjectOrder {
   order: string[]
   waiting: string[]
   /** The waiting blockers missing from the project task list (parents, other projects); set when there are any. */
   outside?: Task[]
+  /**
+   * Every blocker of the open tasks that the project task list lacks and the tracker gave, closed ones too: a lock counts
+   * only the open ones (EKR-276). Set when there are any.
+   */
+  blockers?: BlockerRef[]
   /** Open tasks the chain does not take yet by their status or a missing required label, and that no chain task waits on. */
   backlog: string[]
   /**

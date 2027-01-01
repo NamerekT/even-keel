@@ -384,6 +384,7 @@ export const ru = {
     backlog: 'в бэклоге, вне цепочки',
     canceled: 'отменена',
     fixed: 'починка main завершена',
+    unknown: 'неизвестна: трекер эту задачу не отдал',
   },
   ci: ciRu,
   chats: chatsRu,

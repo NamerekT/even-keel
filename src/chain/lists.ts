@@ -1,6 +1,6 @@
 import { notice, noticeOf, type Notice } from '../notice/notice.js'
 import { isOpen, type Task } from '../tracker/model.js'
-import type { ChainState, DispatcherDeps, ProjectOrder } from './model.js'
+import type { BlockerRef, ChainState, DispatcherDeps, ProjectOrder } from './model.js'
 import { milestoneSequence, withMilestoneOrder, type SequencedMilestone } from './milestone-sequence.js'
 import { activeMilestone, milestoneCandidate, type ChainView } from './milestones.js'
 import { ancestorsOf, chainOrder, waitingBlockers, withFresh, withWaiting } from './order.js'
@@ -73,8 +73,10 @@ export class TaskLists {
       const reviews = this.reviews.views(project)
       const milestones = this.milestones(project)
       const changed = (this.backlog.get(project) ?? []).filter((task) => changedAfterEntry(this.deps.rules(project, task.id), task)).map((task) => task.id)
+      const blockers = this.unlistedBlockers(project)
       const extra = {
         ...(outside.length > 0 && { outside }),
+        ...(blockers.length > 0 && { blockers }),
         ...(reviews.length > 0 && { reviews }),
         ...(milestones.length > 0 && { milestones }),
         ...(changed.length > 0 && { changed }),
@@ -98,6 +100,15 @@ export class TaskLists {
       }
     }
     return result
+  }
+
+  private unlistedBlockers(project: string): BlockerRef[] {
+    const listed = this.listed.get(project) ?? []
+    const wanted = new Set(listed.filter((task) => isOpen(task.status)).flatMap((task) => task.blockedBy))
+    for (const task of listed) wanted.delete(task.id)
+    // Two readers of a project may both have read one blocker.
+    const known = new Map((this.outside.get(project) ?? []).map((task) => [task.id, task]))
+    return [...known.values()].filter((task) => wanted.has(task.id)).map(({ id, title, status }) => ({ id, title, status }))
   }
 
   view(project: string): ChainView {

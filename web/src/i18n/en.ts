@@ -378,6 +378,7 @@ export const en: Messages = {
     backlog: 'in the backlog, outside the chain',
     canceled: 'canceled',
     fixed: 'fix of main, over',
+    unknown: 'unknown: the tracker did not give this task',
   },
   ci: ciEn,
   chats: chatsEn,
