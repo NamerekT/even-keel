@@ -2,7 +2,7 @@ import { X509Certificate } from 'node:crypto'
 import { request, type IncomingMessage } from 'node:http'
 import { createServer, type Server } from 'node:https'
 import type { AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCertificate, type HubCertificate } from './cert.js'
 import { frameReader } from './frames.js'
 import { HubEnd } from './hub.js'
@@ -12,7 +12,8 @@ import { MachineEnd } from './machine.js'
 import { JoinRequests } from './join-requests.js'
 import { HOOK_TIMEOUT_MS, askToJoin, connectPinned, httpsTransport, joinHub } from './machine-transport.js'
 import {
-  API_VERSION, EVENTS_PATH, JOIN_PATH, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, STREAM_PATH, bearerOf, isRefusal, parseToken,
+  API_VERSION, CREDENTIALS_PATH, EVENTS_PATH, GIT_PATH, HOOK_PATH, JOIN_PATH, MCP_PATH, REQUEST_ANSWER_PATH, REQUEST_PATH, SNAPSHOT_PATH, STREAM_PATH,
+  TALLY_PATH, bearerOf, isRefusal, parseToken,
   type ConnectionToken, type Frame, type MachineAbout, type MachineEvent, type NumberedCommand,
 } from './protocol.js'
 
@@ -167,8 +168,9 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
     const taken: MachineEvent[] = []
     const snapshots: unknown[] = []
     const requests: string[] = []
+    const store = new MemoryHubStore()
     hub = new HubEnd({
-      store: new MemoryHubStore(),
+      store,
       heartbeatMs,
       log: (line) => log.push(line),
       handlers: {
@@ -215,8 +217,70 @@ describe('the link over HTTPS', { timeout: 30_000 }, () => {
         sent.end(body)
       })
     }
-    return { hub, token, certificate, log, taken, snapshots, ran, requests, machine, raw }
+    return { hub, store, token, certificate, log, taken, snapshots, ran, requests, machine, raw }
   }
+
+  /** A machine's open connection, its row's reads counted from here. */
+  const connectedAndCounted = async () => {
+    const made = await started()
+    const stream = await made.raw(STREAM_PATH, JSON.stringify({ api: API_VERSION, host: 'example-host', lastCommand: 0 }))
+    await until(() => made.hub.connected(made.token.machine) && stream.text().includes('\n\n'), 'the connection')
+    const connection = /"connection":"([^"]+)"/.exec(stream.text())![1]!
+    const reads = vi.spyOn(made.store, 'machine')
+    const post = async (path: string, body: object) => {
+      const answer = await made.raw(path, JSON.stringify({ connection, ...body }))
+      await until(() => answer.text().endsWith('}'), `the answer to ${path}`)
+      answer.close()
+      return { status: answer.status, body: JSON.parse(answer.text()) as unknown }
+    }
+    return { ...made, connection, reads, post }
+  }
+
+  // In its turn the row is read anew for `lastEvent`; a request that takes no turn reads it at the door only.
+  it.each([
+    [EVENTS_PATH, { events: [{ seq: 1, type: 'example.done', at: 1 }], lastCommand: 0 }, 2],
+    [SNAPSHOT_PATH, { snapshot: {}, lastCommand: 0 }, 2],
+    [MCP_PATH, { request: { path: '/example', method: 'POST', headers: {} } }, 1],
+    [HOOK_PATH, { request: { path: '/example', method: 'GET' } }, 1],
+    [TALLY_PATH, { rows: {} }, 1],
+    [CREDENTIALS_PATH, { project: 'example', urls: [] }, 1],
+    [GIT_PATH, { project: 'example', request: { method: 'GET', path: '/info/refs', query: '' } }, 1],
+  ])('reads the machine’s row for a post to %s no more than it must (BTN-2809)', async (path, body, expected) => {
+    const made = await connectedAndCounted()
+    expect((await made.post(path, body)).status).toBe(200)
+    expect(made.reads).toHaveBeenCalledTimes(expected)
+  })
+
+  it('refuses the next post of a machine revoked after the last one', async () => {
+    const made = await connectedAndCounted()
+    const hook = { request: { path: '/example', method: 'GET' } }
+    expect((await made.post(HOOK_PATH, hook)).status).toBe(200)
+    await made.hub.revoke(made.token.machine)
+    expect(await made.post(HOOK_PATH, hook)).toEqual({ status: 401, body: { refused: 'token' } })
+    expect(await made.post(EVENTS_PATH, { events: [], lastCommand: 0 })).toEqual({ status: 401, body: { refused: 'token' } })
+  })
+
+  it('does not serve a request whose machine is revoked while its body still comes (BTN-2809)', async () => {
+    const made = await connectedAndCounted()
+    const text = JSON.stringify({ connection: made.connection, request: { path: '/example', method: 'GET' } })
+    const socket = await connectPinned(made.token)
+    const sent = request({ createConnection: () => socket, method: 'POST', path: HOOK_PATH, headers: { Host: '127.0.0.1', Authorization: bearerOf(made.token), 'Content-Length': Buffer.byteLength(text) } })
+    const answered = new Promise<string>((resolve, reject) => {
+      sent.once('error', reject)
+      sent.once('response', (response) => {
+        let body = ''
+        response.setEncoding('utf8')
+        response.on('data', (chunk: string) => { body += chunk })
+        response.once('end', () => resolve(body))
+      })
+    })
+    sent.write(text.slice(0, 10))
+    await until(() => made.reads.mock.calls.length === 1, 'the door')
+    await made.hub.revoke(made.token.machine)
+    sent.end(text.slice(10))
+    expect(JSON.parse(await answered)).toEqual({ refused: 'connection' })
+    socket.destroy()
+  })
 
   it('carries the handshake, a command down and an event up', async () => {
     const made = await started(100)

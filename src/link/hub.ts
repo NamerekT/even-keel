@@ -368,33 +368,33 @@ export class HubEnd {
    * A request of the machine's gateway to an MCP server of the hub. Not queued with the machine's other work: a call
    * may take minutes, and the machine's events and pulse must not wait behind it. It counts as the machine's pulse.
    */
-  async mcp(authorization: string | undefined, post: McpPost): Promise<McpAnswer | Refusal> {
+  async mcp(authorization: string | undefined, post: McpPost, admitted?: string): Promise<McpAnswer | Refusal> {
     const handler = this.options.handlers.mcp
-    return this.asked(authorization, post.connection, (machine) => handler?.(machine, post.request) ?? { status: 404, headers: {}, body: '' })
+    return this.asked(authorization, admitted, post.connection, (machine) => handler?.(machine, post.request) ?? { status: 404, headers: {}, body: '' })
   }
 
   /** A session's hook asking the hub's page (BTN-1260): as `mcp`, not queued and counted as the machine's pulse. */
-  async hook(authorization: string | undefined, post: HookPost): Promise<HookAnswer | Refusal> {
+  async hook(authorization: string | undefined, post: HookPost, admitted?: string): Promise<HookAnswer | Refusal> {
     const handler = this.options.handlers.hook
-    return this.asked(authorization, post.connection, (machine) => handler?.(machine, post.request) ?? { status: 404, body: '' })
+    return this.asked(authorization, admitted, post.connection, (machine) => handler?.(machine, post.request) ?? { status: 404, body: '' })
   }
 
   /** Rows of the machine's Tally collector (BTN-1280): as `mcp`, not queued with its events and counted as its pulse. */
-  async tally(authorization: string | undefined, post: TallyPost): Promise<TallyAnswer | Refusal> {
+  async tally(authorization: string | undefined, post: TallyPost, admitted?: string): Promise<TallyAnswer | Refusal> {
     const handler = this.options.handlers.tally
-    return this.asked(authorization, post.connection, (machine) => handler?.(machine, post.rows) ?? { taken: false })
+    return this.asked(authorization, admitted, post.connection, (machine) => handler?.(machine, post.rows) ?? { taken: false })
   }
 
   /** The tokens of a project's remotes for one git call (BTN-1541): as `mcp`, not queued and counted as the pulse. */
-  async credentials(authorization: string | undefined, post: CredentialsPost): Promise<CredentialsAnswer | Refusal> {
+  async credentials(authorization: string | undefined, post: CredentialsPost, admitted?: string): Promise<CredentialsAnswer | Refusal> {
     const handler = this.options.handlers.credentials
-    return this.asked(authorization, post.connection, (machine) => handler?.(machine, post.project, post.urls) ?? { credentials: [] })
+    return this.asked(authorization, admitted, post.connection, (machine) => handler?.(machine, post.project, post.urls) ?? { credentials: [] })
   }
 
   /** A request of the machine's git to a project's memory repository (BTN-1648): as `credentials`. */
-  async git(authorization: string | undefined, post: GitPost): Promise<GitAnswer | Refusal> {
+  async git(authorization: string | undefined, post: GitPost, admitted?: string): Promise<GitAnswer | Refusal> {
     const handler = this.options.handlers.git
-    return this.asked(authorization, post.connection, (machine) => handler?.(machine, post.project, post.request) ?? { status: 404, contentType: 'text/plain', body: '' })
+    return this.asked(authorization, admitted, post.connection, (machine) => handler?.(machine, post.project, post.request) ?? { status: 404, contentType: 'text/plain', body: '' })
   }
 
   /** The handshake says whether the stream before it was held: the mark is set, kept or cleared by it. */
@@ -420,13 +420,14 @@ export class HubEnd {
     return { refused: 'version', api: API_VERSION, ...(version !== undefined && { evenKeel: version }), ...(commit !== undefined && { commit }) }
   }
 
-  private async asked<T>(authorization: string | undefined, connection: string, answer: (machine: string) => Promise<T> | T): Promise<T | Refusal> {
-    const known = await this.known(authorization)
-    if (known === undefined) return { refused: 'token' }
-    const live = this.live.get(known.id)
+  /** `admitted` spares a second read of the token; a machine revoked since the door has no connection left. */
+  private async asked<T>(authorization: string | undefined, admitted: string | undefined, connection: string, answer: (machine: string) => Promise<T> | T): Promise<T | Refusal> {
+    const machine = admitted ?? (await this.known(authorization))?.id
+    if (machine === undefined) return { refused: 'token' }
+    const live = this.live.get(machine)
     if (live === undefined || live.connection !== connection) return { refused: 'connection' }
-    this.watch(known.id, live)
-    return answer(known.id)
+    this.watch(machine, live)
+    return answer(machine)
   }
 
   /** Closes every connection, for the shutdown. */
@@ -444,30 +445,32 @@ export class HubEnd {
     post: { connection: string; lastCommand: number },
     body: (machine: string, lastEvent: number) => Promise<number>,
   ): Promise<EventsAnswer | Refusal> {
-    const known = await this.known(authorization)
-    if (known === undefined) return { refused: 'token' }
-    const machine = known.id
+    const machine = credentialsOf(authorization)?.machine
+    if (machine === undefined) return { refused: 'token' }
     return this.queued(machine, async () => {
+      // One read for the token and for `lastEvent`, in the turn: the turns before this one move both.
+      const record = await this.known(authorization)
+      if (record === undefined) return { refused: 'token' } as const
       const live = this.live.get(machine)
       if (live === undefined || live.connection !== post.connection) return { refused: 'connection' } as const
       this.watch(machine, live)
       await this.options.store.dropCommands(machine, post.lastCommand)
-      const record = await this.options.store.machine(machine)
-      return { lastEvent: await body(machine, record?.lastEvent ?? 0) }
+      return { lastEvent: await body(machine, record.lastEvent) }
     })
   }
 
   /**
-   * Whether the door may read a request's body at all (BTN-1873): a joined machine's token, or for the join a
-   * connection string the hub issued and has not revoked. The join's own answer still tells used, expired and a wrong
-   * secret apart, so this one does not look at the secret.
+   * Whether the door may read a request's body at all (BTN-1873), and if so the machine: a joined machine's token, or
+   * for the join a connection string the hub issued and has not revoked. The join's own answer still tells used, expired
+   * and a wrong secret apart, so this one does not look at the secret. The answer stands for this one request only.
    */
-  async admitted(authorization: string | undefined, joining: boolean): Promise<boolean> {
-    if (!joining) return (await this.known(authorization)) !== undefined
+  async admitted(authorization: string | undefined, joining: boolean): Promise<string | undefined> {
+    if (!joining) return (await this.known(authorization))?.id
     const credentials = credentialsOf(authorization)
-    if (credentials === undefined) return false
+    if (credentials === undefined) return undefined
     const record = await this.options.store.machine(credentials.machine)
-    return record !== undefined && record.revokedAt === null && record.inviteExpires !== null && this.options.admits?.(record.id) !== false
+    const invited = record !== undefined && record.revokedAt === null && record.inviteExpires !== null && this.options.admits?.(record.id) !== false
+    return invited ? record.id : undefined
   }
 
   /** The machine whose token this is; `undefined` — no machine's of this end, or it is not connected now. */
