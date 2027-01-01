@@ -42,8 +42,8 @@ const SWAP_TRIES = 50
 const WATCHMAN = { quality: 10, maxWidth: 64, maxHeight: 64 }
 /** The watchman's first frame may hold a change already: this is enough for the video to get it too, and then it stays awake. */
 const DOZE_MS = 120
-/** The video stays awake so long after a person's last input. */
-const HAND_MS = 5_000
+/** The video stays awake, and a mirrored page keeps drawing, so long after a person's last input. */
+export const HAND_MS = 5_000
 
 /** The picture, the mirror and the input alone; the tab's files are `TabFiles`. */
 type PageSink = Pick<TabSink, 'frame' | 'video' | 'sound' | 'mirror' | 'ended'>
@@ -117,6 +117,8 @@ class WatchedPage implements PageChannel {
   private dozes: NodeJS.Timeout | undefined
   private rests: NodeJS.Timeout | undefined
   private touchedAt = 0
+  /** Runs while a person's hand is in the mirrored tab. */
+  private hand: NodeJS.Timeout | undefined
   private casting: Promise<void> = Promise.resolve()
   /** From the start of a picture until the stream begun anew after it: a frame may be that picture, blown up to the size of the page. */
   private shot = false
@@ -193,6 +195,25 @@ class WatchedPage implements PageChannel {
   private touched(): void {
     this.touchedAt = Date.now()
     if (this.film === 'resting' || this.film === 'asleep') this.wake()
+    if (this.mirror !== undefined) this.keepDrawing()
+  }
+
+  /**
+   * A tab behind another one of its browser draws some three frames a second, and Chromium gives the page a move of the
+   * mouse or a wheel only with a frame. A mirror takes no pictures that would make the tab draw, so while a hand is in it
+   * the smallest stream does (BTN-2753).
+   */
+  private keepDrawing(): void {
+    clearTimeout(this.hand)
+    this.hand = setTimeout(() => {
+      this.hand = undefined
+      this.reframe()
+    }, HAND_MS)
+    this.reframe()
+  }
+
+  private reframe(): void {
+    this.casting = this.casting.then(() => this.frames()).catch(() => {})
   }
 
   /** The page stands still, and its video may rest unless a hand is in the tab. */
@@ -352,7 +373,7 @@ class WatchedPage implements PageChannel {
     const filmed = this.film === 'shown' || this.film === 'resting' || this.film === 'asleep'
     if (this.want.picture && !(filmed && this.want.video?.alone === true)) return 1
     if (this.mirror?.pictures === true) return this.busy ? PARTS_EACH : 1
-    return this.film === 'resting' || this.film === 'asleep' ? 'watchman' : 0
+    return this.film === 'resting' || this.film === 'asleep' || (this.hand !== undefined && this.film !== 'shown') ? 'watchman' : 0
   }
 
   private async frames(again = false): Promise<void> {
@@ -439,6 +460,7 @@ class WatchedPage implements PageChannel {
     clearTimeout(this.stills)
     clearTimeout(this.dozes)
     clearTimeout(this.rests)
+    clearTimeout(this.hand)
     this.newest = undefined
     this.queue.length = 0
     this.noShots()

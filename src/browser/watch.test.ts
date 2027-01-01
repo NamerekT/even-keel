@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ALL_FREE, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, IDLE_MS, type Caller } from './host.js'
 import { pagePoint, type TabFrame, type TabInput, type TabSink } from './live.js'
-import { watchPage } from './watch.js'
+import { HAND_MS, watchPage } from './watch.js'
 
 const engine = testEngine()
 const ONE: Caller = { project: 'p1', task: 'ABC-1' }
@@ -275,5 +275,32 @@ describe('the stream of a watched tab', () => {
     await vi.waitFor(() => expect(taken).toContain('new'))
     expect(taken).toEqual(['new'])
     channel.close()
+  })
+
+  it('keeps a mirrored page drawing while a hand is in it: a tab behind another takes a move only with a frame (BTN-2753)', async () => {
+    vi.useFakeTimers()
+    try {
+      const asked: string[] = []
+      const send = async (method: string) => {
+        if (method.endsWith('Screencast')) asked.push(method)
+        return { result: {} }
+      }
+      const channel = await watchPage(pageOf({ on: () => {}, off: () => {}, send, detach: async () => {} }), 'main', { frame: async () => {}, ended: () => {} }, () => {}, undefined, { cast: { picture: false, mirror: true } })
+      channel.input([{ kind: 'check', look: {} as never }])
+      await vi.advanceTimersByTimeAsync(0)
+      expect(asked).toEqual([])
+
+      channel.input([{ kind: 'mouse', type: 'move', x: 1, y: 1 }])
+      await vi.advanceTimersByTimeAsync(HAND_MS - 1)
+      channel.input([{ kind: 'wheel', x: 1, y: 1, dx: 0, dy: 40 }])
+      await vi.advanceTimersByTimeAsync(HAND_MS - 1)
+      expect(asked).toEqual(['Page.startScreencast'])
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(asked).toEqual(['Page.startScreencast', 'Page.stopScreencast'])
+      channel.close()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
