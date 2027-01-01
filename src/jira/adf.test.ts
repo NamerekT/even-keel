@@ -165,6 +165,66 @@ describe('markdownToAdf', () => {
   })
 })
 
+describe('tables', () => {
+  const row = (...content: AdfNode[]): AdfNode => ({ type: 'tableRow', content })
+  const head = (...content: AdfNode[]): AdfNode => ({ type: 'tableHeader', content: [p(...content)] })
+  const cell = (...content: AdfNode[]): AdfNode => ({ type: 'tableCell', content: [p(...content)] })
+  const table = (...content: AdfNode[]): AdfNode => ({ type: 'table', content })
+  const br: AdfNode = { type: 'hardBreak' }
+
+  it('builds a GFM table with marks and escaped pipes in the cells', () => {
+    const markdown = 'Result:\n| Key | State |\n|:---|---:|\n| **a** | `x \\| y` |\nb\\|c | [guide](https://example.com)\n\ndone'
+    expect(markdownToAdf(markdown)).toEqual(doc(
+      p(text('Result:')),
+      table(
+        row(head(text('Key')), head(text('State'))),
+        row(cell(text('a', { type: 'strong' })), cell(text('x | y', { type: 'code' }))),
+        row(cell(text('b|c')), cell(text('guide', { type: 'link', attrs: { href: 'https://example.com' } }))),
+      ),
+      p(text('done')),
+    ))
+  })
+
+  it('pads a short row, keeps the excess of a long one and ends at a line with no pipe', () => {
+    expect(markdownToAdf('A | B\n--- | ---\n1 | 2')).toEqual(doc(table(row(head(text('A')), head(text('B'))), row(cell(text('1')), cell(text('2'))))))
+    expect(markdownToAdf('| A | B |\n| --- | --- |\n| 1 |\n| 1 | 2 | 3 |\nafter')).toEqual(doc(
+      table(row(head(text('A')), head(text('B'))), row(cell(text('1')), cell()), row(cell(text('1')), cell(text('2 | 3')))),
+      p(text('after')),
+    ))
+  })
+
+  it.each([
+    'a | b\nc | d',
+    '| a | b |\n| --- |',
+    '> | a |\n> | --- |',
+    '- item\n  | a |\n  | --- |',
+  ])('writes no table where there is none or Jira takes none: %s', (markdown) => {
+    expect(JSON.stringify(markdownToAdf(markdown))).not.toContain('"table"')
+  })
+
+  it.each<[string, AdfNode]>([
+    ['marks, pipes and line breaks', table(
+      row(head(text('Key')), head(text('Value'))),
+      row(cell(text('a|b', { type: 'strong' })), cell(text('grep "a\\|b"', { type: 'code' }))),
+      row(cell(text('c\\|d')), cell(text('first\\'), br, text('<br> stays text'), br, text('# last'))),
+      row(cell(text('`<br>` '), text('<br>', { type: 'code' })), cell()),
+    )],
+    ['no header row', table(row(cell(text('1')), cell(text('2'))), row(cell(text('3')), cell()))],
+    ['one column', table(row(head(text('Only'))), row(cell()))],
+  ])('stays the same on the way to Markdown and back: %s', (_, node) => {
+    expect(markdownToAdf(adfToMarkdown(doc(node)))).toEqual(doc(node))
+  })
+
+  it('writes the paragraphs, lists and code of a cell as its lines', () => {
+    const blocks: AdfNode = { type: 'tableCell', content: [
+      p(text('one')),
+      { type: 'bulletList', content: [{ type: 'listItem', content: [p(text('two'))] }] },
+      { type: 'codeBlock', content: [text('a = 1\nb = 2')] },
+    ] }
+    expect(adfToMarkdown(doc(table(row(head(text('A'))), row(blocks))))).toBe('| A |\n| --- |\n| one<br>- two<br>`a = 1`<br>`b = 2` |')
+  })
+})
+
 describe('a picture of another site', () => {
   it('stands by its own address', () => {
     const node = { type: 'doc', content: [{ type: 'mediaSingle', content: [{ type: 'media', attrs: { type: 'external', url: 'https://example.com/a.png', alt: 'chart' } }] }] }

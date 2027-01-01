@@ -6,7 +6,7 @@ import { subtaskRef } from '../tracker/card.js'
 import { fileGone, type ImportGone } from '../tracker/import.js'
 import { entryMinutes, numberIn, parseTaskId, uniqueStatuses, type StatusCategory, type TaskStatus, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound, type TaskSource, type TrackerPlace } from '../tracker/source.js'
-import { adfToMarkdown, markdownToAdf } from './adf.js'
+import { adfToMarkdown, markdownToAdf, type AdfNode } from './adf.js'
 import { JiraApi, JiraHttpError, siteUrl } from './api.js'
 import { jiraEditor, type JiraIssueType } from './editor.js'
 import { jiraImport, type JiraLinkType } from './import.js'
@@ -326,7 +326,15 @@ export async function connectJira(settings: JiraSettings, timeoutMs: number, fet
     },
 
     async comment(id, body) {
-      return (await api.rest<{ id: string }>(`${issuePath(id)}/comment`, 'POST', { body: markdownToAdf(body) })).id
+      const post = async (adf: AdfNode) => (await api.rest<{ id: string }>(`${issuePath(id)}/comment`, 'POST', { body: adf })).id
+      const adf = markdownToAdf(body)
+      try {
+        return await post(adf)
+      } catch (error) {
+        // Jira's length limit may count a table's JSON: the same text with the table as lines is far smaller.
+        if (!(error instanceof JiraHttpError && error.status === 400 && adf.content!.some((node) => node.type === 'table'))) throw error
+        return post(markdownToAdf(body, { tables: false }))
+      }
     },
 
     async commentsAfter(id, after) {

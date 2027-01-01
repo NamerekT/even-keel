@@ -384,3 +384,9 @@ If it is wrong, the import stops with the reason in the window, a picture stays 
 `task_read` names a task's component on Huly and Jira: the Huly adapter reads the component's label by the task's reference, the Jira card takes the first of the issue's `components`. The count after a copy into either tracker reads the same field, so components should no longer show there as missing. Checked by unit tests only.
 
 If it is wrong, `task_read` names no component, or fails on a Huly task that has one; the chain's reads do not go through the card. **Workaround:** look at the task in the tracker. To check: on a sandbox project of each, set a component through `task_update`, read the task back, and copy a built-in task with a component into it.
+
+## A Markdown table written to Jira (BTN-2823)
+
+A GFM table goes to Jira as an ADF table, and a comment with one that Jira answers with 400 is posted again with the table as lines ([`../trackers/adapters.md`](../trackers/adapters.md#jira-cloud-btn-417-srcjira), "ADF"). Checked by unit tests on the converters and on a fake API; no table was written to a real site. Assumed: Jira takes a `table` with no attributes, an empty paragraph and a `hardBreak` in a cell; whatever it refuses a comment's table for, a length limit counted over the JSON included, it answers with 400; a description with a large table stays under the limit, since only comments are posted again.
+
+If it is wrong, a comment with a table is refused (a project without git then cannot accept a session's answer), or a description with one cannot be written. **Workaround:** put the table in a code block. To check: on a sandbox project comment through `task_comment` with a small table, one with marks, `\|` and `<br>`, and one of 30,000 characters; see whether the large one stands as a table or as lines, and write a description with each through `task_update`.

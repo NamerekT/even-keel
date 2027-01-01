@@ -297,6 +297,19 @@ describe('Jira task source', () => {
     expect(await source.commentsAfter!('ABC-1', '100')).toEqual([{ id: '101', body: '1\n\n(attachment: log.txt)', files: [{ name: 'log.txt', file: '500' }] }])
   })
 
+  it('posts a comment Jira refuses with its table once more, the table as lines of text', async () => {
+    const { source, calls } = await connect([{ status: 400, body: { errors: { comment: 'CONTENT_LIMIT_EXCEEDED' } } }, { body: { id: '100' } }])
+    expect(await source.comment!('ABC-1', '| A |\n| --- |\n| 1 |')).toBe('100')
+    expect(calls[2]!.body).toMatchObject({ body: { content: [{ type: 'table' }] } })
+    expect(calls[3]!.body).toMatchObject({ body: { content: [{ type: 'paragraph' }] } })
+  })
+
+  it('does not repeat a refused comment that has no table', async () => {
+    const { source, calls } = await connect([{ status: 400, body: { errors: { comment: 'CONTENT_LIMIT_EXCEEDED' } } }])
+    await expect(source.comment!('ABC-1', 'plain')).rejects.toThrow('CONTENT_LIMIT_EXCEEDED')
+    expect(calls).toHaveLength(3)
+  })
+
   it('creates a task of the project’s Task type with the priority and the version of the given task, and readies it', async () => {
     const { source, calls } = await connect([
       { body: { issueTypes: [{ id: '1', name: 'Epic', hierarchyLevel: 1 }, { id: '2', name: 'Sub-task', subtask: true, hierarchyLevel: -1 }, { id: '3', name: 'Task', hierarchyLevel: 0 }] } },
