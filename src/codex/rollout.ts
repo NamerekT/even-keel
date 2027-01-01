@@ -31,7 +31,7 @@ import {
   type TokenTotals,
   type TranscriptSummary,
 } from '../sessions/transcript.js'
-import { packageServerName } from './mcp.js'
+import { packageServerName } from './aside.js'
 import { rolloutImagePath, rolloutImages } from './rolloutImages.js'
 
 /**

@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { besideConfigured, configuredServers, mcpArgs, packageServerName, ServerNameTaken } from './mcp.js'
+import { packageServerName } from './aside.js'
+import { besideConfigured, configuredServers, mcpArgs, ServerNameTaken } from './mcp.js'
 
 describe('configuredServers', () => {
   it('names the servers of a config/read answer, each with the file its entry is in (BTN-2767)', () => {

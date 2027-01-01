@@ -1,8 +1,6 @@
 import { join } from 'node:path'
 import { gatewayName, type SessionMcp } from '../agent/contract.js'
-
-/** Ends the name a package server goes under when a `config.toml` Codex reads takes its own. */
-const ASIDE = '_even_keel'
+import { ASIDE } from './aside.js'
 
 /**
  * The gateway's servers for a Codex turn, as `-c mcp_servers.<name>.url=…` overrides: Codex's own `config.toml` is
@@ -60,9 +58,4 @@ export function besideConfigured(servers: readonly SessionMcp[], configured: Rea
     return { ...server, name: `${name}${ASIDE}` }
   })
   return { mcp, off }
-}
-
-/** A rollout's server name as the rest of Even Keel knows it. */
-export function packageServerName(server: string): string {
-  return server.endsWith(ASIDE) ? server.slice(0, -ASIDE.length) : server
 }
