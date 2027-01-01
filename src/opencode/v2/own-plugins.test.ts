@@ -35,12 +35,26 @@ async function setUp(options: Partial<{ bash: string[]; tools: string[]; loaded:
   await protection.setup({
     options: { ...rules, ...options },
     permission: { hook: async (_name, run) => void (evaluate = run) },
+    tool: { hook: async () => {} },
   })
   return (request: Request, effect = 'allow') => {
     const event = { resources: ['*'], ...request, effect }
     evaluate!(event)
     return event as typeof event & { message?: string }
   }
+}
+
+/** A failed call as 2.6.7 gives it to `execute.after`: the model is shown the message of the error inside. */
+async function failed(refused: { _tag: string; permission: string; resources: string[]; reason?: string }) {
+  let after: ((event: { status: 'error'; error: { message: string; error: typeof refused } }) => void) | undefined
+  await protection.setup({
+    options: { bash: ['git reset --hard*'], tools: ['huly_delete_issue'] },
+    permission: { hook: async () => {} },
+    tool: { hook: async (_name, run) => void (after = run as typeof after) },
+  })
+  const event = { status: 'error' as const, error: { message: refused.reason ?? `Permission denied: ${refused.permission}`, error: refused } }
+  after!(event)
+  return event.error
 }
 
 describe('Protection under OpenCode 2', () => {
@@ -53,7 +67,7 @@ describe('Protection under OpenCode 2', () => {
 
   it('refuses a call when any of its subcommands is refused', async () => {
     const ask = await setUp()
-    expect(ask({ action: 'shell', resources: ['cd repo', 'git push --mirror origin'] })).toMatchObject({ effect: 'deny', message: expect.stringMatching(/: git push --mirror origin$/) })
+    expect(ask({ action: 'shell', resources: ['cd repo', 'git push --mirror origin'] })).toMatchObject({ effect: 'deny', message: expect.stringMatching(/: git push --mirror origin\n/) })
   })
 
   it('refuses a command OpenCode could not take apart, while it has command rules', async () => {
@@ -76,6 +90,32 @@ describe('Protection under OpenCode 2', () => {
       expect(event.message).toBeUndefined()
     }
     expect(ask({ action: 'edit', resources: ['rm -rf ..'] }).effect).toBe('allow')
+  })
+
+  it("gives the model the reason of a refusal by the config's deny, which the hook of the rules never sees", async () => {
+    for (const [permission, resources, named] of [
+      ['shell', ['cd repo', 'git reset --hard HEAD~1'], 'git reset --hard HEAD~1'],
+      ['huly_delete_issue', ['*'], 'huly_delete_issue'],
+    ] as const) {
+      const error = await failed({ _tag: 'Permission.BlockedError', permission, resources: [...resources] })
+      expect(error.message, permission).toContain('Protection of this project refuses')
+      expect(error.message, permission).toContain(named)
+      expect(error.error.reason, permission).toBe(error.message)
+    }
+  })
+
+  it("leaves a refusal that is not Protection's, or already has its reason, as it was", async () => {
+    for (const refused of [
+      { _tag: 'Permission.BlockedError', permission: 'shell', resources: ['git push origin probe'] },
+      { _tag: 'Permission.BlockedError', permission: 'edit', resources: ['git reset --hard'] },
+      { _tag: 'Permission.BlockedError', permission: 'shell', resources: ['git reset --hard'], reason: 'Managed policy.' },
+      { _tag: 'Permission.CorrectedError', permission: 'shell', resources: ['git reset --hard'] },
+    ]) {
+      const { reason } = refused
+      const error = await failed({ ...refused })
+      expect(error.message, JSON.stringify(refused)).toBe(reason ?? `Permission denied: ${refused.permission}`)
+      expect(error.error.reason).toBe(reason)
+    }
   })
 
   it("reads a pattern as OpenCode does: a trailing ' *' also without an argument, a dot as a dot, over lines", async () => {
@@ -155,14 +195,17 @@ describe('the load mark', () => {
     const marks = [markPath(), markPath()]
     const seen: boolean[] = []
     await userEnv.setup({ options: { loaded: marks[0] }, shell: { hook: async () => void seen.push(existsSync(marks[0]!)) } })
-    await protection.setup({ options: { bash: [], tools: [], loaded: marks[1] }, permission: { hook: async () => void seen.push(existsSync(marks[1]!)) } })
-    expect(seen).toEqual([false, false])
+    const registered = async () => void seen.push(existsSync(marks[1]!))
+    await protection.setup({ options: { bash: [], tools: [], loaded: marks[1] }, permission: { hook: registered }, tool: { hook: registered } })
+    expect(seen).toEqual([false, false, false])
     expect(marks.map((mark) => existsSync(mark))).toEqual([true, true])
   })
 
   it('is not left when the hook could not be registered', async () => {
     const loaded = markPath()
-    await expect(protection.setup({ options: { bash: [], tools: [], loaded }, permission: { hook: () => Promise.reject(new Error('no such hook')) } })).rejects.toThrow('no such hook')
+    const refused = () => Promise.reject(new Error('no such hook'))
+    await expect(protection.setup({ options: { bash: [], tools: [], loaded }, permission: { hook: refused }, tool: { hook: async () => {} } })).rejects.toThrow('no such hook')
+    await expect(protection.setup({ options: { bash: [], tools: [], loaded }, permission: { hook: async () => {} }, tool: { hook: refused } })).rejects.toThrow('no such hook')
     expect(existsSync(loaded)).toBe(false)
   })
 
