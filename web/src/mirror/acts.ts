@@ -1,4 +1,4 @@
-import type { OnElement, TabInput, TouchPoint } from '../../../src/browser/live.js'
+import type { DropAt, OnElement, TabInput, TouchPoint } from '../../../src/browser/live.js'
 import { ADDRESS } from '../../../src/browser/mirror-shape.js'
 import { comboOf } from '../../../src/hotkeys.js'
 import { carriesOwnFiles, draggedTypes, refuseFiles, takenFiles } from '../pages/chatFiles.js'
@@ -66,6 +66,8 @@ export class Acts {
   wireRoot(root: ShadowRoot): void {
     root.addEventListener('scroll', this.scrolled, { capture: true })
     root.addEventListener('load', this.loaded, { capture: true })
+    // A frame in a shadow root is not among its document's frames: a file dropped there must not be opened either.
+    for (const frame of root.querySelectorAll('iframe')) if (frame.contentDocument !== null) this.files(frame.contentDocument)
   }
 
   private readonly scrolled = (event: Event): void => this.deps.drawn.scrolled(event.target as Document | Element)
@@ -100,40 +102,49 @@ export class Acts {
 
   /**
    * The drags of a frame do not reach Even Keel's page, so its files are taken here (BTN-2814); a picture or a link
-   * dragged off a page is refused, as elsewhere.
+   * dragged off a page is refused, as elsewhere. Also of the empty document that stands for a frame of another site:
+   * left alone, the browser opens the file dropped there. The same listeners each time, so a document gets them once.
    */
-  private files(page: Document): void {
-    page.addEventListener('dragover', (event) => this.dragover(event), true)
-    page.addEventListener('dragleave', (event) => this.dragleave(event), true)
-    page.addEventListener('drop', (event) => this.drop(event), true)
+  files(page: Document): void {
+    page.addEventListener('dragover', this.dragover, true)
+    page.addEventListener('dragleave', this.dragleave, true)
+    page.addEventListener('drop', this.drop, true)
   }
 
-  private dragover(event: DragEvent): void {
+  private readonly dragover = (event: DragEvent): void => {
     const data = event.dataTransfer
     if (data === null || !carriesOwnFiles([...data.types])) return refuseFiles(event)
     event.preventDefault()
     data.dropEffect = 'copy'
     clearTimeout(this.leaving)
-    const target = elementOf(event)
-    this.send({ kind: 'drag', type: 'over', ...this.point(event, target ?? document), types: draggedTypes(data.items), ...heldMods(event), ...this.on(event, target) })
+    this.send({ kind: 'drag', type: 'over', types: draggedTypes(data.items), ...this.dragged(event) })
   }
 
   /** Out of the frame: a way into a frame of the page looks the same, and its next `dragover` calls this off. */
-  private dragleave(event: DragEvent): void {
+  private readonly dragleave = (event: DragEvent): void => {
     if (event.relatedTarget !== null || !carriesOwnFiles([...(event.dataTransfer?.types ?? [])])) return
     clearTimeout(this.leaving)
     this.leaving = setTimeout(() => this.send({ kind: 'drag', type: 'leave' }), DRAG_LEFT_MS)
   }
 
-  private drop(event: DragEvent): void {
+  private readonly drop = (event: DragEvent): void => {
     const data = event.dataTransfer
     if (data === null || !carriesOwnFiles([...data.types])) return refuseFiles(event)
     event.preventDefault()
     clearTimeout(this.leaving)
     const files = takenFiles(data.items, null)
     if (files.length === 0) return this.send({ kind: 'drag', type: 'leave' })
+    this.deps.tell({ t: 'drop', files, at: this.dragged(event) })
+  }
+
+  /** Where a drag is; over a frame of another site, which the page does not know inside, the place is on its element. */
+  private dragged(event: DragEvent): DropAt {
     const target = elementOf(event)
-    this.deps.tell({ t: 'drop', files, at: { ...this.point(event, target ?? document), ...heldMods(event), ...this.on(event, target) } })
+    const place = { ...this.point(event, target ?? document), ...heldMods(event) }
+    const frame = target?.ownerDocument.defaultView?.frameElement
+    if (!frame || !isForeign(frame)) return { ...place, ...this.on(event, target) }
+    const box = frame.getBoundingClientRect()
+    return { ...place, ...this.on({ clientX: box.x + frame.clientLeft + event.clientX, clientY: box.y + frame.clientTop + event.clientY }, frame) }
   }
 
   private send(input: TabInput): void {

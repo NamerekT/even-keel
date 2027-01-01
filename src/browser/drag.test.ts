@@ -95,11 +95,30 @@ describe.skipIf(engine === undefined)('a file held over a page', { timeout: 60_0
     await vi.waitFor(() => expect(context.pages().map((each) => each.url())).toEqual([`${own.origin}/`]))
   })
 
-  it('reaches a frame of another site, and opens no file there', async () => {
+  /** A page with the zones of another site in a frame at 10, 10. */
+  const framed = async () => {
     await page.goto(`${own.origin}/outer`)
     await vi.waitFor(() => expect(page.frames()).toHaveLength(2))
     const inner = page.frames()[1]!
     await inner.waitForLoadState()
+    return inner
+  }
+  /** Held over the frame until it feels it, as a person's drag is: a frame that has loaded but is not drawn yet takes no drag. */
+  const felt = (inner: Awaited<ReturnType<typeof framed>>) =>
+    vi.waitFor(async () => {
+      await over(60, 60)
+      expect(await inner.evaluate('zone.dataset.over ?? null')).toBe('image/png,application/pdf')
+    })
+
+  it('is felt by a frame of another site that the drag comes into from the page', async () => {
+    const inner = await framed()
+    await over(5, 5)
+    await felt(inner)
+  })
+
+  it('reaches a frame of another site, and opens no file there', async () => {
+    const inner = await framed()
+    await felt(inner)
     await drag.drop({ x: 60, y: 60 }, files)
     await vi.waitFor(async () => expect(await log(inner)).toEqual(['50 50 a.txt:one b.txt:two']))
     await drag.drop({ x: 360, y: 360 }, files)

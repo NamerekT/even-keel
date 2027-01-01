@@ -29,6 +29,8 @@ interface Told {
   scrolled(at: { id: number; x: number; y: number }): void
   /** A document of the mirrored page was written: it has none of the listeners it had. */
   written(document: Document): void
+  /** A frame of another site is drawn empty, and this is the document in its place; told of one again and again. */
+  blank(document: Document): void
   /** A shadow root of the mirrored page was drawn or added to; told of one root again and again. */
   rooted(root: ShadowRoot): void
 }
@@ -240,7 +242,10 @@ export class Drawn {
         if (known) {
           delete frame.dataset.foreign
           all.push(inner)
-        } else frame.dataset.foreign = ''
+        } else {
+          frame.dataset.foreign = ''
+          if (inner !== null) this.told.blank(inner)
+        }
       }
     }
   }

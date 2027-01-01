@@ -272,6 +272,30 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     await vi.waitFor(() => expect(over().at(-1)).toEqual({ kind: 'drag', type: 'leave' }), 5_000)
   })
 
+  it('takes a file over a frame of another site, drawn empty, as over its element', async () => {
+    run(`document.querySelector('#room').innerHTML = '<iframe src="${real.origin.replace('127.0.0.1', 'localhost')}/files"></iframe>'`)
+    await vi.waitFor(async () => expect(await inner().evaluate(`document.querySelector('iframe[data-foreign]') !== null`)).toBe(true), 5_000)
+    // The empty document in its place is what a pointer meets there; left alone, the browser would open the file.
+    const taken = await inner().evaluate(`['dragover', 'drop'].map((type) => {
+      const data = new DataTransfer()
+      data.items.add(new File(['x'], 'a.txt'))
+      const at = document.querySelector('iframe[data-foreign]').contentDocument.body
+      return !at.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }))
+    })`)
+    expect(taken).toEqual([true, true])
+    await vi.waitFor(() => expect(said.filter((each) => each.t === 'drop')).toHaveLength(1), 5_000)
+    expect(said.find((each) => each.t === 'drop')).toMatchObject({ at: { on: expect.anything() } })
+
+    // One in a shadow root is not among the document's frames.
+    run(`{ const host = document.createElement('div'); document.querySelector('#room').replaceChildren(host); host.attachShadow({ mode: 'open' }).innerHTML = '<iframe src="${real.origin.replace('127.0.0.1', 'localhost')}/files"></iframe>' }`)
+    await vi.waitFor(async () => expect(await inner().evaluate(`document.querySelector('#room > div')?.shadowRoot?.querySelector('iframe')?.contentDocument?.body != null`)).toBe(true), 5_000)
+    await vi.waitFor(async () => expect(await inner().evaluate(`{
+      const data = new DataTransfer(); data.items.add(new File(['x'], 'a.txt'))
+      const at = document.querySelector('#room > div').shadowRoot.querySelector('iframe').contentDocument.body
+      !at.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data }))
+    }`)).toBe(true), 5_000)
+  })
+
   it('keeps the room of a picture the page has not loaded yet', async () => {
     run(`location.href = '/lazy'`)
     await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Lazy'), 10_000)

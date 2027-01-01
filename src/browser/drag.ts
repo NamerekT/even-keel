@@ -59,13 +59,17 @@ export class FileDrag {
 
   async over({ types, ...at }: DropAt & { types: readonly string[] }): Promise<void> {
     const kinds = types.join()
+    const files = standIns(types)
     if (this.held !== kinds) {
       await this.leave()
-      await this.enter(at, standIns(types))
+      await this.enter(at, files)
       this.held = kinds
+    } else {
+      // Each event goes to the frame under it, and a frame of another site takes none without an entering of its own.
+      await this.send('dragEnter', at, files)
     }
     this.at = at
-    await this.send('dragOver', at, standIns(types))
+    await this.send('dragOver', at, files)
   }
 
   async leave(): Promise<void> {
