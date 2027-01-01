@@ -55,7 +55,7 @@ What a panel with no tab on view shows (BTN-2382): `PanelStart.tsx`, `panelStart
 BTN-2797, `panelFiles.tsx`. The same as the button (`useOwnFiles`), by the browser's own drag; the chat's drop into the message field is the window's `useFileDrop` and stays as it was.
 
 - **Where.** The start screen takes a file anywhere on the panel; with a tab on view only the head does, whatever the tab's kind, and the file gets a place between two tabs as a carried tile does (`placeInPanel`). Over a tab's content the panel takes nothing: in the desktop app the site there gets the drag itself. A chat only read and a phone take none.
-- **What.** Only files of the computer: a drag with `text/uri-list` or `text/html` is off a page, though it carries `Files` too (`carriesOwnFiles`). Folders are left out (`takenFiles`).
+- **What.** Files of the computer: a drag with `text/uri-list` or `text/html` is off a page, though it carries `Files` too (`carriesOwnFiles`). Folders are left out (`takenFiles`). And a row of the downloads (BTN-2798, `carriedDownload`), read at the drop.
 - **The place shown** is the tile's: `DropZone` and the mark in the strip, from a `Carry` of its own.
 - **The line of what was left out** stands over the list on the start screen, else as a band over the tab on view, with a cross; another view takes it away.
 

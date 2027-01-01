@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { RECENT, type DownloadAct, type DownloadRow, type DownloadsView } from '../../../src/browser/download-list.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { AppDownloadsState } from '../desktop/bridge.js'
-import { appDownloads, folderName, useAppDownloads } from '../desktop/downloads.js'
+import { appDownloads, appFileDrag, folderName, useAppDownloads } from '../desktop/downloads.js'
 import { language, say, t } from '../i18n/index.js'
+import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { downloadWays, pageEnd, pageStart, useDownloads, useSeen, type PageRoom } from '../live/downloadList.js'
 import { Band } from '../ui/blocks.js'
@@ -16,6 +17,7 @@ import { ListWindow } from '../ui/ListWindow.js'
 import { Pager } from '../ui/Pager.js'
 import { Tipped } from '../ui/Tipped.js'
 import './chatDownloads.css'
+import { carryDownload, useCarriedAway } from './downloadCarry.js'
 
 /** How long the list a person's download opened by itself stays. */
 export const SHOWN_MS = 4000
@@ -45,10 +47,12 @@ interface RowWays {
   onAct: (act: DownloadAct) => void
   /** Set for a file that lies in a folder of this computer: a press shows it there. */
   onShow?: () => void
+  /** Set for a file the row can be dragged away with. */
+  onCarry?: (event: DragEvent<HTMLElement>) => void
 }
 
 /** `dated` — a file of another day says its day in place of its time. */
-function FileRow({ file, dated, session, saved, onSaved, onAct, onShow }: RowWays & { file: DownloadRow; dated: boolean }) {
+function FileRow({ file, dated, session, saved, onSaved, onAct, onShow, onCarry }: RowWays & { file: DownloadRow; dated: boolean }) {
   const text = words()
   const { name, state, away } = file
   const cut = Math.max(0, name.length - NAME_END)
@@ -86,6 +90,8 @@ function FileRow({ file, dated, session, saved, onSaved, onAct, onShow }: RowWay
   const title = `${name}\n${text.by[file.by]}`
   const takes = state === 'ready' && away === undefined
   const link = { href: downloadWays.url(session, file.id), download: name, onClick: onSaved }
+  // A link is dragged by itself: a row that does not go says so.
+  const carry = { draggable: onCarry !== undefined, onDragStart: onCarry }
   // A file of this computer is shown even while the one that took it is away.
   const button = (label: string, press: () => void, icon: ReactNode, held = away) => (
     <button type="button" className="icon-button dl-row__act" title={label} aria-label={`${label}: ${name}`} aria-disabled={held !== undefined || undefined} onClick={held === undefined ? press : undefined}>
@@ -96,7 +102,7 @@ function FileRow({ file, dated, session, saved, onSaved, onAct, onShow }: RowWay
     if (onShow !== undefined && state === 'ready') return button(text.show, onShow, <FolderIcon />, undefined)
     if (takes) {
       return (
-        <a className="icon-button dl-row__act" title={saved ? text.saved : text.save} aria-label={`${text.save}: ${name}`} data-done={saved || undefined} {...link}>
+        <a className="icon-button dl-row__act" title={saved ? text.saved : text.save} aria-label={`${text.save}: ${name}`} data-done={saved || undefined} draggable={false} {...link}>
           {saved ? <CheckIcon /> : <DownloadIcon />}
         </a>
       )
@@ -116,11 +122,11 @@ function FileRow({ file, dated, session, saved, onSaved, onAct, onShow }: RowWay
   return (
     <li className="dl-row" data-state={state} data-away={away}>
       {onShow !== undefined && state === 'ready' ? (
-        <button type="button" className="dl-row__open" title={title} onClick={onShow}>
+        <button type="button" className="dl-row__open" title={title} onClick={onShow} {...carry}>
           {body}
         </button>
       ) : takes ? (
-        <a className="dl-row__open" title={title} {...link}>
+        <a className="dl-row__open" title={title} {...link} {...carry}>
           {body}
         </a>
       ) : (
@@ -238,6 +244,8 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set())
   const [failed, setFailed] = useState<Notice | null>(null)
   const app = useAppDownloads()
+  const touch = useCoarsePointer()
+  const [carried, beginCarry] = useCarriedAway()
   const asking = app?.ask === true
   // Read by listeners set before the app has asked.
   const asked = useRef(asking)
@@ -288,6 +296,8 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
     const element = pop.current
     const owner = button.current
     if (!open || narrow || element === null || owner === null) return
+    // Out of the way of what a row is carried to, and of the app's tab under it.
+    if (carried) return void element.hidePopover?.()
     element.showPopover?.()
     const stand = () => {
       const at = owner.getBoundingClientRect()
@@ -304,7 +314,27 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
       document.removeEventListener('pointerdown', away)
       leave()
     }
-  }, [open, narrow, view?.recent.length])
+  }, [open, narrow, view?.recent.length, carried])
+
+  /** How the row of a file goes with a drag; `undefined` — it does not. A finger drags nothing: a press opens a sheet. */
+  const carrying = (file: DownloadRow): RowWays['onCarry'] => {
+    if (narrow || touch || file.state !== 'ready') return
+    const drag = app?.here.includes(file.id) === true ? appFileDrag() : null
+    if (drag === null && file.away !== undefined) return
+    return (event) => {
+      if (drag !== null) {
+        // The system's drag in the page's place: the file goes as one of this computer.
+        event.preventDefault()
+        drag(file.id)
+      } else {
+        carryDownload(event.dataTransfer, { url: downloadWays.url(session, file.id), name: file.name, size: file.size })
+        event.dataTransfer.setDragImage(event.currentTarget, event.nativeEvent.offsetX, event.nativeEvent.offsetY)
+      }
+      // A list taken hold of no longer goes by itself.
+      setList((now) => (now === 'self' ? 'open' : now))
+      beginCarry()
+    }
+  }
 
   const ways = (file: DownloadRow): RowWays => ({
     session,
@@ -316,6 +346,7 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
     },
     // A file gone meanwhile: the app tells its list anew, and the row says so.
     ...(app?.here.includes(file.id) === true && { onShow: () => void appDownloads()?.show(file.id).then((found) => found || again()) }),
+    onCarry: carrying(file),
   })
 
   const openAll = () => {
@@ -395,6 +426,7 @@ export function ChatDownloads({ session, chat }: { session: string; chat: string
             ways={ways}
             failed={failed}
             app={app}
+            carried={carried}
             onClose={() => {
               if (asked.current) appDownloads()?.stay()
               setAll(false)
@@ -419,11 +451,13 @@ interface AllProps {
   ways: (file: DownloadRow) => RowWays
   failed: Notice | null
   app: AppDownloadsState | null
+  /** A row is being dragged away: the window gets out of the way. */
+  carried: boolean
   onClose: () => void
 }
 
 /** Every file of the chat by days: a page is as many as the window holds whole. */
-function AllDownloads({ view, from, search, onSearch, turned, onTurn, ways, failed, app, onClose }: AllProps) {
+function AllDownloads({ view, from, search, onSearch, turned, onTurn, ways, failed, app, carried, onClose }: AllProps) {
   const text = words()
   const list = useRef<HTMLDivElement>(null)
   const narrow = useNarrow()
@@ -478,6 +512,7 @@ function AllDownloads({ view, from, search, onSearch, turned, onTurn, ways, fail
       list={list}
       foot={whole ? <span role="status">{count}</span> : <Pager label={text.all} text={count} page={page} last={last >= found} touch onPage={(next) => (next > page ? older() : newer())} />}
       onClose={onClose}
+      away={carried}
     >
       {view !== null && from !== null && found === 0 && <p className="list-window__none">{view.total === 0 ? text.empty : text.none(search.trim())}</p>}
       {shown.map((file, index) => (

@@ -20,7 +20,7 @@ export function useWindowExit(dialog: RefObject<HTMLElement | null>, on = true):
 }
 
 /** React passes `close` up its own tree, so a window opened from this one's parent window would close that one too. */
-function closeUnheard(dialog: HTMLDialogElement): void {
+export function closeUnheard(dialog: HTMLDialogElement): void {
   dialog.addEventListener('close', (event) => event.stopImmediatePropagation(), { capture: true, once: true })
   dialog.close()
 }

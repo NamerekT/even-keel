@@ -49,6 +49,7 @@ if (location.origin === args.hub) {
       choose: () => downloads({ do: 'choose' }),
       stay: () => downloads({ do: 'stay' }),
       show: (id) => ipcRenderer.invoke('page:downloads-show', id),
+      drag: (id) => downloads({ do: 'drag', id }),
     },
     passkeys: {
       held: () => ipcRenderer.invoke('page:passkeys'),

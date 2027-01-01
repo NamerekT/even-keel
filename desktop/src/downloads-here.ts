@@ -46,7 +46,19 @@ export class DownloadsHere {
   handle(from: WebContents, ask: DownloadsAsk): void {
     if (ask.do === 'state') from.send('page:downloads-state', this.person.state())
     if (ask.do === 'stay') this.person.stay()
+    if (ask.do === 'drag' && typeof ask.id === 'string') void this.drag(from, ask.id).catch((error: unknown) => console.log(`a file was not dragged: ${(error as Error).message}`))
     if (ask.do === 'choose') void this.person.choose((folder) => this.pick(from, folder)).catch((error: unknown) => console.log(`the downloads folder was not changed: ${(error as Error).message}`))
+  }
+
+  /**
+   * The system's drag of a file of this computer, under the mouse still down on its row. Electron offers a copy and a
+   * link of it, never a move: the file stays where it lies.
+   */
+  private async drag(from: WebContents, id: string): Promise<void> {
+    const path = this.person.fileOf(id)
+    if (path === null) return
+    const icon = await app.getFileIcon(path)
+    if (!from.isDestroyed()) from.startDrag({ file: path, icon })
   }
 
   private async pick(from: WebContents, folder: string): Promise<string | null> {

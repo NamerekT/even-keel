@@ -1,5 +1,6 @@
 /** The chat's files on the start screen of its side panel (BTN-2382), and what the screen needs of the chat's window. */
 import { createContext } from 'react'
+import type { Notice } from '../../../src/notice/notice.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { mediaTab } from './chatMedia.js'
 import type { ChatTab } from './chatTabs.js'
@@ -15,6 +16,8 @@ export interface PanelStartState {
   files: Pick<ChatFilesState, 'shared' | 'sent'>
   /** Puts files of the person's device into the message field. */
   attach: (files: File[]) => Promise<Attached>
+  /** A file that did not come to the field is said over it. */
+  refuse: (failure: Notice) => void
   /** The chat's own choice of packages over its project's. */
   packages?: Record<string, boolean>
 }

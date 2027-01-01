@@ -46,7 +46,7 @@ export function useChatSide({ sessionId, narrow, canCheck, starts, state, lines,
   const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow, starts)
   useSentTabs(side, { session: sessionId, lines: all, media, files })
   const panelStart = useMemo<PanelStartState>(
-    () => ({ lines: all ?? [], media, files, attach: async (more) => (await composer.current?.attach(more)) ?? { added: [], unread: [] }, ...(packages !== undefined && { packages }) }),
+    () => ({ lines: all ?? [], media, files, attach: async (more) => (await composer.current?.attach(more)) ?? { added: [], unread: [] }, refuse: (failure) => composer.current?.refuse(failure), ...(packages !== undefined && { packages }) }),
     [all, media, files, packages],
   )
   const viewBeside = (index: number) => {

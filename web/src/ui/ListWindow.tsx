@@ -3,6 +3,7 @@ import { t } from '../i18n/index.js'
 import { useNarrow } from '../layout/useNarrow.js'
 import { useBackdropClose } from './backdrop.js'
 import { CloseIcon } from './icons.js'
+import { closeUnheard } from './windowExit.js'
 import './listWindow.css'
 
 interface Props {
@@ -22,20 +23,25 @@ interface Props {
   foot: ReactNode
   children: ReactNode
   onClose: () => void
+  /** Out of the way for a while, as it is: closed, so what is under it takes the pointer and a drag, and open again after. */
+  away?: boolean
 }
 
 /**
  * A window over a searched list cut into pages: the title, the search, the rows and a foot. Its height does not change
  * with what is found, so its owner fits as many rows as the list holds; a phone has it over the whole screen.
  */
-export function ListWindow({ className, label, title, note, find, search, onSearch, notes, list, foot, children, onClose }: Props) {
+export function ListWindow({ className, label, title, note, find, search, onSearch, notes, list, foot, children, onClose, away = false }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const narrow = useNarrow()
   const backdrop = useBackdropClose(dialog, onClose)
 
   useEffect(() => {
-    if (dialog.current?.open === false) dialog.current.showModal()
-  }, [])
+    const element = dialog.current
+    if (element === null || element.open !== away) return
+    if (away) closeUnheard(element)
+    else element.showModal()
+  }, [away])
 
   return (
     <dialog

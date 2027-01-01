@@ -126,15 +126,20 @@ export class PersonDownloads {
   }
 
   show(id: string): boolean {
-    const record = this.records?.find(id)
-    const path = this.files.get(id) ?? (record?.own === true ? record.path : undefined)
-    if (path === undefined || !existsSync(path)) {
-      // The list is told of anew, and its row says that the file is gone.
-      if (record !== undefined) this.records!.update(id, {})
-      return false
-    }
+    const path = this.fileOf(id)
+    if (path === null) return false
     this.deps.reveal(path)
     return true
+  }
+
+  /** The person's file of this id where it lies now; `null` — none, or it is not there any more. */
+  fileOf(id: string): string | null {
+    const record = this.records?.find(id)
+    const path = this.files.get(id) ?? (record?.own === true ? record.path : undefined)
+    if (path !== undefined && existsSync(path)) return path
+    // The list is told of anew, and its row says that the file is gone.
+    if (record !== undefined) this.records!.update(id, {})
+    return null
   }
 
   private wait(id: string): void {

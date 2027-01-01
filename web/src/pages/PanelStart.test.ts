@@ -74,7 +74,7 @@ function Window({ lines = [], tabHost = HOST, own, chat = 'ABC/ABC-5', starts = 
   const open = useOpenFile(panel)
   const files = useMemo<ChatFilesState>(() => ({ sent: (path) => sentFile(path, 's-1', urls), shared: (share, tool, index) => sharedFile(share, tool, index, 's-1', urls), open }), [open])
   useSentTabs(panel, { session: 's-1', lines, media, files })
-  const start = { lines, media, files, attach: draft.attach, ...(own !== undefined && { packages: own }) }
+  const start = { lines, media, files, attach: draft.attach, refuse: draft.refuse, ...(own !== undefined && { packages: own }) }
   const chatBox = createElement('header', { className: 'panel__head' }, createElement(PanelToggle, { panel, narrow }))
   const frame = createElement(ChatFrame, { panel, narrow, onClose: () => {}, children: chatBox })
   return createElement(TabHost.Provider, { value: tabHost }, createElement(ChatFiles.Provider, { value: files }, createElement(PanelStartContext.Provider, { value: start }, frame)))
@@ -427,6 +427,32 @@ describe('a file of the computer dragged over the panel (BTN-2797)', () => {
     expect(titles()).toEqual(['Shop', 'notes.txt', 'shot.png', 'Blog'])
     expect(panel.active?.title).toBe('shot.png')
     expect(inField()).toEqual(['notes.txt', 'shot.png'])
+  })
+
+  const dropDownload = async (selector: string, at = ON_BODY) => {
+    const given = JSON.stringify({ url: '/api/tab/download?session=s-1&id=d1', name: 'orders.txt', size: 3 })
+    for (const type of ['dragover', 'drop']) {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y })
+      Object.defineProperty(event, 'dataTransfer', { value: { types: ['application/x-even-keel-download', 'downloadurl'], dropEffect: 'none', items: [], getData: () => given } })
+      await does(() => find(selector)!.dispatchEvent(event))
+    }
+  }
+
+  it('takes a row of the downloads as that file (BTN-2798)', async () => {
+    await show()
+    await does(shop)
+    await dropDownload('.side-panel__head', BETWEEN)
+    expect(titles()).toEqual(['Shop', 'orders.txt'])
+    expect(inField()).toEqual(['orders.txt'])
+  })
+
+  it('says over the field why a row of the downloads did not come', async () => {
+    await show()
+    await toggle()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ notice: { code: 'browser.appOffline', params: {} } }), { status: 409 })))
+    await dropDownload('.panel-start')
+    expect(inField()).toEqual([])
+    expect(draft.failure).toMatchObject({ code: 'browser.appOffline' })
   })
 
   it('is not taken over the content of a tab', async () => {
