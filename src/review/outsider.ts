@@ -2,23 +2,35 @@ import { notice, type Notice } from '../notice/notice.js'
 
 /**
  * The files whose change acts outside the session (BTN-1207): a CI workflow runs on the push of the branch with the
- * repository's secrets, and the agent's settings, hooks, skills and rules are run by the next sessions of the chain
- * once merged; `package.json` scripts run on an install. A branch of an outsider's task that changes one waits for a
- * person before its merge and before its push for a pull request.
+ * repository's secrets, and what an agent reads or runs from the repository (settings, hooks, plugins, tools, MCP
+ * servers, skills, rules) takes effect in the next sessions once merged; `package.json` scripts run on an install. A
+ * branch of an outsider's task that changes one waits for a person before its merge and before its push for a pull
+ * request.
  */
 const ROOT_FOLDERS = ['.github/workflows/', '.forgejo/workflows/', '.gitea/workflows/']
 const ROOT_FILES = ['.gitlab-ci.yml']
-const ANY_LEVEL_FOLDERS = ['.claude', '.codex']
-const ANY_LEVEL_FILES = ['CLAUDE.md', 'AGENTS.md', 'package.json']
+/** At any level, in lower case: Windows and macOS open these names in any case. */
+const ANY_LEVEL_FOLDERS = [
+  '.claude', '.codex', '.opencode', '.agents',
+  // Copilot's
+  '.github/agents', '.github/copilot', '.github/extensions', '.github/hooks', '.github/instructions', '.github/skills',
+]
+const ANY_LEVEL_FILES = [
+  'claude.md', 'claude.local.md', 'agents.md', 'agents.override.md', 'context.md', '.mcp.json', 'package.json',
+  // OpenCode's
+  'opencode.json', 'opencode.jsonc', 'tui.json', 'tui.jsonc',
+  // Copilot's
+  '.github/copilot-instructions.md', '.github/lsp.json', '.github/mcp.json', '.vscode/mcp.json',
+]
 
 /** Of a branch's changed files, relative to the repository's root, those an outsider's task may not land by itself. */
 export function guardedFiles(files: readonly string[]): string[] {
   return files.filter((file) => {
     const path = file.trim().replace(/\\/g, '/').replace(/^\.\//, '')
-    const parts = path.split('/')
-    const name = parts.at(-1) ?? ''
     if (ROOT_FOLDERS.some((folder) => path.startsWith(folder)) || ROOT_FILES.includes(path)) return true
-    return ANY_LEVEL_FILES.includes(name) || parts.slice(0, -1).some((part) => ANY_LEVEL_FOLDERS.includes(part))
+    // The closing slash also takes the folder's own name: a link committed in its place.
+    const within = `/${path.toLowerCase()}/`
+    return ANY_LEVEL_FOLDERS.some((folder) => within.includes(`/${folder}/`)) || ANY_LEVEL_FILES.some((name) => within.endsWith(`/${name}/`))
   })
 }
 
