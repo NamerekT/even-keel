@@ -1253,6 +1253,20 @@ describe('TranscriptFold', () => {
       expect(prompts(whole([feedback]))).toEqual([{ at: expect.any(String), kind: 'prompt', text: 'One more thing.' }])
     })
 
+    it('shows a message a stop took as context the same way, and the turn goes on (BTN-2766)', () => {
+      const message = mailMessage([mail(9, 'One more thing.')], 'Stop', 'en')
+      const done = JSON.parse(assistant('m1', [text('Done.')])) as { message: Record<string, unknown> }
+      const atStop = (attachment: object) => JSON.stringify({ type: 'attachment', timestamp: at(), attachment: { ...attachment, hookName: 'Stop', hookEvent: 'Stop' } })
+      const stopped = whole([
+        JSON.stringify({ type: 'user', timestamp: at(), message: { role: 'user', content: 'ABC-7' } }),
+        JSON.stringify({ ...done, message: { ...done.message, stop_reason: 'end_turn' } }),
+        atStop({ type: 'hook_success', content: '', stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'Stop', additionalContext: message } }) }),
+        atStop({ type: 'hook_additional_context', content: [message] }),
+      ])
+      expect(prompts(stopped).slice(1)).toEqual([{ at: expect.any(String), kind: 'prompt', text: 'One more thing.' }])
+      expect(stopped.summary().turn?.answered).toBeUndefined()
+    })
+
     it('shows a message that turned a question down, and the question is not left waiting for an answer', () => {
       const denied = JSON.stringify({
         type: 'user',

@@ -26,6 +26,7 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 | [`secrets.md`](sessions/secrets.md) | The `secrets` package: `secret_request`, the card over the chat's field, the feed line, the notification, the kept secrets' lifetime and where a value never goes |
 | [`questions.md`](sessions/questions.md) | A question with options on every agent: `ask_user` of the tasks server for Codex, OpenCode and Copilot, why not their own tools (research) |
 | [`chat.md`](sessions/chat.md) | The chat mailbox; the inbox socket; a reply to a cold session; permission dialogs |
+| [`mail-frames.md`](sessions/mail-frames.md) | What Claude Code puts around a hook's words on each way of chat mail, and how a model then takes the message; why auto mode refuses an approval by mail |
 | [`one-off-turns.md`](sessions/one-off-turns.md) | One-off turns (`Agent.write`): Claude's and Codex's one turn with no session; the changelog of a milestone |
 | [`project-chats.md`](sessions/project-chats.md) | Project chats: a session without a task from the page, its machine and launch, its state for the page, going on in a new session, an idle session, the archive |
 | [`limits.md`](sessions/limits.md) | Limits: Claude, ChatGPT (Codex and OpenCode), other agents, answers of plans we have no account for |
