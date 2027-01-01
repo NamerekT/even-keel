@@ -37,6 +37,7 @@ The button stands in the row of controls of every tab (`ChatDownloads`, BTN-2479
 
 - **The button** has a ring while a file is coming, else a dot for a file not seen yet, red for one that was not saved; its tip says the same in words. "Seen" is kept in this browser by chat (`even-keel.downloadsSeen.<chat>`).
 - **The list** has the newest five: a popover, on a phone a `BottomSheet`. A file the person downloaded opens it by itself for 4 s, held while the pointer or the focus is in it; the agent's only marks the button. A press on a row saves the file to the device. "Show all (N)" comes past five.
+- **A row is dragged** out of the list and the window (`downloadCarry.ts`, [files.md](../../browser/files.md#the-downloads-of-a-chat)); not on a phone or with a finger, nor a file not finished, gone or on a computer away. While it is carried the popover is hidden and the window closed (`ListWindow`'s `away`), so what is under them takes the drop; both come back when the drag ends.
 - **The window** searches names and sites, groups by day and has no scroll: a page is as many files as fit whole (`pageEnd`), and the `Pager` turns them. After another height the first file stays. It asks for the rows before the page too, to turn back then.
 - **It polls** `GET /api/tab/downloads` every 2.5 s, every second while a file comes, not in a hidden page.
 

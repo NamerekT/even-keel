@@ -138,6 +138,7 @@ What you download in the app, from its tabs or from Even Keel's own page, goes s
 
 - **The folder** is the system's **Downloads**. At your first download the app asks once, in the list of downloads or in a notice: keep it, or choose another. Closing the question keeps **Downloads**. You change the folder later in **Settings → Sessions → Downloads folder**, which only the app shows. It is kept on this computer.
 - **A file you downloaded in a tab** stands under the download button; press it to show it in its folder.
+- **Drag that file** out of the list with the mouse: onto the chat, the panel, a site's upload field in a tab, a folder or another program. A folder gets a copy; the file stays where it was.
 - **If the folder is gone** (a drive unplugged, a folder deleted), the file goes to the system's **Downloads** and the app says so.
 - **Save image** in the right-button menu still asks where to put the picture.
 - **From a browser or a phone** a press on a file saves it to that device, as before.

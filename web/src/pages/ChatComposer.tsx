@@ -44,6 +44,8 @@ const SENT_HOLD_MS = 90_000
 /** What the chat window hands the composer: files dropped anywhere on it. */
 export interface ComposerHandle {
   attach: (files: File[]) => Promise<Attached>
+  /** A dropped file that did not come is said over the field. */
+  refuse: (failure: Notice) => void
   /** "Accept as answer" from the menu of the last message: sent as from the banner, its refusal shown over the field. */
   accept?: () => void
   /** A Markdown quote of text selected in the feed goes into the field (BTN-2028); absent while the field is not shown. */
@@ -158,7 +160,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
   const [skipped, setSkipped] = useState<string | null>(null)
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
-  useImperativeHandle(handle, () => ({ attach, accept: acceptNow, ...(asking ? {} : {
+  useImperativeHandle(handle, () => ({ attach, refuse: draft.refuse, accept: acceptNow, ...(asking ? {} : {
     quote: (block: string) => command.current?.quote(block),
     reply: (selected: Selected) => replies.current?.open(selected),
   }) }))

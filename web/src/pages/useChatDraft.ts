@@ -5,7 +5,7 @@ import { notice, noticeOf, type Notice } from '../../../src/notice/notice.js'
 import { whilePressed } from '../live/press.js'
 import { draftKey, draftOfCopy, isBlank, readDraft, withBlocks, writeDraft, type Draft, type SavedDraft } from './chatDraft.js'
 import { draftCopyOf, keepDraftCopy } from './draftText.js'
-import { inMemory, unreadable } from './fileCopy.js'
+import { inMemory, overLimit, unreadable, withinLimit } from './fileCopy.js'
 import { distinctNames } from './chatFiles.js'
 import { markSent } from './openedFiles.js'
 import { isBeside, messageText, shotsOf, type ReplyBlock } from './replyBlocks.js'
@@ -164,19 +164,24 @@ class ChatDraft {
   dropBlock = (id: string) => this.setBlocks((this.state.draft.blocks ?? NO_BLOCKS).filter((each) => each.id !== id))
   setFiles = (change: (now: File[]) => File[]) => this.edit({ ...this.state.draft, files: change(this.state.draft.files) })
   /**
-   * `more` joins the draft as copies in memory (`inMemory`); one the browser cannot read is named over the field instead.
-   * A name the page gave after a moment does not repeat one already in the field (`distinctNames`). Answers with the
-   * draft's own copies and the names of those not read.
+   * `more` joins the draft as copies in memory (`inMemory`); one the browser cannot read, or over what a message takes
+   * (`withinLimit`), is named over the field instead. A name the page gave after a moment does not repeat one already in
+   * the field (`distinctNames`). Answers with the draft's own copies and the names of those not read.
    */
   attach = async (more: File[]): Promise<Attached> => {
-    const { files, unread } = await inMemory(more)
+    const held = outgoingOf(this.state.draft.files, this.state.draft.blocks ?? NO_BLOCKS).reduce((sum, file) => sum + file.size, 0)
+    const { fits, over } = withinLimit(held, more)
+    const { files, unread } = await inMemory(fits)
     const { failure, ...rest } = this.state.draft
-    // A new attach answers the last refusal to read a file: that one goes.
-    const kept = failure?.code === 'file.unreadable' || failure?.code === 'file.gone' ? rest : this.state.draft
+    // A new attach answers the last refusal of a file: that one goes.
+    const kept = failure?.code === 'file.unreadable' || failure?.code === 'file.gone' || failure?.code === 'file.overLimit' ? rest : this.state.draft
     const added = distinctNames(files, kept.files.map((file) => file.name))
-    this.edit({ ...kept, files: [...kept.files, ...added], ...(unread.length > 0 && { failure: unreadable(unread) }) })
+    const refused = over.length > 0 ? overLimit(over).notice : unread.length > 0 ? unreadable(unread) : undefined
+    this.edit({ ...kept, files: [...kept.files, ...added], ...(refused !== undefined && { failure: refused }) })
     return { added, unread }
   }
+  /** A file that did not come to the field at all, said over it. */
+  refuse = (failure: Notice) => this.edit({ ...this.state.draft, failure })
   /** The refusal of the last send is closed; the text it put back stays. */
   dismissFailure = () => {
     const { failure, ...rest } = this.state.draft
@@ -312,6 +317,6 @@ export function useChatDraft({ project, task }: DraftOwner, session: string, mai
   const blocks = draft.blocks ?? NO_BLOCKS
   const message = useMemo(() => messageText(draft.text, blocks), [draft.text, blocks])
   const outgoing = useMemo(() => outgoingOf(draft.files, blocks), [draft.files, blocks])
-  return { ...draft, blocks, message, outgoing, sending, setText: entry.setText, keepBlock: entry.keepBlock, dropBlock: entry.dropBlock, setFiles: entry.setFiles, attach: entry.attach, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: Post, mailing = false, keep = false, finish?: (text: string) => string) =>
+  return { ...draft, blocks, message, outgoing, sending, setText: entry.setText, keepBlock: entry.keepBlock, dropBlock: entry.dropBlock, setFiles: entry.setFiles, attach: entry.attach, refuse: entry.refuse, dismissFailure: entry.dismissFailure, landing: entry.landing, send: (post: Post, mailing = false, keep = false, finish?: (text: string) => string) =>
     whilePressed(() => entry.send(post, mailing && mailbox ? { session, mail: mailbox.mail } : undefined, keep, finish)) }
 }

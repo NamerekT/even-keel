@@ -242,4 +242,12 @@ describe('the files a press shows', () => {
   it('shows nothing of an id it does not know', () => {
     expect(downloads.show('nope')).toBe(false)
   })
+
+  it('names the file a drag takes by its id, and none that is not there', async () => {
+    const file = await fromTab('a', 'x.txt')
+    expect(downloads.fileOf('a')).toBe(file.path)
+    expect(downloads.fileOf('nope')).toBeNull()
+    rmSync(file.path)
+    expect(downloads.fileOf('a')).toBeNull()
+  })
 })

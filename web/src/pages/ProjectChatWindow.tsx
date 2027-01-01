@@ -210,7 +210,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const owner = ownerKey({ project: chat.project, task: null, chat: chat.id })
   const consent = useConsentShown(owner)
   const tabOnView = useTabOnView()
-  const { text, message, blocks, files, outgoing, setText, setFiles, keepBlock, dropBlock, attach, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
+  const { text, message, blocks, files, outgoing, setText, setFiles, keepBlock, dropBlock, attach, refuse, sending, failure, dismissFailure, landing, send } = useChatDraft({ project: chat.project, task: chat.id }, chat.sessionId ?? chat.id, mail)
   const [renewal, setRenewal] = useState<ChatRenewal | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const ask = shownAsk(session?.ask ?? null, pending === null ? parts.answered : new Set([...parts.answered, pending]))
@@ -232,6 +232,7 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
   const asking = ask !== null && ask.permission === undefined && skipped !== ask.id
   useImperativeHandle(parts.handle, () => ({
     attach,
+    refuse,
     ...(asking ? {} : {
       quote: (block: string) => command.current?.quote(block),
       reply: (selected: Selected) => replies.current?.open(selected),

@@ -3,12 +3,14 @@
  * panel (BTN-2797).
  */
 import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { noticeOf } from '../../../src/notice/notice.js'
 import { t } from '../i18n/index.js'
 import { Band } from '../ui/blocks.js'
 import { CloseIcon } from '../ui/icons.js'
 import { carriesOwnFiles, takenFiles } from './chatFiles.js'
 import { focusMedia } from './chatMedia.js'
 import { tabId } from './chatTabs.js'
+import { carriedDownload, carriesDownload } from './downloadCarry.js'
 import { openedTab } from './openedFiles.js'
 import type { PanelStartState } from './startFiles.js'
 import type { ChatPanelState } from './useChatPanel.js'
@@ -38,10 +40,18 @@ export function useOwnFiles(panel: ChatPanelState, start: PanelStartState | null
   }, [panel.chat, view])
 
   /** Into the message field and into tabs, from the place `at` of the strip; the last is on view. */
-  const take = async (files: File[], frame: HTMLElement | null, at?: number): Promise<void> => {
+  const take = async (given: File[] | (() => Promise<File>), frame: HTMLElement | null, at?: number): Promise<void> => {
     if (start === null) return
     setTold(null)
     const { chat } = panel
+    let files: File[]
+    try {
+      files = typeof given === 'function' ? [await given()] : given
+    } catch (error) {
+      if (panel.isOf(chat)) start.refuse(noticeOf(error))
+      return
+    }
+    if (!panel.isOf(chat)) return
     const { added, unread } = await start.attach(files)
     if (!panel.isOf(chat)) return
     const tabs = added.map((file) => ({ file, tab: openedTab(file) }))
@@ -57,14 +67,16 @@ export function useOwnFiles(panel: ChatPanelState, start: PanelStartState | null
 }
 
 /**
- * Files of the computer dragged over the panel: its start screen takes them anywhere, a tab on view only over the head,
- * where they get a place between two tabs. `carry` shows that place as it does for a tile of the feed.
+ * Files of the computer, or a row of the downloads, dragged over the panel: its start screen takes them anywhere, a tab
+ * on view only over the head, where they get a place between two tabs. `carry` shows that place as it does for a tile of
+ * the feed.
  */
-export function usePanelDrop(on: boolean, onStart: boolean, onFiles: (files: File[], side: Element, at?: number) => void) {
+export function usePanelDrop(on: boolean, onStart: boolean, onFiles: (files: File[] | (() => Promise<File>), side: Element, at?: number) => void) {
   const [over, setOver] = useState<{ at?: number } | null>(null)
 
   const placeOf = (event: DragEvent<HTMLElement>): { at?: number } | null => {
-    if (!on || !carriesOwnFiles([...event.dataTransfer.types])) return null
+    const types = [...event.dataTransfer.types]
+    if (!on || !(carriesOwnFiles(types) || carriesDownload(types))) return null
     const place = placeInPanel({ x: event.clientX, y: event.clientY }, event.currentTarget)
     return onStart || place.at !== undefined ? place : null
   }
@@ -91,6 +103,8 @@ export function usePanelDrop(on: boolean, onStart: boolean, onFiles: (files: Fil
         setOver(null)
         if (place === null) return
         event.preventDefault()
+        const download = carriedDownload(event.dataTransfer)
+        if (download !== null) return onFiles(download, event.currentTarget, place.at)
         const files = takenFiles(event.dataTransfer.items, null)
         if (files.length > 0) onFiles(files, event.currentTarget, place.at)
       },

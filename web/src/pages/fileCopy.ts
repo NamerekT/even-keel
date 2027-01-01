@@ -20,6 +20,26 @@ export async function inMemory(files: readonly File[]): Promise<{ files: File[];
 
 export const unreadable = (names: readonly string[]): Notice => notice('file.unreadable', { name: names.join(', ') })
 
+/** The files of one message together: they go whole and in base64 in a body of 64 MiB (`MESSAGE_BYTES`, `MAX_ANSWER_BYTES`). */
+export const MESSAGE_FILES_BYTES = 47 * 1024 * 1024
+
+export const overLimit = (names: readonly string[]) => fail('file.overLimit', { name: names.join(', '), limit: MESSAGE_FILES_BYTES })
+
+/** The files a message still takes beside the `held` bytes of those in it, and the names of the ones over. */
+export function withinLimit(held: number, files: readonly File[]): { fits: File[]; over: string[] } {
+  let room = MESSAGE_FILES_BYTES - held
+  const fits: File[] = []
+  const over: string[] = []
+  for (const file of files) {
+    if (file.size > room) over.push(file.name)
+    else {
+      room -= file.size
+      fits.push(file)
+    }
+  }
+  return { fits, over }
+}
+
 /** A file's bytes as base64 for a chat message; a file that cannot be read any more is a notice naming it. */
 export async function encoded(file: File): Promise<{ name: string; data: string }> {
   let bytes: Uint8Array

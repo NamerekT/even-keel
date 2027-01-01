@@ -1,7 +1,7 @@
-/** A made-up desktop app that can `downloads` and `passkeys`, for the tests and `dev:fake`. */
-import type { AppDownloadNews, AppDownloads, AppDownloadsState } from './bridge.js'
+/** A made-up desktop app that can `downloads`, drag their files and `passkeys`, for the tests and `dev:fake`. */
+import type { AppAbility, AppDownloadNews, AppDownloads, AppDownloadsState } from './bridge.js'
 
-export function fakeAppDownloads(given: Partial<AppDownloadsState> = {}) {
+export function fakeAppDownloads(given: Partial<AppDownloadsState> = {}, can: readonly AppAbility[] = ['downloads', 'fileDrag', 'passkeys']) {
   let state: AppDownloadsState = { folder: 'C:\\Users\\JohnDoe\\Downloads', system: true, missing: false, ask: false, here: [], ...given }
   const calls: string[] = []
   const hearers: ((state: AppDownloadsState) => void)[] = []
@@ -24,9 +24,10 @@ export function fakeAppDownloads(given: Partial<AppDownloadsState> = {}) {
       calls.push(`show ${id}`)
       return !lost.has(id)
     },
+    drag: (id) => void calls.push(`drag ${id}`),
   }
   let held = false
   const passkeys = { held: async () => held, hold: async (on: boolean) => (held = on) }
-  window.evenKeelApp = { version: 'fake', can: ['downloads', 'passkeys'], device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, downloads, passkeys }
+  window.evenKeelApp = { version: 'fake', can, device: { endpoint: '', id: '' }, notify() {}, clear() {}, onAnswer() {}, downloads, passkeys }
   return { calls, lost, change, say: (news: AppDownloadNews) => newsHearers.forEach((each) => each(news)) }
 }

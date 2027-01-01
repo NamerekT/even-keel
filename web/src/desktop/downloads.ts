@@ -7,6 +7,12 @@ import type { AppDownloadNews, AppDownloads, AppDownloadsState } from './bridge.
 /** `null` — a browser, or an app older than that. */
 export const appDownloads = (): AppDownloads | null => appThat('downloads', window.evenKeelApp)?.downloads ?? null
 
+/** Starts the system's drag of a file of this computer; `null` — a browser, or an app that cannot. */
+export function appFileDrag(): ((id: string) => void) | null {
+  const downloads = appThat('fileDrag', window.evenKeelApp)?.downloads
+  return downloads?.drag === undefined ? null : (id) => downloads.drag!(id)
+}
+
 let heard: AppDownloads | null = null
 let state: AppDownloadsState | null = null
 const hearers = new Set<() => void>()

@@ -113,6 +113,110 @@ describe('the downloads of a chat', () => {
   })
 })
 
+const transfer = () => {
+  const data = new Map<string, string>()
+  return {
+    get types() {
+      return [...data.keys()]
+    },
+    clearData: () => data.clear(),
+    setData: (type: string, value: string) => void data.set(type, value),
+    setDragImage() {},
+    effectAllowed: 'all',
+  }
+}
+const dragFrom = async (element: Element) => {
+  const event = new MouseEvent('dragstart', { bubbles: true, cancelable: true })
+  const given = transfer()
+  Object.defineProperty(event, 'dataTransfer', { value: given })
+  await act(async () => void element.dispatchEvent(event))
+  await settle(10)
+  return { types: given.types, held: event.defaultPrevented }
+}
+const dragEnds = async (element: Element) => {
+  await act(async () => void element.dispatchEvent(new MouseEvent('dragend', { bubbles: true })))
+  await settle()
+}
+// A window of an earlier test may still be on its way out.
+const windowNow = () => document.querySelector<HTMLDialogElement>('.dlw:not([data-window-leaving])')
+const row = (name: string) => [...(windowNow() ?? host).querySelectorAll('.dl-row')].find((each) => each.querySelector('.dl-row__name')!.textContent === name)!.querySelector('.dl-row__open')!
+
+describe('a row of the list carried away (BTN-2798)', () => {
+  let shown: boolean
+  beforeEach(() => {
+    shown = false
+    HTMLElement.prototype.showPopover = () => void (shown = true)
+    HTMLElement.prototype.hidePopover = () => void (shown = false)
+  })
+
+  it('takes the file of a ready row only', async () => {
+    files = [file(1), file(2, { state: 'coming' }), file(3, { state: 'broken' }), file(4, { state: 'gone' }), file(5, { away: 'machine' })]
+    await show()
+    await press(button())
+    expect([...host.querySelectorAll('[draggable=true]')].map((each) => each.querySelector('.dl-row__name')!.textContent)).toEqual(['report-1.pdf'])
+    expect((await dragFrom(row('report-1.pdf'))).types).toEqual(['application/x-even-keel-download', 'DownloadURL'])
+  })
+
+  it('is not carried by a finger', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
+    files = [file(1)]
+    await show()
+    await press(button())
+    expect(host.querySelector('[draggable=true]')).toBeNull()
+  })
+
+  it('has the list out of the way while it is carried, and back after', async () => {
+    files = [file(1, { by: 'person' })]
+    await show()
+    await press(button())
+    const carried = row('report-1.pdf')
+    await dragFrom(carried)
+    expect([shown, host.querySelector('.dl') !== null]).toEqual([false, true])
+    await settle(SHOWN_MS * 2)
+    await dragEnds(carried)
+    expect([shown, host.querySelector('.dl') !== null]).toEqual([true, true])
+  })
+
+  it('has the window of all files out of the way, and back after', async () => {
+    files = [1, 2, 3, 4, 5, 6].map((n) => file(n))
+    await show()
+    await press(button())
+    await press(host.querySelector('.dl__all')!)
+    const window_ = windowNow()!
+    expect(window_.open).toBe(true)
+    const carried = row('report-1.pdf')
+    await dragFrom(carried)
+    expect(window_.open).toBe(false)
+    await dragEnds(carried)
+    expect([window_.open, window_.isConnected]).toEqual([true, true])
+  })
+
+  it('is handed to the app for a file of this computer, whose drag the system makes', async () => {
+    const app = fakeAppDownloads({ here: ['d1'] })
+    files = [file(1, { away: 'machine' }), file(2)]
+    await show()
+    await press(button())
+    const here = row('report-1.pdf')
+    expect(await dragFrom(here)).toEqual({ types: [], held: true })
+    expect(app.calls).toEqual(['drag d1'])
+    expect(shown).toBe(false)
+    // No end of that drag reaches the page: the first move with no button down is after it.
+    await act(async () => void window.dispatchEvent(new PointerEvent('pointermove', { buttons: 0 })))
+    expect(shown).toBe(true)
+    expect((await dragFrom(row('report-2.pdf'))).types).toContain('DownloadURL')
+    delete window.evenKeelApp
+  })
+
+  it('goes as in a browser in an app that cannot drag', async () => {
+    fakeAppDownloads({ here: ['d1'] }, ['downloads'])
+    files = [file(1)]
+    await show()
+    await press(button())
+    expect(await dragFrom(row('report-1.pdf'))).toEqual({ types: ['application/x-even-keel-download', 'DownloadURL'], held: false })
+    delete window.evenKeelApp
+  })
+})
+
 describe('the downloads of a chat in the desktop app', () => {
   let app: ReturnType<typeof fakeAppDownloads>
   afterEach(() => void delete window.evenKeelApp)

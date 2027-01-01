@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { noticeOf } from '../../../src/notice/notice.js'
 import { useDialogHotkey } from '../hotkeys/useHotkeys.js'
 import { t } from '../i18n/index.js'
 import { useNarrow } from '../layout/useNarrow.js'
@@ -102,7 +103,11 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const signIn = useSignInEntry(sessionId, entries, onOtherAccount, shut)
   const edits = chatEdits(state?.diffs, task)
   // Files dropped anywhere on the chat window join the composer's list, not only on its small field.
-  const drop = useFileDrop(chat !== undefined || foot !== undefined, (files) => composerRef.current?.attach(files))
+  const drop = useFileDrop(chat !== undefined || foot !== undefined, (files) => composerRef.current?.attach(files), (read) => {
+    // The field of the chat it was dropped on, however long the file takes to come.
+    const field = composerRef.current
+    void read().then((file) => field?.attach([file]), (error: unknown) => field?.refuse(noticeOf(error)))
+  })
   const loader = useLoader(error === null && lines === undefined && handing.shown === null)
   // The list mounts once the loaders have left, so the effects that pin it to its end wait for that too.
   const listed = entries != null && loader === 'done' && handing.phase === 'done'

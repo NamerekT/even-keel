@@ -61,7 +61,7 @@ export type TabsAsk =
 export type AgentAsk = { do: 'chats'; chats: readonly string[] } | { do: 'list' }
 
 /** `page:downloads`: the calls of `AppDownloads` but `show`, which is answered; `state` — the page wants it now. */
-export type DownloadsAsk = { do: 'state' | 'choose' | 'stay' }
+export type DownloadsAsk = { do: 'state' | 'choose' | 'stay' } | { do: 'drag'; id: string }
 
 /** Handed to the hub page's preload on its command line. */
 export interface HubPageArgs {

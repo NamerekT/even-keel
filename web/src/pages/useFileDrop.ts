@@ -1,12 +1,14 @@
 import { useEffect, useState, type DragEvent } from 'react'
 import { carriesFiles, takenFiles } from './chatFiles.js'
+import { carriedDownload, carriesDownload } from './downloadCarry.js'
 
 /**
  * Files dropped on an element: `over` while files are dragged above it, `onFiles` with them on a drop. While it is on,
  * a file dropped anywhere else on the page is refused rather than opened by the browser in place of the page.
- * Pointer drags (the chain's cards) fire no drag events, so they are not seen here.
+ * Pointer drags (the chain's cards) fire no drag events, so they are not seen here. With `onDownload` a row carried from
+ * the downloads is taken too: its file is read when the owner asks.
  */
-export function useFileDrop(on: boolean, onFiles: (files: File[]) => void) {
+export function useFileDrop(on: boolean, onFiles: (files: File[]) => void, onDownload?: (read: () => Promise<File>) => void) {
   const [over, setOver] = useState(false)
 
   useEffect(() => {
@@ -28,7 +30,8 @@ export function useFileDrop(on: boolean, onFiles: (files: File[]) => void) {
   }, [on])
 
   const accept = (event: DragEvent<HTMLElement>) => {
-    if (!on || !carriesFiles([...event.dataTransfer.types])) return false
+    const types = [...event.dataTransfer.types]
+    if (!on || !(carriesFiles(types) || (onDownload !== undefined && carriesDownload(types)))) return false
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
     return true
@@ -49,6 +52,8 @@ export function useFileDrop(on: boolean, onFiles: (files: File[]) => void) {
       onDrop: (event: DragEvent<HTMLElement>) => {
         if (!accept(event)) return
         setOver(false)
+        const download = onDownload === undefined ? null : carriedDownload(event.dataTransfer)
+        if (download !== null) return onDownload!(download)
         const files = takenFiles(event.dataTransfer.items, null)
         if (files.length > 0) onFiles(files)
       },

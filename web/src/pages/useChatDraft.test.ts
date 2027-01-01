@@ -90,6 +90,19 @@ describe('a reload', () => {
     expect(names()).toEqual(['one.txt'])
   })
 
+  it('leaves out a file a message does not take beside those in it, and says which (BTN-2798)', async () => {
+    const sized = (name: string, size: number) => Object.defineProperty(new File(['x'], name), 'size', { value: size })
+    await load()
+    await act(async () => field.attach([new File(['x'], 'one.txt')]))
+    const { MESSAGE_FILES_BYTES } = await import('./fileCopy.js')
+    await act(async () => field.attach([sized('film.mp4', MESSAGE_FILES_BYTES), new File(['y'], 'two.txt')]))
+    await settled()
+    expect(names()).toEqual(['one.txt', 'two.txt'])
+    expect(field.failure).toMatchObject({ code: 'file.overLimit', params: { name: 'film.mp4' } })
+    await act(async () => field.attach([new File(['z'], 'three.txt')]))
+    expect(field.failure).toBeUndefined()
+  })
+
   it('gives back files that stay readable once their record is written over, as WebKit drops the bytes with it', async () => {
     const kept = [new File(['1'], 'one.txt'), new File(['2'], 'letter.txt')]
     const [one, letter] = kept
