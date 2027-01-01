@@ -242,6 +242,110 @@ describe('AccountSettings', () => {
     expect(settings.edits(home)).toEqual([])
   })
 
+  it('takes out of the folder a key it wrote that the global settings have no more, and leaves the folder its own ones (BTN-2782)', () => {
+    write(home.dir, { ...read(home.dir), agentPushNotifEnabled: true })
+    share()
+    write(globalDir, { theme: 'dark' })
+    share()
+    expect(stripSettingsGuard(read(home.dir))).toEqual({ theme: 'dark', agentPushNotifEnabled: true })
+    expect(settings.edits(home)).toEqual([])
+  })
+
+  it('keeps for a decision a key changed in the folder whose global one is gone (BTN-2782)', () => {
+    write(home.dir, { model: 'sonnet', theme: 'dark' })
+    write(globalDir, { theme: 'dark' })
+    expect(settings.changes(home)).toEqual([{ key: 'model', was: '"opus"', now: '"sonnet"' }])
+    share()
+    share()
+    expect(read(home.dir).model).toBe('sonnet')
+    expect(settings.edits(home)).toEqual(['model'])
+    write(home.dir, { ...read(home.dir), model: 'opus' })
+    share()
+    expect(read(home.dir)).not.toHaveProperty('model')
+    expect(settings.edits(home)).toEqual([])
+  })
+
+  it('"discard" takes out a changed key whose global one is gone (BTN-2782)', () => {
+    write(home.dir, { model: 'sonnet', theme: 'dark' })
+    write(globalDir, { theme: 'dark' })
+    settings.resolve(home, 'model', 'discard')
+    share()
+    expect(read(home.dir)).not.toHaveProperty('model')
+    expect(settings.edits(home)).toEqual([])
+  })
+
+  it("takes out the shared variables of env with the global env, the folder's own key stays (BTN-2782)", () => {
+    write(home.dir, { ...read(home.dir), env: { ANTHROPIC_API_KEY: 'sk-ant-example' } })
+    write(globalDir, { model: 'opus', theme: 'dark', env: { TOKEN: 'shared', AWS_REGION: 'example' } })
+    share()
+    write(globalDir, { model: 'opus', theme: 'dark' })
+    share()
+    expect(read(home.dir).env).toEqual({ ANTHROPIC_API_KEY: 'sk-ant-example' })
+
+    write(home.dir, { model: 'opus', theme: 'dark' })
+    write(globalDir, { model: 'opus', theme: 'dark', env: { TOKEN: 'shared' } })
+    share()
+    write(globalDir, { model: 'opus', theme: 'dark' })
+    share()
+    expect(read(home.dir)).not.toHaveProperty('env')
+    expect(settings.edits(home)).toEqual([])
+  })
+
+  it('takes a dropped own setting out of the folder when the global settings lack it (BTN-2782)', () => {
+    write(home.dir, { ...read(home.dir), effortLevel: 'high' })
+    settings.setOwn(home, 'effortLevel', 'high')
+    share()
+    settings.dropOwn(home, 'effortLevel')
+    share()
+    expect(read(home.dir)).not.toHaveProperty('effortLevel')
+    expect(settings.edits(home)).toEqual([])
+  })
+
+  it('takes a dropped own setting out under a record of before the marks too (BTN-2782)', () => {
+    write(home.dir, { model: 'opus', theme: 'dark', effortLevel: 'high' })
+    settings = new AccountSettings(new Map([[home.key, { written: read(home.dir), own: { effortLevel: 'high' } }]]), globalDir, () => {})
+    settings.dropOwn(home, 'effortLevel')
+    share()
+    expect(read(home.dir)).not.toHaveProperty('effortLevel')
+  })
+
+  it('takes nothing out while the global settings cannot be read, and remembers what it wrote for later (BTN-2782)', () => {
+    write(home.dir, { model: 'sonnet', theme: 'dark' })
+    writeFileSync(join(globalDir, 'settings.json'), '{ broken')
+    share()
+    expect(stripSettingsGuard(read(home.dir))).toEqual({ model: 'sonnet', theme: 'dark' })
+    write(globalDir, {})
+    share()
+    expect(stripSettingsGuard(read(home.dir))).toEqual({ model: 'sonnet' })
+    expect(settings.edits(home)).toEqual(['model'])
+  })
+
+  it("takes out a global apiKeyHelper and CLI-written key with their source, but not ones the folder has of its own (BTN-2782)", () => {
+    write(globalDir, { apiKeyHelper: 'shared-helper', minimumVersion: '2.1.0' })
+    share()
+    write(globalDir, {})
+    share()
+    expect(stripSettingsGuard(read(home.dir))).toEqual({})
+
+    write(home.dir, { apiKeyHelper: 'folder-helper' })
+    write(globalDir, { apiKeyHelper: 'shared-helper', minimumVersion: '2.1.0' })
+    share()
+    write(home.dir, { ...read(home.dir), minimumVersion: '2.2.0' })
+    write(globalDir, {})
+    share()
+    expect(stripSettingsGuard(read(home.dir))).toEqual({ apiKeyHelper: 'folder-helper', minimumVersion: '2.2.0' })
+  })
+
+  it('leaves the folder an apiKeyHelper put into it in place of the global one (BTN-2782)', () => {
+    write(globalDir, { apiKeyHelper: 'shared-helper' })
+    share()
+    write(home.dir, { ...read(home.dir), apiKeyHelper: 'folder-helper' })
+    share()
+    write(globalDir, {})
+    share()
+    expect(read(home.dir).apiKeyHelper).toBe('folder-helper')
+  })
+
   it('refuses to resolve a key that was not edited, and to drop an own key that is not there', () => {
     expect(() => settings.resolve(home, 'model', 'share')).toThrow(/model/)
     expect(() => settings.dropOwn(home, 'model')).toThrow(/model/)

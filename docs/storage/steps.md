@@ -19,6 +19,7 @@ The machine's own database `state/machine/` has steps of its own (`MACHINE_STEPS
 4. `global_accounts`, `key_organizations`, `management_keys`, `left_folders` and `context_windows` (BTN-1250), version 6. They are moved under a marker of their own, `stores.hostImported`, so an installation past step 3's move still gets them; `cliCheck.history` and the pending `accounts.adoptLegacy` come with them, and the local CLI choices are kept as `cli`. `key_spends` and `task_retries` stay the hub's: the first receives deduplicated `key.spend` events, the second belongs to the hub's tasks server. Sample `machine-v6`; tests `src/machine/schema.test.ts` and `state.test.ts`.
 5. `tally_files`, how far the machine's Tally collector has read each transcript (BTN-1280, `docs/tally/collector.md`, "Machines elsewhere"), version 7. Sample `machine-v7`.
 6. `project_roots`, the machine's folders of projects and which one is the main (BTN-2126), version 8: the `root` of `identity` moves into it. Sample `machine-v8`.
+7. `account_settings.shared`, which written keys of an account folder's `settings.json` came from the global file or the account's layer (BTN-2782), version 9. The hub's old `account_settings` table, the source of step 3's move, has no such column. Sample `machine-v9`; test `src/machine/schema.test.ts`.
 
 The machine database is outside the hub's backups: a backup restored elsewhere brings those rows only as the hub's old tables held them at the move.
 

@@ -39,11 +39,14 @@ All stores live in `~/.claude-config` (`configStore`), the working copy of the g
 
 `/model`, `/config`, `permissions` or `skillOverrides` written right in an account folder's `settings.json` (from a terminal, VS Code or a session) would be overwritten by the shallow merge. So the transfer keeps them and the page asks what to do.
 
-- **What is kept.** `AccountSettings` keeps per Claude folder, in the machine's database (`account_settings`, `docs/storage/database.md`), what the last transfer wrote there (`written`) and the account's own layer (`own`).
+- **What is kept.** `AccountSettings` keeps per Claude folder, in the machine's database (`account_settings`, `docs/storage/database.md`), what the last transfer wrote there (`written`), the account's own layer (`own`) and which written keys came from the global settings or that layer (`shared`).
+- **A key with no source any more** (BTN-2782). A `shared` key that neither the global file nor the layer has (removed there, or × on "Own settings") leaves the folder at the next transfer, unless it was changed in the folder: then it is an edit like any other. A key the transfer never wrote from them is the folder's own and stays.
+  - Of `env` only the folder's own variables stay: the API key, the long token and a cloud folder's connection.
+  - A changed `apiKeyHelper`, `autoUpdatesChannel` or `minimumVersion` stays without a band; an `apiKeyHelper` the folder had before the global one is never taken.
+  - While `~/.claude/settings.json` is there and is no JSON object, nothing leaves. A missing file is an empty one.
+  - A record of before has no `shared`: its keys are marked by the next transfer, so what was removed from the global file earlier stays in the folder (remove it by hand). × works on such a record too.
 - **What counts as an edit.** The page and the transfer both use `planSettings`: a top-level key whose value in the folder differs from both `written` and what the transfer would apply. The transfer leaves the folder's value and keeps the old one in `written`, so the edit stays one until resolved.
-  - Folder-only keys such as `agentPushNotifEnabled` and `inputNeededNotifEnabled` (written by Remote Control) survive a transfer without a band (EKR-150). So does any key the global file lacks: `/model` raises a band only while `~/.claude/settings.json` has a `model`.
-  - A shared key removed from the global file looks the same and stays in every folder, and × on an own key the global file lacks leaves its value there (BTN-2782).
-  - Keys the CLI writes with no one asking are no edit: `autoUpdatesChannel` and `minimumVersion` (`claude install`, the update channel; read in the CLI 2.1.319 binary).
+  - Folder-only keys such as `agentPushNotifEnabled` and `inputNeededNotifEnabled` (written by Remote Control) survive a transfer without a band (EKR-150). So does any key the global file lacks: `/model` raises a band only while `~/.claude/settings.json` has a `model`.  - Keys the CLI writes with no one asking are no edit: `autoUpdatesChannel` and `minimumVersion` (`claude install`, the update channel; read in the CLI 2.1.319 binary).
   - The CLI's startup migrations also rewrite `model` and `env` (model renames, `DISABLE_AUTOUPDATER`, pins); those stay watched because a person writes them too. No band came of them in three weeks of production and CLI updates ([verified](../verified/accounts.md), BTN-904).
   - The first transfer without a record sees no edits; removing an account drops its record.
 - **What the page gets.** `AccountEntry.settingsEdits` gives each key with its value from `written` and in the folder as JSON (`SettingsEdit`, `settingsEdit`; cut at 2,000 characters, absent where the key is not there). For `env`, whose values may be secrets, only the names of the variables added, removed and changed. The edits are cached by the layer's revision and the time and size of both files, so the band shows a change before the next launch.
@@ -55,7 +58,7 @@ All stores live in `~/.claude-config` (`configStore`), the working copy of the g
   - "Make shared" writes the folder's value into `~/.claude/settings.json` (an `env` without the folder's API key and cloud variables), removes the key from the account's layer (EKR-151) and transfers it to the folder at once; other accounts get it at their next launch.
   - "This account only" puts it into the account's layer (an `env` there is kept without the API key and cloud variables; the folder's own are put back).
   - "Discard" transfers as before; the change is lost.
-- **The layer on the page.** Its keys are listed on the `/accounts` row as "Own settings" (`AccountEntry.ownSettings`, `OwnSettings`); × (`account/own-setting`) drops one and transfers again.
+- **The layer on the page.** Its keys are listed on the `/accounts` row as "Own settings" (`AccountEntry.ownSettings`, `OwnSettings`); × (`account/own-setting`) drops one and transfers again; a key the global file lacks leaves the folder.
 
 ### The hook guarding them (BTN-902, `src/account/settingsGuard.ts`, `settingsHook.ts`)
 

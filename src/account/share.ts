@@ -185,17 +185,22 @@ export function shareProjects(global: Json, folder: Json, platform: NodeJS.Platf
   return JSON.stringify(shared) === JSON.stringify(folder) ? undefined : shared
 }
 
-/** What goes into the folder's `settings.json`, from the global one and the folder's own (`planSettings`, BTN-901). */
-export type SettingsPlanner = (global: Json, folder: Json | undefined) => Json
+/**
+ * What goes into the folder's `settings.json`, from the global one and the folder's own (`planSettings`, BTN-901).
+ * `unreadable` — the global file is there and cannot be read.
+ */
+export type SettingsPlanner = (global: Json, folder: Json | undefined, unreadable?: boolean) => Json
 
 export function shareConfig(global: SharedSources, dir: string, warn: (message: string) => void = console.warn, planner: SettingsPlanner = mergeSettings): boolean {
   mkdirSync(dir, { recursive: true })
   let changed = false
-  const settings = readJson(join(global.dir, 'settings.json'))
+  const globalFile = join(global.dir, 'settings.json')
+  const settings = readJson(globalFile)
   const folderFile = join(dir, 'settings.json')
   const folder = readJson(folderFile)
   if (!samePath(dir, global.dir) && (folder !== undefined || !existsSync(folderFile))) {
-    const merged = planner(stripSettingsGuard(settings ?? {}), folder === undefined ? undefined : stripSettingsGuard(folder))
+    const unreadable = settings === undefined && existsSync(globalFile)
+    const merged = planner(stripSettingsGuard(settings ?? {}), folder === undefined ? undefined : stripSettingsGuard(folder), unreadable)
     const guarded = withSettingsGuard(merged, { accountsDir: dirname(dir), globalDir: global.dir, url: localUrlOf(listenOf(process.env)) })
     changed = writeIfChanged(folderFile, guarded) || changed
   }

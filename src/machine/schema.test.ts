@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
+import { loadAccountSettings, saveAccountSettings } from '../account/settingsLayer.js'
 import { MACHINE_STEPS, storedRoots } from '../link/machine-store.js'
 import { openDatabase } from '../storage/database.js'
 import { schemaOf } from '../storage/database.fixture.js'
@@ -29,6 +30,24 @@ it('adds the Tally read marks to a machine of schema v6', { timeout: 120_000 }, 
     await frozen.exec(await readFile(new URL('../../test/fixtures/machine-v7/machine.sql', import.meta.url), 'utf8'))
     expect(await schemaOf(db)).toEqual(await schemaOf(frozen))
     expect((await db.query('select * from identity')).rows).toEqual([{ key: 'token', value: 'fake-token' }])
+  } finally {
+    await Promise.all([db.close(), frozen.close()])
+  }
+})
+
+it('adds the marks of what came from the shared settings, none on the records of before', { timeout: 120_000 }, async () => {
+  const db = await openDatabase(undefined, MACHINE_STEPS.slice(0, 6))
+  const frozen = new PGlite()
+  try {
+    await db.exec(`insert into account_settings values ('example', '{"model":"opus"}', '{}', '2026-11-16T10:00:00Z')`)
+    await db.exec(MACHINE_STEPS[6]!)
+    await frozen.exec(await readFile(new URL('../../test/fixtures/machine-v9/machine.sql', import.meta.url), 'utf8'))
+    expect(await schemaOf(db)).toEqual(await schemaOf(frozen))
+    expect(await loadAccountSettings(db)).toEqual(new Map([['example', { written: { model: 'opus' }, own: {} }]]))
+    const record = { written: { model: 'opus' }, own: {}, shared: ['model'] }
+    await saveAccountSettings(db, 'example', record, new Date('2027-01-01T00:00:00Z'))
+    expect(await loadAccountSettings(db)).toEqual(new Map([['example', record]]))
+    expect(await loadAccountSettings(frozen)).toEqual(new Map([['example', record]]))
   } finally {
     await Promise.all([db.close(), frozen.close()])
   }

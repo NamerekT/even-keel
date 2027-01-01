@@ -113,6 +113,10 @@ export const MACHINE_STEPS: readonly string[] = [
   insert into project_roots (folder, main) select value, true from identity where key = 'root';
   delete from identity where key = 'root';
   `,
+  // Which keys written into a folder's settings.json came from the shared settings or its own layer (BTN-2782).
+  `
+  alter table account_settings add column shared text;
+  `,
 ]
 
 /** The keys of `identity`: the own machine's token and the token of a hub elsewhere. */
