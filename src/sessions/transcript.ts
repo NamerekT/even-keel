@@ -225,7 +225,10 @@ export class TranscriptFold {
     if (entry.type === 'attachment' && entry.attachment?.type?.startsWith('hook_') === true) {
       const text = stringsOf(entry.attachment).join('\n')
       if (statusAsked(text)) this.statusAsked = true
-      this.pushMail(entry.timestamp ?? '', text, this.running())
+      // A stop's context sends an answered turn back to work; a message in it begins what the session answers next.
+      const stopped = entry.attachment.type === 'hook_additional_context' && entry.attachment.hookEvent === 'Stop'
+      if (stopped) this.turnAnswered = false
+      this.pushMail(entry.timestamp ?? '', text, !stopped && this.running())
       return
     }
     if (entry.type === 'attachment' && entry.attachment?.type === 'queued_command') {

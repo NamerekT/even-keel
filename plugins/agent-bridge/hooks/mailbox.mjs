@@ -16,8 +16,18 @@ function readInput() {
   }
 }
 
-function outputOf(hookEvent, event, message) {
-  if (hookEvent === "Stop") return { decision: "block", reason: message };
+/**
+ * Either keeps the turn going at a stop. Claude Code 2.1.331+ puts before a block's reason that it carries no message
+ * from the user, and nothing before a stop's context (BTN-2766). Codex and Copilot take the block.
+ */
+function stopOutput(input, message) {
+  if (input.turn_id !== undefined || process.env.EVEN_KEEL_AGENT) return { decision: "block", reason: message };
+  return contextOutput("Stop", message);
+}
+
+function outputOf(input, event, message) {
+  const hookEvent = input.hook_event_name;
+  if (hookEvent === "Stop") return stopOutput(input, message);
   if (event === "AskUserQuestion") {
     return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: message } };
   }
@@ -67,7 +77,7 @@ async function main() {
   const note = hookEvent === "Stop" || event === "AskUserQuestion" ? null : context;
   const delivered = served ? deliveredOutput(input) : null;
   const text = [message, note, delivered && deliveredNote(delivered)].filter((each) => each !== null).join("\n\n");
-  const output = text === "" ? {} : outputOf(hookEvent, event, text);
+  const output = text === "" ? {} : outputOf(input, event, text);
   if (delivered !== null) output.hookSpecificOutput = { hookEventName: hookEvent, ...output.hookSpecificOutput, updatedToolOutput: delivered };
   if (Object.keys(output).length > 0) process.stdout.write(JSON.stringify(output));
   const socket = process.env.CLAUDE_CODE_MESSAGING_SOCKET;

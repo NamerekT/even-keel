@@ -89,7 +89,7 @@ export interface Entry {
    * `prompt`, `origin` and `commandMode` — of a `queued_command`: a message the CLI took into a running turn. A notice
    * the CLI queued itself after a resume has no `origin`, only `commandMode: 'task-notification'`.
    */
-  attachment?: { type?: string; url?: unknown; prompt?: unknown; origin?: EntryOrigin; commandMode?: string }
+  attachment?: { type?: string; url?: unknown; prompt?: unknown; origin?: EntryOrigin; commandMode?: string; hookEvent?: unknown }
   origin?: EntryOrigin
   toolUseResult?: unknown
   /** Of a `scheduled_task_fire`: the id `CronCreate` gave the alarm that went off. */

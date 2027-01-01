@@ -195,12 +195,16 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
     expect(posted.get(mail)).toEqual([{ event: "PostToolUse", tool: "Bash" }, { event: "PreToolUse" }]);
   });
 
+  // Claude Code 2.1.331+ tells the model that a blocking hook's reason is no message from the user (BTN-2766).
+  const heldBy = (text) =>
+    _agent === "codex" ? { decision: "block", reason: text } : { hookSpecificOutput: { hookEventName: "Stop", additionalContext: text } };
+
   it("keeps the turn going at a stop, even a stop a hook already held, and turns a question down", async () => {
     const session = sessionOf();
     const mail = `/api/sessions/${session}/mail`;
     answers.set(mail, { message: "One more thing." });
-    expect(JSON.parse((await run("mailbox.mjs", stop(session, "Done."))).stdout)).toEqual({ decision: "block", reason: "One more thing." });
-    expect(JSON.parse((await run("mailbox.mjs", { ...stop(session, "Done."), stop_hook_active: true })).stdout)).toMatchObject({ decision: "block" });
+    expect(JSON.parse((await run("mailbox.mjs", stop(session, "Done."))).stdout)).toEqual(heldBy("One more thing."));
+    expect(JSON.parse((await run("mailbox.mjs", { ...stop(session, "Done."), stop_hook_active: true })).stdout)).toEqual(heldBy("One more thing."));
     const asked = JSON.parse((await run("mailbox.mjs", input(session, "PreToolUse", { tool_name: "AskUserQuestion", tool_input: {} }))).stdout);
     expect(asked).toEqual({
       hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "One more thing." },
@@ -218,7 +222,7 @@ describe.each(Object.entries(agents))("hooks on %s input", (_agent, input) => {
     answers.set(mail, { message: "Use the other parser.", context: "Add a status line." });
     const both = JSON.parse((await run("mailbox.mjs", input(session, "PreToolUse", { tool_name: "Read", tool_input: {} }))).stdout);
     expect(both.hookSpecificOutput.additionalContext).toBe("Use the other parser.\n\nAdd a status line.");
-    expect(JSON.parse((await run("mailbox.mjs", stop(session, "Done."))).stdout)).toEqual({ decision: "block", reason: "Use the other parser." });
+    expect(JSON.parse((await run("mailbox.mjs", stop(session, "Done."))).stdout)).toEqual(heldBy("Use the other parser."));
   });
 
   describe("a SendUserFile call Claude Code uploaded nothing of (BTN-2283)", () => {
