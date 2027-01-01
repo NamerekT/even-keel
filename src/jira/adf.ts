@@ -92,11 +92,23 @@ function mediaText(node: AdfNode, media: MediaLink): string {
 }
 
 function table(rows: AdfNode[], media: MediaLink): string {
-  const cells = rows.map((row) => (row.content ?? []).map((cell) => blocks(cell.content ?? [], media).join(' ').replaceAll('\n', ' ').replaceAll('|', '\\|')))
+  const cells = rows.map((row) => (row.content ?? []).map((cell) => cellText(cell.content ?? [], media)))
   if (cells.length === 0) return ''
   const width = Math.max(...cells.map((row) => row.length))
   const line = (row: string[]) => `| ${Array.from({ length: width }, (_, index) => row[index] ?? '').join(' | ')} |`
-  return [line(cells[0]!), `| ${Array(width).fill('---').join(' | ')} |`, ...cells.slice(1).map(line)].join('\n')
+  // Markdown has no table without a header: an empty one stands for it, and `markdownToAdf` drops it.
+  const headed = (rows[0]!.content ?? []).some((cell) => cell.type === 'tableHeader')
+  const [head = [], ...body] = headed ? cells : [[], ...cells]
+  return [line(head), `| ${Array(width).fill('---').join(' | ')} |`, ...body.map(line)].join('\n')
+}
+
+/** A cell is one line of Markdown: its line breaks and blocks are parted by `<br>`, a code block is code a line. */
+function cellText(content: AdfNode[], media: MediaLink): string {
+  const parts = content.map((node) => node.type === 'codeBlock'
+    ? (node.content ?? []).map((each) => each.text ?? '').join('').split('\n').map((line) => (line === '' ? '' : `\`${line}\``)).join('\n')
+    : block(node, media))
+  // A hard break is a backslash and a newline; backslashes of the text itself come in pairs.
+  return parts.filter((text) => text !== '').join('\n').replace(/((?:\\\\)*)\\?\n/g, '$1<br>').replaceAll('|', '\\|')
 }
 
 function inline(nodes: AdfNode[], media: MediaLink): string {
@@ -148,8 +160,9 @@ function escapeText(text: string): string {
     .replace(/^([ \t]*\d{1,9})([.)])(?=\s|$)/gm, '$1\\$2')
 }
 
-export function markdownToAdf(markdown: string): AdfNode {
-  return { type: 'doc', version: 1, content: parseBlocks(markdown.replace(/\r\n?/g, '\n').split('\n')) }
+/** `tables: false` leaves a table's rows as lines of text. */
+export function markdownToAdf(markdown: string, { tables = true } = {}): AdfNode {
+  return { type: 'doc', version: 1, content: parseBlocks(markdown.replace(/\r\n?/g, '\n').split('\n'), tables) }
 }
 
 const FENCE = /^\s*(```+|~~~+)\s*([\w+-]*)\s*$/
@@ -158,7 +171,8 @@ const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const QUOTE = /^\s*>\s?(.*)$/
 const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
 
-function parseBlocks(lines: string[]): AdfNode[] {
+/** `tables` only at the top of the document: Jira takes no table inside a quote or a list item. */
+function parseBlocks(lines: string[], tables = false): AdfNode[] {
   const nodes: AdfNode[] = []
   let at = 0
   while (at < lines.length) {
@@ -197,14 +211,45 @@ function parseBlocks(lines: string[]): AdfNode[] {
       at = parseList(lines, at, nodes)
       continue
     }
+    if (tables && startsTable(lines, at)) {
+      at = parseTable(lines, at, nodes)
+      continue
+    }
     const paragraph: string[] = []
-    while (at < lines.length && lines[at]!.trim() !== '' && !startsBlock(lines[at]!)) paragraph.push(lines[at++]!.trim())
+    while (at < lines.length && lines[at]!.trim() !== '' && !startsBlock(lines[at]!) && !(tables && startsTable(lines, at))) paragraph.push(lines[at++]!.trim())
     nodes.push({ type: 'paragraph', content: paragraphInline(paragraph) })
   }
   return nodes
 }
 
 const startsBlock = (line: string) => FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line)
+
+/** A pipe right after a backslash is the cell's own text, as `table` writes it. */
+const cellsOf = (line: string) => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll('\\|', '|'))
+
+/** A GFM table is a header line with a delimiter line of as many cells under it. */
+function startsTable(lines: string[], at: number): boolean {
+  const head = lines[at]!
+  const delimiter = lines[at + 1] ?? ''
+  if (!head.includes('|') || !delimiter.includes('|')) return false
+  const columns = cellsOf(delimiter)
+  return columns.every((column) => /^:?-+:?$/.test(column)) && cellsOf(head).length === columns.length
+}
+
+/** The table at `at`, up to a line with no pipe; returns the index after it. */
+function parseTable(lines: string[], at: number, out: AdfNode[]): number {
+  const head = cellsOf(lines[at]!)
+  const body: string[][] = []
+  for (at += 2; at < lines.length && lines[at]!.includes('|') && !startsBlock(lines[at]!); at++) body.push(cellsOf(lines[at]!))
+  // A short row is padded; what a long one has past the last column stays in it, so no text is lost.
+  const row = (type: string, cells: string[]): AdfNode => ({
+    type: 'tableRow',
+    content: head.map((_, index) => ({ type, content: [{ type: 'paragraph', content: parseInline(cells.slice(index, index === head.length - 1 ? undefined : index + 1).join(' | '), [], true) }] })),
+  })
+  const headless = body.length > 0 && head.every((cell) => cell === '')
+  out.push({ type: 'table', content: [...(headless ? [] : [row('tableHeader', head)]), ...body.map((cells) => row('tableCell', cells))] })
+  return at
+}
 
 /** The lines of a paragraph are joined by hard breaks: Even Keel's texts break lines where they mean it. */
 function paragraphInline(lines: string[]): AdfNode[] {
@@ -235,9 +280,10 @@ function dedent(lines: string[]): string[] {
   return Number.isFinite(depth) ? [lines[0]!, ...lines.slice(1).map((line) => line.slice(depth))] : lines
 }
 
-const INLINE = /\\([!-/:-@[-`{-~])|`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*((?:\\.|[^*\\\s])(?:\\.|[^*\\])*?)\*|(?<![\w])_([^_\s][^_]*?)_(?![\w])|\[((?:\\.|[^\]\\])+)\]\((\S+?)\)|<(https?:\/\/[^\s>]+)>|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g
+const INLINE = /\\([!-/:-@[-`{-~])|`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*((?:\\.|[^*\\\s])(?:\\.|[^*\\])*?)\*|(?<![\w])_([^_\s][^_]*?)_(?![\w])|\[((?:\\.|[^\]\\])+)\]\((\S+?)\)|<(https?:\/\/[^\s>]+)>|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|(<br\s*\/?>)/g
 
-function parseInline(text: string, marks: AdfMark[] = []): AdfNode[] {
+/** `cell` — the text of a table cell, where `<br>` is the only way to break a line. */
+function parseInline(text: string, marks: AdfMark[] = [], cell = false): AdfNode[] {
   const nodes: AdfNode[] = []
   const push = (value: string, extra: AdfMark[] = []) => {
     if (value === '') return
@@ -247,7 +293,7 @@ function parseInline(text: string, marks: AdfMark[] = []): AdfNode[] {
     else nodes.push(all.length === 0 ? { type: 'text', text: value } : { type: 'text', text: value, marks: all })
   }
   const nested = (value: string, mark: AdfMark) => {
-    for (const node of parseInline(value, [...marks, mark])) {
+    for (const node of parseInline(value, [...marks, mark], cell)) {
       const last = nodes.at(-1)
       if (node.type === 'text' && last?.type === 'text' && JSON.stringify(last.marks ?? []) === JSON.stringify(node.marks ?? [])) last.text = (last.text ?? '') + (node.text ?? '')
       else nodes.push(node)
@@ -257,8 +303,12 @@ function parseInline(text: string, marks: AdfMark[] = []): AdfNode[] {
   for (const match of text.matchAll(INLINE)) {
     push(text.slice(from, match.index))
     from = match.index + match[0].length
-    const [, escaped, code, strong, strong2, strike, em, em2, label, href, angle, bare] = match
-    if (escaped !== undefined) push(escaped)
+    const [, escaped, code, strong, strong2, strike, em, em2, label, href, angle, bare, br] = match
+    if (br !== undefined) {
+      if (cell) nodes.push({ type: 'hardBreak' })
+      else push(br)
+    }
+    else if (escaped !== undefined) push(escaped)
     else if (code !== undefined) push(code, [{ type: 'code' }])
     else if (strong !== undefined || strong2 !== undefined) nested((strong ?? strong2)!, { type: 'strong' })
     else if (strike !== undefined) nested(strike, { type: 'strike' })
