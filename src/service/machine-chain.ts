@@ -55,6 +55,8 @@ import { deferLeftFolder, type stopTaskSessions } from './cleanup.js'
  * `handedOver` takes a handoff snapshot on its way to the hub, which keeps it.
  */
 export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffSnapshot) => Promise<void>): MachinePort {
+  // Before the first read of the accounts the view lists no folder, which `launchBlock` would call gone (BTN-2822).
+  const accountBlock = (key: string) => (ctx.account.ready ? launchBlock(ctx.account.view, key) : notice('account.reading', {}))
   return {
     launch: async (project, task, extra, brief) => {
       const home = ctx.homeOf(ctx.choiceFor(project, task).account)
@@ -125,7 +127,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       const key = ctx.monitor.handoff(task)?.account
       if (key === undefined) return undefined
       const until = exhaustedReset(ctx.limits.limits(key))
-      return until === null ? launchBlock(ctx.account.view, key) : limitSpent(until, ctx.accountNow(key))
+      return until === null ? accountBlock(key) : limitSpent(until, ctx.accountNow(key))
     },
     modelWeek: (project, task) => {
       const choice = ctx.choiceFor(project, task)
@@ -261,7 +263,7 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       if (mismatch !== undefined) return mismatch
       // The hub's chain names the machine (`blocked` in `src/service/chain.ts`): only it knows the name the person gave it.
       if (choice.absent !== undefined) return notice('machines.accountAbsent', { account: ctx.brief.accountOf(choice.absent)?.email ?? choice.absent, machine: '', name: '', agent: choice.provider })
-      return ctx.cliCopies.blocked(choice.provider) ?? ctx.openCodeMove.blocked(choice.provider) ?? launchBlock(ctx.account.view, choice.account)
+      return ctx.cliCopies.blocked(choice.provider) ?? ctx.openCodeMove.blocked(choice.provider) ?? accountBlock(choice.account)
     },
     ...mainMachineDeps({
       repo: (project) => ctx.configStore.current.projects[project]!,

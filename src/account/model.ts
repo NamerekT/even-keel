@@ -491,7 +491,10 @@ export function loginBlockNotice(block: LoginBlock): Notice {
   return notice('account.sessionsBusy', { sessions: block.sessions.map((session) => session.name) })
 }
 
-/** Why no session starts in the account folder `key` — the active one, where Claude sessions start, unless given. */
+/**
+ * Why no session starts in the account folder `key` — the active one, where Claude sessions start, unless given. The
+ * view lists no folder before the first read of the accounts: ask only once they are read.
+ */
 export function launchBlock(view: AccountView, key = view.active): Notice | undefined {
   const active = view.accounts.find((entry) => entry.key === key)
   if (active === undefined) return key === view.active ? notice('account.activeGone', { key }) : notice('account.homeGone', { key })
