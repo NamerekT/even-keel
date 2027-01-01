@@ -3,7 +3,7 @@ import { shellSteps } from './shell-steps.js'
 
 /**
  * The full test runs of a shell command (BTN-2423), for the refusal of a second one beside a live first
- * (`docs/sessions/protection.md`, "One full test run at a time"). What is not surely a full run is none: a missed one
+ * (`docs/sessions/test-runs.md`, "One full test run at a time"). What is not surely a full run is none: a missed one
  * costs some minutes, a wrong refusal stops the session's work. Pure, no `node:*`.
  */
 

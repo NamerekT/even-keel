@@ -80,6 +80,8 @@ function split(text) {
       }
     } else if (char === "\\" && newlineAt(i + 1)) i = text.indexOf("\n", i);
     else if (char === "`" && word === null && newlineAt(i + 1)) i = text.indexOf("\n", i);
+    // `Remove-Item D:\ -Recurse`: the backslash ends a Windows path, and the space still parts the words.
+    else if (char === "\\" && /^ [-/]/.test(text.slice(i + 1, i + 3)) && /^([A-Za-z]:|\.|~|\$|%)/.test(word ?? "")) word += char;
     else if (char === "\\" && /["' ;&|()]/.test(text[i + 1] ?? "")) word = (word ?? "") + text[(i += 1)];
     else if (char === " " || char === "\t" || char === "\r") end();
     else if (char === "#" && word === null) {

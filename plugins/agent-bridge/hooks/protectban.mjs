@@ -1,7 +1,8 @@
 // Whether a shell command is a force push, a mirror or delete push or a recursive delete of a wide target, and what a
 // session is told when the project's Protection group for it is on (BTN-2758). The agents' native deny rules compare
 // the text of a command, so a quoted flag or `env git` goes past them; here its words are compared. The native rules
-// stay beside it. A guardrail, not a sandbox: a script, `find -delete` or a git alias is not looked into.
+// stay beside it. A guardrail, not a sandbox: a script, `find -delete`, a pipeline's objects or a git alias is not
+// looked into.
 import { posix } from "node:path";
 import { commandsOf, nameOf } from "./command-words.mjs";
 
@@ -49,31 +50,42 @@ function pushGroups(args) {
   return found;
 }
 
+const HOME_PATH = /^(~|\$home(?!\w)|\$\{home\}|\$\{?env:(userprofile|home|homedrive|homepath)(?!\w)|%(userprofile|homedrive|homepath)%)/i;
+
 /** As wide as the native rules: any path from a root, a drive, the home or the parent folder. */
 function targetGroup(word) {
   const path = word.replaceAll("\\", "/");
-  if (/^(~|\$HOME(?!\w)|\$\{HOME\})/.test(path)) return "deleteHome";
+  if (HOME_PATH.test(path)) return "deleteHome";
   if (/^(\/|[A-Za-z]:)/.test(path)) return "deleteRoot";
   const plain = posix.normalize(path);
   return plain === ".." || plain.startsWith("../") ? "deleteParent" : null;
 }
 
-function removeGroups(args) {
+/** `rm` and `Remove-Item` with its aliases in PowerShell; the last four are cmd's commands too. */
+const REMOVERS = new Set(["rm", "remove-item", "ri", "rd", "rmdir", "del", "erase"]);
+const CMD_REMOVERS = new Set(["rd", "rmdir", "del", "erase"]);
+const CMD_SWITCHES = /^(\/[sqfap](:[a-z-]*)?)+$/i;
+
+// Recursion alone is enough, forced or not: PowerShell's `rm -r` deletes without asking, and OpenCode runs PowerShell
+// under a tool it calls `bash`, so the two cannot be told apart.
+function removeGroups(name, args) {
   let recursive = false;
-  let force = false;
   let options = true;
   const targets = [];
   for (const word of args) {
     if (options && word === "--") options = false;
-    else if (options && word.startsWith("--")) {
-      recursive ||= shortened(word, "--recursive", "--r");
-      force ||= shortened(word, "--force", "--f");
-    } else if (options && /^-[A-Za-z]+$/.test(word)) {
-      recursive ||= /r/i.test(word);
-      force ||= word.includes("f");
-    } else targets.push(word);
+    else if (options && word.startsWith("--")) recursive ||= shortened(word, "--recursive", "--r");
+    else if (options && CMD_REMOVERS.has(name) && CMD_SWITCHES.test(word)) recursive ||= /\/s/i.test(word);
+    else if (options && word.length > 1 && word.startsWith("-")) {
+      const [, flag, value] = /^-([^:]*):?(.*)$/s.exec(word);
+      // PowerShell takes any start of `-Recurse`; `-Force` has an `r` too, so rm's own cluster is told by its letters.
+      if (flag && "recurse".startsWith(flag.toLowerCase())) recursive ||= !/^(\$false|0)$/i.test(value);
+      else if (name === "rm" && /^[rRfiIdv]+$/.test(flag)) recursive ||= /r/i.test(flag);
+      // `-Path:x` and `-LiteralPath:x`.
+      else if (value) targets.push(value);
+    } else targets.push(...word.split(",").filter(Boolean));
   }
-  return recursive && force ? targets.map(targetGroup).filter((group) => group !== null) : [];
+  return recursive ? targets.map(targetGroup).filter((group) => group !== null) : [];
 }
 
 /** The groups `command` falls in. */
@@ -81,7 +93,7 @@ export function protectedGroups(command) {
   const found = commandsOf(command).flatMap(([program, ...args]) => {
     const name = nameOf(program);
     if (name === "git") return pushGroups(args);
-    return name === "rm" ? removeGroups(args) : [];
+    return REMOVERS.has(name) ? removeGroups(name, args) : [];
   });
   return [...new Set(found)];
 }

@@ -20,6 +20,10 @@ describe('differences', () => {
     expect(differences(look(grid(7, 20)), mirror)).toEqual([])
   })
 
+  it("leaves alone what the mirror has between the grid's rows", () => {
+    expect(differences(look(grid(7, 20)), look(grid(3, 0), { between: [7] }))).toEqual([])
+  })
+
   it('leaves alone one point and a share of 1%', () => {
     expect(differences(look(grid(7, 1)), look(grid(3, 0)))).toEqual([])
   })
@@ -54,7 +58,11 @@ describe('lookOf', () => {
     expect(lookOf(look([1, null, 0], { layer: [{ id: 2, kind: 'popover', what: 'div' }] }))).toEqual(look([1, null, 0], { layer: [{ id: 2, kind: 'popover', what: 'div' }] }))
   })
 
+  it('keeps what is between the rows', () => {
+    expect(lookOf(look([1], { between: [4, 5] }))?.between).toEqual([4, 5])
+  })
+
   it('refuses what is no look', () => {
-    for (const raw of [null, {}, look(['a' as unknown as number]), look([], { layer: [{ id: 1, kind: 'x' as 'popover', what: '' }] }), look(new Array(5_000).fill(1))]) expect(lookOf(raw)).toBeUndefined()
+    for (const raw of [null, {}, look(['a' as unknown as number]), look([], { between: [null as unknown as number] }), look([], { layer: [{ id: 1, kind: 'x' as 'popover', what: '' }] }), look(new Array(5_000).fill(1))]) expect(lookOf(raw)).toBeUndefined()
   })
 })

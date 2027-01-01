@@ -16,6 +16,7 @@ The area is split by subtopic, a file each in `docs/sessions/`: read this table,
 | [`copilot.md`](sessions/copilot.md) | GitHub Copilot: the binary, a turn, paths, the transcript, MCP, hooks and folder trust, the monthly allowance, early CLI refusals; GitHub Copilot CLI (research) |
 | [`antigravity.md`](sessions/antigravity.md) | Antigravity CLI (research, no adapter): account folders, the key file, what stays outside the folder, the sign-in; the project's MCP servers, plugins, rules and skills for one session; hooks, deny rules, liveness and the stop, the context; what it gives against the `Agent` contract and the adapter's plan |
 | [`protection.md`](sessions/protection.md) | Protection per agent; project rules for every agent; the merge check on Codex; project standards |
+| [`test-runs.md`](sessions/test-runs.md) | A second full test run beside a session's first one is refused |
 | [`models.md`](sessions/models.md) | Run profiles, their editing and the run of a task; the model's prompt; model lists; the model a session shows; the context window and the auto-compaction window |
 | [`prompts.md`](sessions/prompts.md) | The launch and handoff prompts: how one is assembled and what goes into it, in what order |
 | [`tools.md`](sessions/tools.md) | Session settings (`--settings`) and the "What sessions get" page |

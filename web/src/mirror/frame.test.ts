@@ -99,6 +99,8 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       '/components': COMPONENTS,
       '/defined': DEFINED,
       '/lazy': LAZY,
+      // A file field on top at seven points of the grid's first row, at y 20: more than the 1% that is noise.
+      '/files': '<title>Files</title><body style="margin:0"><input type="file" style="display:block;margin:8px 0 0 8px">',
       '/rooms': ROOMS,
       '/scrolled': `<!doctype html>${SCROLLED}`,
       '/scrolled-quirks': SCROLLED,
@@ -326,6 +328,18 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
       await page.waitForTimeout(1_500)
       expect(differed()).toEqual([])
       expect(states.at(-1)?.inexact).toBeUndefined()
+    })
+
+    it("takes a file field the mirror draws between two rows of the grid for no difference (BTN-2749)", async () => {
+      run(`location.href = '/files'`)
+      await vi.waitFor(async () => expect(await inner().evaluate('document.title')).toBe('Files'), 10_000)
+      // As after other fonts wrapped a line above it: from y 24 to 45, between the rows at 20 and 60.
+      await inner().evaluate(`document.querySelector('input').style.marginTop = '24px'`)
+      await page.mouse.click(700, 500)
+      await vi.waitFor(() => expect(checks()).toHaveLength(1), 10_000)
+      // The machine's two looks.
+      await page.waitForTimeout(1_500)
+      expect(differed()).toEqual([])
     })
 
     it('takes a page scrolled while the check was on its way for no difference', async () => {

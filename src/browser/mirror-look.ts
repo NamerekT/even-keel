@@ -31,6 +31,11 @@ export interface Look {
   /** Row by row: the id of the element on top; 0 — none; `null` — not known, it moves. */
   grid: Array<number | null>
   layer: LayerItem[]
+  /**
+   * What is on top between the grid's rows, of the mirror's look only: the person's fonts wrap lines elsewhere, and an
+   * element lower than `GRID` then falls between two rows.
+   */
+  between?: number[]
   /** What each element of the grid is, of the page's look only. */
   names?: Record<number, string>
   /** How long ago anything of the page was scrolled, ms; of the page's look only. */
@@ -72,15 +77,15 @@ export function pointsOf(page: readonly (number | null)[], mirror: readonly (num
 }
 
 /**
- * What the page has and the mirror does not: an element on top at some points there and at none here, so what only moved
- * by a line does not count; and the top layer, which is the same on both sides.
+ * What the page has and the mirror does not: an element on top at some points there and nowhere here, so what only moved
+ * does not count; and the top layer, which is the same on both sides.
  */
 export function differences(page: Look, mirror: Look): Difference[] {
   const layer = ([[page, mirror, 'page'], [mirror, page, 'mirror']] as const).flatMap(([one, other, side]) =>
     one.layer.filter((each) => !has(other.layer, each)).map(({ id, kind, what }): Difference => ({ kind: 'layer', id, what, layer: kind, side })),
   )
   const { points, sure } = pointsOf(page.grid, mirror.grid)
-  const there = new Set(mirror.grid)
+  const there = new Set([...mirror.grid, ...(mirror.between ?? [])])
   const lost = [...points].filter(([id, count]) => id > 0 && count >= POINTS && !there.has(id))
   if (lost.reduce((sum, [, count]) => sum + count, 0) <= sure * SHARE) return layer
   return [...layer, ...lost.sort(([, one], [, other]) => other - one).map(([id, count]): Difference => ({ kind: 'lost', id, what: page.names?.[id] ?? '', points: count }))]
@@ -95,9 +100,11 @@ const isItem = (value: unknown): value is LayerItem => {
 /** A look as a viewer sent it; `undefined` — it is not one. */
 export function lookOf(raw: unknown): Look | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const { doc, width, height, grid, layer } = raw as Record<string, unknown>
+  const { doc, width, height, grid, layer, between } = raw as Record<string, unknown>
   if (typeof doc !== 'string' || doc.length > 40 || !isCount(width) || !isCount(height)) return undefined
   if (!Array.isArray(grid) || grid.length > MAX_POINTS || !grid.every((id) => id === null || isCount(id))) return undefined
   if (!Array.isArray(layer) || layer.length > MAX_LAYER || !layer.every(isItem)) return undefined
-  return { doc, width, height, grid: grid as Look['grid'], layer: layer.map(({ id, kind, what }) => ({ id, kind, what })) }
+  // Two rows between each two of the grid.
+  if (between !== undefined && (!Array.isArray(between) || between.length > 2 * MAX_POINTS || !between.every(isCount))) return undefined
+  return { doc, width, height, grid: grid as Look['grid'], layer: layer.map(({ id, kind, what }) => ({ id, kind, what })), ...(between !== undefined && { between: between as number[] }) }
 }

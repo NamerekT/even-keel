@@ -114,7 +114,46 @@ describe("protectedGroups of a recursive delete", () => {
     expect(protectedGroups("rm -rf ~/a /b ../c")).toEqual(["deleteHome", "deleteRoot", "deleteParent"]);
   });
 
-  it("lets through a delete inside the folder, and one that is not recursive and forced", () => {
+  it("knows PowerShell's delete by the cmdlet, its short names and a shortened -Recurse", () => {
+    expectGroup("deleteParent", [
+      "Remove-Item -Recurse -Force ../x",
+      "remove-item -rec ..\\x",
+      "rm -r -fo ../x",
+      "rm -r ../x",
+      "rm -Recurse ../x",
+      "ri -r ../x",
+      "rd -Recurse ..",
+      "del -recu ../x",
+      "erase -r:$true ../x",
+      "rmdir -r ../x",
+      "Remove-Item -Recurse -Path ../x",
+      "Remove-Item -Recurse -LiteralPath:..\\x",
+      "Remove-Item -Recurse a, ../b",
+      "Remove-Item -Recurse a,../b",
+      'Remove-Item -Recurse "..\\x y"',
+      "Remove-Item ..\\ -Recurse",
+      "if ($x) { Remove-Item -Recurse ../x }",
+      "powershell -NoProfile -Command \"Remove-Item -Recurse -Force '../x'\"",
+    ]);
+    expectGroup("deleteRoot", ["Remove-Item -Recurse -Force D:/x", "Remove-Item D:\\ -Recurse", "Remove-Item -Recurse \\\\server\\share"]);
+    expectGroup("deleteHome", [
+      "Remove-Item -Recurse -Force $env:USERPROFILE/x",
+      "rm -r ${env:USERPROFILE}",
+      'ri -r "$env:USERPROFILE\\x"',
+      "Remove-Item -Recurse $HOME\\x",
+      "Remove-Item -Recurse $home",
+      "Remove-Item -Recurse ~",
+      "Remove-Item -Recurse $env:HOMEDRIVE$env:HOMEPATH",
+    ]);
+  });
+
+  it("knows cmd's delete by its /s", () => {
+    expectGroup("deleteParent", ["cmd /c rmdir /s /q ..\\x", 'cmd /c "rd /s /q ..\\x"', "rd /s /q ..\\x", "rmdir /q /s ..", "del /s/q ..\\x", "erase /S ..\\x"]);
+    expectGroup("deleteRoot", ["del /f /s /q D:\\x", "rd /s /q \\x"]);
+    expectGroup("deleteHome", ["cmd /c rd /s /q %USERPROFILE%\\x", 'rmdir /s "%userprofile%"']);
+  });
+
+  it("lets through a delete inside the folder, and one that is not recursive", () => {
     for (const command of [
       "rm -rf build",
       "rm -rf ./dist web/../dist",
@@ -122,9 +161,18 @@ describe("protectedGroups of a recursive delete", () => {
       "rm -rf $HOMEWORK",
       'rm -rf "$(pwd)/x"',
       "rm -f ../x.log",
-      "rm -r ../x",
+      "rm -Force ../x.log",
+      "rm -ErrorAction Stop ../x.log",
       "rm ../x",
+      "rm -d ../x",
+      "Remove-Item -Force ../x.log",
+      "Remove-Item -Recurse:$false ../x",
+      "Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue",
+      "rmdir /q ..\\x",
+      "del /f /q ..\\x.log",
+      "rmdir /s /q build",
       'echo "rm -rf /"',
+      'echo "Remove-Item -Recurse ../x"',
       "git rm -rf ../x",
     ]) {
       expect(protectedGroups(command), command).toEqual([]);

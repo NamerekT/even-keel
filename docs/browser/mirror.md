@@ -92,11 +92,13 @@ The mirror will always have bugs, and a person who meets one blames the site. So
 3. A difference tells the page whole again for everybody; the frame checks the new document once more.
 4. Still different: `PageState.inexact` carries the address, and the tab shows a line with **Show video** ([live-tab.md](../web/session-panel/live-tab.md#over-the-picture-and-under-it)). The view does not switch by itself.
 
-**What is compared** (`mirror-look.ts`): the elements of the top layer, and the element on top at the points of a 40 px grid. Only an element on top at two points or more of the page and at none of the mirror counts, and only past 1% of the points. Whatever differs between the two looks of one side is moving and is left out.
+**What is compared** (`mirror-look.ts`): the elements of the top layer, and the element on top at the points of a 40 px grid. Only an element on top at two points or more of the page and nowhere in the mirror counts, and only past 1% of the points. Whatever differs between the two looks of one side is moving and is left out.
+
+**Between the rows** (BTN-2749). The mirror is drawn with the person's fonts, so a line may wrap on one side only and everything under it moves; an element lower than 40 px then falls between two rows of the mirror and looks lost. In its second look the mirror also asks 13 px above and below each row (`between`), and what is there counts as shown. Seen with a file field of 37 px on a page whose `system-ui` was monospace in the container and wrapped its menu: 8 points of the page, none of the mirror.
 
 **The log** of the machine that has the browser gets every difference and every redraw that helped: the address without its parameters, each element's tag and what it stands in (shadow root, frame), the points or the layer. Never the page's text or what was typed.
 
-**The time**, 2026-12-26, headless Chromium on the Linux server, one look of the page: 10,000 elements — slices of at most 29 ms, 100 to 180 ms of work; 50,000 elements — 61 ms, about 800 ms; a shop of 3,200 elements — 15 ms, 300 to 380 ms. It is counted in slices of 8 ms; only the walk for the top layer is not cut. The mirror's side is the same walk over the same elements, and each side looks twice.
+**The time**, 2026-12-26, headless Chromium on the Linux server, one look of the page: 10,000 elements — slices of at most 29 ms, 100 to 180 ms of work; 50,000 elements — 61 ms, about 800 ms; a shop of 3,200 elements — 15 ms, 300 to 380 ms. It is counted in slices of 8 ms; only the walk for the top layer is not cut. The mirror's side is the same walk over the same elements, and each side looks twice. The points between the rows cost its second look twice the hit tests of the grid more, in the same slices: 120 ms at 3,200 elements and 370 ms at 10,000 (2027-01-01, headless Chromium on a Windows PC, the grid itself 60 and 190 ms).
 
 `npm run mirror-check -- sites --check` waits for this check after each press and prints its lines.
 
