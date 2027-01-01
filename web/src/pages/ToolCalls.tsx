@@ -64,7 +64,7 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
   const root = useRef<HTMLDivElement>(null)
   // An open call's line stands right under the group's, however many lines that one wraps to.
   useLayoutEffect(() => {
-    const head = root.current?.querySelector<HTMLElement>(':scope > .tools__head')
+    const head = root.current?.querySelector<HTMLElement>(':scope > .tools__fold > .tools__head')
     if (lone || !open || !head) return
     const measure = () => root.current?.style.setProperty('--group-line', `${head.offsetHeight}px`)
     measure()
@@ -84,20 +84,23 @@ export function ToolGroup({ calls, media, onOpen }: Props) {
   const inBackground = (call: Call) => stops.calls.get(call.line.tool ?? '')?.background !== undefined
   return (
     <div ref={root} className={`tools${lone ? ' tools--lone' : ''}`}>
-      {!lone && (
-        <div className="tools__head">
-          <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <span className="tools__text">{t.session.chat.tools.summary(summary.counts)}</span>
-            {summary.size !== null && <EditSize {...summary.size} />}
-            {summary.failed > 0 && <span className="tools__failed">{t.session.chat.tools.failed(summary.failed)}</span>}
-          </FoldToggle>
-          {!open && <ThumbStack places={[...new Set(calls.flatMap((call) => media.byTool.get(call.line.tool ?? '') ?? []))]} items={media.items} onOpen={onOpen} />}
-        </div>
-      )}
+      {/* The sticky line holds only within this box, so it never rides over what stands under the group (BTN-2751). */}
+      <div className="tools__fold">
+        {!lone && (
+          <div className="tools__head">
+            <FoldToggle className="tools__toggle" aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
+              <span className="tools__text">{t.session.chat.tools.summary(summary.counts)}</span>
+              {summary.size !== null && <EditSize {...summary.size} />}
+              {summary.failed > 0 && <span className="tools__failed">{t.session.chat.tools.failed(summary.failed)}</span>}
+            </FoldToggle>
+            {!open && <ThumbStack places={[...new Set(calls.flatMap((call) => media.byTool.get(call.line.tool ?? '') ?? []))]} items={media.items} onOpen={onOpen} />}
+          </div>
+        )}
+        <FoldBody key={seat} id={id} open={lone || open}>
+          {rows(() => true)}
+        </FoldBody>
+      </div>
       {!lone && !open && calls.some(inBackground) && rows(inBackground)}
-      <FoldBody key={seat} id={id} open={lone || open}>
-        {rows(() => true)}
-      </FoldBody>
       <PageCards calls={calls} />
     </div>
   )

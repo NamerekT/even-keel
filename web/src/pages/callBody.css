@@ -88,11 +88,12 @@
 
 /* The folds clip without being scroll boxes: with `hidden` a call's line and a long parameter's "Collapse" would stick to
    them, not to the feed. */
-.tools > .ui-fold__body > .ui-fold__clip {
+.tools > .ui-fold__body > .ui-fold__clip,
+.tools__fold > .ui-fold__body > .ui-fold__clip {
   overflow: clip;
 }
 
-.tools.tools--lone > .ui-fold__body > .ui-fold__clip {
+.tools.tools--lone > .tools__fold > .ui-fold__body > .ui-fold__clip {
   overflow: visible;
 }
 

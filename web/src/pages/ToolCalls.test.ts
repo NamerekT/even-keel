@@ -7,6 +7,7 @@ import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { CallSources, type CallSource } from './CallBody.js'
 import { ToolGroup } from './ToolCalls.js'
 import { ChecksContext, type FeedChecks } from './checkRuns.js'
+import { CommandStopContext } from './CommandStop.js'
 import { TabHost } from './liveTabs.js'
 import type { Call } from './toolGroups.js'
 import type { TranscriptMedia } from './transcriptMedia.js'
@@ -57,6 +58,20 @@ describe('the pages of the browser (BTN-2221)', () => {
     expect(card.textContent).toContain('localhost:4761/cart')
     await click(card)
     expect(open).toHaveBeenCalledWith({ kind: 'page', ref: 'main', title: 'localhost:4761', url: 'http://localhost:4761/cart' })
+  })
+
+  // The line sticks within the box it shares with its fold, so it never rides over what stands under it (BTN-2751).
+  it("keeps the group's line in a box of its own calls, apart from the cards and the background calls", async () => {
+    const stops = { calls: new Map([['p2', { tool: 'p2', background: 'b1' }]]), stopping: new Set<string>(), stop: () => {}, inTurn: null }
+    await act(async () =>
+      root.render(createElement(CommandStopContext.Provider, { value: stops }, createElement(TabHost.Provider, { value: { session: 's-1', chat: 'ABC/ABC-5', onHub: true } }, createElement(ToolGroup, { calls, media, onOpen: () => {} })))),
+    )
+    const box = host.querySelector('.tools__head')!.parentElement!
+    expect(host.querySelectorAll('.page-card, [data-call="p2"]')).toHaveLength(2)
+    expect(box.querySelector('.page-card, [data-call]')).toBeNull()
+    await click(toggles()[0]!)
+    expect(box.querySelector('[data-call="p1"]')).not.toBeNull()
+    expect(box.querySelector('.page-card')).toBeNull()
   })
 
   it('says each step in words', async () => {
