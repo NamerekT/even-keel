@@ -3,6 +3,7 @@
  * frame empty, and a phone brings up its keyboard only inside the tap itself, so it has to know them ahead.
  */
 import type { Frame, Page } from 'playwright-core'
+import { functionOf } from './in-page.js'
 import type { FramedField, PicturedBox } from './mirror-shape.js'
 import { within } from './wait.js'
 
@@ -13,14 +14,17 @@ const AGAIN_MS = 300
 const MAX_FIELDS = 100
 
 /** The mirror's id of a frame's element; the handle is on the top window, which a frame of another site may not read. */
-const ID_OF = (node: Node): number => {
+const ID_OF = functionOf<number>(`(node) => {
   try {
-    const mirror = (window.top as unknown as Record<symbol, { idOf(node: Node): number } | undefined>)[Symbol.for('even-keel.mirror')]
-    return mirror?.idOf(node) ?? 0
+    const mirror = window.top[Symbol.for('even-keel.mirror')]
+    return mirror ? mirror.idOf(node) : 0
   } catch {
     return 0
   }
-}
+}`)
+
+/** Where a frame's view starts inside its element. */
+const EDGE = functionOf<{ x: number; y: number }>('(node) => ({ x: node.clientLeft, y: node.clientTop })')
 
 /** Runs in a frame: its fields and their labels, in its own view. */
 const FIELDS = `(() => {
@@ -58,7 +62,7 @@ const originOf = async (frame: Frame): Promise<{ x: number; y: number } | undefi
   const element = await frame.frameElement()
   try {
     const box = await element.boundingBox()
-    const inside = await element.evaluate((node) => ({ x: (node as Element).clientLeft, y: (node as Element).clientTop }))
+    const inside = await element.evaluate(EDGE)
     return box === null ? undefined : { x: box.x + inside.x, y: box.y + inside.y }
   } finally {
     await element.dispose()
