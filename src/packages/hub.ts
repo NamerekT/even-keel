@@ -1,4 +1,5 @@
 import { isCiUrl } from '../ci/mcp.js'
+import { sameJson } from '../machine/facts.js'
 import { isMemoryUrl } from '../memory/mcp.js'
 import { isSecretsUrl } from '../secret-requests/mcp.js'
 import { isTasksUrl } from '../taskmcp/server.js'
@@ -79,11 +80,25 @@ export function hubRoutes(file: PackagesFile, deps: TargetDeps, projects: string
   return owned
 }
 
+type HubDeps = TargetDeps & Pick<PackagesDeps, 'repos' | 'baseEnv' | 'tasks' | 'memory' | 'log'> & {
+  /** Read anew at each call: one changed in place would pass for unchanged. */
+  catalog: () => PackagesFile
+  /**
+   * All that `poolOf`, `oauth`, `refuseDeletes` and `serverOverride` read of the projects now: an object replaced whole on
+   * a change as it is, one changed in place as a copy. Left out — `owned` works its answer out at every call.
+   */
+  inputs?: (projects: string[]) => unknown
+  logbook?: LocalMcp
+  ci?: LocalMcp
+  secrets?: LocalMcp
+}
+
 /** The hub's gateway owns tracker credentials, OAuth, tasks and memory; the machine only receives its route names. */
 export class PackageHub {
   private readonly gateway: McpGateway
+  private kept: { from: unknown; owned: HubOwned } | undefined
 
-  constructor(private readonly deps: TargetDeps & Pick<PackagesDeps, 'repos' | 'baseEnv' | 'tasks' | 'memory' | 'log'> & { catalog: () => PackagesFile; logbook?: LocalMcp; ci?: LocalMcp; secrets?: LocalMcp }) {
+  constructor(private readonly deps: HubDeps) {
     this.gateway = new McpGateway({
       resolve: (route) => packageTarget(deps.catalog(), deps, route),
       baseEnv: deps.baseEnv,
@@ -100,8 +115,14 @@ export class PackageHub {
   close(): Promise<void> { return this.gateway.close() }
   get hubOrigin(): string | undefined { return this.gateway.listening ? this.gateway.origin : undefined }
 
+  /** Every brief of every machine asks, and the answer seldom changes: it is kept while what it comes from does (BTN-2811). */
   owned(): HubOwned {
-    return hubRoutes(this.deps.catalog(), this.deps, Object.keys(this.deps.repos))
+    const catalog = this.deps.catalog()
+    const projects = Object.keys(this.deps.repos)
+    if (this.deps.inputs === undefined) return hubRoutes(catalog, this.deps, projects)
+    const from = [catalog, projects, this.deps.inputs(projects)]
+    if (this.kept === undefined || !sameJson(this.kept.from, from)) this.kept = { from, owned: hubRoutes(catalog, this.deps, projects) }
+    return this.kept.owned
   }
 
   hubServers(): string[] {

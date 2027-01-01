@@ -167,6 +167,8 @@ export function wirePackageHub(ctx: AccountsContext): PackageHub {
       ...keyPool(ctx.profiles.current(), ctx.profileKindsOf, process.env, project, ctx.configStore.current.trackers[project]!, ctx.configStore.current.feeds[project]),
       ...ctx.keptSecrets.poolKeys(project),
     }),
+    // The config and the profiles are replaced whole on a change; the asked keys and the environment change in place.
+    inputs: (projects) => [ctx.configStore.current, ctx.profiles.current(), projects.map((project) => ctx.keptSecrets.poolKeys(project)), { ...process.env }],
     oauth: (project, server, url) => ctx.profiles.gateway(serverProfile(ctx.profiles.current(), project, ctx.configStore.current.trackers[project]!, ctx.configStore.current.feeds[project] ?? [], server)?.id, server, url),
     refuseDeletes: (project, server) => {
       const [tracker, adapter] = Object.entries(ADAPTERS).find(([, each]) => each.mcpServer === server) ?? []
