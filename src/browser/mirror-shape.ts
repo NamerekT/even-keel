@@ -133,6 +133,9 @@ export interface Caret {
 /** Where the mirror asks for the page's pictures, styles and fonts. */
 export const TAB_ASSET = '/api/tab/asset'
 
+/** The mirror frame's script, built beside the page's own files (`web/mirror-frame.plugin.ts`). */
+export const FRAME_SCRIPT = '/mirror-frame.js'
+
 /** The types an asset is given out as: it is answered from the address of Even Keel, so never a page or a script. */
 export const isAssetType = (type: string): boolean => /^(image\/[\w.+-]+|font\/[\w.+-]+|text\/css|application\/(x-)?font-[\w.+-]+|application\/vnd\.ms-fontobject)$/.test(type)
 

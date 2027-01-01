@@ -181,6 +181,18 @@ describe('guard: Content-Type', () => {
     expect(asset({ host: 'evil.example' })).toMatchObject({ kind: 'refuse', status: 403 })
   })
 
+  it("lets the frame of a mirrored tab load our script with Firefox's Origin: null (BTN-2815)", () => {
+    const script = (fields: Partial<GuardRequest>) => guard(local, request({ url: '/mirror-frame.js', origin: 'null', ...fields }))
+    expect(script({})).toEqual({ kind: 'pass' })
+    expect(script({ method: 'POST' })).toMatchObject({ kind: 'refuse', status: 403 })
+    expect(script({ url: '/mirror-frame.js.map' })).toMatchObject({ kind: 'refuse', status: 403 })
+    expect(script({ url: '/api/state' })).toMatchObject({ kind: 'refuse', status: 403 })
+    expect(script({ origin: 'https://evil.example.net' })).toMatchObject({ kind: 'refuse', status: 403 })
+    expect(script({ host: 'evil.example.net' })).toMatchObject({ kind: 'refuse', status: 403 })
+    // Only the origin is waived: the network is asked for a sign-in as before.
+    expect(guard(open, fromNetwork({ url: '/mirror-frame.js', origin: 'null' }))).toMatchObject({ kind: 'refuse', status: 401 })
+  })
+
   it("takes a tab's file only as the type a foreign page cannot send unasked", () => {
     expect(post('/api/tab/file?watch=w&name=a', 'application/octet-stream')).toEqual({ kind: 'pass' })
     for (const type of ['text/plain', 'image/png', undefined]) expect(post('/api/tab/file', type)).toMatchObject({ kind: 'refuse', status: 415 })

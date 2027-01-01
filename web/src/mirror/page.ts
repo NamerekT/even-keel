@@ -1,7 +1,6 @@
-import { TAB_ASSET } from '../../../src/browser/mirror-shape.js'
+import { FRAME_SCRIPT, TAB_ASSET } from '../../../src/browser/mirror-shape.js'
 
-/** The frame's script, built beside the page's own files (`mirror-frame.plugin.ts`). */
-export const FRAME_SCRIPT = '/mirror-frame.js'
+export { FRAME_SCRIPT }
 
 const STYLE = `
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: contain; background: #fff; }
