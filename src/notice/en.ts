@@ -448,6 +448,8 @@ export const en = {
 
   'setup.failed': (p: { task: string; command: string; code: number }) =>
     `setup: "${p.command}" before the start of ${p.task} exited with code ${p.code}; the session was not started, fix it and resume`,
+  'setup.held': (p: { task: string; command: string; code: number; by: 'file' | 'folder'; holders: string[] }) =>
+    `setup: "${p.command}" before the start of ${p.task} exited with code ${p.code} on a busy file; ${p.by === 'file' ? 'it is held by' : 'these were started with the folder'}: ${list(p.holders)}; the session was not started, close them and resume`,
 
   'agent.uncheckedVersion': (p: { title: string; installed: string; checked: string }) =>
     `${p.title} ${p.installed} is installed, Even Keel was last checked against ${p.checked}; a part of it may not work until it is adapted`,

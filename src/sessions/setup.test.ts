@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { NoticeError } from '../notice/notice.js'
 import type { AccountHome } from '../account/homes.js'
 import { accountEnv, runAfterGreen, runBeforeStart, type Shell } from './setup.js'
@@ -43,8 +43,33 @@ describe('runBeforeStart', () => {
 
   it('does nothing without commands', async () => {
     const { run, calls } = shell({})
-    await runBeforeStart([], { task: 'ABC-1', cwd: 'D:/w', shell: run, log: () => {} })
+    const clear = vi.fn(async () => {})
+    await runBeforeStart([], { task: 'ABC-1', cwd: 'D:/w', shell: run, log: () => {} }, { clear, holders: async () => null })
     expect(calls).toEqual([])
+    expect(clear).not.toHaveBeenCalled()
+  })
+
+  it('clears the folder once, before the first command', async () => {
+    const { run, calls } = shell({})
+    const clear = vi.fn(async () => {
+      expect(calls).toEqual([])
+    })
+    await runBeforeStart(['npm ci', 'npm run build'], { task: 'ABC-1', cwd: 'D:/w', shell: run, log: () => {} }, { clear, holders: async () => null })
+    expect(clear).toHaveBeenCalledTimes(1)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('names who holds the file a failed command found busy', async () => {
+    const { run } = shell({ 'npm ci': { code: 4, out: 'EPERM' } })
+    const holders = vi.fn(async () => ({ by: 'file' as const, names: ['esbuild.exe (pid 7)'] }))
+    const log: string[] = []
+    const failure = await runBeforeStart(['npm ci'], { task: 'ABC-1', cwd: 'D:/w', shell: run, log: (line) => log.push(line) }, { clear: async () => {}, holders }).catch((error: unknown) => error)
+    expect(holders).toHaveBeenCalledWith('EPERM')
+    const { notice } = failure as NoticeError
+    expect(notice.code).toBe('setup.held')
+    expect(notice.params).toEqual({ task: 'ABC-1', command: 'npm ci', code: 4, by: 'file', holders: ['esbuild.exe (pid 7)'] })
+    expect(notice.detail).toBe('EPERM')
+    expect(log).toContain('setup: ABC-1: the folder is held by esbuild.exe (pid 7)')
   })
 })
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { killOrphans, killStopped, livePids, markedEnv, markOf, orphansIn, parseDarwinTable, parseLinuxStat, TASK_MARK, taskMark, turnEnv, type ProcessEnv } from './orphans.js'
+import { killOrphans, killStopped, livePids, markedEnv, markOf, orphansIn, parseDarwinTable, parseLinuxStat, TASK_MARK, taskMark, treesIn, turnEnv, type ProcessEnv } from './orphans.js'
 
 const row = (pid: number, ppid: number, command: string, env?: string[]): ProcessEnv => ({ pid, ppid, command, ...(env === undefined ? {} : { env }) })
 
@@ -94,6 +94,16 @@ describe('orphansIn', () => {
       row(50, 1, 'node', ['CLAUDE_CODE_SESSION_ID=gone']),
     ]
     expect(orphansIn(table, new Set(['gone']), 999, [41]).map(({ pid }) => pid)).toEqual([50])
+  })
+})
+
+describe('treesIn', () => {
+  it('takes the picked processes with all under them, each with what was picked', () => {
+    const table = [row(10, 1, 'esbuild'), row(11, 10, 'sh'), row(12, 1, 'node')]
+    expect(treesIn(table, ({ command }) => (command === 'esbuild' ? 'folder' : undefined), 999)).toEqual([
+      { pid: 10, command: 'esbuild', session: 'folder' },
+      { pid: 11, command: 'sh', session: 'folder' },
+    ])
   })
 })
 

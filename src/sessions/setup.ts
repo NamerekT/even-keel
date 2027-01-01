@@ -18,14 +18,35 @@ const COMMAND_TIMEOUT_MS = 20 * 60_000
 /** Lines of a failed command's output that go into the notice; the whole output is in the service log. */
 const TAIL_LINES = 40
 
+/** `file` — these have a busy file open; `folder` — nobody was seen holding it, these were started with the folder. */
+export interface Holders {
+  by: 'file' | 'folder'
+  names: string[]
+}
+
+/** What an earlier session left running from a task's folder (`folderProcesses`). */
+export interface FolderProcesses {
+  /** Ends it before the commands; never rejects. */
+  clear: () => Promise<void>
+  /** Who holds what a failed command's output calls busy. */
+  holders: (output: string) => Promise<Holders | null>
+}
+
 /** The project's `commands.beforeStart`, in order, in the task's folder; the first failure stops the rest. */
-export async function runBeforeStart(commands: string[], { task, cwd, shell, log }: SetupRun): Promise<void> {
+export async function runBeforeStart(commands: string[], { task, cwd, shell, log }: SetupRun, folder?: FolderProcesses): Promise<void> {
+  if (commands.length === 0) return
+  await folder?.clear()
   for (const command of commands) {
     log(`setup: ${task}: ${command} in ${cwd}`)
     const { code, out } = await shell(command, cwd)
     const lines = out.split(/\r?\n/).filter((line) => line.trim() !== '')
     for (const line of lines) log(`setup: ${task}: | ${line}`)
-    if (code !== 0) throw fail('setup.failed', { task, command, code }, { detail: lines.slice(-TAIL_LINES).join('\n') })
+    if (code === 0) continue
+    const detail = lines.slice(-TAIL_LINES).join('\n')
+    const held = await folder?.holders(out)
+    if (!held) throw fail('setup.failed', { task, command, code }, { detail })
+    log(`setup: ${task}: the folder is held by ${held.names.join(', ')}`)
+    throw fail('setup.held', { task, command, code, by: held.by, holders: held.names }, { detail })
   }
 }
 
