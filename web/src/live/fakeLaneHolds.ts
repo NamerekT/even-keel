@@ -53,8 +53,8 @@ export function withLaneHold(state: EvenKeelState, params: URLSearchParams, acti
       state.account.loginBlock = null
     }
     const error = params.get('on') === 'hub'
-      ? notice('account.loginExpired', { account: hub?.status?.email ?? 'john.doe@example.com', agent, folder: hub?.key ?? 'global' })
-      : notice('machines.accountSignedOut', { account: 'john.doe@example.com', machine: 'machine-1', name: 'Example laptop', agent, folder: params.get('folder') ?? 'john.doe@example.com' })
+      ? notice('account.loginExpired', { account: hub?.status?.email ?? 'john.doe@example.com', agent, folder: hub?.key ?? 'global', paused: true })
+      : notice('machines.accountSignedOut', { account: 'john.doe@example.com', machine: 'machine-1', name: 'Example laptop', agent, folder: params.get('folder') ?? 'john.doe@example.com', paused: true })
     state.chain.active = [{ ...active, current: null, paused: true, error }]
   }
   withTrustPause(state, params, asService)

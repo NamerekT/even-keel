@@ -265,8 +265,8 @@ export const en = {
     `The account ${p.account} is not signed in on ${p.name === '' ? 'this machine' : `machine ${p.name}`}: sign in to it there or pick another account for the machine`,
   'machines.profileAgent': (p: { task: string; agent: string; account: string; accountAgent: string; machine: string; name: string }) =>
     `${p.name === '' ? 'The machine' : `Machine ${p.name}`} does not take ${p.task}: the profile there runs on ${p.agent}, and the account ${p.account} is of ${p.accountAgent}. Pick both of one agent in the project's settings, section Machines, or on the machine's Accounts page`,
-  'machines.accountSignedOut': (p: { account: string; machine: string; name: string; agent?: string; folder?: string }) =>
-    `The project's account ${p.account} is signed out on ${p.name === '' ? 'this machine' : `machine ${p.name}`}, or its login there has run out: sign in to it there, and a paused chain goes on by itself`,
+  'machines.accountSignedOut': (p: { account: string; machine: string; name: string; agent?: string; folder?: string; paused?: boolean }) =>
+    `The project's account ${p.account} is signed out on ${p.name === '' ? 'this machine' : `machine ${p.name}`}, or its login there has run out: sign in to it there${p.paused ? ', and the chain goes on by itself' : ''}`,
   'machines.copyMissing': (p: { title: string; agent: string; machine: string; name: string; state: 'downloading' | 'consent' | 'failed' }) => {
     const where = p.name === '' ? 'the machine' : `machine ${p.name}`
     if (p.state === 'downloading') return `Waiting for ${where} to download the checked copy of ${p.title}: the chain goes on by itself once it is there`
@@ -646,13 +646,15 @@ export const en = {
   'account.homeGone': (p: { key: string }) => `the account folder ${p.key} is gone`,
   'account.activeGone': (p: { key: string }) => `claude: the active account folder ${p.key} is gone; switch to another account, then resume`,
   'account.signingIn': () => 'claude: sign-in is in progress; resume once it is done',
-  'account.signedOut': (p: { account?: string; agent?: string; folder?: string }) =>
-    `${p.account === undefined ? 'claude: not signed in; sign in on the Accounts page' : `${p.account} is not signed in; sign in to it`}, and a paused chain goes on by itself`,
-  'account.planLapsed': (p: { account: string }) =>
-    `Claude Code can't use the plan of ${p.account}: it ran out or is unpaid. Renew it on claude.ai or switch the project to another account or an API key; the chain retries within an hour`,
-  'account.copilotOff': (p: { account?: string }) =>
-    `GitHub refuses Copilot${p.account === undefined ? '' : ` for ${p.account}`}: it is turned off or there is no subscription. Check Copilot's settings on GitHub; a paused chain goes on by itself`,
-  'account.loginExpired': (p: { account: string; agent?: string; folder?: string }) => `the login of ${p.account} has run out; sign in to it again, and a paused chain goes on by itself`,
+  // `paused` — the text is a chain's pause: only there does anything go on by itself (BTN-2746).
+  'account.signedOut': (p: { account?: string; agent?: string; folder?: string; paused?: boolean }) =>
+    `${p.account === undefined ? 'claude: not signed in; sign in on the Accounts page' : `${p.account} is not signed in; sign in to it`}${p.paused ? ', and the chain goes on by itself' : ''}`,
+  'account.planLapsed': (p: { account: string; paused?: boolean }) =>
+    `Claude Code can't use the plan of ${p.account}: it ran out or is unpaid. Renew it on claude.ai or switch the project to another account or an API key${p.paused ? '; the chain retries within an hour' : ''}`,
+  'account.copilotOff': (p: { account?: string; paused?: boolean }) =>
+    `GitHub refuses Copilot${p.account === undefined ? '' : ` for ${p.account}`}: it is turned off or there is no subscription. Check Copilot's settings on GitHub${p.paused ? '; the chain goes on by itself' : ''}`,
+  'account.loginExpired': (p: { account: string; agent?: string; folder?: string; paused?: boolean }) =>
+    `the login of ${p.account} has run out; sign in to it again${p.paused ? ', and the chain goes on by itself' : ''}`,
   'account.keyRejected': (p: { account: string; agent?: string; folder?: string }) =>
     `the provider doesn't accept the API key of ${p.account}; replace it on the Accounts page, then resume`,
   'account.keyRejectedOutside': (p: { account: string }) =>

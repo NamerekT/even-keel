@@ -12,6 +12,16 @@ const SELF_CLEARING: readonly string[] = [
   'agent.opencodeMoving',
 ]
 
+/** Blocks whose text may promise that the chain goes on: true only of a paused one, not of a refusal shown elsewhere (BTN-2746). */
+const PROMISING: readonly string[] = ['account.planLapsed', 'account.copilotOff', 'account.signedOut', 'account.loginExpired', 'machines.accountSignedOut']
+
+/** A block as the reason a chain is paused on. */
+export const pauseReason = (block: Notice): Notice => {
+  // Widened: spreading the union of every code is more than the compiler compares (TS2859).
+  const plain: { code: string; params: object } = block
+  return PROMISING.includes(plain.code) ? ({ ...plain, params: { ...plain.params, paused: true } } as Notice) : block
+}
+
 /** What keeps a chain's new sessions from starting, and the pauses on it that lift by themselves. */
 export class LaunchPauses {
   constructor(
@@ -81,7 +91,7 @@ export class LaunchPauses {
     const reason = this.block(chain.project, task, this.machineOf(chain))
     if (reason !== undefined && ![...SELF_CLEARING, 'chain.opencodeCopilot'].includes(reason.code)) throw new NoticeError(reason)
     chain.paused = reason !== undefined
-    chain.error = reason ?? null
+    chain.error = reason === undefined ? null : pauseReason(reason)
     if (reason === undefined || task === undefined) delete chain.refused
     else chain.refused = task
     if (reason !== undefined) this.deps.log(`chain: ${chain.project} paused: ${englishOf(reason)}`)

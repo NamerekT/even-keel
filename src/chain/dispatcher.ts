@@ -28,7 +28,7 @@ import {
 } from './model.js'
 import { goneLanes, laneMachine, laneOf, lanesOf, laneTasks, leaveLane, unbindIdle } from './lanes.js'
 import { byNumber } from './order.js'
-import { LaunchPauses } from './pauses.js'
+import { LaunchPauses, pauseReason } from './pauses.js'
 import { LanePlacement } from './placement.js'
 import type { HandoffSession } from './relay.js'
 import { quietTooLong } from './quiet.js'
@@ -737,7 +737,7 @@ export class Dispatcher {
   private halt(chain: ActiveChain, error: Notice, keep = false, refused?: string): void {
     if (!keep) this.letGo(chain)
     chain.paused = true
-    chain.error = error
+    chain.error = pauseReason(error)
     if (refused === undefined) delete chain.refused
     else chain.refused = refused
     delete chain.limitUntil
