@@ -301,6 +301,7 @@ export class MachineRunner {
         ...(local.midTurn(task) && { midTurn: true as const }),
         ...(local.shell(task) && { shell: true as const }),
         ...(asked !== null && { asked }),
+        ...(local.unaskedDialog(task) && { unaskedDialog: true as const }),
         ...(silentSince !== null && { silentSince }),
         ...(limited !== undefined && { limited }),
         ...(overage !== undefined && { overage }),

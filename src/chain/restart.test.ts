@@ -94,6 +94,15 @@ describe('Dispatcher on a restart', () => {
     expect(relays).toEqual([])
   })
 
+  it.each(['restart', 'skip'] as const)('lets "%s" take a session at a permission dialog the page has no question for (BTN-2772)', async (command) => {
+    const waiting = new Set(['ABC-1'])
+    const { dispatcher } = await running({ waiting, unaskedDialog: waiting })
+
+    dispatcher[command]('ABC', 'ABC-1')
+    await dispatcher.idle()
+    expect(dispatcher.state.active[0]?.current?.sessionId).not.toBe('old-session')
+  })
+
   it('refuses a task that is not the current task of the chain', async () => {
     const { dispatcher } = await running()
     expect(() => dispatcher.restart('ABC', 'ABC-2')).toThrow('chain: ABC-2 is not the current task of a chain')

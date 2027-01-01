@@ -7,3 +7,11 @@ import type { SessionView } from '../state.js'
 export function needsReply(session: Pick<SessionView, 'asking' | 'ask' | 'waitingFor' | 'startupDialog'>): boolean {
   return session.asking || session.ask !== null || session.waitingFor !== null || session.startupDialog !== null
 }
+
+/**
+ * A permission dialog with no question on the page: the hook that held the call gave up, or there was none. Nothing
+ * the page sends reaches the turn, so the user's "New session" and "Skip" take it (BTN-2772).
+ */
+export function unaskedDialog(session: Pick<SessionView, 'waitingFor' | 'ask'>): boolean {
+  return session.waitingFor === 'permission prompt' && session.ask === null
+}

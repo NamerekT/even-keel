@@ -157,6 +157,11 @@ export interface MachinePort {
   asked: (task: string) => string | null
   /** Snapshot. That question is a tool call waiting to be approved. Read by the moves on the session's machine only, so a mirror has none. */
   approving?: (task: string) => boolean
+  /**
+   * Snapshot. The task's session waits on a permission dialog with no question on the page (`unaskedDialog`). Only the
+   * user's "New session" and "Skip" read it: everything the chain does by itself still takes the session for busy.
+   */
+  unaskedDialog: (task: string) => boolean
   /** Snapshot. Since when the task's working session has written nothing; `null` — it is not silent. */
   silentSince?: (task: string) => string | null
   /** Snapshot. The task's session as a limit stopped it. */

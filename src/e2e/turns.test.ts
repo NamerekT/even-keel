@@ -68,6 +68,25 @@ describe('a turn the chain cannot see the end of', { timeout: scaled(60_000) }, 
     expect(stops()[0]).toBe(first!.sessionId)
   })
 
+  it('hands a task over from a permission dialog the page has no question for (BTN-2772)', async () => {
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', ends({ say: 'Asking for a permission.' }), commitAndMerge())
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => run.agent.sessionsOf('ABC-1')[0]?.status === 'idle', 'the turn ended')
+    const [first] = launches()
+    run.agent.waits(first!.sessionId, 'permission prompt')
+    const view = () => run.service.sessions.find((each) => each.sessionId === first!.sessionId)
+    await run.until(() => view()?.waitingFor === 'permission prompt', 'the dialog seen')
+    expect(view()!.ask).toBeNull()
+
+    await run.post('chain/restart', { project: PROJECT_ID, task: 'ABC-1' })
+
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+    expect(launches()).toHaveLength(2)
+    expect(stops()[0]).toBe(first!.sessionId)
+  })
+
   it('closes a task marked NO CHANGES: whose turn ended on a background command, stops the session and removes its folder', async () => {
     run.board.add('ABC-1')
     run.board.add('ABC-2', 'ABC-1')

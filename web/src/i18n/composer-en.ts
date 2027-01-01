@@ -201,6 +201,7 @@ export const composerEn = {
   },
   error: 'The session stopped on an API error. Send a reply to resume it.',
   dialog: (what: string) => `The session waits for ${what}. Answer it through Remote Control.`,
+  leftDialog: (what: string) => `The session waits for ${what}. Use Remote Control, or "New session" or "Skip" on the task.`,
   aside: 'The fix of main leads the chain. You can reply from the chat once it lands; until then — through Remote Control.',
   held: 'The chain is on another task. Your answer is kept, the task goes back into the chain, and the session gets the answer when its turn comes.',
   kept: 'Answer kept until the task’s turn',

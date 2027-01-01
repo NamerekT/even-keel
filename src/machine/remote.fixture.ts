@@ -72,6 +72,7 @@ export function machineOf() {
     midTurn: () => false,
     shell: () => false,
     asked: () => null,
+    unaskedDialog: () => false,
     limited: () => undefined,
     handoff: (task: string) => (task in state.stopped ? { sessionId: state.stopped[task], ...state.marks[task] } : undefined),
     sessionsRead: () => state.read,

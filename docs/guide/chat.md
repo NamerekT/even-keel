@@ -111,6 +111,8 @@ The card and the question say "(several commands)" when the command has more tha
 
 Answer it from any of these places, and the session goes on at once, without a stop: the call runs, or the session gets your refusal and your words. A session on another machine is answered the same way. When Claude Code gives up on the dialog by itself, the card goes and the chat says the call was refused. While the chain runs unattended such a call is refused at once.
 
+The question waits on the page for 29 minutes. After that the card goes while the session still stands on the dialog. Answer it through Remote Control, or, on a task the chain runs, press **New session** or **Skip**.
+
 Codex and OpenCode sessions never stop on such a dialog.
 
 ### A secret the session asks for

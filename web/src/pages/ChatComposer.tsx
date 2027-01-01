@@ -153,7 +153,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const steering = midTurn && mail.steers
   const mailing = midTurn && !steering
   const keeps = held !== undefined && !midTurn
-  const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside, limited)
+  const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside, limited, renews)
   const disabled = locked !== null || sending || sent.on
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
   const [skipped, setSkipped] = useState<string | null>(null)

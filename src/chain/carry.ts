@@ -1,5 +1,6 @@
 import { fail } from '../notice/notice.js'
 import type { ActiveChain, CarrySession, ChainState, CurrentTask, DispatcherDeps, FixOutcome, LaunchEntry } from './model.js'
+import { heldFromUser } from './restartGuard.js'
 import { forgetSkipped, rememberSkipped } from './skippedown.js'
 
 // A release project's carry that git could not merge (BTN-369) is resolved by a session without a tracker task in the
@@ -71,7 +72,7 @@ export class MainCarry {
     }
     if (chain === undefined || chain.current?.task !== name) throw fail('chain.notCurrent', { task: name })
     if (chain.current.sessionId === null) throw fail('chain.launching', { task: name })
-    if (this.deps.machine.busy(name)) throw fail('chain.midTurn', { task: name })
+    if (heldFromUser(this.deps, name)) throw fail('chain.midTurn', { task: name })
     this.letGo(chain, 'is skipped')
   }
 

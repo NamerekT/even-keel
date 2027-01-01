@@ -83,6 +83,8 @@ export interface SetupOptions {
   busy?: Set<string>
   silentSince?: Record<string, string>
   waiting?: Set<string>
+  /** Tasks whose session waits on a permission dialog with no question on the page. */
+  unaskedDialog?: Set<string>
   /** Sessions whose turn has ended while their own background command runs: busy and mid-turn to the chain. */
   shell?: Set<string>
   /** The open `AskUserQuestion` of a task's session, by task. */
@@ -237,6 +239,7 @@ export function setup(options: SetupOptions = {}) {
       modelRefusal: options.modelRefusal,
       modelBlock: options.modelBlock,
       busy: (id) => busy.has(id) || shell.has(id) || waiting.has(id),
+      unaskedDialog: (id) => options.unaskedDialog?.has(id) === true,
       silentSince: (id) => options.silentSince?.[id] ?? null,
       midTurn: (id) => (busy.has(id) || shell.has(id)) && !waiting.has(id),
       shell: (id) => shell.has(id),

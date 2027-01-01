@@ -677,7 +677,8 @@ export function createFakeSource(search: string): LiveSource {
     const waiting = session('ABC-5', contextTokens, 'waiting')
     const asking: SessionView =
       params.get('chain') === 'ask'
-        ? { ...waiting, ask: fakeAsk(params.get('ask')), ...(params.get('ask') === 'permission' && { waitingFor: 'permission prompt' }) }
+        // `ask=left` — a permission dialog whose hook gave up, the question gone from the page (BTN-2772).
+        ? { ...waiting, ask: fakeAsk(params.get('ask')), ...(params.get('ask') === 'permission' && { waitingFor: 'permission prompt' }), ...(params.get('ask') === 'left' && { waitingFor: 'permission prompt', ask: null, asking: false }) }
         : { ...waiting, waitingFor: 'input needed', ask: FAKE_UNSAVED_ASK }
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? asking : each))
     current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: asking.sessionId, since: ago(42) } }]

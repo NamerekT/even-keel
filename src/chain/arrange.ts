@@ -10,6 +10,7 @@ import type { TaskLists } from './lists.js'
 import type { MainFix } from './mainfix.js'
 import type { ActiveChain, ChainState, DispatcherDeps, ReleaseReason } from './model.js'
 import { chainOrder, checkOrder, jumpsAhead } from './order.js'
+import { heldFromUser } from './restartGuard.js'
 
 export interface ArrangeHost {
   /** The project's head lane; with `task` — the lane holding it, else the head. */
@@ -49,7 +50,7 @@ export class Arrangement {
     const chain = this.host.chainOf(project, task)
     const holder = chain !== undefined && chain.current?.task === task ? chain : null
     if (holder?.current?.sessionId === null) throw fail('chain.launching', { task })
-    if (this.deps.machine.busy(task)) throw fail('chain.midTurn', { task })
+    if (heldFromUser(this.deps, task)) throw fail('chain.midTurn', { task })
     const skipped = (this.state.skipped[project] ??= [])
     if (!skipped.includes(task)) skipped.push(task)
     if (holder !== null) this.host.release(holder, 'skip', [])

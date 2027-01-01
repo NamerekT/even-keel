@@ -4,6 +4,7 @@ import { fixTaskOf, isCarryName, isFixName, isOwnName } from '../../../src/chain
 import type { TaskSession } from '../../../src/chain/launches.js'
 import type { LimitHold } from '../../../src/chain/relay.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
+import { unaskedDialog } from '../../../src/sessions/needs-reply.js'
 import { TURN_HANG_MS, TURN_RESTART_MS, shownSilence, type SilentRestart } from '../../../src/sessions/silence.js'
 import { launchErrorOf } from '../../../src/sessions/launch-error.js'
 import type { ContextScale, SessionRecord, SessionView } from '../../../src/state.js'
@@ -244,7 +245,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
   const lastTalking = useRef(talking)
   if (talking !== null) lastTalking.current = talking
   const { session: chatSession, live: chatLive } = chatSessionOf({ talking, last: lastTalking.current, chatting, open: block.open, sessions: state?.sessions ?? [] })
-  const midTurn = live !== null && (inTurn(live) || live.waitingFor !== null)
+  const midTurn = live !== null && (inTurn(live) || (live.waitingFor !== null && !unaskedDialog(live)))
   const quietSince = live === null ? null : shownSilence(live.lamp, live.waitingFor, live.silentSince, now.getTime())
   const quietAt = quietSince === null ? null : Date.parse(quietSince)
   const earlyRestart = quietAt !== null && now.getTime() - quietAt >= TURN_RESTART_MS

@@ -7,6 +7,7 @@ import { waitsForLimits } from './limitNotice.js'
 import type { MainCheck } from './maincheck.js'
 import { newChain, type ActiveChain, type ChainMachines, type ChainState, type CurrentTask, type DispatcherDeps, type FixOutcome, type LaunchEntry } from './model.js'
 import { mainFixedPrompt, warmSince, type HandoffReason, type HandoffSession } from './relay.js'
+import { heldFromUser } from './restartGuard.js'
 import { forgetSkipped, rememberSkipped } from './skippedown.js'
 
 /** What the fix of a red main needs of the dispatcher that runs it. */
@@ -299,7 +300,7 @@ export class MainFix {
   skip(chain: ActiveChain | undefined, name: string): void {
     if (chain === undefined || chain.current?.task !== name) throw fail('chain.notCurrent', { task: name })
     if (chain.current.sessionId === null) throw fail('chain.launching', { task: name })
-    if (this.deps.machine.busy(name)) throw fail('chain.midTurn', { task: name })
+    if (heldFromUser(this.deps, name)) throw fail('chain.midTurn', { task: name })
     this.main.dropFix(chain.project)
     rememberSkipped(this.state, chain.project, name, chain.current.sessionId)
     this.ended(chain, 'dropped', null)

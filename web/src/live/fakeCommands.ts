@@ -1,5 +1,6 @@
 import { fail, notice } from '../../../src/notice/notice.js'
 import { restartConfirmation, silentRestart } from '../../../src/sessions/silence.js'
+import { unaskedDialog } from '../../../src/sessions/needs-reply.js'
 import type { ActiveChain, LaunchEntry } from '../../../src/chain/dispatcher.js'
 import { isOwnName } from '../../../src/chain/fix.js'
 import { USER_MESSAGE_HEAD } from '../../../src/chain/user-message.js'
@@ -227,7 +228,7 @@ function skip(state: EvenKeelState, project: string, task: string): EvenKeelStat
   const active = chainIn(state, project)
   const holder = active?.current?.task === task ? active : undefined
   const view = state.sessions.find((each) => each.task === task && each.lamp !== 'finished')
-  if (holder !== undefined && (view?.lamp === 'working' || view?.waitingFor != null)) {
+  if (holder !== undefined && view !== undefined && (view.lamp === 'working' || (view.waitingFor !== null && !unaskedDialog(view)))) {
     throw fail('chain.midTurn', { task })
   }
   const skipped = state.chain.skipped[project] ?? []
@@ -254,7 +255,7 @@ function restart(state: EvenKeelState, project: string, task: string, confirmati
   }
   const confirmed = restartConfirmation(confirmation)
   if (confirmed !== undefined && (confirmed.sessionId !== view.sessionId || confirmed.since !== view.silentSince)) throw fail('chain.restartChanged', { task })
-  if ((view.lamp === 'working' || view.waitingFor !== null) && !silentRestart(view.sessionId, view.silentSince, confirmed, Date.now())) throw fail('chain.midTurn', { task })
+  if ((view.lamp === 'working' || (view.waitingFor !== null && !unaskedDialog(view))) && !silentRestart(view.sessionId, view.silentSince, confirmed, Date.now())) throw fail('chain.midTurn', { task })
   return replaced(state, active, current.since, view)
 }
 

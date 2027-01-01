@@ -20,6 +20,7 @@ export interface TaskFacts {
   midTurn?: true
   shell?: true
   asked?: string
+  unaskedDialog?: true
   silentSince?: string
   limited?: LimitedSession
   overage?: OverageSession
@@ -177,7 +178,7 @@ export function applyPatch(facts: MachineFacts, patch: FactsPatch): MachineFacts
 }
 
 export type MirrorReads = Pick<MachinePort,
-  | 'liveSession' | 'lastSession' | 'busy' | 'midTurn' | 'shell' | 'asked' | 'silentSince' | 'limited' | 'overage' | 'handoff' | 'modelRefusal'
+  | 'liveSession' | 'lastSession' | 'busy' | 'midTurn' | 'shell' | 'asked' | 'unaskedDialog' | 'silentSince' | 'limited' | 'overage' | 'handoff' | 'modelRefusal'
   | 'sessionsRead' | 'reportedTree' | 'account' | 'accountAt' | 'launchBlock' | 'sessionBlock' | 'limitReset' | 'modelWeek' | 'limitResetAfter' | 'limitReopenedAt'
   | 'limitsUnread' | 'accountsRead' | 'packagesBlocked' | 'packagesHeld' | 'packagesPause' | 'trackerMissing'
 >
@@ -199,6 +200,7 @@ export function mirrorReads(facts: () => MachineFacts | undefined, lastSession: 
     midTurn: (name) => task(name).midTurn === true,
     shell: (name) => task(name).shell === true,
     asked: (name) => task(name).asked ?? null,
+    unaskedDialog: (name) => task(name).unaskedDialog === true,
     silentSince: (name) => task(name).silentSince ?? null,
     limited: (name) => task(name).limited,
     overage: (name) => task(name).overage,

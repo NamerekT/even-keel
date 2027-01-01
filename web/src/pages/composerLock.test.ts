@@ -3,7 +3,7 @@ import { lampOf } from '../../../src/sessions/agents.js'
 import { t } from '../i18n/index.js'
 import { lockReason } from './composerLock.js'
 
-const stopped = { lamp: 'error' as const, waitingFor: null, asking: false }
+const stopped = { lamp: 'error' as const, waitingFor: null, asking: false, ask: null }
 
 describe('lockReason', () => {
   it('allows a reply after a turn ended on an API error', () => {
@@ -34,6 +34,12 @@ describe('lockReason', () => {
 
   it('keeps an unanswered CLI dialog locked, even with an API error', () => {
     expect(lockReason({ ...stopped, waitingFor: 'permission' }, false)).toBe(t.session.chat.dialog('permission'))
+  })
+
+  it('names "New session" and "Skip" too at a permission dialog with no question on the page, where the task has them (BTN-2772)', () => {
+    const left = { ...stopped, lamp: 'waiting' as const, waitingFor: 'permission prompt' }
+    expect(lockReason(left, false, false, true)).toBe(t.session.chat.leftDialog('permission prompt'))
+    expect(lockReason(left, false)).toBe(t.session.chat.dialog('permission prompt'))
   })
 
   it('allows an explicit question to be answered', () => {

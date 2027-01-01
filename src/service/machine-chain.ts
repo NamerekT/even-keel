@@ -40,6 +40,7 @@ import { warmPingOf } from '../sessions/warm-pings.js'
 import { WARM_EVENT } from '../machine/records.js'
 import { slotOccupants } from '../sessions/occupants.js'
 import { locateWorktree } from '../sessions/place.js'
+import { unaskedDialog } from '../sessions/needs-reply.js'
 import { tellMail } from '../sessions/inboxes.js'
 import { agentOfSession, liveViewOf, steers, viewOf } from '../sessions/view-index.js'
 import { inboxMailOf } from './machine-services.js'
@@ -86,6 +87,10 @@ export function wireMachine(ctx: MachineContext, handedOver: (snapshot: HandoffS
       return status === 'busy' || status === 'waiting'
     },
     midTurn: (task) => ctx.agentStatus(task) === 'busy',
+    unaskedDialog: (task) => {
+      const view = ctx.liveView(task)
+      return view !== undefined && ctx.agentStatus(task) === 'waiting' && unaskedDialog(view)
+    },
     silentSince: (task) => ctx.liveView(task)?.silentSince ?? null,
     shell: (task) => {
       const view = ctx.liveView(task)

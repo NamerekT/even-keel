@@ -47,10 +47,13 @@ export class ScriptedAgent extends ScriptCore {
    */
   readonly statuses = new Map<string, Partial<AccountStatus>>()
 
-  /** The listing gives a resting session as `waiting` with no question of its own, as the CLI did in the BTN-245 case. */
-  waits(sessionId: string): void {
+  /**
+   * The listing gives a resting session as `waiting` with no question of its own, as the CLI did in the BTN-245 case;
+   * `waitingFor` — what it says it waits for.
+   */
+  waits(sessionId: string, waitingFor?: string): void {
     const session = this.known.get(sessionId)!
-    session.entry = { ...session.entry, pid: SCRIPT_PID, status: 'waiting', state: 'blocked' }
+    session.entry = { ...session.entry, pid: SCRIPT_PID, status: 'waiting', state: 'blocked', ...(waitingFor !== undefined && { waitingFor }) }
   }
 
   /** The process of a session at rest ends by itself, as a CLI's does some time after the turn: the service sees it finished. */

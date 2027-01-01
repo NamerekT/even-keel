@@ -18,7 +18,8 @@ The area is split by subtopic, a file each in `docs/chain/`: read this page, the
 | [`pr-mode.md`](chain/pr-mode.md) | PR mode |
 | [`main-ci.md`](chain/main-ci.md) | The CI of main; The fix session; The fix task |
 | [`projects.md`](chain/projects.md) | Several chains and lanes; One folder, one project; Projects of one remote; Several projects on one tracker project; Carrying a release project forward; The carry session |
-| [`exceptions.md`](chain/exceptions.md) | The exceptions to invariant 1, the writes without a stop, keep-warm |
+| [`exceptions.md`](chain/exceptions.md) | The exceptions to invariant 1, the writes without a stop |
+| [`keepwarm.md`](chain/keepwarm.md) | A keep-warm ping: whom it pings, when not, the ceilings |
 | [`moves.md`](chain/moves.md) | A service restart in the middle of a move, what a handoff leaves |
 | [`state.md`](chain/state.md) | What the dispatcher owns; State files and the schema version |
 | [`unattended.md`](chain/unattended.md) | Unattended mode |

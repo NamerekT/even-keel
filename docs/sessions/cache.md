@@ -47,7 +47,7 @@ What follows for the chain (BTN-563). Each lifetime is taken less a margin (`war
 
 ## Keep-warm (BTN-437, `src/sessions/keepwarm.ts`, `Agent.warm`)
 
-Keep-warm pings a waiting session shortly before its cache goes cold, so the reply that comes later reads the cache instead of writing the whole context again; the idea is taken from the `/keepwarm` command of another open-source tool (MIT). When to ping and what keeps it safe is in `docs/chain/exceptions.md` ("A keep-warm ping"); here — what the ping is.
+Keep-warm pings a waiting session shortly before its cache goes cold, so the reply that comes later reads the cache instead of writing the whole context again; the idea is taken from the `/keepwarm` command of another open-source tool (MIT). When to ping and what keeps it safe is in `docs/chain/keepwarm.md`; here — what the ping is.
 
 The ping is a fork of the session that writes nothing: the session's transcript, process and question stay as they are. It is Claude's and Codex's; OpenCode's `run --fork` writes a session of its own, to be deleted afterwards as `Agent.write` does, and DeepSeek does not need one; Copilot 1.0.98 has no fork, so a ping would write into the waiting session itself.
 
