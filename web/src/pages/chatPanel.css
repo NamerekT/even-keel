@@ -296,6 +296,11 @@
   padding: var(--space-12);
 }
 
+/* What a drop onto the strip left out, over the tab on view. */
+.side-panel__left {
+  padding: var(--space-8) var(--space-8) var(--space-2);
+}
+
 .tab-frame__gone {
   display: grid;
   flex: 1;

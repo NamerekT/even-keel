@@ -77,11 +77,11 @@ To check, on the bench hub, with a test account of a real site: have a session a
 
 ## A site in the way, in the running service (BTN-2705)
 
-The tab tells a captcha from a refusal of the browser and says so in a band and in the agent's answers (`docs/browser/live.md`). Checked by unit tests, on real sites by a script over `Tab` ([verified](../verified/packages.md)) and the band on the page's fake data. Assumed: the band comes over a real site in the running service; a person passes a captcha in the video, though the browser calls itself `HeadlessChrome`; a site that refuses the sessions' browser opens in the desktop app, at least sometimes.
+The tab tells a captcha from a refusal of the browser and says so in a band and in the agent's answers (`docs/browser/live.md`). Checked by unit tests and live in the running service ([verified](../verified/packages.md)): the bands come over real sites, and a refused site opens in the desktop app. Cloudflare's check cannot be passed in the video, it goes round and round (BTN-2803). Assumed: a captcha with pictures, such as reCAPTCHA, is passed in the video, though the browser calls itself `HeadlessChrome`.
 
-If wrong, the band or "Show video" leads nowhere: the captcha comes again, or the app is refused too. The own browser still opens the address.
+If wrong, "Show video" leads nowhere: the captcha comes again. The desktop app or the own browser may still open the address.
 
-To check, with the `browser` package on: open reddit.com in a session's tab from a computer and from a phone, pass the captcha in the video and see the band gone; open old.reddit.com and see the band, with the app offered on Windows; open the same address in the app.
+To check, with the `browser` package on: open `google.com/recaptcha/api2/demo` in a session's tab, press "Show video", answer the pictures, press "Submit" and see the site say that the check is passed.
 
 ## Files of the sessions' browser on real sites and devices (BTN-2211)
 

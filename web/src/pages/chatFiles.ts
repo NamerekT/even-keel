@@ -12,6 +12,11 @@ export function carriesFiles(types: readonly string[]): boolean {
   return types.includes('Files')
 }
 
+/** Files of the person's computer: a picture or a link dragged off a page carries files too, with its address. */
+export function carriesOwnFiles(types: readonly string[]): boolean {
+  return carriesFiles(types) && !types.includes('text/uri-list') && !types.includes('text/html')
+}
+
 /**
  * The files of a paste or a drop, without folders, links and text. A picture pasted from the clipboard comes as
  * `image.png` whatever it is: it is named after the moment of the paste, so different pastes do not merge into

@@ -43,6 +43,8 @@ The session is also told which tab you have open when you send a message, once e
 
 **Open from the computer** (**Open from this device** on a phone) shows a file in a tab at once and puts it into the reply box too, so the session gets it with your next message. Nothing is sent until you send that message.
 
+On a computer you can also drag the file onto the panel: anywhere on its start screen, or onto the strip of tabs, where it takes the place between two tabs. Several files open in order, with the last one on view. A file the page cannot show stays in the reply box, and a line says so. A file dropped on the chat itself only goes into the reply box, and the content of an open tab takes no file from the panel.
+
 - **For your eyes only**: take the file out of the reply box before you send. Its tab stays.
 - **Once sent**, it is a file of the chat like any other.
 - **Reload the page before sending**, and the tab closes; the file is still in the reply box.

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { MAX_LABEL } from '../../../src/browser/live.js'
 import type { Notice } from '../../../src/notice/notice.js'
 import { appTabs } from '../desktop/tabs.js'
 import { formatCombo } from '../hotkeys/combo.js'
 import { useHotkeyLayout } from '../hotkeys/useHotkeys.js'
 import { t } from '../i18n/index.js'
+import { FoldPresence } from '../ui/Fold.js'
 import { FileIcon, CloseIcon, ExpandIcon, PhotoIcon, PlusIcon, PrevIcon, ShrinkIcon, SidePanelIcon, StackIcon, StartIcon, SwapSidesIcon, WebPageIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
 import { sidewaysWheel } from '../ui/sidewaysWheel.js'
@@ -17,9 +18,11 @@ import { dropOpening } from './fileOpening.js'
 import { forgetRefusal, tabWays, takeRefusal, useTabHost } from './liveTabs.js'
 import { MiniChat } from './miniChat.js'
 import { forgetOpened, isOpened } from './openedFiles.js'
+import { LeftBand, useOwnFiles, usePanelDrop } from './panelFiles.js'
 import { focusStart, PanelStart } from './PanelStart.js'
 import { chatWidthAt, keyedWidth, shareOf } from './panelSplit.js'
 import { ReadFailure } from './ReadFailure.js'
+import { PanelStartContext } from './startFiles.js'
 import { toggleTip } from './TranscriptParts.js'
 import { tabViews, type ChatPanelState } from './useChatPanel.js'
 import { useTabDrag } from './useTabDrag.js'
@@ -183,6 +186,11 @@ const percent = (share: number) => String(Math.round(share * 100))
 
 function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { active: ChatTab | null; carry: Carry | null; onClose: () => void }) {
   const text = t.session.chat.beside
+  const start = useContext(PanelStartContext)
+  const own = useOwnFiles(panel, start)
+  const dropped = usePanelDrop(!narrow && panel.starts && start !== null, active === null, (files, side, at) => void own.take(files, side.closest<HTMLElement>('.transcript__frame'), at))
+  /** A tile of the feed or a file of the computer: both show their place the same way. */
+  const carried = carry ?? dropped.carry
   const View = active === null ? undefined : tabViews[active.kind]
   const id = active === null ? null : tabId(active)
   const [rename, setRename] = useState<((name: string) => void) | null>(null)
@@ -203,7 +211,7 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
   const { side } = panel.place
   const size = panel.full ? text.shrink : text.expand
   return (
-    <aside className="side-panel" aria-label={text.panel} inert={panel.leaving}>
+    <aside className="side-panel" aria-label={text.panel} inert={panel.leaving} {...dropped.handlers}>
       <header className="side-panel__head">
         {narrow && (
           <button type="button" className="icon-button side-panel__back" aria-label={text.back} onClick={() => panel.show(false)}>
@@ -215,7 +223,7 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
             <h2 className="side-panel__title">{text.start.title}</h2>
           ) : (
             <>
-              <TabStrip panel={panel} active={id} rename={rename} carry={carry} onClose={close} />
+              <TabStrip panel={panel} active={id} rename={rename} carry={carried} onClose={close} />
               {panel.starts && <NewTabButton panel={panel} />}
             </>
           )}
@@ -244,14 +252,15 @@ function SidePanel({ panel, narrow, active, carry, onClose }: PanelProps & { act
           </div>
         )}
       </header>
+      {active !== null && <FoldPresence>{own.left !== null && <LeftBand left={own.left} onClose={own.dismiss} />}</FoldPresence>}
       {active === null || id === null ? (
-        <PanelStart key={panel.chat} panel={panel} />
+        <PanelStart key={panel.chat} panel={panel} own={own} />
       ) : (
         <div className="side-panel__tab" role="tabpanel" aria-label={active.title}>
           {View !== undefined && <View key={id} tab={active} onClose={() => close(id)} onSwap={(next) => panel.swap(id, next)} onTell={(what) => panel.tell(id, what)} onRename={takeRename} strip={strip} />}
         </div>
       )}
-      {carry !== null && <DropZone at="panel" over={carry.target !== null} label={carry.there === null ? text.drop.panel : text.drop.there} />}
+      {carried !== null && <DropZone at="panel" over={carried.target !== null} label={carried.there === null ? text.drop.panel : text.drop.there} />}
     </aside>
   )
 }

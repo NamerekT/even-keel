@@ -606,3 +606,9 @@ A press of "Add project" that cannot create the project focuses the first field 
 A finger's swipe, hold and drag of a tab ran in Playwright's Chromium as a phone, with touches sent by the browser's protocol; the mouse and the keys in Chromium, WebKit and Firefox on Linux ([how it works](../web/session-panel/side-panel.md#tabs)). Not seen: a real Android phone or iPhone, above all Safari, where a touch may be cut by the strip's scroll, a hold may select text or open a system menu, and there is no vibration; whether 350 ms feels right, and whether a name cut to a few letters at 110 px is enough to tell the tabs apart.
 
 **What to check:** on a phone open the panel with four tabs, scroll the strip by a quick swipe, hold a tab and carry it to the other end, then tap the cross of two tabs. **If it is wrong:** the strip does not scroll or the tab is not taken; the tabs work by a tap as before.
+
+## A real file drag onto the chat's side panel (BTN-2797)
+
+The panel takes a drag that carries files and no address (`carriesOwnFiles`), so a picture or a link off a page is not one. Checked in Playwright's Chromium on Linux with drags the browser's protocol makes, and a picture of the page dragged by the mouse ([how it works](../web/session-panel/side-panel.md#a-file-dropped-on-the-panel)). Not seen: a drag from a real file manager, on any system, in any browser; the desktop app with a site's tab on view, where the site is a layer of its own under the strip.
+
+**What to check:** in the desktop app and in a browser drag a file from the file manager onto the start screen and onto the strip. **If it is wrong:** the cursor refuses the file, or the site takes it; open it by the button of the start screen.

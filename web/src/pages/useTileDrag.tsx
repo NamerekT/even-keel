@@ -167,8 +167,13 @@ function targetAt(point: Point, room: HTMLElement, panel: ChatPanelState, watch:
   // The small chat lies over the panel that takes the whole window.
   const chat = room.querySelector('.transcript__chat')
   if (panel.full && !panel.folded && chat !== null && within(point, chat.getBoundingClientRect())) return null
+  return there ? {} : placeInPanel(point, side)
+}
+
+/** Where in the open panel what is let go at `point` goes: between two tabs over its head, with no place under it. */
+export function placeInPanel(point: Point, side: Element): { at?: number } {
   const head = side.querySelector('.side-panel__head')
-  if (there || head === null || point.y > head.getBoundingClientRect().bottom) return {}
+  if (head === null || point.y > head.getBoundingClientRect().bottom) return {}
   return { at: tabPlace(point.x, [...side.querySelectorAll('.panel-tab')].map((each) => each.getBoundingClientRect())) }
 }
 
