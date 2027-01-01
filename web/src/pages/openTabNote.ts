@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import { withOpenTab } from '../../../src/sessions/quote-note.js'
 import { ChatPlacesLink } from './chatPlaces.js'
 import { tabId, type ChatTab } from './chatTabs.js'
+import { isFileSite } from './liveTabs.js'
 import { isAgents } from './openedFiles.js'
 
 /**
@@ -35,15 +36,19 @@ function toldOf(store: Kept | null): Told[] {
   }
 }
 
+/** Whether the file of the tab is what is on view: a page of the browser may be moved off it. No address — just opened. */
+const showsFile = ({ file, url }: ChatTab): boolean => file !== undefined && (url === undefined || isFileSite(url))
+
 /** What tells one view from another: the tab, and a page's address too, but for the place within it (`#…`). */
 function viewOf(tab: ChatTab): string {
-  const address = tab.kind === 'page' && tab.file === undefined ? tab.url?.split('#', 1)[0] : ''
+  const address = tab.kind === 'page' && !showsFile(tab) ? tab.url?.split('#', 1)[0] : ''
   return address ? `${tabId(tab)} ${address}` : tabId(tab)
 }
 
 /** The tab as the agent knows it. */
-export function openTabWords({ kind, ref, title, url = '', path, file, media = [] }: ChatTab): string {
-  if (kind === 'file' || file !== undefined) return `the file ${file?.path ?? path ?? title}`
+export function openTabWords(tab: ChatTab): string {
+  const { kind, ref, title, url = '', path, file, media = [] } = tab
+  if (kind === 'file' || showsFile(tab)) return `the file ${file?.path ?? path ?? title}`
   if (kind === 'media') {
     const names = media.slice(0, NAMED).map(({ name }) => name).join(', ')
     return media.length === 1 ? `the ${media[0]!.kind === 'video' ? 'video' : 'picture'} ${names}` : `${media.length} pictures: ${names}${media.length > NAMED ? '…' : ''}`

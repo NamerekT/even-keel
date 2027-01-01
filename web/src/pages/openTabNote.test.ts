@@ -33,9 +33,17 @@ it('tells of a tab again when it holds another page, a place within the page asi
   expect([goes(PAGE), goes(at(pay)), goes(at(pay)), goes(at(`${pay}#total`)), goes(at(`${pay}?step=2`)), goes(PAGE)]).toEqual([true, true, false, false, true, true])
 })
 
-it('takes a file in a page of the browser for the same one at any address (BTN-2723)', () => {
-  const file = { ref: 'r', path: '/srv/repo/out/b.html' }
-  expect([goes({ ...at('http://a.example.com/b.html'), file }), goes({ ...at('http://b.example.com/b.html'), file })]).toEqual([true, false])
+const OPENED = { ref: 'r', path: '/srv/repo/out/b.html' }
+const onFile = (url: string): ChatTab => ({ ...at(url), file: OPENED })
+
+it('takes a file in a page of the browser for the same one at any address of a file (BTN-2723)', () => {
+  expect([goes(onFile('http://a.localhost:4000/b.html')), goes(onFile('http://b.localhost:4000/b.html'))]).toEqual([true, false])
+})
+
+it('tells of the tab as a page once it is moved off its file, and of the file again once it is back (BTN-2738)', () => {
+  const file = onFile('http://a.localhost:4000/b.html')
+  const away = onFile('https://example.com/docs')
+  expect([goes(file), goes(away), goes(away), goes(onFile('https://example.com/other')), goes(file)]).toEqual([true, true, false, true, true])
 })
 
 it('says nothing with the panel shut, and does not repeat the tab once it is open again', () => {
@@ -71,7 +79,10 @@ it('names a tab as the agent knows it', () => {
   expect(openTabWords(FILE)).toBe('the file /srv/repo/docs/side.md')
   expect(openTabWords({ kind: 'file', ref: FILE.ref, title: 'side.md' })).toBe('the file side.md')
   expect(openTabWords(PAGE)).toBe('the page "Cart", http://localhost:4761/cart, tab main of your browser')
-  expect(openTabWords({ ...PAGE, file: { ref: 'r', path: '/srv/repo/out/b.html' } })).toBe('the file /srv/repo/out/b.html')
+  // A file just put into a page of the browser has no address yet.
+  expect(openTabWords({ kind: 'page', ref: 'tab', title: 'b.html', file: OPENED })).toBe('the file /srv/repo/out/b.html')
+  expect(openTabWords(onFile('http://a.localhost:4000/b.html'))).toBe('the file /srv/repo/out/b.html')
+  expect(openTabWords(onFile('https://example.com/docs'))).toBe('the page "Cart", https://example.com/docs, tab main of your browser')
   const one = { kind: 'image' as const, name: 'cart.png', ref: 'i1', from: 'of/cart.png' }
   expect(openTabWords({ kind: 'media', ref: 'i1', title: 'cart.png', media: [one] })).toBe('the picture cart.png')
   expect(openTabWords({ kind: 'media', ref: 'g', title: '4', media: [1, 2, 3, 4].map((n) => ({ ...one, name: `${n}.png` })) })).toBe('4 pictures: 1.png, 2.png, 3.png…')
