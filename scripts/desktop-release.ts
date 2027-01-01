@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compareVersions, isPrerelease } from '../src/updates/release.js'
@@ -105,7 +105,6 @@ function build(tag: string, version: string, paths: string[], source: string): s
   if (said('git', ['status', '--porcelain', '--', ...paths]) !== '') throw new Error('the files of the app have changes that are not committed')
   const folder = join(APP, 'release')
   rmSync(folder, { recursive: true, force: true })
-  if (!existsSync(join(APP, 'node_modules', 'electron'))) npm('ci')
   npm(`run installer -- -c.extraMetadata.version=${version}`)
   const feed = join(folder, FEED)
   writeFileSync(feed, withSource(readFileSync(feed, 'utf8'), source))
