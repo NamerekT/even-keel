@@ -166,6 +166,7 @@ function MachineRow({ machine, page, ...measured }: MeasuresProps & { machine: M
   // A subscription of the hub with no folder there has nothing to change on the machine: only "Sign in".
   if (away?.why === 'hub') return <div className={`account-row ${className}`}>{grid}</div>
   return <AccountRowMenu entry={entry} view={machine.view} send={machine.send} route={machine.route} signOn={machine.card.id} signFolder={machine.folders.get(entry.key)} sending={machine.busy} className={className} resets={away === undefined ? resets.item : undefined}
+    head={away === undefined ? <NarrowMenuHead entry={entry} now={now} /> : undefined}
     off={machine.online ? undefined : t.machinePanel.view.accountsOffline(machine.card.name)} switchOff={machine.switchOff(entry.key)}
     link={{ linked: machine.hub.accounts.find((each) => each.key === machine.linked.get(entry.key)) ?? null, now: machine.hubFolders.get(entry.key) ?? null, hub: machine.hub.accounts }}>
 
