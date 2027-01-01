@@ -77,7 +77,7 @@ Claude Code settings shared by all accounts live in `~/.claude/settings.json`: c
 
 A change made right in an account folder's file — by hand or by a CLI command such as `/model` — is not overwritten by the next copy. The account shows a band in **Accounts** with a row per changed setting, what it was and what it is now, and three buttons:
 
-- **Make shared** — the value goes into `~/.claude/settings.json`, and the account follows the shared value again;
+- **Make shared** — the value goes into `~/.claude/settings.json`, and the account follows the shared value again. A shared file that is not a JSON object is left as it is, and the page says to fix it;
 - **This account only** — it stays the account's own setting, listed with it in **Accounts**, where × brings the shared value back, or removes the setting when the shared file has none;
 - **Discard** — the shared value comes back.
 

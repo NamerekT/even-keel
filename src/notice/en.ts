@@ -559,6 +559,7 @@ export const en = {
     `In ${p.account}, ${p.count === 1 ? 'a setting was' : `${p.count} settings were`} changed directly; the changes stay there until you choose what to do with each`,
   'account.settingsNoEdit': (p: { account: string; key: string }) => `claude: ${p.account} has no change of "${p.key}" to resolve any more; reload the page`,
   'account.settingsNoOwn': (p: { account: string; key: string }) => `claude: ${p.account} keeps no "${p.key}" of its own any more; reload the page`,
+  'account.settingsUnreadable': (p: { file: string }) => `claude: ${p.file} is not a JSON object, so nothing was made shared and the file was left as it is; fix the file and try again`,
   'account.remoteNoSignIn': (p: { key: string }) => `claude: ${p.key} is not signed in with claude.ai, and Remote Control runs only on such a sign-in`,
   'account.apiKeyInvalid': () => 'claude: an API key is one word of more than 20 characters, like sk-ant-api03-…',
   'account.apiKeyRejected': () => "claude: Anthropic doesn't accept this key: it is wrong, revoked or its organization is disabled",

@@ -140,6 +140,42 @@ describe('AccountSettings', () => {
     expect(settings.edits(home)).toEqual([])
   })
 
+  /** A key of the account's own layer changed again: an edit even while the global file says nothing. */
+  const editOwnModel = () => {
+    settings.setOwn(home, 'model', 'sonnet')
+    share()
+    write(home.dir, { model: 'haiku', theme: 'dark' })
+  }
+
+  it('"make shared" refuses a global file that is no JSON object and leaves it as it is', () => {
+    editOwnModel()
+    const file = join(globalDir, 'settings.json')
+    for (const broken of ['{ "theme": "dark", ', '["theme"]']) {
+      writeFileSync(file, broken)
+      expect(() => settings.resolve(home, 'model', 'share')).toThrow(/settings\.json is not a JSON object/)
+      expect(readFileSync(file, 'utf8')).toBe(broken)
+    }
+    expect(settings.own('example')).toEqual(['model'])
+  })
+
+  it('says the global file is broken for an edit the broken file has hidden', () => {
+    write(home.dir, { model: 'sonnet', theme: 'dark' })
+    writeFileSync(join(globalDir, 'settings.json'), '{')
+    expect(() => settings.resolve(home, 'model', 'share')).toThrow(/settings\.json is not a JSON object/)
+  })
+
+  it('"make shared" writes a global file that is blank or not there', () => {
+    const file = join(globalDir, 'settings.json')
+    editOwnModel()
+    writeFileSync(file, '\n')
+    settings.resolve(home, 'model', 'share')
+    expect(read(globalDir)).toEqual({ model: 'haiku' })
+    rmSync(file)
+    write(home.dir, { model: 'haiku', theme: 'light' })
+    settings.resolve(home, 'theme', 'share')
+    expect(read(globalDir)).toEqual({ theme: 'light' })
+  })
+
   it('"make shared" moves the value into the global settings', () => {
     write(home.dir, { model: 'sonnet', theme: 'dark', env: { ANTHROPIC_API_KEY: 'sk-ant-example', TOKEN: 'a' } })
     settings.resolve(home, 'model', 'share')
