@@ -1,7 +1,10 @@
 import type { SessionView } from '../state.js'
 import type { LaunchEntry, ReleaseReason } from './dispatcher.js'
-import { fixEpisodeId, fixTaskOf, isOwnName, liveFixId } from './fix.js'
+import { isOwnName } from './fix.js'
+import { foldOf, isLaunch, isRelease, localDay } from './launch-fold.js'
 import type { FixOutcome, RelayCause } from './model.js'
+
+export { isLaunch }
 
 export interface LaunchDay {
   day: string
@@ -14,15 +17,12 @@ export function launchDays(entries: LaunchEntry[], now: Date, days: number, know
   for (let back = days - 1; back >= 0; back--) {
     result.push({ day: localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back)), counts: {} })
   }
-  const byDay = new Map(result.map((entry) => [entry.day, entry.counts]))
-  for (const entry of entries) {
-    if (!isLaunch(entry)) continue
-    const at = new Date(entry.at)
-    if (Number.isNaN(at.getTime())) continue
-    const counts = byDay.get(localDay(at))
-    if (counts === undefined) continue
-    const project = known(entry.project) ? entry.project : entry.task.replace(/-[^-]*$/, '')
-    counts[project] = (counts[project] ?? 0) + 1
+  const fold = foldOf(entries)
+  for (const { day, counts } of result) {
+    for (const { project, prefix, count } of fold.launchesOn(day)) {
+      const name = known(project) ? project : prefix
+      counts[name] = (counts[name] ?? 0) + count
+    }
   }
   return result
 }
@@ -85,140 +85,51 @@ export interface FixEnd {
 }
 
 /**
- * The fixes of each project's red main and the carries of releases into it (BTN-369) in the launch log, oldest first,
- * and the episode of each of their entries; each name is numbered on its own. An episode is a launch with its handovers,
- * resumes and answers up to its outcome; a launch for the same commit (red, or the release's) is part of it.
+ * The fixes of each project's red main and the carries of releases into it (BTN-369) in the launch log, oldest first;
+ * each name is numbered on its own. An episode is a launch with its handovers, resumes and answers up to its outcome; a
+ * launch for the same commit (red, or the release's) is part of it. `of` is the episode of each of their entries.
  */
-export function fixEpisodes(entries: LaunchEntry[]): { episodes: Record<string, FixEpisode[]>; of: Map<LaunchEntry, string> } {
-  const episodes: Record<string, FixEpisode[]> = {}
-  const of = new Map<LaunchEntry, string>()
-  for (const entry of entries) {
-    if (!isOwnName(entry.task)) continue
-    const name = fixTaskOf(entry.task)
-    const list = (episodes[entry.project] ??= [])
-    const own = list.filter((episode) => fixTaskOf(episode.id) === name)
-    let open = own.at(-1)
-    if (open?.end !== null) open = undefined
-    const start = () => {
-      const episode: FixEpisode = { id: fixEpisodeId(name, own.length + 1), red: entry.commit ?? null, at: entry.at, end: null }
-      list.push(episode)
-      return episode
-    }
-    if (isOutcome(entry)) {
-      if (open === undefined) continue
-      open.end = { at: entry.at, how: entry.reason, commit: entry.commit ?? null, ...(entry.commits !== undefined && { commits: entry.commits }) }
-      of.set(entry, open.id)
-      continue
-    }
-    if (entry.reason === 'limitStop') {
-      if (open !== undefined) of.set(entry, open.id)
-      continue
-    }
-    if (entry.reason === undefined && (open === undefined || open.red === null || open.red !== entry.commit)) {
-      if (open !== undefined) open.end = { at: entry.at, how: 'lost', commit: null }
-      open = start()
-    }
-    of.set(entry, (open ?? start()).id)
-  }
-  return { episodes, of }
+export function fixEpisodes(entries: LaunchEntry[]): { episodes: Record<string, FixEpisode[]>; of: ReadonlyMap<LaunchEntry, string> } {
+  const fold = foldOf(entries)
+  return { episodes: fold.fixes.all(), of: fold.episodeOfEntry }
 }
 
-export function taskSessions(
-  entries: LaunchEntry[],
-  live: Pick<SessionView, 'task' | 'sessionId' | 'startedAt'>[],
+export type LiveSession = Pick<SessionView, 'task' | 'sessionId' | 'startedAt'>
+
+/**
+ * Each task's sessions, newest first, as the journal and the live ones give them: without what a machine tells of a
+ * session now (`withSessionFacts`). The lists are shared between calls and read only.
+ */
+export function journalSessions(entries: LaunchEntry[], live: LiveSession[]): Record<string, TaskSession[]> {
+  return foldOf(entries).sessions(live)
+}
+
+/** The sessions with what their machines tell of each now: copies, so call it for the tasks that are shown. */
+export function withSessionFacts(
+  sessions: Record<string, TaskSession[]>,
   accountOf?: (sessionId: string, at: string) => string | null,
   compactionsOf?: (sessionId: string) => number,
   agentOf?: (sessionId: string) => string | null,
 ): Record<string, TaskSession[]> {
-  const byTask = new Map<string, Map<string, TaskSession>>()
-  const rowsOf = (task: string) => {
-    let rows = byTask.get(task)
-    if (rows === undefined) byTask.set(task, (rows = new Map()))
-    return rows
-  }
-  const fixes = fixEpisodes(entries)
-  const rowOf = (entry: LaunchEntry) => fixes.of.get(entry) ?? entry.task
-  const releases: (LaunchEntry & { reason: ReleaseReason })[] = []
-  for (const entry of entries) {
-    if (isRelease(entry)) {
-      releases.push(entry)
-      continue
-    }
-    if (isOutcome(entry) || entry.reason === 'changeMachine') continue
-    const rows = rowsOf(rowOf(entry))
-    const known = rows.get(entry.sessionId)
-    if (entry.reason === 'limitStop') {
-      if (known !== undefined) (known.limitStops ??= []).push({ at: entry.at })
-      continue
-    }
-    const before = entry.previous === undefined ? undefined : rows.get(entry.previous)
-    for (const stop of before?.limitStops ?? []) stop.next ??= entry.sessionId
-    if (known !== undefined) {
-      if (entry.reason === 'resume') known.resumed++
-      if (entry.reason === 'answer') {
-        known.answers++
-        if (!entry.approval) known.answeredAt = entry.at
-      }
-      continue
-    }
-    const relayed = entry.reason === 'relay' || (entry.reason === 'review' && entry.cause !== undefined)
-    const how = relayed ? 'relay' : entry.reason === 'restart' || entry.reason === 'checkpoint' ? entry.reason : 'launch'
-    const cause = relayed || (entry.reason === 'restart' && (entry.cause === 'message' || entry.cause === 'relaunch' || entry.cause === 'recovered')) ? entry.cause : undefined
-    rows.set(entry.sessionId, {
-      sessionId: entry.sessionId,
-      at: entry.at,
-      how,
-      ...(cause === undefined ? {} : { cause }),
-      resumed: 0,
-      answers: 0,
-      ...(entry.machine === undefined ? {} : { machine: entry.machine }),
-      // A resume that made a copy: the same talk, its feed shows the lines before the stop too (EKR-243).
-      ...((entry.reason === 'resume' || entry.reason === 'answer') && before?.limitStops !== undefined && { limitStops: before.limitStops.map((stop) => ({ ...stop })) }),
-    })
-    if ((how === 'restart' || how === 'checkpoint' || how === 'relay') && entry.previous !== undefined) {
-      const old = rows.get(entry.previous)
-      if (old !== undefined) old.replaced = { at: entry.at, how, ...(cause === undefined ? {} : { cause }) }
-    }
-  }
-  // The agent lists a session long after its episode is over: one the journal names stays in that episode (EKR-247), one
-  // it does not know in the first that was not over when the session started (EKR-249).
-  const episodeOf = new Map([...fixes.of].map(([entry, id]) => [entry.sessionId, id]))
-  const liveRowOf = ({ task, sessionId, startedAt }: Pick<SessionView, 'task' | 'sessionId' | 'startedAt'>): string => {
-    if (!isOwnName(task)) return task
-    const known = episodeOf.get(sessionId)
-    if (known !== undefined) return known
-    const fix = fixTaskOf(task)
-    const project = entries.findLast((entry) => fixTaskOf(entry.task) === fix)?.project
-    const episodes = (project === undefined ? undefined : fixes.episodes[project]) ?? []
-    const over = episodes.find(({ id, end }) => fixTaskOf(id) === fix && end !== null && Date.parse(startedAt) < Date.parse(end.at))
-    return over?.id ?? liveFixId(fix, episodes)
-  }
-  for (const view of live) {
-    const rows = rowsOf(liveRowOf(view))
-    if (!rows.has(view.sessionId)) rows.set(view.sessionId, { sessionId: view.sessionId, at: view.startedAt, how: 'manual', resumed: 0, answers: 0 })
-  }
-  for (const entry of releases) {
-    const row = byTask.get(rowOf(entry))?.get(entry.sessionId)
-    if (row !== undefined) row.left = { at: entry.at, reason: entry.reason, blockers: entry.blockers ?? [] }
-  }
-  const result: Record<string, TaskSession[]> = {}
-  for (const [task, rows] of byTask) {
-    if (accountOf !== undefined) for (const row of rows.values()) row.account = accountOf(row.sessionId, row.at)
-    if (compactionsOf !== undefined) {
-      for (const row of rows.values()) {
-        const compactions = compactionsOf(row.sessionId)
-        if (compactions > 0) row.compactions = compactions
-      }
-    }
-    if (agentOf !== undefined) {
-      for (const row of rows.values()) {
-        const agent = agentOf(row.sessionId)
-        if (agent !== null) row.agent = agent
-      }
-    }
-    result[task] = [...rows.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-  }
-  return result
+  return Object.fromEntries(Object.entries(sessions).map(([task, rows]) => [task, rows.map((session) => {
+    const row = { ...session }
+    if (accountOf !== undefined) row.account = accountOf(row.sessionId, row.at)
+    const compactions = compactionsOf?.(row.sessionId) ?? 0
+    if (compactions > 0) row.compactions = compactions
+    const agent = agentOf?.(row.sessionId) ?? null
+    if (agent !== null) row.agent = agent
+    return row
+  })]))
+}
+
+export function taskSessions(
+  entries: LaunchEntry[],
+  live: LiveSession[],
+  accountOf?: (sessionId: string, at: string) => string | null,
+  compactionsOf?: (sessionId: string) => number,
+  agentOf?: (sessionId: string) => string | null,
+): Record<string, TaskSession[]> {
+  return withSessionFacts(journalSessions(entries, live), accountOf, compactionsOf, agentOf)
 }
 
 export interface TaskRun {
@@ -323,20 +234,3 @@ export function taskSources(entries: LaunchEntry[]): TaskSource[] {
   return [...sources.values()]
 }
 
-/** An entry of a session the chain started or continued: not a release, not the outcome of a fix, not a pull request opened, not a stop on the limit, not a task given back for another machine. */
-export function isLaunch(entry: LaunchEntry): boolean {
-  return !isRelease(entry) && !isOutcome(entry) && entry.reason !== 'opened' && entry.reason !== 'limitStop' && entry.reason !== 'changeMachine'
-}
-
-function isRelease(entry: LaunchEntry): entry is LaunchEntry & { reason: ReleaseReason } {
-  return entry.reason === 'postpone' || entry.reason === 'skip'
-}
-
-function isOutcome(entry: LaunchEntry): entry is LaunchEntry & { reason: FixOutcome } {
-  return entry.reason === 'landed' || entry.reason === 'dropped' || entry.reason === 'unneeded' || entry.reason === 'carried'
-}
-
-function localDay(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}

@@ -5,7 +5,7 @@ import { outdatedDaemonView } from '../agent/versions.js'
 import { archivedShown, withClosedAt } from '../chain/archive.js'
 import { archivePage } from '../chain/archive-pages.js'
 import { outsideArchivePage, outsideTasks } from '../chain/outside.js'
-import { fixEpisodes, launchDays, taskSessions, type TaskSession } from '../chain/launches.js'
+import { fixEpisodes, journalSessions, launchDays, withSessionFacts, type TaskSession } from '../chain/launches.js'
 import { spentLimit } from '../chain/limitNotice.js'
 import { projectPulses } from '../chats/pulse.js'
 import { ciViews } from '../ci/wiring.js'
@@ -166,7 +166,8 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
         }),
     ),
     launches: part('launches', () => launchDays(ctx.launches, new Date(), ctx.LAUNCH_CHART_DAYS, (project) => ctx.configStore.current.keys[project] !== undefined)),
-    taskSessions: part('taskSessions', () => allTaskSessions(ctx)),
+    // Without what a machine tells of each: that is asked only for the runs `recentHistory` keeps (BTN-2810).
+    taskSessions: part('taskSessions', () => journalSessions(ctx.launches, ctx.machineLink.sessions.sessions())),
     fixes: part('fixes', () => fixEpisodes(ctx.launches).episodes),
     works: machine.works(),
     diffs: machine.diffs(),
@@ -250,8 +251,9 @@ export function wireGetState(ctx: HostingContext): () => EvenKeelState {
     const state = view(part, part('orders', () => ctx.dispatcher.orders()), part('panel', panel), read(part))
     const current = ctx.dispatcher.state.active.flatMap((chain) => (typeof chain.current?.sessionId === 'string' ? [chain.current.sessionId] : []))
     const recent = part('recent', () => recentHistory({ ...state, current }, new Date()))
+    const runsShown = part('taskSessions', () => withMachineFacts(recent.taskSessions, ctx.machineLink.sessions))
     const waits = part('queueWaits', () => queueWaits(ctx.dispatcher.state, ctx.machineLink.machines, state.stranded ?? {}, state.machineNames ?? {}))
-    return { ...state, ...recent, ...(Object.keys(waits).length > 0 && { queueWaits: waits }) }
+    return { ...state, ...recent, taskSessions: runsShown, ...(Object.keys(waits).length > 0 && { queueWaits: waits }) }
   })
 }
 
@@ -342,14 +344,18 @@ function relaunchDue(ctx: HostingContext, view: SessionView): boolean {
   return ctx.failedLaunches.of(project, view.task, view.sessionId)?.why !== undefined
 }
 
-function allTaskSessions(ctx: HostingContext, machine: SessionReads = ctx.machineLink.sessions): Record<string, TaskSession[]> {
-  return taskSessions(
-    ctx.launches,
-    machine.sessions(),
+function withMachineFacts(runs: Record<string, TaskSession[]>, machine: SessionReads): Record<string, TaskSession[]> {
+  return withSessionFacts(
+    runs,
     (sessionId, at) => machine.sessionAccount(sessionId, at),
     (sessionId) => machine.compactionsOf(sessionId),
     (sessionId) => machine.sessionAgent(sessionId),
   )
+}
+
+function runsOfTask(ctx: HostingContext, task: string, machine: SessionReads = ctx.machineLink.sessions): TaskSession[] {
+  const runs = journalSessions(ctx.launches, machine.sessions())[task] ?? []
+  return withMachineFacts({ [task]: runs }, machine)[task]!
 }
 
 /**
@@ -357,9 +363,9 @@ function allTaskSessions(ctx: HostingContext, machine: SessionReads = ctx.machin
  * no longer tells in its facts asked of it (BTN-1561).
  */
 export async function taskHistory(ctx: HostingContext, task: string): Promise<TaskHistory> {
-  const known = (allTaskSessions(ctx)[task] ?? []).map((run) => run.sessionId)
+  const known = runsOfTask(ctx, task).map((run) => run.sessionId)
   const reads = await ctx.machineLink.history(task, known)
-  const runs = allTaskSessions(ctx, reads)[task] ?? []
+  const runs = runsOfTask(ctx, task, reads)
   const ids = new Set(runs.map((run) => run.sessionId))
   return { runs, sessions: pageSessions(ctx, reads).filter((view) => view.task === task || ids.has(view.sessionId)) }
 }
