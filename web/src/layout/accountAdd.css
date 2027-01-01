@@ -338,7 +338,6 @@
   animation: spin var(--motion-spin) linear infinite var(--endless);
 }
 
-/* A phone's narrow row shrinks the field, not pushes "Send" past the box. */
 .login-rows__code {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -383,5 +382,15 @@
 
   .add-package__kinds.account-add__providers {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Beside "Send" the field is too narrow for its own placeholder. */
+  .login-rows__code {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .login-rows__code > .button {
+    justify-self: start;
+    margin-top: var(--space-8);
   }
 }
