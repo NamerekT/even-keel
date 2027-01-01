@@ -17,6 +17,8 @@ An MCP server of five tools (`tasks_list`, `task_read`, `tasks_create`, `task_up
 - `task_comment` — a journal entry by the agent (`by: 'agent'`) with the model of the chain session of the address's task (`<Provider> | <model>` of its live session on any machine of the hub, `TasksDeps.modelOf`, `taskRunLabel`; BTN-1928), `null` for a hand session or before the session's first answer. Even Keel's own comments (`NO CHANGES:`, session questions) stay by `service` (BTN-786).
 - No tool deletes.
 
+Measured in Tally (BTN-795, [verified](../verified/trackers.md)): a task filed here takes about 1.1 calls and $0.09 on Opus 5.5, against 4.6 calls and $0.15 through the Huly MCP server, which set each field and link by a call of its own.
+
 Claude Code defers these schemas like any MCP server's (`ENABLE_TOOL_SEARCH` is not set for chain sessions): a session loads them through `ToolSearch`, and a call made before that gets the schema in its error and is repeated. Turning tool search off would load every package's tools into every session.
 
 ### Several tasks at once (BTN-957)
