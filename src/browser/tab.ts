@@ -54,6 +54,7 @@ const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
 /** A step whose request was held has this long to end by itself once it goes on. */
 const RELEASED_MS = 1_000
 const CURSOR_CHARS = 40
+export const LIMITS = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, documentMs: DOCUMENT_MS, actMs: ACT_MS }
 /** Where a tab stands: a machine's browser, the desktop app, or an app that can leave it to the person (`tab_leave`). */
 export type Stands = 'machine' | 'app' | 'leavable'
 /** What to do with a captcha: with the debugger on the page the person may not pass it either. */
@@ -169,7 +170,7 @@ export class Tab {
     readonly page: Page,
     private readonly hidden: Hidden,
     /** Shorter ones for tests of what never comes. */
-    private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, documentMs: DOCUMENT_MS, actMs: ACT_MS },
+    private readonly limits = LIMITS,
     readonly guard: Guard = NO_GATE,
     /** None — the tab saves no download and takes no file of a person: a page of a grid. */
     files?: FileDeps,

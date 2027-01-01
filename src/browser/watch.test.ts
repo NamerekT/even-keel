@@ -14,8 +14,9 @@ const TWO: Caller = { project: 'p1', task: 'ABC-2' }
 
 const PAGE = `<title>Start</title><style>body{margin:0;height:3000px}#b{position:absolute;left:100px;top:100px;width:50px;height:50px}</style>
 <button id="b">b</button><input id="i" style="position:absolute;left:300px;top:100px"><script>
-const seen = []
-const tell = (what) => { seen.push(what); fetch('/seen', { method: 'POST', body: what }) }
+// One report at a time: requests sent side by side may reach the server in another order.
+let told = Promise.resolve()
+const tell = (what) => { told = told.then(() => fetch('/seen', { method: 'POST', body: what })).catch(() => {}) }
 for (const type of ['mousedown', 'mouseup', 'click']) addEventListener(type, (e) => tell(type + ' ' + e.clientX + ',' + e.clientY + ' ' + e.buttons))
 for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => tell(type + ' ' + e.key))
 for (const type of ['touchstart', 'touchend', 'touchcancel']) addEventListener(type, (e) => tell(type + ' ' + e.touches.length))
