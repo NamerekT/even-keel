@@ -252,6 +252,15 @@ describe.skipIf(engine === undefined)('Browsers', { timeout: 30_000 }, () => {
     expect(await rows()).toEqual([])
   })
 
+  // A load still on its way would abort the next address the tab is given.
+  it('is signed out only once the tab it emptied is back at its address', async () => {
+    await browsers.open(ONE, 'main', `${local.origin}/slow`)
+
+    await browsers.signOut('p1', { sites: ['127.0.0.1'] })
+
+    expect(await browsers.list(ONE)).toEqual([expect.stringMatching(`^main: ${local.origin}/slow`)])
+  })
+
   it('starts the browser to sign out of a site while none runs (BTN-2704)', async () => {
     await storesToken()
     await browsers.close()

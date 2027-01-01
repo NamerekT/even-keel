@@ -23,7 +23,7 @@ The lock of a row is "keep when signing out of all". It is a mark in the state d
 
 ## Signing out
 
-The tabs that show a site go to an empty page first, or the page would write its data back, and load their address again after.
+The tabs that show a site go to an empty page first, or the page would write its data back, and load their address again after. On a machine the sign-out answers once each tab has its address (5 s at most): a load still on its way would abort the next address given to the tab.
 
 - **Cookies** of every domain of the site, and its entry in `session-cookies.json`, which is written again at once.
 - **Storage** of every origin the book knows of the site, and of `https://` and `http://` on its name and its cookies' domains: a machine's browser by `Storage.clearDataForOrigin`, the app by `clearStorageData`, both without cookies by origin, which would take a kept site's of the same domain.
