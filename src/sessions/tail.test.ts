@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { TurnActivity } from './activity.js'
 import type { AgentEntry } from './agents.js'
 import { projectDirName } from './paths.js'
 import { promptPointer, writePromptFile } from './prompt-file.js'
@@ -107,6 +108,33 @@ describe('TranscriptTail', () => {
 
     await expect(tail.read()).resolves.toBeUndefined()
     expect(texts(tail)).toEqual(['first'])
+  })
+
+  it('dates a quiet turn by its last output, not by the rows the CLI writes about its requests', async () => {
+    const asked = Date.now() - 10 * 60_000
+    const row = (type: string, at: number, extra: object = {}) => `${JSON.stringify({ type, timestamp: new Date(at).toISOString(), ...extra })}\n`
+    const prompt = row('user', asked, { uuid: 'u1', message: { role: 'user', content: 'go' } })
+    write(ROOT, prompt + row('api-request', asked + 1000, { id: 'r1' }))
+    const busy: AgentEntry = { ...agent(ROOT), pid: 1, status: 'busy' }
+    const tail = new TranscriptTail(projects, busy)
+    const activity = new TurnActivity()
+    const silentSince = async (now: number) => {
+      await tail.read()
+      return (await activity.read(busy, tail, now)).silentSince
+    }
+    expect(await silentSince(Date.now())).toBe(asked)
+
+    // A retry of a stalled request, with the bookkeeping the CLI repeats after each request.
+    appendFileSync(fileIn(ROOT), [
+      row('api-request-blob', asked), row('api-request-shape', asked), row('api-request', asked + 181_000, { id: 'r2' }),
+      row('api-request-route', asked), row('call-started', asked + 181_000), row('last-prompt', asked),
+      row('system', asked + 181_000, { subtype: 'api_error', uuid: 'e1' }),
+    ].join(''))
+    expect(await silentSince(Date.now())).toBe(asked)
+
+    const answered = Date.now()
+    appendFileSync(fileIn(ROOT), row('assistant', asked, { uuid: 'a1', message: { id: 'm1', content: [{ type: 'thinking', thinking: '' }] } }))
+    expect(await silentSince(answered)).toBe(answered)
   })
 
   it('shows the summary from before a long catch-up until the whole of it is folded', async () => {

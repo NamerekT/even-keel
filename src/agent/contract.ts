@@ -252,6 +252,8 @@ export interface SessionTail {
   read(): Promise<void>
   /** Stage, current action, context fill, the question it waits on, the API error and the rest the page and the chain read. */
   summary(): TranscriptSummary
+  /** The output read so far and when it was last written, where the file also holds rows that are not output; absent — every write of the file counts. */
+  written?(): { size: number; at: number }
 }
 
 export interface Agent {
