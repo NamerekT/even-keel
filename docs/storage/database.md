@@ -102,7 +102,7 @@ These hub tables stay for upgrades and are read no more: the machine's database 
 | Table | What it held |
 | --- | --- |
 | `account_limits` | each account folder's last known limits: `account`, `limits` (`RateLimits` JSON with its time and source, `docs/sessions/limits.md`) |
-| `account_settings` | what Even Keel keeps of each Claude folder's `settings.json`: `account`, `written` (what the last transfer wrote), `own` (the account's own layer, `null` removing a key), `saved_at` (`docs/accounts/share.md`, "Transferring the shared configuration") |
+| `account_settings` | what Even Keel keeps of each Claude folder's `settings.json`: `account`, `written` (what the last transfer wrote), `own` (the account's own layer, `null` removing a key), `shared` (the written keys that came from the global file or that layer, BTN-2782; null — a record of before), `saved_at` (`docs/accounts/share.md`, "Transferring the shared configuration") |
 | `global_accounts` | the global CLI folders added to this installation: `account` (`global` or `codex`) |
 | `key_organizations` | the organization each API account's key pays through, as a working key's answer last named it: `account`, `organization`, `seen_at` (`docs/accounts/claude-kinds.md`, "The key's organization") |
 | `management_keys` | the management key of an OpenCode account on an OpenRouter key, read only for its balance: `account`, `key` (in the clear), `saved_at`; kept outside the account folder, which its sessions read |

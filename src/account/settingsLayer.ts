@@ -1,8 +1,8 @@
-import { readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fail } from '../notice/notice.js'
 import type { Queryable } from '../storage/database.js'
-import { isCloudVariable } from './cloud.js'
+import { cloudOf, isCloudVariable } from './cloud.js'
 import type { AccountHome } from './homes.js'
 import type { SettingsEdit } from './model.js'
 import { API_KEY_VARIABLE, mergeSettings, OAUTH_TOKEN_VARIABLE, type SettingsPlanner } from './share.js'
@@ -13,11 +13,13 @@ type Json = Record<string, unknown>
 /**
  * What Even Keel keeps of an account folder's `settings.json` (BTN-901): `written` — what the last transfer wrote there,
  * an edited key keeping its value from before the edit; `own` — the account's own layer, put on top of the global
- * settings at every transfer, `null` removing a key.
+ * settings at every transfer, `null` removing a key; `shared` — the keys of `written` that came from the global
+ * settings or that layer and leave the folder with their source (BTN-2782), absent in records of before.
  */
 export interface SettingsRecord {
   written: Json
   own: Json
+  shared?: string[]
 }
 
 /** How a person resolved a key changed in the folder: into the global settings, into the account's layer, or lost. */
@@ -45,6 +47,23 @@ function sharedEnv(value: unknown): Json {
 
 function ownVariables(value: unknown): Json {
   return Object.fromEntries(Object.entries(objectOf(value)).filter(([name]) => isOwnVariable(name)))
+}
+
+/** The variables of the folder's `env` that stay when the shared one is gone: those `mergeSettings` keeps for it. */
+function folderEnv(value: unknown): Json | undefined {
+  const env = objectOf(value)
+  const cloud = cloudOf(env) !== null
+  const kept = Object.entries(env).filter(([name]) => name === API_KEY_VARIABLE || name === OAUTH_TOKEN_VARIABLE || (cloud && isCloudVariable(name)))
+  return kept.length === 0 ? undefined : Object.fromEntries(kept)
+}
+
+/**
+ * Takes out of the transfer a key it once wrote whose source has it no more. A changed one of the keys that are never an
+ * edit stays in the folder; any other changed one becomes an edit in `planSettings`.
+ */
+function withdraw(file: Json, key: string, folder: Json | undefined, written: Json): void {
+  if ((SILENT_KEYS.has(key) || FOLDER_KEYS.has(key)) && comparable(key, folder?.[key]) !== comparable(key, written[key])) return
+  setOrDelete(file, key, key === 'env' ? folderEnv(folder?.env) : undefined)
 }
 
 function comparable(key: string, value: unknown): string | undefined {
@@ -103,14 +122,36 @@ export interface SettingsPlan {
   written: Json
   /** The keys changed in the folder since the last transfer, kept there until a person resolves them. */
   edits: string[]
+  /** `SettingsRecord.shared` after this transfer. */
+  shared: string[]
 }
 
-/** The transfer of `settings.json` with the account's layer on top and the folder's own edits kept (`docs/accounts.md`). */
-export function planSettings(global: Json, folder: Json | undefined, record: SettingsRecord | undefined, discard: ReadonlySet<string> = new Set()): SettingsPlan {
+/**
+ * The transfer of `settings.json` with the account's layer on top and the folder's own edits kept (`docs/accounts.md`).
+ * `unreadable` — the global file is there and cannot be read, so `global` says nothing of what it has no more.
+ */
+export function planSettings(
+  global: Json,
+  folder: Json | undefined,
+  record: SettingsRecord | undefined,
+  discard: ReadonlySet<string> = new Set(),
+  unreadable = false,
+): SettingsPlan {
   const file = mergeSettings(global, folder)
-  for (const [key, value] of Object.entries(record?.own ?? {})) {
+  const own = Object.entries(record?.own ?? {})
+  for (const [key, value] of own) {
     if (value === null) delete file[key]
     else file[key] = key === 'env' ? { ...objectOf(value), ...ownVariables(folder?.env) } : value
+  }
+  const marked = record?.shared ?? []
+  const sources = new Set(Object.keys(global))
+  // A helper the folder came by itself stands over the global one (`mergeSettings`): the transfer did not write it.
+  if (folder?.apiKeyHelper !== undefined && !(marked.includes('apiKeyHelper') && folder.apiKeyHelper === record?.written.apiKeyHelper)) {
+    sources.delete('apiKeyHelper')
+  }
+  for (const [key, value] of own) if (value !== null) sources.add(key)
+  if (!unreadable) {
+    for (const key of marked) if (!sources.has(key)) withdraw(file, key, folder, record!.written)
   }
   const written: Json = { ...file }
   // An edit the transfer would write anyway — made shared, kept as the account's own — is resolved.
@@ -120,7 +161,11 @@ export function planSettings(global: Json, folder: Json | undefined, record: Set
     setOrDelete(file, key, folder?.[key])
     setOrDelete(written, key, record?.written[key])
   }
-  return { file, written, edits }
+  // A mark outlives its source while its edit waits for a decision, and all do while the source cannot be read.
+  const held = marked.filter((key) => unreadable || edits.includes(key))
+  for (const key of held) if (!sources.has(key)) setOrDelete(written, key, record?.written[key])
+  const shared = [...new Set([...sources, ...held])].filter((key) => key in written).sort()
+  return { file, written, edits, shared }
 }
 
 /**
@@ -140,12 +185,12 @@ export class AccountSettings {
 
   /** The `settings.json` part of `shareConfig` for the folder: remembers what it wrote and uses up a discard. */
   planner(account: string): SettingsPlanner {
-    return (global, folder) => {
+    return (global, folder, unreadable) => {
       const discard = this.discards.get(account) ?? new Set<string>()
       const record = this.records.get(account)
-      const plan = planSettings(global, folder, record, discard)
+      const plan = planSettings(global, folder, record, discard, unreadable)
       this.discards.delete(account)
-      const next = { written: plan.written, own: record?.own ?? {} }
+      const next = { written: plan.written, own: record?.own ?? {}, shared: plan.shared }
       if (record === undefined || JSON.stringify(record) !== JSON.stringify(next)) this.keep(account, next)
       return plan.file
     }
@@ -170,8 +215,9 @@ export class AccountSettings {
     const read = readJson(file)
     const folder = stripSettingsGuard(read ?? {})
     const written = stripSettingsGuard(record.written)
+    const global = readJson(globalFile)
     const changes = read === undefined ? [] : planSettings(
-      stripSettingsGuard(readJson(globalFile) ?? {}), folder, record, this.discards.get(home.key),
+      stripSettingsGuard(global ?? {}), folder, record, this.discards.get(home.key), global === undefined && existsSync(globalFile),
     ).edits.map((key) => settingsEdit(key, written[key], folder[key]))
     this.seen.set(home.key, { stamp, changes })
     return changes
@@ -218,15 +264,17 @@ export class AccountSettings {
     // A new folder starts at its current file. In a known folder only this key's edit is acknowledged.
     const written = { ...(record?.written ?? folder) }
     setOrDelete(written, key, folder[key])
-    this.keep(home.key, { written, own: { ...record?.own, [key]: value } })
+    this.keep(home.key, { ...record, written, own: { ...record?.own, [key]: value } })
   }
 
   /** Takes effect at the next transfer into the folder, which the caller starts. */
   dropOwn(home: AccountHome, key: string): void {
     const record = this.records.get(home.key)
     if (record === undefined || !(key in record.own)) throw fail('account.settingsNoOwn', { account: home.key, key })
-    const { [key]: _, ...own } = record.own
-    this.keep(home.key, { ...record, own })
+    const { [key]: dropped, ...own } = record.own
+    // Marked here too: a record of before has no marks, and the layer itself says the key came from it.
+    const shared = dropped === null ? record.shared : [...new Set([...(record.shared ?? []), key])].sort()
+    this.keep(home.key, { ...record, own, ...(shared === undefined ? {} : { shared }) })
   }
 
   forget(account: string): void {
@@ -246,8 +294,12 @@ export class AccountSettings {
 
 /** Table `account_settings` (`docs/storage.md`). */
 export async function loadAccountSettings(db: Queryable): Promise<Map<string, SettingsRecord>> {
-  const { rows } = await db.query<{ account: string; written: string; own: string }>('select account, written, own from account_settings order by account')
-  return new Map(rows.map((row) => [row.account, { written: objectOf(JSON.parse(row.written)), own: objectOf(JSON.parse(row.own)) }]))
+  const { rows } = await db.query<{ account: string; written: string; own: string; shared?: string | null }>('select * from account_settings order by account')
+  return new Map(rows.map((row) => {
+    const record: SettingsRecord = { written: objectOf(JSON.parse(row.written)), own: objectOf(JSON.parse(row.own)) }
+    if (typeof row.shared === 'string') record.shared = JSON.parse(row.shared) as string[]
+    return [row.account, record]
+  }))
 }
 
 /** Starts its write at the call: see `Writes`. */
@@ -256,10 +308,19 @@ export async function saveAccountSettings(db: Queryable, account: string, record
     await db.query('delete from account_settings where account = $1', [account])
     return
   }
+  const row = {
+    account,
+    written: JSON.stringify(record.written),
+    own: JSON.stringify(record.own),
+    saved_at: at.toISOString(),
+    // The state database's table, the source of the machine's import, has no such column.
+    ...(record.shared === undefined ? {} : { shared: JSON.stringify(record.shared) }),
+  }
+  const columns = Object.keys(row)
   await db.query(
-    `insert into account_settings (account, written, own, saved_at) values ($1, $2, $3, $4)
-       on conflict (account) do update set written = excluded.written, own = excluded.own, saved_at = excluded.saved_at`,
-    [account, JSON.stringify(record.written), JSON.stringify(record.own), at.toISOString()],
+    `insert into account_settings (${columns.join(', ')}) values (${columns.map((_, i) => `$${i + 1}`).join(', ')})
+       on conflict (account) do update set ${columns.slice(1).map((column) => `${column} = excluded.${column}`).join(', ')}`,
+    Object.values(row),
   )
 }
 
