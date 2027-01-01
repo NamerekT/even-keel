@@ -27,7 +27,7 @@ const GONE = "this tab was in the user's desktop app, and the app is not connect
 const HUB_AWAY = "this tab is in the user's desktop app, and Even Keel's hub, which leads there, does not answer: what the call did is not known, and it was not repeated. Look at the page in a minute, or open its address on this machine: tab_open with where machine"
 /** How the browser server of an app before BTN-2714 refuses the call. */
 const NO_LEAVE = 'there is no tool tab_leave'
-const OLD_APP = "the user's desktop app is of a version that cannot leave them a tab, so nothing was changed: ask them to update the app, or to sign in in the tab as it stands"
+const OLD_APP = "the user's desktop app is of a version that cannot leave them a tab, so nothing was changed: ask them to update the app, or to sign in or pass the captcha in the tab as it stands"
 const MOVED = "The user moved this tab into their desktop app, on their computer: its address was opened anew there, so the fields are empty and the refs you had point at nothing."
 const NOT_DONE = 'Nothing of this call was done. What is on the page now:'
 const IN_APP = "The tab is open in the user's desktop app, on their computer."

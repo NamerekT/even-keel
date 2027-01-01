@@ -55,10 +55,18 @@ const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
 const RELEASED_MS = 1_000
 const CURSOR_CHARS = 40
 export const LIMITS = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, documentMs: DOCUMENT_MS, actMs: ACT_MS }
+/** Where a tab stands: a machine's browser, the desktop app, or an app that can leave it to the person (`tab_leave`). */
+export type Stands = 'machine' | 'app' | 'leavable'
+/** What to do with a captcha: with the debugger on the page the person may not pass it either. */
+const PASSED: Record<Stands, string> = {
+  machine: 'in this browser the person rarely passes it either, so open the address with tab_open and where app, leave them that tab with tab_leave and ask them to pass it; without their desktop app, do without the page',
+  app: 'ask the person to pass it in this tab, or do without the page',
+  leavable: 'leave the person the tab with tab_leave and ask them to pass it, or do without the page',
+}
 /** What an answer says of a site in the way: without it the agent looks for the fault in its own work. */
-const WALLED: Record<Wall, string> = {
-  captcha: 'this page asks to prove one is not a robot (a captcha): that is the site’s doing, not a fault of the code. Do not try to pass it: ask the person to pass it in this tab, or do without the page',
-  blocked: 'the site refuses this browser as a robot (a block page): that is the site’s doing, not a fault of the code, and opening it again will not help. Do without it, or ask the person to open the address in their own browser',
+const WALLED: Record<Wall, (stands: Stands) => string> = {
+  captcha: (stands) => `this page asks to prove one is not a robot (a captcha): that is the site’s doing, not a fault of the code. Do not try to pass it: ${PASSED[stands]}`,
+  blocked: () => 'the site refuses this browser as a robot (a block page): that is the site’s doing, not a fault of the code, and opening it again will not help. Do without it, or ask the person to open the address in their own browser',
 }
 const PRESSING_KEY = /(?:^|\+)(Enter|NumpadEnter|Space| )$/
 
@@ -117,6 +125,7 @@ export class Tab {
   openedBy: OpenTab['opener'] = null
   /** The person opened it for themselves too, in the desktop app: only they or the agent close it. */
   lasts = false
+  stands: Stands = 'machine'
   /** Asks the person at the tab what the page's dialog asks; `undefined` — nobody is there to ask. */
   asks: ((type: string, message: string) => Promise<boolean> | undefined) | undefined
   /**
@@ -748,7 +757,7 @@ export class Tab {
 
   private async walled(): Promise<string[]> {
     const wall = await this.wall.look()
-    return wall === null ? [] : [WALLED[wall]]
+    return wall === null ? [] : [WALLED[wall](this.stands)]
   }
 
   private async head(): Promise<string> {

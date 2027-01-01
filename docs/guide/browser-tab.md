@@ -58,7 +58,7 @@ The line offers the way that has the best chance first:
 
 A captcha in a tab that already stands in the app is answered right there.
 
-The session is told of both too, so it does not look for the fault in its own code. Even Keel does not pass a captcha for you and does not disguise its browser; in the desktop app the session can [leave the tab to you](#signing-in-for-the-session). Close the line, and it does not come back for that site while the page of Even Keel is open. A block Even Keel does not know has no line.
+The session is told of both too, so it does not look for the fault in its own code. Even Keel does not pass a captcha for you and does not disguise its browser; in the desktop app the session can [leave the tab to you](#signing-in-for-the-session). For a captcha on the session's machine it is told to open the page in your desktop app for you, or to do without it. Close the line, and it does not come back for that site while the page of Even Keel is open. A block Even Keel does not know has no line.
 
 After you press something, Even Keel also compares what you see with the real page. If they still differ after the page is drawn anew, a line over it says so and offers **Show video**. Close it, and it does not come back for that page.
 
