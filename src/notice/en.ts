@@ -494,6 +494,8 @@ export const en = {
     `codex: Codex does not trust the hooks of the package ${p.package}, so ${p.task} would run without the check before a merge and the context reminders`,
   'codex.trustWriteFailed': (p: { folder: string; file: string }) =>
     `Could not mark ${p.folder} trusted in ${p.file}: without it Codex skips the folder's Protection rules. Fix the file or its access and resume`,
+  'codex.serverTaken': (p: { task: string; server: string; file: string }) =>
+    `codex: ${p.file} has its own [mcp_servers.${p.server}] entry, under the name of a package's server, so ${p.task} was not started`,
   'codex.otherThread': (p: { task: string; asked: string; got: string }) =>
     `codex: ${p.task} was resumed as ${p.asked} but came up as the new thread ${p.got}`,
   'codex.unknownSession': (p: { session: string }) => `codex: Even Keel did not start the session ${p.session}`,

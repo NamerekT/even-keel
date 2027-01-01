@@ -32,6 +32,7 @@ export const ADVICE = {
   'task.answerFailed': () => 'try again',
   'task.answerKept': () => 'press the button again',
   'codex.hooksUntrusted': () => 'update Even Keel, or for now run the task on another provider',
+  'codex.serverTaken': () => 'remove or rename that entry, then press Resume',
   'copilot.binaryMissing': () => "set Copilot's CLI version to Checked in Settings → Providers and models, then resume the chain",
   'chain.currentFirst': () => 'drop the task below it',
   'chain.noTrackerMcp': () => 'turn on a package with it or the description, and the chain goes on by itself',

@@ -19,7 +19,8 @@ import { replyParts } from '../sessions/ask.js'
 import { isPicture } from '../sessions/pictures.js'
 import type { TurnSpend } from '../state.js'
 import { instructionArgs } from './instructions.js'
-import { mcpArgs } from './mcp.js'
+import { appServer } from './appserver.js'
+import { besideConfigured, configuredServers, mcpArgs, ServerNameTaken } from './mcp.js'
 import { writeProtection } from './protection.js'
 import { trustProject } from './trust.js'
 import { type CodexPlugins, UntrustedHooks } from './plugins.js'
@@ -266,13 +267,14 @@ export class CodexCli {
     private readonly registry: TurnRegistry,
     private readonly plugins: CodexPlugins,
     private readonly container = false,
+    private readonly call: typeof appServer = appServer,
   ) {}
 
   async launch(home: AccountHome, start: SessionStart): Promise<string> {
     const { name, cwd } = start
     await this.protect(home, start, cwd)
-    const files = await this.fileArgs(home, start, cwd)
-    const turn = await this.turn(home, start, turnArgs(start, undefined, files, promptImages(start.prompt), this.container), cwd, notice('codex.startFailed', { task: name, cwd }))
+    const { mcp, files } = await this.fileArgs(home, start, cwd)
+    const turn = await this.turn(home, start, turnArgs({ ...start, mcp }, undefined, files, promptImages(start.prompt), this.container), cwd, notice('codex.startFailed', { task: name, cwd }))
     const window = start.contextWindow === undefined ? {} : { contextWindow: start.contextWindow }
     await this.saveTurn({ sessionId: turn.thread, name, cwd, account: home.key, startedAt: turn.at, pid: turn.pid, out: turn.out, ...window })
     return turn.thread
@@ -283,8 +285,8 @@ export class CodexCli {
     const session = await this.known(sessionId)
     const { name, cwd } = session
     await this.protect(home, start, cwd)
-    const files = await this.fileArgs(home, start, cwd)
-    const own = { ...start, contextWindow: session.contextWindow }
+    const { mcp, files } = await this.fileArgs(home, start, cwd)
+    const own = { ...start, mcp, contextWindow: session.contextWindow }
     const turn = await this.turn(home, start, turnArgs(own, sessionId, files, promptImages(start.prompt), this.container), cwd, notice('codex.resumeFailed', { task: name, cwd }))
     if (turn.thread !== sessionId) throw fail('codex.otherThread', { task: name, asked: sessionId, got: turn.thread })
     const { stopped: _, ...kept } = session
@@ -301,9 +303,9 @@ export class CodexCli {
     // The record's fold: its totals do not depend on the feed size.
     const source = await foldRollout(home.dir, sessionId, 'record')
     if (source === undefined) throw new Error(`no rollout of ${sessionId} in ${home.dir}`)
-    const files = await this.fileArgs(home, start, cwd)
+    const { mcp, files } = await this.fileArgs(home, start, cwd)
     const started = Date.now()
-    const stdout = await runWithInput(this.bin(), warmArgs({ ...start, contextWindow }, sessionId, files), start.prompt, { cwd, env: this.envOf(home), timeoutMs: WARM_TIMEOUT_MS })
+    const stdout = await runWithInput(this.bin(), warmArgs({ ...start, mcp, contextWindow }, sessionId, files), start.prompt, { cwd, env: this.envOf(home), timeoutMs: WARM_TIMEOUT_MS })
     return forkSpend(parseWriteAnswer(stdout, start.model, Date.now() - started).spend, source.tokens)
   }
 
@@ -374,9 +376,33 @@ export class CodexCli {
     await writeProtection(cwd, start.protection, start.mainBranch, start.outsideRepo === true)
   }
 
-  /** The flags of a turn or a ping that come from files: the rules files (`instructionArgs`) and the plugins. */
-  private async fileArgs(home: AccountHome, start: SessionStart, cwd: string): Promise<string[]> {
-    return [...instructionArgs(start.ruleFiles, home.dir, cwd), ...(await this.pluginArgs(home, start, cwd))]
+  /**
+   * The flags of a turn or a ping that come from files — the rules files (`instructionArgs`), the plugins and the
+   * `config.toml` entries turned off (`besideConfigured`) — with the servers under the names the turn gives them.
+   */
+  private async fileArgs(home: AccountHome, start: SessionStart, cwd: string): Promise<{ mcp: SessionStart['mcp']; files: string[] }> {
+    const files = [...instructionArgs(start.ruleFiles, home.dir, cwd), ...(await this.pluginArgs(home, start, cwd))]
+    const { mcp, off } = await this.serverNames(home, start, cwd)
+    return { mcp, files: [...files, ...off] }
+  }
+
+  /** A `config/read` that fails leaves the names as they are: `exec` then reports what is wrong with the file itself. */
+  private async serverNames(home: AccountHome, start: SessionStart, cwd: string) {
+    const servers = start.mcp ?? []
+    if (servers.length === 0) return { mcp: servers, off: [] }
+    const configured = await this.call(this.bin(), [], cwd, this.envOf(home), [['config/read', { cwd }]]).then(
+      ([answer]) => configuredServers(answer),
+      (error: unknown) => {
+        console.log(`codex: config.toml was not read, the servers keep their names: ${(error as Error).message}`)
+        return new Map<string, string>()
+      },
+    )
+    try {
+      return besideConfigured(servers, configured)
+    } catch (error) {
+      if (!(error instanceof ServerNameTaken)) throw error
+      throw fail('codex.serverTaken', { task: start.name, server: error.server, file: error.file }, {}, { cause: error })
+    }
   }
 
   private async pluginArgs(home: AccountHome, start: SessionStart, cwd: string): Promise<string[]> {
