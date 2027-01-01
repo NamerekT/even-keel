@@ -7,6 +7,7 @@ import { OwnerTabs } from './owner-tabs.js'
 import type { Tab } from './tab.js'
 
 export const PROJECT = /^[\w-]+$/
+export const TAB_NAME = /^[\p{L}\p{N}._-]{1,40}$/u
 
 export function ownerOf(caller: Caller): string {
   if (!PROJECT.test(caller.project)) throw new BrowserRefused('the address of the browser names no project')

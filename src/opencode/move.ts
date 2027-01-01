@@ -1,6 +1,8 @@
 import { renameSync, rmSync, statSync } from 'node:fs'
 import { rename, rm } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
+import type { AccountHome } from '../account/homes.js'
+import { fail, type NoticeError } from '../notice/notice.js'
 import { hasTable } from './db-v2.js'
 import { databaseFile } from './home.js'
 
@@ -19,6 +21,18 @@ const ALL_PAGES = 0x7fffffff
 const BUSY_MS = 10_000
 
 const copying = new Map<string, Promise<void>>()
+
+export function copyFailed(home: AccountHome, error: unknown): NoticeError {
+  return fail('opencode.copyFailed', { account: home.key }, { detail: (error as Error).message }, { cause: error })
+}
+
+/** The first command of OpenCode 2 in a folder moves its database for good: none runs before the copy is made. */
+export async function copyBeforeRun(home: AccountHome, major: number): Promise<void> {
+  if (major < 2) return
+  await copyBeforeMove(home.dir).catch((error: unknown) => {
+    throw copyFailed(home, error)
+  })
+}
 
 /** Makes the copy if OpenCode 2 has not moved the folder's database yet; throws when it could not. */
 export function copyBeforeMove(dir: string): Promise<void> {
