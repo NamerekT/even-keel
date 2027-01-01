@@ -276,7 +276,7 @@ describe('AccountSettings', () => {
 
   it("takes out the shared variables of env with the global env, the folder's own key stays (BTN-2782)", () => {
     write(home.dir, { ...read(home.dir), env: { ANTHROPIC_API_KEY: 'sk-ant-example' } })
-    write(globalDir,{ model: 'opus', theme: 'dark', env: { TOKEN: 'shared', AWS_REGION: 'example' } })
+    write(globalDir, { model: 'opus', theme: 'dark', env: { TOKEN: 'shared', AWS_REGION: 'example' } })
     share()
     write(globalDir, { model: 'opus', theme: 'dark' })
     share()

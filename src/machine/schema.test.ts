@@ -53,7 +53,7 @@ it('adds the marks of what came from the shared settings, none on the records of
   }
 })
 
-it('makes the one folder of projects of a joined machine the main of its list',{ timeout: 120_000 }, async () => {
+it('makes the one folder of projects of a joined machine the main of its list', { timeout: 120_000 }, async () => {
   const db = await openDatabase(undefined, MACHINE_STEPS.slice(0, 5))
   const frozen = new PGlite()
   try {
