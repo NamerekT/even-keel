@@ -32,6 +32,17 @@ In the task's session list the launch reason comes first. Resumes, answers and c
 
 BTN-101; invariant 1, exception 6. The chat is `TranscriptWindow` with a `chat` target (BTN-182). The question's styles are in `web/src/pages/ask.css`; the feed's, the calls' and the phone's in `web/src/pages/transcript.css`, the composer's in `web/src/pages/transcriptComposer.css`.
 
+`TranscriptWindow` only assembles the window; a topic and its state live in their own file in `web/src/pages/` (BTN-2788):
+
+| File | What it holds |
+| --- | --- |
+| `useTranscriptFeed`, `useTranscriptRead`, `useSending` | what is read and sent, the reading itself with the feed's placing, the sent lines |
+| `useFeedEntries`, `useFeedMedia` | the entries drawn; files, pictures and the viewer |
+| `useSessionChecks`, `useChatSide`, `useTurnLine` | the checks; the side panel and the task's panel; the turn line and the stops |
+| `TranscriptHead`, `TranscriptPanels`, `TranscriptFoot` | the head, the task panel at the left, the bottom |
+
+The window's effects run in the order its hooks are called in, and its stylesheets come in the order of its imports: keep both when moving things.
+
 ### Opening
 
 - **The button.** The session panel of the chain's current task has a "Chat" button instead of "Open"; it is amber (`panel__chat--waiting`, the colour of `--lamp-waiting`) while the session waits for a reply. A press on the Activity feed opens the chat too.

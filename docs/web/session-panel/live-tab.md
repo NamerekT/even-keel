@@ -92,7 +92,7 @@ BTN-2222. **Element** and **Area** in the row of controls let a person point at 
 - **Escape turns the mode off** and closes neither the chat nor the panel. The remark's window, the address and a tab's name have an Escape of their own, which comes first (`OWN_ESCAPE` in `usePointEscape.ts`, shared with [the tab of a picture](side-panel.md#an-area-of-a-picture-or-a-video)).
 - **The buttons are grey** while the chat has no message field, under a question's card for one, and their tip says so. On a phone the grey Forward gives its room to the address.
 - **A mark** is a numbered circle at the upper right corner of its place's frame, held inside the picture; the number is the one on its block. It stands where `PageState.spots` says, so it moves with the page's next state and not with the wheel itself. Out of view or gone, it is not drawn. Of two on one corner the open one is on top. Only the circle takes a press, the page under the frame has its own.
-- **`ChatPlaces`** (`chatPlaces.ts`) is all the tab and the message field know of each other: the field gives the marks and takes a place just picked, the tab says where a mark is on the screen and scrolls to it. `TranscriptWindow` makes one for each window.
+- **`ChatPlaces`** (`chatPlaces.ts`) is all the tab and the message field know of each other: the field gives the marks and takes a place just picked, the tab says where a mark is on the screen and scrolls to it. Each chat window makes one (`useChatSide`).
 - **On a phone** there are no blocks and no marks: the chat comes back over the panel, the place goes into the field as a quote of three lines (`placeQuote`) and its picture into the files. The mode ends with it.
 
 ## Over the picture and under it
