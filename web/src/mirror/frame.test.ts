@@ -63,7 +63,7 @@ const ROOMS = `<!doctype html><script>new EventSource('/run').onmessage = (e) =>
 
 /** Keeps what the frame says for the test to read: a function given to the page by the driver would hold up every frame that runs no scripts. */
 const LISTENER = `const said = []; let wake = () => {}
-addEventListener('message', (e) => { said.push(e.data); wake() })
+addEventListener('message', (e) => { said.push(e.data.t === 'drop' ? { ...e.data, files: e.data.files.map((each) => [each.name, each.size]) } : e.data); wake() })
 window.next = async (from) => { if (said.length <= from) await new Promise((resolve) => (wake = resolve)); return said.slice(from) }`
 /** Even Keel's page of the test: the frame, what goes into it and what it says. */
 const HOST = (origin: string) => `<!doctype html><title>Even Keel</title><script src="/listener.js"></script><body><iframe id="f" sandbox="${FRAME_SANDBOX}" src="${framePage(origin)}" style="width:800px;height:600px;border:0"></iframe>`
@@ -242,21 +242,34 @@ describe.skipIf(engine === undefined)('the frame of a mirrored tab', { timeout: 
     expect(await offered()).toBe(`${real.origin}/#top`)
   })
 
-  it('refuses a file dragged over it, in a frame of the page and beside the page too, and leaves a dragged text alone', async () => {
+  it('takes a file dragged over it and dropped, in a frame of the page and beside the page too, refuses a dragged link and leaves a dragged text alone', async () => {
     run(`document.querySelector('#room').innerHTML = '<iframe srcdoc="<p>deep</p>"></iframe>'`)
     await vi.waitFor(async () => expect(await inner().evaluate(`document.querySelector('iframe')?.contentDocument?.querySelector('p')?.textContent`)).toBe('deep'), 5_000)
     /** Whether a drag over each place is taken over; the effect of a made one cannot be read. */
-    const told = (of: Frame, places: string[], kind: 'file' | 'text') =>
+    const told = (of: Frame, places: string[], kind: 'file' | 'link' | 'text') =>
       of.evaluate(`[${places.join()}].flatMap((at) => ['dragover', 'drop'].map((type) => {
         const data = new DataTransfer()
-        if ('${kind}' === 'file') data.items.add(new File(['x'], 'a.txt'))
-        else data.setData('text/plain', 'x')
+        if ('${kind}' !== 'text') data.items.add(new File(['x'], 'a.txt'))
+        if ('${kind}' !== 'file') data.setData('${kind}' === 'link' ? 'text/uri-list' : 'text/plain', 'x')
         return !at.dispatchEvent(new DragEvent(type, { bubbles: true, composed: true, cancelable: true, dataTransfer: data }))
       }))`)
     const places = [`document.querySelector('#one')`, 'document.documentElement', `document.querySelector('iframe').contentDocument.querySelector('p')`]
+    const drops = () => said.filter((each) => each.t === 'drop')
+    const over = () => inputs().filter((each) => each.kind === 'drag')
+    expect(await told(inner(), places, 'link')).toEqual(Array(6).fill(true))
+    expect(await told(inner(), places, 'text')).toEqual(Array(6).fill(false))
     expect(await told(inner(), places, 'file')).toEqual(Array(6).fill(true))
     expect(await told(page.mainFrame().childFrames()[0]!, ['document.body'], 'file')).toEqual(Array(2).fill(true))
-    expect(await told(inner(), places, 'text')).toEqual(Array(6).fill(false))
+    await vi.waitFor(() => expect(drops()).toHaveLength(4), 5_000)
+    // Neither the link nor the text was told of: only the files.
+    expect(over()).toHaveLength(4)
+    expect(over()[0]).toMatchObject({ type: 'over', types: [''], on: expect.anything() })
+    expect(drops()[0]).toMatchObject({ files: [['a.txt', 1]], at: { on: expect.anything() } })
+
+    // Gone out of the frame without a drop: nothing else tells the page of it.
+    await inner().evaluate(`{ const data = new DataTransfer(); data.items.add(new File(['x'], 'a.txt'))
+      document.body.dispatchEvent(new DragEvent('dragleave', { bubbles: true, composed: true, dataTransfer: data })) }`)
+    await vi.waitFor(() => expect(over().at(-1)).toEqual({ kind: 'drag', type: 'leave' }), 5_000)
   })
 
   it('keeps the room of a picture the page has not loaded yet', async () => {

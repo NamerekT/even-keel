@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { Held, type FilesState, type FileUpload, type PageState, type TabChannel, type TabFrame, type TabInput, type TabSink, type TabVideo } from '../browser/live.js'
+import { Held, type DropAt, type FilesState, type FileUpload, type PageState, type TabChannel, type TabFrame, type TabInput, type TabSink, type TabVideo } from '../browser/live.js'
 import type { Cast, MirrorBatch, PageAsset } from '../browser/mirror-shape.js'
 import { Pace } from '../browser/pace.js'
 import type { PickedPlace, PlaceMark } from '../browser/place.js'
@@ -347,9 +347,9 @@ export class TabWatches {
     return this.openOf(id, device).upload(file, body)
   }
 
-  /** Answers the tab's choice of files; none — it is cancelled. */
-  async choose(id: string, device: string | undefined, ask: string, files: readonly string[]): Promise<void> {
-    await this.openOf(id, device).choose(ask, files)
+  /** Answers the tab's choice of files; none — it is cancelled. With `at` they are dropped there. */
+  async choose(id: string, device: string | undefined, ask: string, files: readonly string[], at?: DropAt): Promise<void> {
+    await this.openOf(id, device).choose(ask, files, at)
   }
 
   private openOf(id: string, device: string | undefined): TabChannel {

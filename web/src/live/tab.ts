@@ -1,4 +1,4 @@
-import { MAX_BATCH, MAX_TEXT, queueInput, recordReader, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput, type TabVideo } from '../../../src/browser/live.js'
+import { DROP_ASK, MAX_BATCH, MAX_TEXT, queueInput, recordReader, type DropAt, type FilesState, type PageState, type RecordHead, type TabFrame, type TabInput, type TabVideo } from '../../../src/browser/live.js'
 import type { MirrorHead } from '../../../src/browser/mirror-shape.js'
 import type { PickedPlace } from '../../../src/browser/place.js'
 import { notice, NoticeError, noticeOf, type Notice } from '../../../src/notice/notice.js'
@@ -75,6 +75,8 @@ export interface TabWatch {
   input(next: TabInput): void
   /** Gives the person's files to the page's choice `ask` of `onFiles`; none — cancels it. Throws the notice to show. */
   give(ask: string, files: readonly File[]): Promise<void>
+  /** Drops the person's files on the page at a place of it (BTN-2814). Throws as `give`; none in this desktop app. */
+  drop?(files: readonly File[], at: DropAt): Promise<void>
   /** The page switched its theme. Not of a tab of this desktop app, which takes the theme from the app. */
   theme?(dark: boolean): void
   /** Turns the tab's sound on or off; it stays so through a new connection. Not of a tab of this desktop app. */
@@ -193,6 +195,17 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onSound, on
     const answer = (await response.json().catch(() => null)) as (T & { notice?: unknown }) | null
     if (!response.ok || answer === null) throw answerFailure(path.split('?')[0]!, response.status, answer)
     return answer
+  }
+
+  /** Takes the files to the tab's machine, then answers the choice `ask` with them, or drops them `at` a place. */
+  const carry = async (ask: string, files: readonly File[], at?: DropAt) => {
+    const ids: string[] = []
+    for (const file of files) {
+      const search = new URLSearchParams({ watch: await live(), ask, name: file.name })
+      const { file: id } = await posted<{ file: string }>(`/api/tab/file?${search}`, 'application/octet-stream', file)
+      ids.push(id)
+    }
+    await posted('/api/tab/files', 'application/json', JSON.stringify({ watch: await live(), ask, files: ids, ...(at !== undefined && { at }) }))
   }
 
   /** Tells the hub the theme it does not know yet. */
@@ -341,15 +354,9 @@ export function watchTab({ session, tab, onFrame, onMirror, onVideo, onSound, on
       listening = on
       if (line !== undefined) speak(line)
     },
-    give: async (ask, files) => {
-      const ids: string[] = []
-      for (const file of files) {
-        const search = new URLSearchParams({ watch: await live(), ask, name: file.name })
-        const { file: id } = await posted<{ file: string }>(`/api/tab/file?${search}`, 'application/octet-stream', file)
-        ids.push(id)
-      }
-      await posted('/api/tab/files', 'application/json', JSON.stringify({ watch: await live(), ask, files: ids }))
-    },
+    give: (ask, files) => carry(ask, files),
+    // Not `randomUUID`: the page is also served over plain http.
+    drop: (files, at) => carry(`${DROP_ASK}${Math.random().toString(36).slice(2)}`, files, at),
     retry: () => {
       if (closed || state?.at === 'live') return
       retryMs = FIRST_RETRY_MS

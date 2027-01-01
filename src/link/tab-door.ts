@@ -98,7 +98,7 @@ export class TabDoor {
         if (came === undefined) throw fail('browser.uploadBroken', { name: file.name })
         return came
       },
-      choose: async (ask, files) => void (await job((each) => ({ kind: 'choose', id: each, ask, files }))),
+      choose: async (ask, files, at) => void (await job((each) => ({ kind: 'choose', id: each, ask, files, ...(at !== undefined && { at }) }))),
       close: () => this.forget(id),
     }
   }

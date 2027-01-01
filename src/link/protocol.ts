@@ -2,7 +2,7 @@
  * The hub ↔ machine link (BTN-988, `docs/machines.md`): what goes over it, apart from how it is carried. The machine
  * opens the connection: the hub's commands come down one stream as frames, the machine's events go up as posts.
  */
-import type { FileUpload, TabInput } from '../browser/live.js'
+import type { DropAt, FileUpload, TabInput } from '../browser/live.js'
 import type { Cast } from '../browser/mirror-shape.js'
 import type { GitCredential } from '../git/credentials.js'
 import { isRoots } from './roots.js'
@@ -209,7 +209,7 @@ export type TabLine =
   /** What the page shows by this address, answered by a record's `asset` of this id. */
   | { kind: 'asset'; id: string; url: string }
   | ({ kind: 'upload'; id: string } & FileUpload)
-  | { kind: 'choose'; id: string; ask: string; files: readonly string[] }
+  | { kind: 'choose'; id: string; ask: string; files: readonly string[]; at?: DropAt }
 
 /**
  * Why a hub turned a machine away: its token is unknown or revoked, the API versions differ, or the post came over a

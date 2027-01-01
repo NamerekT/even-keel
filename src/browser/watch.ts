@@ -1,10 +1,11 @@
 import type { CDPSession, Page } from 'playwright-core'
-import { notice, type Notice } from '../notice/notice.js'
+import { fail, notice, type Notice } from '../notice/notice.js'
 import type { Capture } from './capture.js'
+import { FileDrag } from './drag.js'
 import type { Hidden } from './hidden.js'
 import { Mirror } from './mirror.js'
 import { PICTURE, type Cast, type PageAsset } from './mirror-shape.js'
-import { Held, queueInput, type TabChannel, type TabFrame, type TabInput, type TabSink } from './live.js'
+import { Held, queueInput, type DropAt, type TabChannel, type TabFrame, type TabInput, type TabSink } from './live.js'
 import { shortcutOf } from './shortcut.js'
 import { isShot, onShots } from './shots.js'
 import { Verify, type VerifyDeps } from './mirror-verify.js'
@@ -50,6 +51,8 @@ type PageSink = Pick<TabSink, 'frame' | 'video' | 'sound' | 'mirror' | 'ended'>
 type PageChannel = Pick<TabChannel, 'input' | 'close'> & Required<Pick<TabChannel, 'cast' | 'asset' | 'key'>> & {
   /** The page got another size by itself. */
   resized(): void
+  /** Gives a person's files, by their paths, to the place of the page (BTN-2814). */
+  drop(at: DropAt, paths: string[]): Promise<void>
 }
 /** Told of each input in its turn, right before the page gets it; `true` — the page does not get it. */
 type Before = (input: TabInput) => Promise<boolean>
@@ -127,6 +130,8 @@ class WatchedPage implements PageChannel {
   private readonly noShots: () => void
   /** How far the page moved what is pressed from where the mirror shows it; `null` — the press went to nothing. */
   private aside: { x: number; y: number } | null = { x: 0, y: 0 }
+  /** The files the person holds over the page. */
+  private readonly drag: FileDrag
   private readonly onClose = () => this.end(notice('browser.tabClosed', { name: this.name }))
   private readonly onCrash = () => this.end(notice('browser.tabCrashed', { name: this.name }))
 
@@ -146,6 +151,7 @@ class WatchedPage implements PageChannel {
     private readonly shown: WatchOptions['shown'],
   ) {
     this.verify = verify && new Verify({ ...verify, url: () => page.url(), look: async () => this.mirror?.look(), redraw: async () => this.mirror?.redraw() })
+    this.drag = new FileDrag(page, cdp)
     page.on('close', this.onClose)
     page.on('crash', this.onCrash)
     this.noShots = onShots(page, (taking) => {
@@ -453,6 +459,17 @@ class WatchedPage implements PageChannel {
     this.typing ??= this.type().finally(() => (this.typing = undefined))
   }
 
+  async drop(at: DropAt, paths: string[]): Promise<void> {
+    if (this.closed) throw fail('browser.tabClosed', { name: this.name })
+    this.touched()
+    // After the input that came before it, the hovering above all.
+    await this.typing
+    const now = at.on === undefined ? undefined : await this.mirror?.placeOf(at.on)
+    if (now === null) throw fail('browser.dropGone', {})
+    await this.drag.drop({ ...at, ...(now !== undefined && { x: now.x, y: now.y }) }, paths)
+    this.held.note({ kind: 'drag', type: 'leave' })
+  }
+
   close(): void {
     if (this.closed) return
     this.closed = true
@@ -527,6 +544,10 @@ class WatchedPage implements PageChannel {
 
   /** A press in the mirror, at the place of its element in the page as it stands; `undefined` — the element is gone. */
   private async placed(input: TabInput): Promise<TabInput | undefined> {
+    if (input.kind === 'drag' && input.type === 'over' && input.on !== undefined) {
+      const now = await this.mirror?.placeOf(input.on)
+      return now === null ? undefined : { ...input, ...(now !== undefined && { x: now.x, y: now.y }) }
+    }
     if (input.kind !== 'mouse' && input.kind !== 'touch') return input
     const at = input.kind === 'mouse' ? input : input.points[0]
     if (input.on !== undefined && at !== undefined) {
@@ -556,6 +577,7 @@ class WatchedPage implements PageChannel {
     if (input.kind === 'size') return this.resize({ width: input.width, height: input.height })
     if (input.kind === 'scroll') return this.mirror?.scroll(input)
     if (input.kind === 'caret') return this.mirror?.caret(input)
+    if (input.kind === 'drag') return input.type === 'over' ? this.drag.over(input) : this.drag.leave()
     if (input.kind === 'text') return void (await this.cdp.send('Input.insertText', { text: input.text }))
     if (input.kind === 'touch') {
       // One finger of several lifted is a move without it: to CDP an end is the end of them all.

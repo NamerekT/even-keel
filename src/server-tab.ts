@@ -2,7 +2,7 @@ import type { DownloadAct, DownloadsAsk, DownloadsView } from './browser/downloa
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { mirrorCss, TAB_ASSET } from './browser/mirror-shape.js'
 import type { SiteRow } from './browser/site-book.js'
-import { encodeRecord, inputsOf, type RecordHead } from './browser/live.js'
+import { dropAtOf, encodeRecord, inputsOf, type RecordHead } from './browser/live.js'
 import type { EventHub } from './events.js'
 import { TAB_FILE } from './guard.js'
 import { fail } from './notice/notice.js'
@@ -210,9 +210,11 @@ async function takeFile(tabs: TabRoutes, request: IncomingMessage, response: Ser
 
 async function takeChoice(tabs: TabRoutes, request: IncomingMessage, response: ServerResponse, device: string | undefined): Promise<void> {
   try {
-    const { watch, ask, files } = await readJsonBody(request, MAX_JSON_BYTES)
+    const { watch, ask, files, at } = await readJsonBody(request, MAX_JSON_BYTES)
     if (!Array.isArray(files) || !files.every((file) => typeof file === 'string')) throw fail('request.required', { field: 'files' })
-    await tabs.watches.choose(textOf(watch, 'watch'), device, textOf(ask, 'ask'), files as string[])
+    const place = at === undefined ? undefined : dropAtOf(at)
+    if (at !== undefined && place === undefined) throw fail('request.required', { field: 'at' })
+    await tabs.watches.choose(textOf(watch, 'watch'), device, textOf(ask, 'ask'), files as string[], place)
     sendJson(response, 200, {})
   } catch (error) {
     sendFailure(response, error)

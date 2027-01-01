@@ -612,3 +612,9 @@ A finger's swipe, hold and drag of a tab ran in Playwright's Chromium as a phone
 The page's own drag ran in Playwright's headless Chromium on `dev:fake`: onto the chat, the strip of tabs and past both, from the list and from the window of every file; the app's `startDrag` only in unit tests ([how it works](../browser/files.md#the-downloads-of-a-chat)). Not seen: the system's drag out of the Windows app (the chat, the panel, a site's upload field, a folder, a copy rather than a move), the list coming back after it, and `DownloadURL` saving into a folder from a browser.
 
 **What to check:** in the app drag a downloaded file onto each of the four, and past them; in Chrome drag a row into a folder. **If it is wrong:** the drop is refused or does nothing; press the row to show the file in its folder and drag it from there.
+
+## A file dropped on a site of a live tab, from a real desktop (BTN-2814)
+
+The drop ran on Linux only, by an XDND source on Xvfb, in Chromium and Firefox with the hub and the tab on one machine ([how it works](../browser/files.md#a-person-drops-a-file-on-the-page)). Not seen: a drag from Explorer under a real hand, Safari (which tells no kinds of the held files), and a tab of another machine, where the files take a while to arrive.
+
+**What to check:** from Explorer drop files on an upload zone and a file field in Chrome and Firefox, in the mirror and as video, then past any receiver; the same on a tab of another machine; from Safari if a Mac is at hand. **If it is wrong:** the site gets nothing or the drop is refused; choose the files by the site's own button.

@@ -146,6 +146,7 @@ A picture or a video [opened beside the chat](chat-panel.md#a-picture-or-a-video
 ## Files
 
 - **The page asks for a file**, after you or the session pressed its upload button: a card over the page says so. **Choose…** picks files on the device you are looking from.
+- **Drop a file on the page** from your computer, as in any browser: drag it over the page, where the site lights up its drop zone if it has one, and let go. A large file takes a moment to get there, and a line over the page says so. A page that takes no files stays as it is.
 - **The page gave a file**, to you or to the session: it is under the download button beside the address. The last five files are there; press one to save it to the device you are looking from. **Show all** opens every file of the chat, with a search.
 - **Drag a file out of the list** with the mouse: onto the chat, and it is attached to your message; onto the panel, and it also opens in a tab, as a [file of your computer](chat-panel.md) does. The list steps aside while you carry it. In Chrome and Edge you can also drop it into a folder; in [the desktop app](desktop.md#downloads), onto a site in its tabs too.
 - The list is the same in the desktop app, a browser and on a phone, and stays after the tab is closed. While the computer that has a file is not connected, you see the file but cannot save it.

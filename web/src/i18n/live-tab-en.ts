@@ -141,6 +141,8 @@ export const liveTabEn = {
   installing: 'Installing the browser…',
   ask: (multiple: boolean): string => (multiple ? 'The page asks for files' : 'The page asks for a file'),
   choose: 'Choose…',
+  /** While files dropped on the page are taken to the tab's machine (BTN-2814). */
+  dropping: (files: number): string => (files > 1 ? 'The files are on their way to the page…' : 'The file is on its way to the page…'),
   picker: {
     pick: 'Choose',
     of: { select: 'A list on the page', datalist: 'Suggestions of the page', date: 'A date for the page', 'datetime-local': 'A date and time for the page', month: 'A month for the page', week: 'A week for the page', time: 'A time for the page', color: 'A colour for the page' },

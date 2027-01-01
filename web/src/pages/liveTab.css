@@ -391,6 +391,11 @@ html[data-app-tab] body {
   pointer-events: auto;
 }
 
+/* It takes no pointer: the next file may be dropped on the page under it. */
+.live-tab__sending {
+  margin-bottom: var(--space-8);
+}
+
 /* Three controls take a line of their own: it stays on the side the close button is looked for. */
 .live-tab__wall > .ui-band__action {
   margin-left: auto;

@@ -53,6 +53,17 @@ export type TabInput =
   | { kind: 'show'; id: string }
   /** From a mirror after a press: what it shows, to be checked against the page. */
   | { kind: 'check'; look: Look }
+  /** The person holds files of theirs over the page, of these MIME types (BTN-2814), or takes them away. */
+  | { kind: 'drag'; type: 'over'; x: number; y: number; types: string[]; mods?: number; on?: OnElement }
+  | { kind: 'drag'; type: 'leave' }
+
+/** The place of the page a person's files are dropped at, as that of `drag`. */
+export interface DropAt {
+  x: number
+  y: number
+  mods?: number
+  on?: OnElement
+}
 
 export interface TouchPoint {
   id: number
@@ -67,10 +78,12 @@ export const MAX_TEXT = 200_000
 export const MAX_LABEL = 60
 /** The longest value a `pick` gives back. */
 export const MAX_PICK = 1_000
+/** A hover tells the kinds of the first files only: the page sees no more than that it is some. */
+export const MAX_DRAGGED = 20
 const MAX_URL = 4_096
 const MIN_SIDE = 200
 const MAX_SIDE = 4_096
-const TYPES: Record<string, readonly string[]> = { mouse: ['move', 'down', 'up'], key: ['down', 'up'], touch: ['start', 'move', 'end', 'cancel'] }
+const TYPES: Record<string, readonly string[]> = { mouse: ['move', 'down', 'up'], key: ['down', 'up'], touch: ['start', 'move', 'end', 'cancel'], drag: ['over', 'leave'] }
 
 /** A batch of input as the page sent it; `undefined` — it is not one, and none of it is taken. */
 export function inputsOf(raw: unknown): TabInput[] | undefined {
@@ -94,9 +107,17 @@ const isPoint = (value: unknown): value is TouchPoint => {
   return typeof point === 'object' && point !== null && isNumber(point.id) && isNumber(point.x) && isNumber(point.y)
 }
 
+/** A drop's place as the page sent it; `undefined` — it is not one. */
+export function dropAtOf(raw: unknown): DropAt | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const { x, y, mods, on } = raw as Record<string, unknown>
+  if (!isNumber(x) || !isNumber(y) || (mods !== undefined && !isNumber(mods)) || (on !== undefined && !isOn(on))) return undefined
+  return { x, y, ...(mods !== undefined && { mods }), ...(on !== undefined && { on: { id: on.id, fx: on.fx, fy: on.fy } }) }
+}
+
 function inputOf(raw: unknown): TabInput | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value, at, area, marks, on, start, end, look } = raw as Record<string, unknown>
+  const { kind, type, x, y, dx, dy, button, clicks, mods, key, code, keyCode, text, location, repeat, primary, points, width, height, to, url, name, id, value, at, area, marks, on, start, end, look, types } = raw as Record<string, unknown>
   if (typeof kind !== 'string' || (TYPES[kind] !== undefined && !TYPES[kind].includes(type as string))) return undefined
   if (mods !== undefined && !isNumber(mods)) return undefined
   if (on !== undefined && !isOn(on)) return undefined
@@ -105,6 +126,11 @@ function inputOf(raw: unknown): TabInput | undefined {
   if (kind === 'mouse') {
     if (!isNumber(x) || !isNumber(y) || (button !== undefined && !Object.hasOwn(BUTTON_BITS, button as string)) || (clicks !== undefined && !isNumber(clicks))) return undefined
     return { kind, type: type as 'move', x, y, ...(button !== undefined && { button: button as MouseButton }), ...(clicks !== undefined && { clicks }), ...held, ...placed }
+  }
+  if (kind === 'drag') {
+    if (type === 'leave') return { kind, type }
+    if (!isNumber(x) || !isNumber(y) || !Array.isArray(types) || types.length > MAX_DRAGGED || !types.every((each) => typeof each === 'string' && each.length <= 100)) return undefined
+    return { kind, type: 'over', x, y, types: types as string[], ...held, ...placed }
   }
   if (kind === 'wheel') return isNumber(x) && isNumber(y) && isNumber(dx) && isNumber(dy) ? { kind, x, y, dx, dy, ...held } : undefined
   if (kind === 'scroll') return isElement(id) && isNumber(x) && isNumber(y) ? { kind, id, x, y } : undefined

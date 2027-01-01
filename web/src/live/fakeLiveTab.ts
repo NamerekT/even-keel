@@ -379,6 +379,11 @@ function fakeWatch(mode: string, { tab, onFrame, onFiles, onPage, onPlace, onSta
       await wait(OPEN_MS)
       onFiles((files = { ...files, ask: null }))
     },
+    // Long enough on the way to be seen; a file named `big…` is refused.
+    drop: async (dropped) => {
+      await wait(STEP_MS)
+      if (dropped.some((file) => file.name.startsWith('big'))) throw new NoticeError(notice('browser.filesTooLarge', { limit: 1 << 30 }))
+    },
     retry: () => {},
     close: () => {
       closed = true

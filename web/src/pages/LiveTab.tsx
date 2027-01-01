@@ -27,6 +27,7 @@ import { ConsentSpot } from './ConsentSpot.js'
 import { engineDetail } from './browserOffer.js'
 import { TabFrame, type TabStatus } from './ChatSidePanel.js'
 import { ChatDownloads } from './ChatDownloads.js'
+import { DropBands, useLiveDrop } from './LiveDrop.js'
 import { FileAskCard } from './LiveFiles.js'
 import { CopyText, CutLine, DownloadButton, fileStatus, LookSwitch, SourceView, useTabFile } from './FileTab.js'
 import type { FileLook } from './feedFiles.js'
@@ -149,6 +150,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const [notMoved, setNotMoved] = useState<Notice | null>(null)
   const [attempt, setAttempt] = useState(0)
   const watch = useRef<TabWatch | null>(null)
+  const drop = useLiveDrop(watch)
   /** Plays the tab's sound (BTN-2481), only while the person has it on. */
   const player = useRef<SoundPlayer | null>(null)
   const [sound, setSound] = useState(false)
@@ -461,7 +463,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
       foot={<Foot page={shows && !source ? page : null} lost={shows && !source && at.at === 'lost'} asks={asks} away={away} keys={keys && !source} size={shows && !source && !blank ? size : null} />}
     >
       <div ref={view} className={`live-tab${at.at === 'lost' ? ' live-tab--lost' : ''}${app === null ? '' : ' live-tab--app'}`}>
-        {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} {...picturing} /> : <NativePicture tabs={app} id={inApp!} shows={!blank} {...picturing} />}
+        {app === null ? <LivePicture mirror={mirrored ? mirroring : null} page={page} live={live} onDrop={drop.onDrop} {...picturing} /> : <NativePicture tabs={app} id={inApp!} shows={!blank} {...picturing} />}
         <div className="live-tab__over">
           <FoldPresence>
             {notMoved !== null && (
@@ -485,6 +487,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
               </Band>
             )}
           </FoldPresence>
+          <DropBands drop={drop} />
           <ConsentSpot owner={host.chat} shown={shows ? consent : null} onTab />
           <FoldPresence>
             {wall !== null && (

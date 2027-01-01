@@ -145,12 +145,20 @@ export class Person {
       case 'show':
         this.did.add('scrolled')
         return true
+      // Holding a file over the page is nothing to tell; the drop is told by `dropped`.
+      case 'drag':
+        return false
       case 'look':
       case 'point':
       case 'marks':
       case 'check':
         return true
     }
+  }
+
+  /** Files of theirs were dropped on the page. */
+  dropped(count: number): void {
+    this.did.add(count === 1 ? 'dropped a file on the page' : `dropped ${count} files on the page`, true)
   }
 
   /** What they did since the last answer, told once, scrubbed. */

@@ -474,6 +474,18 @@ describe('watchTab', () => {
     expect(at.posts[1]).toEqual({ watch: 'w1', ask: 'a2', files: [] })
   })
 
+  it('takes dropped files under an id of their own and says where they were dropped (BTN-2814)', async () => {
+    const at = hub()
+    const tab = await open(at)
+    await tab.drop!([file('a.txt', 'x')], { x: 3, y: 4 })
+    await tab.drop!([file('b.txt', 'y')], { x: 5, y: 6 })
+    const asks = at.posts.map((each) => (each as unknown as { ask: string }).ask)
+    expect(asks[0]).toMatch(/^drop:./)
+    expect(asks[1]).not.toBe(asks[0])
+    expect(at.given).toEqual([`w1 ${asks[0]} a.txt: x`, `w1 ${asks[1]} b.txt: y`])
+    expect(at.posts[0]).toEqual({ watch: 'w1', ask: asks[0], files: ['file-1'], at: { x: 3, y: 4 } })
+  })
+
   it("waits for the tab to be live again: the phone's picker of files hides the page", async () => {
     const at = hub()
     const tab = await open(at)

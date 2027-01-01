@@ -1,5 +1,5 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
-import { glideMs, pagePoint, type FrameInfo, type PageState, type TabCursor, type TabFrame, type TabInput, type TabVideo, type TouchPoint } from '../../../src/browser/live.js'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
+import { glideMs, pagePoint, type DropAt, type FrameInfo, type PageState, type TabCursor, type TabFrame, type TabInput, type TabVideo, type TouchPoint } from '../../../src/browser/live.js'
 import type { Box } from '../../../src/browser/place.js'
 import { isMac } from '../hotkeys/combo.js'
 import { t } from '../i18n/index.js'
@@ -7,6 +7,7 @@ import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import type { TabMirror } from '../live/tab.js'
 import { VideoScreen } from '../live/videoScreen.js'
 import { AgentPointerIcon } from '../ui/icons.js'
+import { carriesOwnFiles, draggedTypes, takenFiles } from './chatFiles.js'
 import { PageList } from './LivePicker.js'
 import { buttonOf, clickCounter, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from './liveInput.js'
 import { LiveMirror, type FrameSays, type MirrorHandle } from './LiveMirror.js'
@@ -47,6 +48,8 @@ interface Props {
   onInput: (input: TabInput) => void
   /** The keyboard goes to the page, or no longer. */
   onKeys: (on: boolean) => void
+  /** Files of the person's computer were dropped on the page (BTN-2814); absent — the page takes them by itself. */
+  onDrop?: (files: File[], at: DropAt) => void
   handle: Ref<PictureHandle>
   /** Pointing at a place: the presses pick it and do not reach the page. */
   mode: PointMode | null
@@ -69,7 +72,7 @@ type Shown = Pick<FrameInfo, 'width' | 'height'>
  * The page's picture, and a person's mouse, fingers and keyboard on it (BTN-2221). The keys go to a field out of sight,
  * so that a paste, a copy, a composition and a phone's keyboard work as in any field. A mirror (BTN-2369) takes them itself.
  */
-export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode, marks, under, onPick, onMark, onPoint, onMoved, pickKeys, onPickKey }: Props) {
+export function LivePicture({ mirror, page, live, onInput, onKeys, onDrop, handle, mode, marks, under, onPick, onMark, onPoint, onMoved, pickKeys, onPickKey }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -192,6 +195,26 @@ export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode,
     touch('cancel')
   }
 
+  /** Whether the drag brings files the page may be given; while pointing at a place nothing reaches it. */
+  const bringsFiles = (event: DragEvent) => onDrop !== undefined && mode === null && carriesOwnFiles([...event.dataTransfer.types])
+  const dragOver = (event: DragEvent) => {
+    if (!bringsFiles(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = live ? 'copy' : 'none'
+    send.current({ kind: 'drag', type: 'over', ...pointOf(event), types: draggedTypes(event.dataTransfer.items), ...heldMods(event) })
+  }
+  const dragLeave = (event: DragEvent) => {
+    if (!bringsFiles(event) || event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    send.current({ kind: 'drag', type: 'leave' })
+  }
+  const dropFiles = (event: DragEvent) => {
+    if (!bringsFiles(event)) return
+    event.preventDefault()
+    const files = takenFiles(event.dataTransfer.items, null)
+    if (files.length === 0 || !live) return send.current({ kind: 'drag', type: 'leave' })
+    onDrop!(files, { ...pointOf(event), ...heldMods(event) })
+  }
+
   const typed = useRef(NOTHING_TYPED)
   const reset = () => {
     typed.current = NOTHING_TYPED
@@ -253,6 +276,7 @@ export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode,
       setMirrorKeys(said.on)
       return onKeys(said.on)
     }
+    if (said.t === 'drop') return void (live && onDrop?.(said.files, said.at))
     if (said.t === 'own') return onPickKey(said.combo === pickKeys.element ? 'element' : 'area')
     if (said.t === 'key' && suggestions.current?.takes(said.pressed) === true) return void taken.current.add(said.input.code)
     if (said.t === 'input' && said.input.kind === 'key' && said.input.type === 'up' && taken.current.delete(said.input.code)) return
@@ -282,7 +306,7 @@ export function LivePicture({ mirror, page, live, onInput, onKeys, handle, mode,
   const handlers = mode === null ? { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } : pointing.handlers
   return (
     <div ref={box} className="live-picture" data-keys={(mirror !== null && mirrorKeys) || undefined}>
-      <div ref={sheet} className="live-picture__page" style={size}>
+      <div ref={sheet} className="live-picture__page" style={size} onDragEnter={dragOver} onDragOver={dragOver} onDragLeave={dragLeave} onDrop={dropFiles}>
         {mirror === null ? (
           <canvas
             ref={canvas}

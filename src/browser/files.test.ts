@@ -10,14 +10,14 @@ import { ALL_FREE, site, testEngine, type Site } from './engine.fixture.js'
 import { BIG, bytes, CHUNK, grown, hashOf } from './files.fixture.js'
 import { casesOf } from './grid.js'
 import { Browsers, type BrowsersDeps, type Caller } from './host.js'
-import type { FilesState, TabChannel } from './live.js'
+import { DROP_ASK, type FilesState, type TabChannel } from './live.js'
 import { covers, siteOf } from './sites.js'
 import { stepsOf } from './steps.js'
 
 const engine = testEngine()
 const TASK: Caller = { project: 'p1', task: 'ABC-1' }
 
-const FIELDS = `<title>Fields</title><form id="form"><input type="file" id="one" name="one"></form><label for="one">Label</label><input type="file" id="many" multiple accept="image/*,.pdf">
+const FIELDS = `<title>Fields</title><form id="form"><input type="file" id="one" name="one"></form><label for="one">Label</label><input type="file" id="many" multiple accept="image/*,.pdf" style="position:fixed;left:0;top:200px;width:300px;height:40px">
   <input type="file" id="folder" webkitdirectory><input type="file" id="off" disabled>
   <button id="ask" onclick="const f = document.createElement('input'); f.type = 'file'; f.oncancel = () => (out.textContent = 'cancelled'); f.onchange = () => show(f); f.click()">Choose</button>
   <button id="plain">Plain</button><button id="send" onclick="send()">Send</button><p id="out">nothing</p>
@@ -266,6 +266,29 @@ describe.skipIf(engine === undefined)('the files of a tab', { timeout: 60_000 },
       await vi.waitFor(async () => expect(await browsers.look(TASK, 'main', { find: 'has' })).toMatch(/has \S*from phone\.txt:5/))
       expect(states.at(-1)!.ask).toBeNull()
       await expect(to.choose(asked.id, [file])).rejects.toMatchObject({ notice: { code: 'browser.choiceGone' } })
+    })
+
+    it('drops their files on the site at the place they were dropped at', async () => {
+      await browsers.open(TASK, 'main', `${own.origin}/fields`)
+      const { channel: to } = await watched()
+      const ask = `${DROP_ASK}1`
+      const ids = [await upload(to, ask, 'from phone.txt', Buffer.from('hello')), await upload(to, ask, 'two.txt', Buffer.from('to'))]
+      // The field for many files, where it stands on the page.
+      await to.choose(ask, ids, { x: 20, y: 220 })
+      // What the person did is told once, with whichever answer comes first.
+      let said = ''
+      await vi.waitFor(async () => expect((said += await browsers.look(TASK, 'main', { find: 'has' }))).toMatch(/has from phone\.txt:5 two\.txt:2/), 5_000)
+      expect(said).toContain('dropped 2 files on the page')
+      await expect(to.choose(ask, ids, { x: 20, y: 220 })).rejects.toMatchObject({ notice: { code: 'browser.dropGone' } })
+    })
+
+    it('drops nothing on a page that changed while the file was on its way', async () => {
+      await browsers.open(TASK, 'main', `${own.origin}/fields`)
+      const { channel: to } = await watched()
+      const ask = `${DROP_ASK}2`
+      const ids = [await upload(to, ask, 'a.txt', Buffer.from('x'))]
+      await browsers.open(TASK, 'main', `${own.origin}/links`)
+      await expect(to.choose(ask, ids, { x: 20, y: 40 })).rejects.toMatchObject({ notice: { code: 'browser.dropGone' } })
     })
 
     it('cancels the choice, and the page hears of it', async () => {

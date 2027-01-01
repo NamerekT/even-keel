@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodeRecord, Held, inputsOf, pagePoint, queueInput, recordReader, takesOver, type RecordHead, type TabInput } from './live.js'
+import { dropAtOf, encodeRecord, Held, inputsOf, letsGo, pagePoint, queueInput, recordReader, takesOver, type RecordHead, type TabInput } from './live.js'
 import type { PlaceAnchor } from './place.js'
 
 const INFO = { width: 1280, height: 800, scale: 1 }
@@ -58,6 +58,35 @@ describe('Held', () => {
     held.note({ kind: 'touch', type: 'start', points: [{ id: 1, x: 1, y: 1 }] })
     expect(held.release()).toEqual([{ ...key, type: 'up' }, { kind: 'mouse', type: 'up', x: 30, y: 40, button: 'left', clicks: 1 }, { kind: 'touch', type: 'cancel', points: [] }])
     expect(held.release()).toEqual([])
+  })
+
+  it('takes a file held over the page away again, and does not count it as held down', () => {
+    const held = new Held()
+    held.note({ kind: 'drag', type: 'over', x: 1, y: 2, types: ['image/png'] })
+    expect(held.any).toBe(false)
+    expect(held.release()).toEqual([{ kind: 'drag', type: 'leave' }])
+    held.note({ kind: 'drag', type: 'over', x: 1, y: 2, types: [] })
+    held.note({ kind: 'drag', type: 'leave' })
+    expect(held.release()).toEqual([])
+  })
+})
+
+describe('a file held over the page', () => {
+  const over = (x: number): TabInput => ({ kind: 'drag', type: 'over', x, y: 2, types: ['image/png'], on: { id: 7, fx: 0, fy: 1 } })
+
+  it('is taken as input, and the place it is dropped at too', () => {
+    const batch: TabInput[] = [over(1), { kind: 'drag', type: 'leave' }]
+    expect(inputsOf(batch)).toEqual(batch)
+    expect(dropAtOf({ x: 1, y: 2, mods: 8, on: { id: 7, fx: 0, fy: 1 }, other: 1 })).toEqual({ x: 1, y: 2, mods: 8, on: { id: 7, fx: 0, fy: 1 } })
+    for (const wrong of [{ ...over(1), x: 'a' }, { ...over(1), types: 'image/png' }, { ...over(1), types: Array(21).fill('a') }, { ...over(1), type: 'drop' }]) expect(inputsOf([wrong])).toBeUndefined()
+    for (const wrong of [null, { x: 1 }, { x: 1, y: 2, on: { id: 0, fx: 0, fy: 0 } }, { x: 1, y: 2, mods: 'a' }]) expect(dropAtOf(wrong)).toBeUndefined()
+  })
+
+  it('keeps only its latest place in the queue, and takes the tab while it is over the page', () => {
+    const queue: TabInput[] = []
+    for (const input of [over(1), over(2), { kind: 'drag', type: 'leave' } as const, over(3)]) queueInput(queue, input)
+    expect(queue).toEqual([over(2), { kind: 'drag', type: 'leave' }, over(3)])
+    expect([takesOver(over(1)), letsGo({ kind: 'drag', type: 'leave' }), letsGo(over(1))]).toEqual([true, true, false])
   })
 })
 

@@ -863,6 +863,7 @@ export const en = {
   'browser.channelLost': (p: { name: string }) => `The connection to the tab ${p.name} broke off. Open the tab again`,
   'browser.choiceGone': () => 'The page no longer waits for these files: it went on, or the session answered it. Press its upload button again',
   'browser.oneFile': () => 'The page takes one file here: choose one',
+  'browser.dropGone': () => 'The page changed before the files reached it. Drop them again',
   'browser.filesTooLarge': (p: { limit: number }) => `One upload takes ${megabytes(p.limit)} MB at most: choose fewer files or smaller ones`,
   'browser.uploadBroken': (p: { name: string }) => `${p.name} did not arrive whole: choose it again`,
   'browser.fileGone': () => "This file is no longer there: it was moved or deleted. Look for it in the session's folder, in .temp/downloads",

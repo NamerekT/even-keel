@@ -22,6 +22,16 @@ A session gives files of its folder to a page and gets those a page gives; a per
 - The choice is over (`browser.choiceGone`) once it is answered, the session attached something, the page moved on, or the watch is not that device's.
 - A phone's own picker hides the page, so its watch closes and opens anew; `give` waits up to 20 s for it. The choice lives on the machine and does not depend on the watch.
 
+## A person drops a file on the page
+
+Files of the person's computer dragged over a live tab, in the mirror and on a picture or a video alike, reach the site where they are dropped (BTN-2814). A tab of the desktop app needs none of this: there the system's own drop reaches the page.
+
+- **What is taken** (`carriesOwnFiles`, `web/src/pages/chatFiles.ts`): files, not a picture or a link dragged off another page, which the mirror refuses (BTN-2812). Nothing while **Element** or **Area** is on. Folders are left out.
+- **Held over the page**, the drag goes as input `{kind:'drag', type:'over', types}` with the place, and `leave` takes it away. The machine holds a drag of its own over the page (`FileDrag`, `src/browser/drag.ts`, `Input.dispatchDragEvent`) with names of files that are not there: a page reads no more than the kinds before a drop, so its drop zone lights up. A way that breaks off takes the drag away (`Held`). In the frame of the mirror `dragleave` cannot tell a way out from a way into a nested frame, so `leave` waits for a `dragover` that does not come.
+- **Dropped**, the files go as those of a choice (`/api/tab/file`, `/api/tab/files`), with the same limits and rights, under an id `drop:…` of the page's own (`DROP_ASK`) and with the place `at`. The page goes on feeling the drag while they are on their way, and the panel says so. The session is told "dropped a file on the page".
+- A drop is forgotten once the tab loads another document (`browser.dropGone`): the place was of the old one. So is one whose element of the mirror is gone.
+- **A page that takes no files** must not open one: Chromium opens a dropped file in a new tab. A listener in every frame, told after the page's own, refuses a drag nothing took, and a `file:` tab that comes up all the same is closed. A drop on a file field gives the field the files.
+
 ## A page gives a file
 
 - **Where it goes**: `.temp/downloads/` of the session's folder, with a `.gitignore` of its own. The answer to the session names the path and the size; a download longer than the call is named by a later answer.
@@ -73,4 +83,4 @@ The routes go by the rule of the live picture (`sessionPlace`, `src/service/tab-
 
 ## Tests
 
-`files.test.ts` runs both ways on the real Chromium with 30 MB, hashes and the growth of memory (`files.fixture.ts`); `folder.test.ts`, `session-files.test.ts` cover the paths. The reminder: `unshown.test.ts` and the tests in `plugins/browser/hooks/`. The legs: `src/link/tab-carrier.test.ts`, `src/server-tab.test.ts`, `web/src/live/tab.test.ts`, and the scenario `elsewhere-tabs`. The card on fake data: `?consent=file`.
+`files.test.ts` runs both ways on the real Chromium with 30 MB, hashes and the growth of memory (`files.fixture.ts`); `drag.test.ts` covers the drag over a page and the drop; `folder.test.ts`, `session-files.test.ts` cover the paths. The reminder: `unshown.test.ts` and the tests in `plugins/browser/hooks/`. The legs: `src/link/tab-carrier.test.ts`, `src/server-tab.test.ts`, `web/src/live/tab.test.ts`, and the scenario `elsewhere-tabs`. The card on fake data: `?consent=file`.

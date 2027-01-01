@@ -1,3 +1,5 @@
+import { MAX_DRAGGED } from '../../../src/browser/tab-input.js'
+
 /** The part of a `DataTransferItem` the chat reads: a pasted or dropped entry. */
 export interface TransferItem {
   kind: string
@@ -22,6 +24,12 @@ export function refuseFiles(event: DragEvent): void {
 /** Files of the person's computer:a picture or a link dragged off a page carries files too, with its address. */
 export function carriesOwnFiles(types: readonly string[]): boolean {
   return carriesFiles(types) && !types.includes('text/uri-list') && !types.includes('text/html')
+}
+
+/** The MIME types of the files held over the page, as `drag` tells them; `''` where the browser tells of none (Safari). */
+export function draggedTypes(items: Iterable<{ kind: string; type: string }>): string[] {
+  const types = [...items].flatMap((item) => (item.kind === 'file' ? [item.type] : [])).slice(0, MAX_DRAGGED)
+  return types.length > 0 ? types : ['']
 }
 
 /**

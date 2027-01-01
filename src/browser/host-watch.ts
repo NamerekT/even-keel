@@ -96,9 +96,12 @@ export async function watchTabOf(host: WatchHost, caller: Caller, name: string, 
         channel.input(batch)
       },
       upload: ({ ask, name: file, size }, body) => tab.files.upload(ask, file, size, body),
-      choose: (ask, ids) => {
+      choose: async (ask, ids, at) => {
         tab.drive.took()
-        return tab.files.choose(ask, ids)
+        if (at === undefined) return tab.files.choose(ask, ids)
+        const paths = tab.files.dropped(ask, ids)
+        tab.person.dropped(paths.length)
+        await channel.drop(at, paths)
       },
       cast: (next) => channel.cast(next),
       key: () => channel.key(),

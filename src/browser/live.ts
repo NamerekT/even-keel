@@ -6,10 +6,13 @@ import type { Notice } from '../notice/notice.js'
 import type { Cast, MirrorBatch, MirrorHead, PageAsset, PicturedBox } from './mirror-shape.js'
 import type { PageOf } from './page-shape.js'
 import type { PickedPlace } from './place.js'
-import { BUTTON_BITS, type MouseButton, type TabInput } from './tab-input.js'
+import { BUTTON_BITS, type DropAt, type MouseButton, type TabInput } from './tab-input.js'
 
 export { PICKED_FIELDS, type OpenTab, type PagePicker, type PickOption, type TabCursor } from './page-shape.js'
-export { GOES, inputsOf, MAX_BATCH, MAX_LABEL, MAX_PICK, MAX_TEXT, type MouseButton, type OnElement, type TabInput, type TouchPoint } from './tab-input.js'
+export { dropAtOf, GOES, inputsOf, MAX_BATCH, MAX_DRAGGED, MAX_LABEL, MAX_PICK, MAX_TEXT, type DropAt, type MouseButton, type OnElement, type TabInput, type TouchPoint } from './tab-input.js'
+
+/** An upload under an id that starts so is no answer to a page's choice: it waits for a drop (BTN-2814). */
+export const DROP_ASK = 'drop:'
 
 const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'point', 'marks', 'check'])
 
@@ -17,7 +20,8 @@ const QUIET: ReadonlySet<TabInput['kind']> = new Set(['size', 'name', 'look', 'p
 export const takesOver = (input: TabInput): boolean => !QUIET.has(input.kind) && !(input.kind === 'mouse' && input.type === 'move')
 
 /** Whether an input only lets go of what an earlier one pressed: it starts nothing new. */
-export const letsGo = (input: TabInput): boolean => (input.kind === 'key' || input.kind === 'mouse') ? input.type === 'up' : input.kind === 'touch' && (input.type === 'end' || input.type === 'cancel')
+export const letsGo = (input: TabInput): boolean =>
+  input.kind === 'key' || input.kind === 'mouse' ? input.type === 'up' : input.kind === 'drag' ? input.type === 'leave' : input.kind === 'touch' && (input.type === 'end' || input.type === 'cancel')
 
 /** The page's visible part in its CSS pixels and its own zoom (a pinch), told with every frame. */
 export interface FrameInfo {
@@ -111,8 +115,8 @@ export interface TabChannel {
   asset?(url: string): Promise<PageAsset | undefined>
   /** Carries one file to the tab's machine as it comes; its id for `choose`. Throws a notice, as `choose` does. */
   upload(file: FileUpload, body: AsyncIterable<Uint8Array>): Promise<string>
-  /** Answers the page's choice `ask` with the files of these ids; none — the choice is cancelled. */
-  choose(ask: string, ids: readonly string[]): Promise<void>
+  /** Answers the page's choice `ask` with the files of these ids; none — the choice is cancelled. With `at` they are dropped there (`DROP_ASK`). */
+  choose(ask: string, ids: readonly string[], at?: DropAt): Promise<void>
   close(): void
 }
 
@@ -246,7 +250,8 @@ export function queueInput(queue: TabInput[], next: TabInput): void {
       return
     }
     const moves = (last.kind === 'mouse' && next.kind === 'mouse') || (last.kind === 'touch' && next.kind === 'touch')
-    if (last.kind === 'size' || last.kind === 'look' || last.kind === 'marks' || (moves && (last as { type: string }).type === 'move' && (next as { type: string }).type === 'move')) {
+    const hovers = last.kind === 'drag' && next.kind === 'drag' && last.type === 'over' && next.type === 'over'
+    if (hovers || last.kind === 'size' || last.kind === 'look' || last.kind === 'marks' || (moves && (last as { type: string }).type === 'move' && (next as { type: string }).type === 'move')) {
       queue[queue.length - 1] = next
       return
     }
@@ -260,6 +265,8 @@ export class Held {
   private readonly keys = new Map<string, Extract<TabInput, { kind: 'key' }>>()
   private at = { x: 0, y: 0 }
   private touched = false
+  /** Files are held over the page: nothing the agent waits for, but a way that breaks off takes them away. */
+  private hovering = false
 
   note(input: TabInput): void {
     if (input.kind === 'mouse') {
@@ -270,6 +277,7 @@ export class Held {
       if (input.type === 'down') this.keys.set(input.code, input)
       else this.keys.delete(input.code)
     } else if (input.kind === 'touch') this.touched = input.type !== 'cancel' && input.points.length > 0
+    else if (input.kind === 'drag') this.hovering = input.type === 'over'
   }
 
   get any(): boolean {
@@ -292,10 +300,11 @@ export class Held {
       ...[...this.keys.values()].map(({ key, code, keyCode, location }): TabInput => ({ kind: 'key', type: 'up', key, code, keyCode, ...(location !== undefined && { location }) })),
       ...[...this.buttons].map((button): TabInput => ({ kind: 'mouse', type: 'up', ...this.at, button, clicks: 1 })),
       ...(this.touched ? [{ kind: 'touch', type: 'cancel', points: [] } satisfies TabInput] : []),
+      ...(this.hovering ? [{ kind: 'drag', type: 'leave' } satisfies TabInput] : []),
     ]
     this.keys.clear()
     this.buttons.clear()
-    this.touched = false
+    this.touched = this.hovering = false
     return ups
   }
 }

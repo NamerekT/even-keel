@@ -148,7 +148,7 @@ export function carryTabs(way: TabWay, options: { heartbeatMs?: number; timeoutM
         else if (line.kind === 'key') shown.key?.()
         else if (line.kind === 'asset') void give(shown, line)
         else if (line.kind === 'upload') void answer(line.id, uploaded(shown, line))
-        else if (line.kind === 'choose') void answer(line.id, shown.choose(line.ask, line.files))
+        else if (line.kind === 'choose') void answer(line.id, shown.choose(line.ask, line.files, line.at))
       })
       stream.setEncoding('utf8')
       stream.on('data', (chunk: string) => {

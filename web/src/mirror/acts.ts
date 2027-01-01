@@ -1,7 +1,7 @@
 import type { OnElement, TabInput, TouchPoint } from '../../../src/browser/live.js'
 import { ADDRESS } from '../../../src/browser/mirror-shape.js'
 import { comboOf } from '../../../src/hotkeys.js'
-import { refuseFiles } from '../pages/chatFiles.js'
+import { carriesOwnFiles, draggedTypes, refuseFiles, takenFiles } from '../pages/chatFiles.js'
 import { buttonOf, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from '../pages/liveInput.js'
 import { elementOf, isEditable, isElement, isForeign, isTextField, outermost, parentOf, scrolls, takesTouch } from './dom.js'
 import type { Drawn } from './drawn.js'
@@ -13,6 +13,8 @@ const TAP_MS = 500
 const TAP_PX = 10
 /** The mouse events a browser makes of a tap come this soon after it. */
 const AFTER_TOUCH_MS = 1_000
+/** A drag that has left the frame and not come back is gone: `dragover` comes again sooner than this. */
+const DRAG_LEFT_MS = 700
 /** What the hidden field holds while nothing is typed: something for a phone's Backspace to erase. */
 const NOTHING_TYPED = '  '
 
@@ -43,6 +45,7 @@ export class Acts {
   private readonly catcher = document.createElement('textarea')
   private caught = NOTHING_TYPED
   private keys = false
+  private leaving: ReturnType<typeof setTimeout> | undefined
 
   constructor(private readonly deps: Options) {
     this.catcher.className = 'catcher'
@@ -95,10 +98,42 @@ export class Acts {
     this.files(page)
   }
 
-  /** The drags of a frame do not reach Even Keel's page, which refuses files elsewhere (`useFileDrop`). */
+  /**
+   * The drags of a frame do not reach Even Keel's page, so its files are taken here (BTN-2814); a picture or a link
+   * dragged off a page is refused, as elsewhere.
+   */
   private files(page: Document): void {
-    page.addEventListener('dragover', refuseFiles, true)
-    page.addEventListener('drop', refuseFiles, true)
+    page.addEventListener('dragover', (event) => this.dragover(event), true)
+    page.addEventListener('dragleave', (event) => this.dragleave(event), true)
+    page.addEventListener('drop', (event) => this.drop(event), true)
+  }
+
+  private dragover(event: DragEvent): void {
+    const data = event.dataTransfer
+    if (data === null || !carriesOwnFiles([...data.types])) return refuseFiles(event)
+    event.preventDefault()
+    data.dropEffect = 'copy'
+    clearTimeout(this.leaving)
+    const target = elementOf(event)
+    this.send({ kind: 'drag', type: 'over', ...this.point(event, target ?? document), types: draggedTypes(data.items), ...heldMods(event), ...this.on(event, target) })
+  }
+
+  /** Out of the frame: a way into a frame of the page looks the same, and its next `dragover` calls this off. */
+  private dragleave(event: DragEvent): void {
+    if (event.relatedTarget !== null || !carriesOwnFiles([...(event.dataTransfer?.types ?? [])])) return
+    clearTimeout(this.leaving)
+    this.leaving = setTimeout(() => this.send({ kind: 'drag', type: 'leave' }), DRAG_LEFT_MS)
+  }
+
+  private drop(event: DragEvent): void {
+    const data = event.dataTransfer
+    if (data === null || !carriesOwnFiles([...data.types])) return refuseFiles(event)
+    event.preventDefault()
+    clearTimeout(this.leaving)
+    const files = takenFiles(data.items, null)
+    if (files.length === 0) return this.send({ kind: 'drag', type: 'leave' })
+    const target = elementOf(event)
+    this.deps.tell({ t: 'drop', files, at: { ...this.point(event, target ?? document), ...heldMods(event), ...this.on(event, target) } })
   }
 
   private send(input: TabInput): void {

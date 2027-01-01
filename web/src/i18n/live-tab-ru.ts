@@ -131,6 +131,7 @@ export const liveTabRu: typeof liveTabEn = {
   installing: 'Устанавливаю браузер…',
   ask: (multiple: boolean) => (multiple ? 'Страница просит файлы' : 'Страница просит файл'),
   choose: 'Выбрать…',
+  dropping: (files: number) => (files > 1 ? 'Файлы ещё идут на страницу…' : 'Файл ещё идёт на страницу…'),
   picker: {
     pick: 'Выбрать',
     of: { select: 'Список на странице', datalist: 'Подсказки страницы', date: 'Дата для страницы', 'datetime-local': 'Дата и время для страницы', month: 'Месяц для страницы', week: 'Неделя для страницы', time: 'Время для страницы', color: 'Цвет для страницы' },

@@ -12,7 +12,7 @@ import { NO_FOLDER } from './folder.js'
 import type { Guard } from './gate.js'
 import { CANCEL_CHOICE, FILE_FIELD, type FileField } from './in-page.js'
 import type { DownloadRecord, DownloadRecords } from './download-records.js'
-import type { FilesState } from './live.js'
+import { DROP_ASK, type FilesState } from './live.js'
 import { pause, within } from './wait.js'
 
 const FIELD_MS = 2_000
@@ -21,6 +21,8 @@ const BEGUN_POLL_MS = 20
 const PROGRESS_MS = 500
 /** The files one tab takes from its pages: a page may start them without end. */
 export const MAX_DOWNLOADS = 50
+/** Drops on their way at once; past them the oldest is forgotten. */
+const MAX_DROPS = 10
 
 export interface FileDeps {
   /** The session's folder. */
@@ -44,11 +46,15 @@ export interface FileDeps {
   own?: (id: string, from: string, name: string) => Promise<{ name: string; path: string; size: number }>
 }
 
-interface Pending {
-  ask: NonNullable<FilesState['ask']>
-  chooser: FileChooser
+/** A person's files brought here, by the id each was given. */
+interface Staged {
   staged: Map<string, string>
   bytes: number
+}
+
+interface Pending extends Staged {
+  ask: NonNullable<FilesState['ask']>
+  chooser: FileChooser
 }
 
 const fieldOf = (element: Locator | ElementHandle, timeout: number): Promise<FileField | null | undefined> =>
@@ -67,6 +73,8 @@ export class TabFiles {
   private readonly lines: string[] = []
   private readonly listeners = new Set<() => void>()
   private taken = 0
+  /** Files on their way to be dropped on the page (BTN-2814), by the drop's id. */
+  private readonly drops = new Map<string, Staged>()
 
   constructor(
     private readonly name: string,
@@ -76,10 +84,14 @@ export class TabFiles {
   ) {
     page.on('filechooser', (chooser) => void this.opened(chooser).catch(() => {}))
     page.on('download', (download) => this.download(download))
-    // The field went with its document.
-    page.on('domcontentloaded', () => this.forget())
+    // The field went with its document, and so did the place a drop was made at.
+    page.on('domcontentloaded', () => {
+      this.forget()
+      this.drops.clear()
+    })
     page.on('close', () => {
       this.forget()
+      this.drops.clear()
       if (deps !== undefined) void rm(deps.staging, { recursive: true, force: true }).catch(() => {})
     })
   }
@@ -141,9 +153,10 @@ export class TabFiles {
     return `attached ${names.join(', ')}`
   }
 
-  /** Keeps one file of a person for the choice `ask`; its id for `choose`. Throws a notice, as `choose` does. */
+  /** Keeps one file of a person for the choice `ask`, or for a drop (`DROP_ASK`); its id for `choose` or `dropped`. Throws a notice, as they do. */
   async upload(ask: string, name: string, size: number, body: AsyncIterable<Uint8Array>): Promise<string> {
-    const pending = this.pendingOf(ask)
+    const drop = ask.startsWith(DROP_ASK)
+    const pending = drop ? this.dropOf(ask) : this.pendingOf(ask)
     const limit = this.deps!.limit
     if (!Number.isSafeInteger(size) || size < 0 || pending.bytes + size > limit) throw fail('browser.filesTooLarge', { limit })
     pending.bytes += size
@@ -167,12 +180,33 @@ export class TabFiles {
       await rm(dir, { recursive: true, force: true }).catch(() => {})
       throw fail('browser.uploadBroken', { name })
     }
-    if (this.pending !== pending) {
+    if ((drop ? this.drops.get(ask) : this.pending) !== pending) {
       await rm(dir, { recursive: true, force: true }).catch(() => {})
-      throw fail('browser.choiceGone', {})
+      throw fail(drop ? 'browser.dropGone' : 'browser.choiceGone', {})
     }
     pending.staged.set(id, path)
     return id
+  }
+
+  /** The paths of the drop's files, to be given to the page now. */
+  dropped(ask: string, ids: readonly string[]): string[] {
+    const drop = this.drops.get(ask)
+    const paths = ids.map((id) => drop?.staged.get(id))
+    if (paths.length === 0 || paths.includes(undefined)) throw fail('browser.dropGone', {})
+    this.drops.delete(ask)
+    // Theirs, so nobody is asked about it.
+    this.guard.person()
+    return paths as string[]
+  }
+
+  private dropOf(ask: string): Staged {
+    if (this.deps === undefined) throw fail('browser.dropGone', {})
+    let drop = this.drops.get(ask)
+    if (drop === undefined) {
+      this.drops.set(ask, (drop = { staged: new Map(), bytes: 0 }))
+      if (this.drops.size > MAX_DROPS) this.drops.delete(this.drops.keys().next().value!)
+    }
+    return drop
   }
 
   /** Answers the page's choice with the person's files; none — the choice is cancelled. */
