@@ -103,7 +103,8 @@ describe('the built-in tracker as a task source', () => {
       get: (target, prop) => (prop === 'query' ? (...args: Parameters<PGlite['query']>) => (queries++, target.query(...args)) : Reflect.get(target, prop, target)),
     })
     expect(await builtinSource(counted, PLACES).tasks(list)).toEqual(found)
-    expect(queries).toBe(3)
+    // The change mark, then the tasks, their labels and their links.
+    expect(queries).toBe(4)
   })
 
   it('gives the chain a task\'s component by name, none for a task without one (BTN-1288)', async () => {

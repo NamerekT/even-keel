@@ -699,4 +699,23 @@ export const STEPS: readonly string[] = [
     primary key (project_id, site)
   );
   `,
+  // What the built-in tracker's status poll asks before it reads its tasks again (BTN-2808, `docs/trackers/builtin.md`,
+  // "The status poll"): a sequence moved by every write, whoever makes it, of a table a task of a list is made of.
+  `
+  create sequence builtin_changes;
+  select setval('builtin_changes', 1);
+  create function builtin_changed() returns trigger language plpgsql as $$
+  begin
+    perform nextval('builtin_changes');
+    return null;
+  end
+  $$;
+  create trigger builtin_changed after insert or update or delete or truncate on builtin_tasks for each statement execute function builtin_changed();
+  create trigger builtin_changed after insert or update or delete or truncate on builtin_history for each statement execute function builtin_changed();
+  create trigger builtin_changed after insert or update or delete or truncate on builtin_relations for each statement execute function builtin_changed();
+  create trigger builtin_changed after insert or update or delete or truncate on builtin_task_labels for each statement execute function builtin_changed();
+  create trigger builtin_changed after insert or update or delete or truncate on builtin_labels for each statement execute function builtin_changed();
+  create trigger builtin_changed after insert or update or delete or truncate on builtin_milestones for each statement execute function builtin_changed();
+  create trigger builtin_changed after insert or update or delete or truncate on builtin_components for each statement execute function builtin_changed();
+  `,
 ]
