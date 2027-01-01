@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent } from 'react'
-import { carriesFiles, takenFiles } from './chatFiles.js'
+import { carriesFiles, refuseFiles, takenFiles } from './chatFiles.js'
 import { carriedDownload, carriesDownload } from './downloadCarry.js'
 
 /**
@@ -13,18 +13,13 @@ export function useFileDrop(on: boolean, onFiles: (files: File[]) => void, onDow
 
   useEffect(() => {
     if (!on) return
-    const refuse = (event: globalThis.DragEvent) => {
-      if (event.defaultPrevented || !carriesFiles([...(event.dataTransfer?.types ?? [])])) return
-      event.preventDefault()
-      if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'none'
-    }
     const end = () => setOver(false)
-    window.addEventListener('dragover', refuse)
-    window.addEventListener('drop', refuse)
+    window.addEventListener('dragover', refuseFiles)
+    window.addEventListener('drop', refuseFiles)
     window.addEventListener('dragend', end)
     return () => {
-      window.removeEventListener('dragover', refuse)
-      window.removeEventListener('drop', refuse)
+      window.removeEventListener('dragover', refuseFiles)
+      window.removeEventListener('drop', refuseFiles)
       window.removeEventListener('dragend', end)
     }
   }, [on])
