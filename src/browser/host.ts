@@ -1,55 +1,42 @@
-import { mkdirSync, rmSync } from 'node:fs'
-import { realpath } from 'node:fs/promises'
-import { join, relative, sep } from 'node:path'
+import { join } from 'node:path'
 import type { Page } from 'playwright-core'
 import { fail, notice, NoticeError, type Notice } from '../notice/notice.js'
-import { SHARE_LIMIT } from '../sessions/share.js'
 import { Consents } from './consents.js'
 import type { DownloadAct, TabDownload } from './download-list.js'
-import { DownloadRecords, type DownloadRecord } from './download-records.js'
-import { BrowserEngine, BrowserRefused, STOPPING } from './engine.js'
-import { fileInside, NO_FOLDER, withFiles } from './folder.js'
-import type { GateTab } from './gate.js'
+import { DownloadRecords } from './download-records.js'
+import { BrowserEngine, BrowserRefused } from './engine.js'
+import { withFiles } from './folder.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
-import { callerOfOwner, freeName, gateOwner, missing, nameFor, ownerOf, PROJECT, readTheme, shutKey, tabShowing, tabsOf } from './host-helpers.js'
+import { freeName, gateOwner, missing, ownerOf, PROJECT, shutKey, TAB_NAME } from './host-helpers.js'
 import { asideLine, AsideTabs, handOver, takeBack, type AsideHost } from './host-aside.js'
-import { closedUnder, CUT_SHORT, fileNameOf, lostLine, reopened } from './host-kept.js'
+import { actOnDownload, savedDownload } from './host-downloads.js'
+import { closedUnder, CUT_SHORT, lostLine, reopened } from './host-kept.js'
+import { BrowserLife } from './host-life.js'
+import { openAt, openForPerson, restoreTab, type OpenHost } from './host-open.js'
+import { fileAddress, personAddress, showFile, unshownPages, type PagesHost } from './host-pages.js'
+import { SiteSignIns } from './host-sites.js'
+import { IdleSweep } from './host-sweep.js'
 import { keepTab, type TabHost, type TabMade } from './host-tab.js'
 import { KeptTabs, type KeptTab } from './kept-tabs.js'
 import { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller, type Engine, type Running } from './host-types.js'
-import { Launcher, StartClock } from './launch.js'
-import { bringIn, leftOf, type LeftTab } from './left-tab.js'
-import { RunningBrowsers } from './left.js'
-import { settleOsPassword } from './local-state.js'
+import { leftOf, type LeftTab } from './left-tab.js'
 import type { Cast } from './mirror-shape.js'
 import type { TabChannel, TabSink, TabTarget } from './live.js'
-import { CLOSE_MS, keepCookies, shutBrowser, startBrowser, type StartHost } from './host-start.js'
-import { SiteSignIns } from './host-sites.js'
 import type { SignOut, SiteRow } from './site-book.js'
-import { paintTabs, watchTabOf, type WatchHost } from './host-watch.js'
+import { watchTabOf, type WatchHost } from './host-watch.js'
 import type { Motion, MotionAsk } from './motion.js'
 import { Patience } from './patience.js'
-import { refusalOf, shownAddress, tabLine } from './tab-log.js'
-import { isPageFile, SessionFiles } from './session-files.js'
-import { reasonOf, type Step } from './steps.js'
+import { tabLine } from './tab-log.js'
+import { SessionFiles } from './session-files.js'
+import type { Step } from './steps.js'
 import { addressOf, Tab, type Look, type Shot } from './tab.js'
 import type { UnshownPage } from './unshown.js'
-import { within } from './wait.js'
 
 export { IDLE_MS, TABS_EACH, type BrowsersDeps, type Caller }
 
 const SWEEP_MS = 30_000
-/** A session missing from two looks in a row has ended: one look may fall into its restart. */
-const MISSED_LOOKS = 2
-/** The CLIs give a call about a minute; the rest of a download goes on without it. */
-const ENGINE_WAIT_MS = 40_000
-/** `dark` or `light`, in the project's profile. */
-const THEME_FILE = 'theme'
 /** The turn of a caller's grids; no tab can have this name. */
 const GRID = '(grid)'
-/** The turn of the files a person opens. */
-const SHOWN = '(shown)'
-const NAME = /^[\p{L}\p{N}._-]{1,40}$/u
 
 /**
  * The browsers of this machine (BTN-2207, `docs/browser.md`): one headless Chromium a project, started by the first call
@@ -62,7 +49,6 @@ export class Browsers {
   private readonly unheard: () => void
   private readonly patience: Patience<Tab>
   private readonly engine: Engine
-  private readonly left: RunningBrowsers
   private readonly pages: SessionFiles
   /** The tabs that are to be there, also with no browser under them (BTN-2592); none of the desktop app's, whose page opens them itself. */
   private readonly kept: KeptTabs
@@ -72,39 +58,31 @@ export class Browsers {
   private readonly aside = new AsideTabs()
   /** Ends each watch at a stop of the service, before the closing pages would say their tabs were closed. */
   private readonly cuts = new Set<() => void>()
-  private readonly running = new Map<string, Promise<Running>>()
-  private readonly closing = new Map<string, Promise<void>>()
   /** The last call on each tab: calls on one tab go in turn. */
   private readonly turns = new Map<string, Promise<unknown>>()
   private readonly calls = new Map<string, number>()
-  private readonly missed = new Map<string, number>()
-  /** By project: when its browser was last at work, or asked to be ready. */
-  private readonly usedAt = new Map<string, number>()
   /** The tabs the person closed (`shutKey`), for their agent to hear it was them: a browser with no tab left may be gone by then. */
   private readonly shutByPerson = new Set<string>()
-  /** By project: the theme its tabs were last watched in (BTN-2441), for those nobody watches. */
-  private readonly dark = new Map<string, boolean>()
   private readonly signIns: SiteSignIns
+  private readonly life: BrowserLife
+  private readonly idle: IdleSweep
   private timer: NodeJS.Timeout | undefined
-  private readonly launcher: Launcher
   private stopped = false
-  private readonly cleaned: Promise<void>
 
   constructor(private readonly deps: BrowsersDeps) {
     this.signIns = new SiteSignIns({
       deps,
       now: () => this.now(),
-      profileOf: (project) => this.profileOf(project),
-      known: (project) => this.known(project),
-      browserOf: (project) => this.browserOf(project),
-      end: (project, after) => this.end(project, after),
+      profileOf: (project) => this.life.profileOf(project),
+      known: (project) => this.life.known(project),
+      browserOf: (project) => this.life.browserOf(project),
+      end: (project, after) => this.life.end(project, after),
       used: (project, browser) => {
-        this.usedAt.set(project, this.now())
-        return this.keepCookies(project, browser)
+        this.life.used(project)
+        return this.life.keepCookies(project, browser)
       },
     })
     this.engine = deps.engine ?? new BrowserEngine({ dir: join(deps.dir, 'engine'), env: deps.env, log: deps.log, onChange: deps.onChange })
-    this.launcher = new Launcher(deps)
     this.consents = new Consents({ changed: deps.onChange, log: deps.tabLog ?? deps.log })
     this.records = deps.records ?? new DownloadRecords(deps.dir)
     // Records shared by several are heard by whoever shares them.
@@ -113,8 +91,27 @@ export class Browsers {
     const own = deps.context === undefined ? deps.dir : undefined
     this.kept = new KeptTabs(own && join(own, 'tabs.json'), deps.log)
     this.pages = new SessionFiles(own && join(own, 'file-sites.json'))
-    this.left = new RunningBrowsers(join(deps.dir, 'running'), deps.log)
-    this.cleaned = this.left.killLeft().catch((error: unknown) => deps.log(`browser: ${(error as Error).message}`))
+    this.life = new BrowserLife({
+      deps,
+      engine: this.engine,
+      consents: this.consents,
+      signIns: this.signIns,
+      aside: this.aside,
+      stopped: () => this.stopped,
+      now: () => this.now(),
+      say: (caller, name, event) => this.say(caller, name, event),
+    })
+    this.idle = new IdleSweep({
+      deps,
+      life: this.life,
+      kept: this.kept,
+      aside: this.aside,
+      signIns: this.signIns,
+      pages: this.pages,
+      calls: this.calls,
+      now: () => this.now(),
+      say: (caller, name, event) => this.say(caller, name, event),
+    })
     this.timer = setInterval(() => void this.sweep(), SWEEP_MS).unref()
   }
 
@@ -133,52 +130,33 @@ export class Browsers {
    */
   warm(project: string): void {
     if (this.stopped || !PROJECT.test(project) || this.engine.installed() === undefined || this.engine.problem() !== undefined) return
-    this.usedAt.set(project, this.now())
-    this.browserOf(project).catch(() => {})
+    this.life.used(project)
+    this.life.browserOf(project).catch(() => {})
   }
 
   async open(caller: Caller, name: string, url: string): Promise<string> {
     const address = addressOf(url)
-    return this.openAt(caller, name, async () => address)
+    return openAt(this.openHost, caller, name, async () => address)
   }
 
   /** Opens a page file of the session's folder; the files beside it work, the way out of its folder does not. */
   openFile(caller: Caller, name: string, file: string): Promise<string> {
-    return this.openAt(caller, name, () => this.fileAddress(caller, file))
+    return openAt(this.openHost, caller, name, () => this.fileAddress(caller, file))
   }
 
   /** The address this machine serves a page file of the session's folder at. */
-  async fileAddress(caller: Caller, file: string): Promise<string> {
-    const folder = this.deps.folder(caller)
-    if (folder === undefined) throw new BrowserRefused(NO_FOLDER)
-    const found = await fileInside(folder, file)
-    if (found === 'outside') throw new BrowserRefused(`${file} is outside this session's folder, and only its files are opened`)
-    if (found === 'gone') throw new BrowserRefused(`there is no file ${file}`)
-    if (!isPageFile(found.path)) throw new BrowserRefused(`${file} is no page: the browser opens .html, .htm, .xhtml and .svg files`)
-    return this.pages.addressOf(`${caller.project}/${ownerOf(caller)}`, found.path)
+  fileAddress(caller: Caller, file: string): Promise<string> {
+    return fileAddress(this.pagesHost, caller, file)
   }
 
   /** Of `files`, the page files of the session's folder that no tab of the caller here shows, each with its address; none without a browser on the machine. */
-  async unshown(caller: Caller, files: readonly string[]): Promise<Array<UnshownPage & { address: string }>> {
-    const folder = this.deps.folder(caller)
-    if (this.stopped || folder === undefined || this.engine.installed() === undefined) return []
-    const root = await realpath(folder).catch(() => folder)
-    const owner = ownerOf(caller)
-    const tabs = (await this.known(caller.project))?.tabs.get(owner)
-    const pages = new Map<string, UnshownPage & { address: string }>()
-    for (const named of files) {
-      const found = await fileInside(folder, named)
-      if (typeof found === 'string' || !isPageFile(found.path)) continue
-      const address = await this.pages.addressOf(`${caller.project}/${owner}`, found.path)
-      if ((tabs !== undefined && tabShowing(tabs, address) !== undefined) || this.keptShowing(caller, address) !== undefined) continue
-      pages.set(found.path, { path: found.path, file: relative(root, found.path).split(sep).join('/'), address })
-    }
-    return [...pages.values()]
+  unshown(caller: Caller, files: readonly string[]): Promise<Array<UnshownPage & { address: string }>> {
+    return unshownPages(this.pagesHost, caller, files)
   }
 
   /** Whether the caller has an open tab of this name here. */
   async has(caller: Caller, name: string): Promise<boolean> {
-    const tab = (await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)
+    const tab = (await this.life.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)
     return (tab !== undefined && !tab.closed) || this.aside.get(shutKey(caller.project, ownerOf(caller), name)) !== undefined
   }
 
@@ -197,10 +175,51 @@ export class Browsers {
       deps: this.deps,
       records: this.records,
       aside: this.aside,
-      known: (project) => this.known(project),
+      known: (project) => this.life.known(project),
       say: (caller, name, event) => this.say(caller, name, event),
       keep: (browser, caller, name, page, more) => this.keep(browser, caller, name, page, more),
-      filesOf: (project) => this.filesOf(project),
+      filesOf: (project) => this.life.filesOf(project),
+    }
+  }
+
+  private get openHost(): OpenHost {
+    return {
+      deps: this.deps,
+      kept: this.kept,
+      aside: this.aside,
+      asideHost: this.asideHost,
+      pages: this.pages,
+      patience: this.patience,
+      untold: this.untold,
+      restarting: () => this.restarting,
+      installed: () => this.installed(),
+      has: (caller, name) => this.has(caller, name),
+      turn: (caller, name, work) => this.turn(caller, name, work),
+      inTurn: (caller, name, work) => this.inTurn(caller, name, work),
+      browserOf: (project) => this.life.browserOf(project),
+      full: (project, owner, tabs) => this.full(project, owner, tabs),
+      taken: (project, owner, tabs) => this.taken(project, owner, tabs),
+      keep: (browser, caller, name, page, more) => this.keep(browser, caller, name, page, more),
+      say: (caller, name, event) => this.say(caller, name, event),
+      used: (tab, work) => this.used(tab, work),
+      now: () => this.now(),
+    }
+  }
+
+  private get pagesHost(): PagesHost {
+    return {
+      deps: this.deps,
+      engine: this.engine,
+      kept: this.kept,
+      pages: this.pages,
+      stopped: () => this.stopped,
+      installed: () => this.installed(),
+      known: (project) => this.life.known(project),
+      browserOf: (project) => this.life.browserOf(project),
+      inTurn: (caller, name, work) => this.inTurn(caller, name, work),
+      full: (project, owner, tabs) => this.full(project, owner, tabs),
+      taken: (project, owner, tabs) => this.taken(project, owner, tabs),
+      openAt: (caller, name, addressFor, by) => openAt(this.openHost, caller, name, addressFor, by),
     }
   }
 
@@ -214,10 +233,6 @@ export class Browsers {
     for (const name of names) this.kept.delete(shutKey(caller.project, ownerOf(caller), name))
   }
 
-  private keptShowing(caller: Caller, address: string): string | undefined {
-    return this.kept.of(caller.project, ownerOf(caller)).find(({ url }) => url === address)?.name
-  }
-
   /** The names no new tab takes: of the open ones, and of those that wait to be opened again. */
   private taken(project: string, owner: string, tabs: ReadonlyMap<string, Tab>): { has(name: string): boolean } {
     return { has: (name) => tabs.has(name) || this.kept.get(shutKey(project, owner, name)) !== undefined || this.aside.get(shutKey(project, owner, name)) !== undefined }
@@ -225,7 +240,7 @@ export class Browsers {
 
   /** Gives a tab up to the desktop app (BTN-2365): it closes at once, and a call at work in it ends there. */
   async leave({ name, ...caller }: TabTarget): Promise<LeftTab> {
-    const tabs = (await this.known(caller.project))?.tabs.get(ownerOf(caller))
+    const tabs = (await this.life.known(caller.project))?.tabs.get(ownerOf(caller))
     const tab = tabs?.get(name)
     if (tabs === undefined || tab === undefined || tab.closed) throw fail('browser.noTab', { name })
     const left = await leftOf(tab.page)
@@ -241,39 +256,13 @@ export class Browsers {
    * Opens a session's page file for the person (BTN-2211): in the tab that shows it already, or in a new one named by
    * the file; the tab's name. Throws a notice, and downloads no browser: the page has a way to show the file without one.
    */
-  async show({ name: _, ...caller }: TabTarget, file: string): Promise<string> {
-    this.installed()
-    const path = await this.personPage(caller, file)
-    try {
-      return await this.inTurn(caller, SHOWN, async (owner) => {
-        const address = await this.pages.addressOf(`${caller.project}/${owner}`, path)
-        const tabs = tabsOf(await this.browserOf(caller.project), owner)
-        const shown = tabShowing(tabs, address) ?? this.keptShowing(caller, address)
-        if (shown === undefined && this.full(caller.project, owner, tabs)) throw fail('browser.tabsFull', { limit: TABS_EACH })
-        const name = shown ?? nameFor(path, this.taken(caller.project, owner, tabs))
-        await this.openAt(caller, name, async () => address, 'the person')
-        return name
-      })
-    } catch (error) {
-      throw error instanceof BrowserRefused ? fail('browser.notOpened', { file }, { detail: error.message }) : error
-    }
+  show(target: TabTarget, file: string): Promise<string> {
+    return showFile(this.pagesHost, target, file)
   }
 
   /** The address of a page file of the session's folder for a tab of the person (BTN-2566); throws a notice. */
-  async personAddress(caller: Caller, file: string): Promise<string> {
-    const path = await this.personPage(caller, file)
-    return this.pages.addressOf(`${caller.project}/${ownerOf(caller)}`, path)
-  }
-
-  /** The real path of a page file of the session's folder a person asks for; throws a notice. */
-  private async personPage(caller: Caller, file: string): Promise<string> {
-    const folder = this.deps.folder(caller)
-    if (folder === undefined) throw fail('browser.noFolder', {})
-    const found = await fileInside(folder, file)
-    if (found === 'outside') throw fail('browser.fileOutside', { file })
-    if (found === 'gone') throw fail('browser.noFile', { file })
-    if (!isPageFile(found.path)) throw fail('browser.notPage', { file })
-    return found.path
+  personAddress(caller: Caller, file: string): Promise<string> {
+    return personAddress(this.pagesHost, caller, file)
   }
 
   /**
@@ -283,87 +272,13 @@ export class Browsers {
    * person's for as long as they want it: it is not closed for being idle, and one that is open already stays as it is.
    * `kept` — the tab is opened again after its browser was closed under it (BTN-2592); an open one stays too.
    */
-  async openFor({ name, ...caller }: TabTarget, url: string | null, { left, lasts = false, kept }: { left?: LeftTab; lasts?: boolean; kept?: KeptTab } = {}): Promise<string> {
-    if (this.restarting) throw fail('browser.restarting', { name })
-    this.installed()
-    if (name !== '' && !NAME.test(name)) throw fail('browser.noTab', { name })
-    try {
-      return await this.inTurn(caller, SHOWN, async (owner) => {
-        // It stands before the person already.
-        if (this.aside.get(shutKey(caller.project, owner, name)) !== undefined) return name
-        const browser = await this.browserOf(caller.project)
-        const tabs = tabsOf(browser, owner)
-        let tab = tabs.get(name)
-        let again = false
-        if (tab?.closed === true) {
-          again = true
-          tabs.delete(name)
-          await tab.close()
-          tab = undefined
-        }
-        if (tab !== undefined && (lasts || kept !== undefined)) return tab.name
-        if (tab === undefined) {
-          if (this.full(caller.project, owner, tabs)) throw fail('browser.tabsFull', { limit: TABS_EACH })
-          tab = this.keep(browser, caller, name === '' ? freeName('tab', this.taken(caller.project, owner, tabs)) : name, await browser.context.newPage(), { lasts })
-          await tab.guard.ready
-          const what = url === null ? 'empty' : browser.hidden.scrub(shownAddress(url))
-          const how = kept !== undefined ? 'for the person, after a restart' : `by the person${again ? ' again' : ''}${left !== undefined && !lasts ? ', moved from the machine' : ''}`
-          this.say(caller, tab.name, `opened ${this.where} ${how}: ${what}`)
-          if (kept !== undefined) await this.restoreSelf(caller, tab, kept)
-        }
-        tab.usedAt = this.now()
-        if (url !== null) {
-          const address = { kind: 'url' as const, url }
-          // Written before the page has it: a restart in the middle of the load loses nothing.
-          if (/^https?:/.test(url)) this.kept.change(shutKey(caller.project, owner, tab.name), { url })
-          tab.person.came([address])
-          const { person, page } = tab
-          const brought = left === undefined ? undefined : await bringIn(page, left)
-          void person
-            .does(address)
-            .then(() => (brought === undefined ? undefined : page.waitForLoadState('domcontentloaded')))
-            .catch(() => {})
-            .finally(brought)
-        }
-        return tab.name
-      })
-    } catch (error) {
-      const why = error instanceof NoticeError ? error.message : error instanceof BrowserRefused ? error.message : reasonOf(error)
-      this.say(caller, name === '' ? '-' : name, `did not open ${this.where} for the person: ${refusalOf(why)}`)
-      if (error instanceof NoticeError) throw error
-      throw fail('browser.tabNotOpened', {}, { detail: why })
-    }
-  }
-
-  /** What the tab was to its people before the restart, and the word its agent is owed. */
-  private async restoreSelf(caller: Caller, tab: Tab, { label, opener }: KeptTab): Promise<void> {
-    const key = shutKey(caller.project, ownerOf(caller), tab.name)
-    tab.openedBy = opener ?? null
-    this.untold.add(key)
-    if (label === undefined) return
-    await tab.person.does({ kind: 'name', name: label })
-    this.kept.change(key, { label })
-  }
-
-  /**
-   * A tab the browser was closed under, by a restart or a crash, opens again once the person looks at it (BTN-2592): a
-   * session's file by its site of before, a site by the last address. Throws why it cannot.
-   */
-  private async restore(caller: Caller, name: string): Promise<void> {
-    const kept = this.kept.get(shutKey(caller.project, ownerOf(caller), name))
-    if (kept === undefined || (await this.has(caller, name))) return
-    const url = kept.url === '' ? null : await this.pages.current(kept.url)
-    if (url === 'gone') throw fail('browser.noFile', { file: fileNameOf(kept.url) })
-    await this.openFor({ ...caller, name }, url, { kept, lasts: kept.lasts === true })
+  openFor(target: TabTarget, url: string | null, options: { left?: LeftTab; lasts?: boolean; kept?: KeptTab } = {}): Promise<string> {
+    return openForPerson(this.openHost, target, url, options)
   }
 
   /** The service is stopping: the desktop app's own tabs are closed by its quit, which is no restart. */
   private get restarting(): boolean {
     return this.stopped && this.deps.context === undefined
-  }
-
-  private get where(): string {
-    return this.deps.context === undefined ? 'on the machine' : 'in the app'
   }
 
   private say(caller: Caller, name: string, event: string): void {
@@ -375,51 +290,19 @@ export class Browsers {
     if (this.engine.installed() === undefined || cause !== undefined) throw fail('browser.noEngine', {}, cause === undefined ? {} : { cause })
   }
 
-  private openAt(caller: Caller, name: string, addressFor: (owner: string) => Promise<string>, by = 'the session'): Promise<string> {
-    const since = Date.now()
-    return this.turn(caller, name, async (owner) => {
-      this.untold.delete(shutKey(caller.project, owner, name))
-      await takeBack(this.asideHost, caller, owner, name)
-      const address = await addressFor(owner)
-      const browser = await this.browserOf(caller.project)
-      const tabs = tabsOf(browser, owner)
-      let tab = tabs.get(name)
-      if (tab === undefined) {
-        if (this.full(caller.project, owner, tabs)) throw new BrowserRefused(`at most ${TABS_EACH} tabs are open at once: close one (${[...tabs.keys()].join(', ')}) or open the address in it`)
-        const page = await browser.context.newPage().catch(() => undefined)
-        if (page === undefined) throw new BrowserRefused('the browser stopped meanwhile: open the address again')
-        tab = this.keep(browser, caller, name, page)
-        this.say(caller, name, `opened ${this.where} by ${by}: ${browser.hidden.scrub(shownAddress(address))}`)
-      }
-      const opened = tab
-      return this.patience.run(opened, { what: JSON.stringify(['open', address]), since, told: (text: string) => text }, () => this.used(opened, () => opened.open(address)))
-    })
-  }
-
   /** The files the tabs of this computer have taken, as the page lists them. */
   downloads(): TabDownload[] {
     return this.records.list()
   }
 
   /** A file a tab of the chat took, still where it was saved, for the person. */
-  async download(project: string, chat: string, id: string): Promise<{ path: string; name: string }> {
-    const saved = this.recordOf(project, chat, id)
-    const found = saved?.path === undefined || saved.root === undefined ? 'gone' : await fileInside(saved.root, saved.path)
-    if (saved === undefined || typeof found === 'string') throw fail('browser.fileGone', {})
-    return { path: found.path, name: saved.name }
+  download(project: string, chat: string, id: string): Promise<{ path: string; name: string }> {
+    return savedDownload(this.records, project, chat, id)
   }
 
   /** The person stops a file on its way, or takes one that did not come again. */
-  async actDownload(project: string, chat: string, id: string, act: DownloadAct): Promise<void> {
-    const control = this.recordOf(project, chat, id) === undefined ? undefined : this.records.control(id)
-    if (control === undefined) throw fail('browser.fileGone', {})
-    if (act === 'cancel') control.cancel()
-    else await control.retry()
-  }
-
-  private recordOf(project: string, chat: string, id: string): DownloadRecord | undefined {
-    const record = this.records.find(id)
-    return record?.project === project && record.chat === chat ? record : undefined
+  actDownload(project: string, chat: string, id: string, act: DownloadAct): Promise<void> {
+    return actOnDownload(this.records, project, chat, id, act)
   }
 
   look(caller: Caller, name: string, what: Look): Promise<string> {
@@ -447,7 +330,7 @@ export class Browsers {
     const url = addressOf(ask.url)
     return this.inTurn(caller, GRID, async (owner) => {
       const steps = await withFiles(ask.steps, this.deps.folder(caller))
-      const { context, hidden, gate } = await this.browserOf(caller.project)
+      const { context, hidden, gate } = await this.life.browserOf(caller.project)
       const whose = gateOwner(caller, owner, GRID)
       const why = await gate.unasked(url, whose)
       if (why !== undefined) throw new BrowserRefused(`${url} did not open: ${why}`)
@@ -458,7 +341,7 @@ export class Browsers {
   /** The caller's tabs, one line each. */
   async list(caller: Caller): Promise<string[]> {
     const owner = ownerOf(caller)
-    const browser = await this.known(caller.project)
+    const browser = await this.life.known(caller.project)
     const tabs = browser?.tabs.get(owner)
     const lost = this.kept.of(caller.project, owner).filter(({ name }) => tabs?.has(name) !== true)
     const aside = this.aside.of(caller.project, owner).map((each) => asideLine(each, (url) => browser?.hidden.scrub(url) ?? url))
@@ -467,9 +350,9 @@ export class Browsers {
 
   async closeTab(caller: Caller, name: string, why = 'by the session'): Promise<void> {
     // A call of the tab may wait for a person, and this one for its turn after it.
-    ;(await this.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)?.abandon()
+    ;(await this.life.known(caller.project))?.tabs.get(ownerOf(caller))?.get(name)?.abandon()
     return this.turn(caller, name, async (owner) => {
-      const tabs = (await this.known(caller.project))?.tabs.get(owner)
+      const tabs = (await this.life.known(caller.project))?.tabs.get(owner)
       const tab = tabs?.get(name)
       const key = shutKey(caller.project, owner, name)
       this.untold.delete(key)
@@ -487,7 +370,7 @@ export class Browsers {
 
   /** Closes a tab for the person (BTN-2390); one that is gone already is no failure. */
   async closeFor({ name, ...caller }: TabTarget, why = 'by the person'): Promise<void> {
-    const tabs = (await this.known(caller.project))?.tabs.get(ownerOf(caller))
+    const tabs = (await this.life.known(caller.project))?.tabs.get(ownerOf(caller))
     const key = shutKey(caller.project, ownerOf(caller), name)
     if (tabs?.has(name) !== true && this.kept.get(key) === undefined && this.aside.get(key) === undefined) return
     this.shutByPerson.add(key)
@@ -504,13 +387,13 @@ export class Browsers {
     if (this.restarting) throw fail('browser.restarting', { name })
     // Watching it takes the debugger, which it was left without: it stands in the app, and stays so.
     if (this.aside.get(shutKey(caller.project, ownerOf(caller), name)) !== undefined) throw fail('browser.inApp', { name })
-    await this.restore(caller, name)
+    await restoreTab(this.openHost, caller, name)
     const host: WatchHost = {
       deps: this.deps,
-      known: (project) => this.known(project),
+      known: (project) => this.life.known(project),
       now: () => this.now(),
       say: (whose, tab, event) => this.say(whose, tab, event),
-      paint: (project, browser, tab, dark) => paintTabs(this.deps, this.dark, join(this.profileOf(project), THEME_FILE), project, browser, tab, dark),
+      paint: (project, browser, tab, dark) => this.life.paint(project, browser, tab, dark),
     }
     let channel: TabChannel | undefined
     const cut = () => {
@@ -543,61 +426,9 @@ export class Browsers {
     return this.signIns.signOut(project, what)
   }
 
-  /** Closes idle tabs and those of ended sessions, then the browsers that have stood without any for `IDLE_MS`. */
-  async sweep(): Promise<void> {
-    const live = this.deps.live()
-    /** `owner` — `project/task:X` or `project/chat:X`. */
-    const alive = (owner: string) => live === undefined || live.has(owner.slice(owner.indexOf(':') + 1))
-    for (const [project, starting] of [...this.running]) {
-      const browser = await starting.catch(() => undefined)
-      if (browser === undefined) continue
-      // A tab left to the person keeps its browser however long they take.
-      const aside = this.aside.of(project).length > 0
-      if (aside || [...browser.tabs.values()].some((tabs) => tabs.size > 0)) this.usedAt.set(project, this.now())
-      for (const [owner, tabs] of [...browser.tabs]) {
-        // A call that waits for a person is no sign of a session that lives.
-        if (this.calls.has(`${project}/${owner}`) && ![...tabs.values()].some((tab) => tab.guard.held)) continue
-        const gone = this.goneFor(`${project}/${owner}`, alive(`${project}/${owner}`))
-        for (const [name, tab] of [...tabs]) {
-          if (!gone && !tab.closed && (tab.lasts || tab.watchers > 0 || tab.guard.held || this.now() - tab.usedAt < IDLE_MS)) continue
-          const why = tab.closed ? 'its page is gone' : gone ? 'its session ended' : `idle for ${IDLE_MS / 60_000} minutes`
-          tabs.delete(name)
-          this.kept.delete(shutKey(project, owner, name))
-          await this.signIns.probe(project, tab.page)
-          await tab.close()
-          this.say(callerOfOwner(project, owner), name, `closed: ${why}`)
-        }
-        if (tabs.size === 0) browser.tabs.delete(owner)
-      }
-      const busy = [...this.calls.keys()].some((each) => each.startsWith(`${project}/`))
-      if (busy || this.running.get(project) !== starting) continue
-      // The desktop app's own is no process to spare a start of.
-      const idle = this.deps.context === undefined ? IDLE_MS : 0
-      if (browser.tabs.size === 0 && !aside && this.now() - (this.usedAt.get(project) ?? 0) >= idle) {
-        await this.end(project)
-        continue
-      }
-      // A page may open one that is nobody's popup: no session can reach it.
-      const kept = new Set([browser.anchor, browser.behind, ...[...browser.tabs.values()].flatMap((tabs) => [...tabs.values()].map((tab) => tab.page))])
-      for (const page of browser.context.pages()) if (!kept.has(page)) void page.close().catch(() => {})
-      await this.keepCookies(project, browser)
-    }
-    // A tab that waits to be opened again goes with its session.
-    for (const whose of this.kept.owners()) {
-      if (this.calls.has(whose) || !this.goneFor(`kept ${whose}`, alive(whose))) continue
-      this.kept.deleteWhere((tab) => `${tab.project}/${tab.owner}` === whose)
-    }
-    const owners = new Set([...this.calls.keys(), ...this.kept.owners()])
-    for (const [project, starting] of [...this.running]) {
-      const browser = await starting.catch(() => undefined)
-      for (const owner of browser?.tabs.keys() ?? []) owners.add(`${project}/${owner}`)
-    }
-    const [elsewhere, opening] = [this.deps.shownElsewhere?.(), this.deps.openingElsewhere?.()]
-    const shown = (owner: string) => {
-      const [project, whose] = owner.split(/\/(?:task|chat):/) as [string, string]
-      return opening?.has(`${project}/${whose}`) === true || (elsewhere?.has(`${project}/${whose}`) === true && live?.has(whose) !== false)
-    }
-    this.pages.keep((owner, before) => owners.has(owner) || this.calls.has(owner) || shown(owner) || (before && alive(owner)))
+  /** `IdleSweep.run`. */
+  sweep(): Promise<void> {
+    return this.idle.run()
   }
 
   /** Every browser is closed, and none starts again. */
@@ -608,32 +439,11 @@ export class Browsers {
     this.records.flush()
     clearInterval(this.timer)
     this.timer = undefined
-    await Promise.all([this.cleaned, this.engine.close(), this.pages.close(), ...[...this.running.keys()].map((project) => this.end(project)), ...this.closing.values()])
+    await Promise.all([this.life.cleaned, this.engine.close(), this.pages.close(), ...this.life.endAll()])
   }
 
   private now(): number {
     return this.deps.now?.() ?? Date.now()
-  }
-
-  private get fileLimit(): number {
-    return this.deps.fileLimit ?? SHARE_LIMIT
-  }
-
-  /** The files on their way either way; empty at the browser's start. */
-  private filesOf(project: string): string {
-    return join(this.deps.dir, 'files', project)
-  }
-
-  private profileOf(project: string): string {
-    return join(this.deps.dir, 'profiles', project)
-  }
-
-  /** Whether the owner's session has been missing for `MISSED_LOOKS` looks. */
-  private goneFor(owner: string, here: boolean): boolean {
-    const missed = here ? 0 : (this.missed.get(owner) ?? 0) + 1
-    if (missed === 0 || missed >= MISSED_LOOKS) this.missed.delete(owner)
-    else this.missed.set(owner, missed)
-    return missed >= MISSED_LOOKS
   }
 
   private async used<T>(tab: Tab, work: () => Promise<T>): Promise<T> {
@@ -649,7 +459,7 @@ export class Browsers {
     const since = Date.now()
     return this.turn(caller, name, async (owner) => {
       await takeBack(this.asideHost, caller, owner, name)
-      const tabs = (await this.known(caller.project))?.tabs.get(owner)
+      const tabs = (await this.life.known(caller.project))?.tabs.get(owner)
       const tab = tabs?.get(name)
       const key = shutKey(caller.project, owner, name)
       if (tab === undefined) {
@@ -668,7 +478,7 @@ export class Browsers {
   }
 
   private async turn<T>(caller: Caller, name: string, work: (owner: string) => Promise<T>): Promise<T> {
-    if (!NAME.test(name)) throw new BrowserRefused('a tab name is up to 40 letters, digits, dots, dashes and underscores')
+    if (!TAB_NAME.test(name)) throw new BrowserRefused('a tab name is up to 40 letters, digits, dots, dashes and underscores')
     const begun = !this.restarting
     try {
       return await this.inTurn(caller, name, work)
@@ -690,62 +500,10 @@ export class Browsers {
       return await mine
     } finally {
       if (this.turns.get(key) === mine) this.turns.delete(key)
-      this.usedAt.set(caller.project, this.now())
+      this.life.used(caller.project)
       const left = this.calls.get(whose)! - 1
       if (left === 0) this.calls.delete(whose)
       else this.calls.set(whose, left)
-    }
-  }
-
-  private async known(project: string): Promise<Running | undefined> {
-    return this.running.get(project)?.catch(() => undefined)
-  }
-
-  private browserOf(project: string): Promise<Running> {
-    const known = this.running.get(project)
-    if (known !== undefined) return known
-    const starting = this.start(project)
-    this.running.set(project, starting)
-    starting.catch(() => {
-      if (this.running.get(project) === starting) this.running.delete(project)
-    })
-    return starting
-  }
-
-  private async start(project: string): Promise<Running> {
-    if (this.stopped) throw new BrowserRefused(STOPPING)
-    await this.cleaned
-    await this.closing.get(project)
-    const given = this.deps.context
-    const executable = given === undefined ? await this.engine.ready(ENGINE_WAIT_MS) : ''
-    if (this.stopped) throw new BrowserRefused(STOPPING)
-    const profile = this.profileOf(project)
-    if (given === undefined) {
-      mkdirSync(profile, { recursive: true, mode: 0o700 })
-      // Left by a browser that was killed; no other can use the profile, so they only stand in the way.
-      for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(profile, name), { force: true })
-      settleOsPassword(profile)
-      const theme = readTheme(join(profile, THEME_FILE))
-      if (theme !== undefined) this.dark.set(project, theme)
-    }
-    // What a browser before this one had on its way: nobody waits for it.
-    rmSync(this.filesOf(project), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-    const downloadsPath = join(this.filesOf(project), 'downloads')
-    mkdirSync(downloadsPath, { recursive: true, mode: 0o700 })
-    const clock = new StartClock()
-    try {
-      const host: StartHost = {
-        deps: this.deps,
-        launcher: this.launcher,
-        consents: this.consents,
-        left: this.left,
-        now: () => this.now(),
-        downloadLimit: this.deps.downloadLimit ?? this.fileLimit,
-        closed: (project, browser) => void this.closedItself(project, browser),
-      }
-      return await startBrowser(host, project, { profile, executable, downloadsPath }, clock)
-    } finally {
-      clock.stop()
     }
   }
 
@@ -764,58 +522,14 @@ export class Browsers {
       records: this.records,
       kept: this.kept,
       shutByPerson: this.shutByPerson,
-      dark: this.dark,
-      filesOf: (project) => this.filesOf(project),
+      dark: this.life.dark,
+      filesOf: (project) => this.life.filesOf(project),
       now: () => this.now(),
       say: (caller, name, event) => this.say(caller, name, event),
       taken: (project, owner, tabs) => this.taken(project, owner, tabs),
-      known: (project) => this.known(project),
+      known: (project) => this.life.known(project),
       beside: (project, owner) => this.aside.of(project, owner).length,
       watch: (project, page) => this.signIns.watch(project, page),
     }
-  }
-
-  private async keepCookies(project: string, browser: Running): Promise<void> {
-    await this.signIns.look(project, browser)
-    await keepCookies(this.deps, this.profileOf(project), browser)
-  }
-
-  /** Closes the project's browser, then runs `after`; a start meanwhile waits for both. */
-  private end(project: string, after?: () => void): Promise<void> {
-    const starting = this.running.get(project)
-    this.running.delete(project)
-    const before = this.closing.get(project)
-    const work = (async () => {
-      await before
-      const browser = await starting?.catch(() => undefined)
-      if (browser !== undefined) await this.shut(project, browser)
-      after?.()
-    })()
-    const settled = work.catch(() => {}).then(() => {
-      if (this.closing.get(project) === settled) this.closing.delete(project)
-    })
-    this.closing.set(project, settled)
-    return work
-  }
-
-  private async shut(project: string, browser: Running): Promise<void> {
-    browser.closing = true
-    await within(this.signIns.look(project, browser), CLOSE_MS)
-    for (const [owner, tabs] of browser.tabs) for (const name of tabs.keys()) this.say(callerOfOwner(project, owner), name, 'closed: the browser was closed')
-    for (const { owner, name, view } of this.aside.of(project)) {
-      this.aside.delete(shutKey(project, owner, name))
-      view.close()
-      this.say(callerOfOwner(project, owner), name, 'closed: the browser was closed')
-    }
-    await shutBrowser({ deps: this.deps, left: this.left }, project, this.profileOf(project), browser)
-  }
-
-  /** It crashed, or someone ended its process: the next call starts another. */
-  private async closedItself(project: string, browser: Running): Promise<void> {
-    if ((await this.known(project)) !== browser) return
-    this.running.delete(project)
-    this.deps.log(`browser: ${project}: it stopped by itself`)
-    await browser.recorded
-    if (!this.running.has(project)) this.left.drop(project)
   }
 }
