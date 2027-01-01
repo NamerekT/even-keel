@@ -46,9 +46,10 @@ All stores live in `~/.claude-config` (`configStore`), the working copy of the g
   - While `~/.claude/settings.json` is there and is no JSON object, nothing leaves. A missing file is an empty one.
   - A record of before has no `shared`: its keys are marked by the next transfer, so what was removed from the global file earlier stays in the folder (remove it by hand). × works on such a record too.
 - **What counts as an edit.** The page and the transfer both use `planSettings`: a top-level key whose value in the folder differs from both `written` and what the transfer would apply. The transfer leaves the folder's value and keeps the old one in `written`, so the edit stays one until resolved.
-  - Folder-only keys such as `agentPushNotifEnabled` and `inputNeededNotifEnabled` (written by Remote Control) survive a transfer without a band (EKR-150).
+  - Folder-only keys such as `agentPushNotifEnabled` and `inputNeededNotifEnabled` (written by Remote Control) survive a transfer without a band (EKR-150). So does any key the global file lacks: `/model` raises a band only while `~/.claude/settings.json` has a `model`.
+  - A shared key removed from the global file looks the same and stays in every folder, and × on an own key the global file lacks leaves its value there (BTN-2782).
   - Keys the CLI writes with no one asking are no edit: `autoUpdatesChannel` and `minimumVersion` (`claude install`, the update channel; read in the CLI 2.1.319 binary).
-  - The CLI's startup migrations also rewrite `model` and `env` (model renames, `DISABLE_AUTOUPDATER`, pins); those stay watched because a person writes them too ([unverified](../unverified/accounts.md#settings-edits-in-account-folders-btn-901)).
+  - The CLI's startup migrations also rewrite `model` and `env` (model renames, `DISABLE_AUTOUPDATER`, pins); those stay watched because a person writes them too. No band came of them in three weeks of production and CLI updates ([verified](../verified/accounts.md), BTN-904).
   - The first transfer without a record sees no edits; removing an account drops its record.
 - **What the page gets.** `AccountEntry.settingsEdits` gives each key with its value from `written` and in the folder as JSON (`SettingsEdit`, `settingsEdit`; cut at 2,000 characters, absent where the key is not there). For `env`, whose values may be secrets, only the names of the variables added, removed and changed. The edits are cached by the layer's revision and the time and size of both files, so the band shows a change before the next launch.
 - **The band** (`AccountSettingsEdits`, `web/src/layout/accountSettings.tsx`, BTN-1395), in the drawer and on `/accounts`, next to the problem band: one yellow band per account.
@@ -71,7 +72,7 @@ All stores live in `~/.claude-config` (`configStore`), the working copy of the g
   - A missing global settings file still allows installation and keeps the account's values; a broken account JSON is left intact.
 - **How it is removed.** `even-keel uninstall` and both service uninstall scripts strip only marked commands; removing an account removes its file with the folder.
 - **When it lets through.** Other files at once, with no service request. For a candidate file (relative paths resolved from the event's `cwd`, `MultiEdit` targets too, compared through `src/paths.ts`) it asks the local service's `/api/state` about the folder's key. No answer within 1.5 s, a failed response or malformed input allows the edit. It never emits an `allow` that would bypass normal permissions, and `onFailure: continue` keeps a missing script from holding edits.
-- **What it does not cover.** CLI configuration commands such as `/model`, shell writes and disabled hooks: the edits band catches those. Real CLI delivery and uninstall on each OS await [the live check](../unverified/accounts.md#account-settings-edit-hook-btn-902).
+- **What it does not cover.** CLI configuration commands such as `/model`, shell writes and disabled hooks: the edits band catches those. An uninstall with the service installed awaits [the live check](../unverified/accounts.md#account-settings-edit-hook-btn-902).
 
 ## The folder's daemon
 
