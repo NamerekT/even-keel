@@ -1,6 +1,7 @@
 import type { OnElement, TabInput, TouchPoint } from '../../../src/browser/live.js'
 import { ADDRESS } from '../../../src/browser/mirror-shape.js'
 import { comboOf } from '../../../src/hotkeys.js'
+import { refuseFiles } from '../pages/chatFiles.js'
 import { buttonOf, heldMods, keyMeaning, keyUp, typedInputs, wheelPixels } from '../pages/liveInput.js'
 import { elementOf, isEditable, isElement, isForeign, isTextField, outermost, parentOf, scrolls, takesTouch } from './dom.js'
 import type { Drawn } from './drawn.js'
@@ -55,6 +56,7 @@ export class Acts {
     document.body.append(this.catcher)
     this.keyboard(document)
     this.presence(window)
+    this.files(document)
   }
 
   /** A scroll and a load inside a shadow root do not come out to its document. One listener each: added twice, it is there once. */
@@ -90,6 +92,13 @@ export class Acts {
     })
     this.keyboard(page)
     this.presence(page.defaultView!)
+    this.files(page)
+  }
+
+  /** The drags of a frame do not reach Even Keel's page, which refuses files elsewhere (`useFileDrop`). */
+  private files(page: Document): void {
+    page.addEventListener('dragover', refuseFiles, true)
+    page.addEventListener('drop', refuseFiles, true)
   }
 
   private send(input: TabInput): void {

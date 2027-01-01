@@ -12,7 +12,14 @@ export function carriesFiles(types: readonly string[]): boolean {
   return types.includes('Files')
 }
 
-/** Files of the person's computer: a picture or a link dragged off a page carries files too, with its address. */
+/** Refuses files dragged over where nothing takes them: the browser would open one dropped there. */
+export function refuseFiles(event: DragEvent): void {
+  if (event.defaultPrevented || !carriesFiles([...(event.dataTransfer?.types ?? [])])) return
+  event.preventDefault()
+  if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'none'
+}
+
+/** Files of the person's computer:a picture or a link dragged off a page carries files too, with its address. */
 export function carriesOwnFiles(types: readonly string[]): boolean {
   return carriesFiles(types) && !types.includes('text/uri-list') && !types.includes('text/html')
 }
