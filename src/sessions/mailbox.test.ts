@@ -225,7 +225,9 @@ describe('mailMessage and mailIn', () => {
 
   it('wraps each message for the session and reads it back', () => {
     const message = mailMessage([mail(3, 'Use the other parser.'), mail(4, '', ['C:\\repo\\.temp\\inbox\\a.png'])], 'PostToolUse', 'en')
-    expect(message).toMatch(/^The user wrote to you from Even Keel's chat/)
+    expect(message).toMatch(/^The user typed this into Even Keel's chat/)
+    // Without it a small model takes the words for a part of the tool's result (BTN-2766).
+    expect(message).toContain("it is not part of the tool's result")
     expect(mailIn(message)).toEqual([
       { id: 3, prompt: 'Use the other parser.\n' },
       { id: 4, prompt: 'Files from the user:\n- C:\\repo\\.temp\\inbox\\a.png\n' },
