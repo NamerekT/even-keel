@@ -88,7 +88,7 @@ export interface AgentOptions {
 
 /** What a session is started or resumed with. */
 export interface SessionStart {
-  /** The project's checkout to record as trusted, where the agent requires folder trust. */
+  /** The folder to record as trusted, where the agent requires folder trust: the project's checkout, or the CLI check's own. */
   trustedRepo?: string
   /** The task id, or the name of a fix session; the session is found by it once started. */
   name: string
