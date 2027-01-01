@@ -56,6 +56,7 @@ When no plugin reported a passed check before the merge (an old `agent-bridge` o
 ## Commands before start and after a green main
 
 - **Commands before start** run in order in the task's worktree or slot before a new session starts, such as `npm ci` (in `cmd.exe` on Windows); the output goes to the service log. A failed one pauses the chain with its output on the page; a resumed session does not run them again.
+  - On Windows, programs still running from the task's folder, such as a helper an earlier session left behind, are closed before the commands, unless a session is working there. A command that still fails on a busy file names who holds it on the page: close that program and resume.
 - **Commands after a green main** run in order in the project's main checkout once a pushed main branch is green by the CI or the check — say, to build and restart the project's service on this machine. They need **Keep main green**.
   - They run once per commit, only while the checkout is on the main branch; a checkout behind is brought up to the green commit by fast-forward, and one with changes or a merge under way is skipped.
   - A push you make yourself while Even Keel runs counts too, once a counted CI passes it; a red one only shows in the CI panel, with no fix.

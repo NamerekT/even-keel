@@ -78,6 +78,14 @@ export function markOf(env: string[], ids: ReadonlySet<string>): string | undefi
  * that session's mark, and so does all it runs.
  */
 export function orphansIn(table: ProcessEnv[], ids: ReadonlySet<string>, self = process.pid, live: Iterable<number> = []): Orphan[] {
+  return treesIn(table, ({ env }) => (env === undefined ? undefined : markOf(env, ids)), self, live)
+}
+
+/** What the tree of a process is read from. */
+export type ProcessRow = Pick<ProcessEnv, 'pid' | 'ppid' | 'startedAt' | 'command'>
+
+/** `orphansIn` for any way to pick: what `pick` names goes with all under it, each with what was named. */
+export function treesIn<T extends ProcessRow>(table: T[], pick: (row: T) => string | undefined, self = process.pid, live: Iterable<number> = []): Orphan[] {
   const byPid = new Map(table.map((each) => [each.pid, each]))
   const rows = table.map(({ pid, ppid, startedAt }): [number, number, number?] => (startedAt === undefined ? [pid, ppid] : [pid, ppid, startedAt]))
   const under = (pid: number) => descendantProcesses(rows, { pid }).map((each) => each.pid)
@@ -98,17 +106,17 @@ export function orphansIn(table: ProcessEnv[], ids: ReadonlySet<string>, self = 
     const { command = '?', startedAt } = byPid.get(pid) ?? {}
     found.set(pid, { pid, command, session, ...(startedAt === undefined ? {} : { startedAt }) })
   }
-  for (const { pid, env } of table) {
-    const session = env === undefined || spared.has(pid) ? undefined : markOf(env, ids)
-    if (session === undefined || found.has(pid)) continue
-    take(pid, session)
-    for (const child of under(pid)) take(child, session)
+  for (const row of table) {
+    const session = spared.has(row.pid) || found.has(row.pid) ? undefined : pick(row)
+    if (session === undefined) continue
+    take(row.pid, session)
+    for (const child of under(row.pid)) take(child, session)
   }
   return parentsFirst([...found.values()], byPid)
 }
 
 /** The order of the kill: a script whose child ends before it goes on to its next step (BTN-2471). */
-function parentsFirst(found: Orphan[], byPid: ReadonlyMap<number, ProcessEnv>): Orphan[] {
+function parentsFirst(found: Orphan[], byPid: ReadonlyMap<number, ProcessRow>): Orphan[] {
   const pids = new Set(found.map(({ pid }) => pid))
   const depth = (pid: number) => {
     const seen = new Set([pid])
@@ -194,23 +202,45 @@ export async function killOrphans(ids: Iterable<string>, task: string, options: 
   const { scan = systemScan(), kill = killLeftovers, startedAt = processStartedAt, log = console.log, now = Date.now, live = [], by = `cleanup: ${task}` } = options
   const wanted = new Set(ids)
   if (wanted.size === 0 || scan === undefined) return
-  const killed = new Set<number>()
+  await killFound(async () => orphansIn(await scan(), wanted, process.pid, live), {
+    kill,
+    startedAt,
+    log,
+    now,
+    failed: (reason) => `${by}: looking for its sessions' orphaned processes failed: ${reason}`,
+    killed: ({ pid, command, session }) => `${by}: killed the orphaned process ${pid} (${command}) of the ${session.includes('/') ? 'task mark' : 'session'} ${session}`,
+  })
+}
+
+interface KillFound {
+  kill: (processes: ProcessRef[]) => Promise<void>
+  startedAt: (pid: number) => Promise<number | undefined>
+  log: (line: string) => void
+  now: () => number
+  /** The log line of a listing that failed. */
+  failed: (reason: string) => string
+  /** The log line of a killed process; how long it lived goes after it. */
+  killed: (each: Orphan) => string
+}
+
+/** Kills what `find` names, and looks again for what a script started meanwhile. */
+export async function killFound(find: () => Promise<Orphan[]>, { kill, startedAt, log, now, failed, killed }: KillFound): Promise<void> {
+  const done = new Set<number>()
   for (let look = 1; look <= LOOKS; look++) {
-    let orphans: Orphan[]
+    let found: Orphan[]
     try {
-      orphans = orphansIn(await scan(), wanted, process.pid, live).filter(({ pid }) => !killed.has(pid))
+      found = (await find()).filter(({ pid }) => !done.has(pid))
     } catch (error) {
-      log(`${by}: looking for its sessions' orphaned processes failed: ${error instanceof Error ? error.message : String(error)}`)
+      log(failed(error instanceof Error ? error.message : String(error)))
       return
     }
-    if (orphans.length === 0) return
-    const starts = await Promise.all(orphans.map((each) => each.startedAt ?? startedAt(each.pid)))
-    await kill(orphans.map(({ pid }, index) => ({ pid, ...(starts[index] === undefined ? {} : { startedAt: starts[index] }) })))
-    orphans.forEach(({ pid, command, session }, index) => {
-      killed.add(pid)
+    if (found.length === 0) return
+    const starts = await Promise.all(found.map((each) => each.startedAt ?? startedAt(each.pid)))
+    await kill(found.map(({ pid }, index) => ({ pid, ...(starts[index] === undefined ? {} : { startedAt: starts[index] }) })))
+    found.forEach((each, index) => {
+      done.add(each.pid)
       const start = starts[index]
-      const alive = start === undefined ? '' : `, alive ${Math.round((now() - start) / 60_000)} min`
-      log(`${by}: killed the orphaned process ${pid} (${command}) of the ${session.includes('/') ? 'task mark' : 'session'} ${session}${alive}`)
+      log(`${killed(each)}${start === undefined ? '' : `, alive ${Math.round((now() - start) / 60_000)} min`}`)
     })
   }
 }

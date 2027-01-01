@@ -44,6 +44,7 @@ import { unaskedDialog } from '../sessions/needs-reply.js'
 import { tellMail } from '../sessions/inboxes.js'
 import { agentOfSession, liveViewOf, steers, viewOf } from '../sessions/view-index.js'
 import { inboxMailOf } from './machine-services.js'
+import { folderProcesses } from '../sessions/folder-processes.js'
 import { accountEnv, runAfterGreen, runBeforeStart, runCheck, systemShell, type SetupRun } from '../sessions/setup.js'
 import { mismatchedAccount, mismatchNotice } from './accounts.js'
 import type { MachineContext } from './machine-context.js'
@@ -306,7 +307,12 @@ export function wirePlaces(ctx: MachineContext): TaskPlaces {
       const pool = { count, span, main, ahead, occupancy: (path: string) => ctx.slotUse(path, task), vacate: (path: string) => ctx.vacateSlot(path, task) }
       return prepareSlot(ctx.git, repo, task, at === undefined ? pool : { ...pool, at })
     },
-    setUp: (project, task, path) => runBeforeStart(ctx.configStore.current.settings[project]?.beforeStart ?? [], ctx.taskRun(task, path, ctx.choiceFor(project, task).account)),
+    setUp: (project, task, path) => {
+      // Only a worktree or a slot: the project's own checkout is the person's, not the task's.
+      const own = !isPlain(ctx.configStore.current, project) && !samePath(path, ctx.configStore.current.projects[project]!)
+      const folder = own ? folderProcesses({ folder: path, task, agents: () => (ctx.agentsRead ? ctx.agents : null) }) : undefined
+      return runBeforeStart(ctx.configStore.current.settings[project]?.beforeStart ?? [], ctx.taskRun(task, path, ctx.choiceFor(project, task).account), folder)
+    },
   })
 }
 
