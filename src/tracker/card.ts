@@ -21,7 +21,7 @@ export interface TrackerCard {
   attachments: TaskAttachment[]
   /** Minutes of the agent's active work, where the tracker keeps an estimate (BTN-893); absent or `null` — none. */
   estimate?: number | null
-  /** The task's component, where the tracker keeps them on the card (the built-in one, BTN-1288); `null` — none. */
+  /** The name of the task's component, in a tracker that keeps them (Huly, Jira, the built-in one); absent or `null` — none. */
   component?: string | null
   /** Opened by an outsider, as `TrackerTask.outsider` (BTN-1123). */
   outsider?: true

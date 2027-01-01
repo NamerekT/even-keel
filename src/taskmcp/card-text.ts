@@ -33,6 +33,7 @@ export function cardText(
     card.status.name,
     ...(card.priority === 'none' ? [] : [`priority ${card.priority}`]),
     ...(card.milestone === null ? [] : [`milestone ${card.milestone.label}`]),
+    ...(card.component == null ? [] : [`component ${card.component}`]),
     ...(card.labels.length === 0 ? [] : [`labels ${card.labels.join(', ')}`]),
     ...(card.estimate == null ? [] : [`estimate ${card.estimate} min`]),
     ...(run === null ? [] : [`run ${run}`]),

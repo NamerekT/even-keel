@@ -403,7 +403,7 @@ export async function connectHuly(credentials: HulyCredentials, timeoutMs: numbe
     async card(identifier) {
       const issue = await findIssue(identifier)
       const links = cardLinks(issue)
-      const [description, statuses, linked, blocked, milestones, labels, messages] = await Promise.all([
+      const [description, statuses, linked, blocked, milestones, components, labels, messages] = await Promise.all([
         issue.description ? fetchMarkup(tracker.class.Issue, issue._id, 'description', issue.description, 'markdown') : '',
         findStatuses(),
         links.length === 0 ? [] : client.findAll<HulyIssueDoc>(tracker.class.Issue, { _id: { $in: links } }, { projection: REF_FIELDS }),
@@ -411,6 +411,7 @@ export async function connectHuly(credentials: HulyCredentials, timeoutMs: numbe
         issue.milestone
           ? client.findAll<HulyMilestoneDoc>(tracker.class.Milestone, { _id: issue.milestone }, { projection: MILESTONE_FIELDS })
           : [],
+        issue.component ? client.findAll<HulyComponentDoc>(tracker.class.Component, { _id: issue.component }, { projection: { label: 1 } }) : [],
         client.findAll<HulyLabelDoc>(TAG_REFERENCE, { attachedTo: issue._id }, { projection: LABEL_FIELDS }),
         client.findAll<ChatMessageDoc>(CHAT_MESSAGE, { attachedTo: issue._id }),
       ])
@@ -429,6 +430,7 @@ export async function connectHuly(credentials: HulyCredentials, timeoutMs: numbe
         linked: [...linked, ...blocked],
         blocks: blocked.map((doc) => doc._id),
         milestones,
+        components,
         labels,
         comments: messages.map(markdownOf),
         replies: replies.map(markdownOf),

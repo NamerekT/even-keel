@@ -99,6 +99,11 @@ describe('toTrackerTask', () => {
     expect('component' in toTrackerTask(issue('ABC-5', { components: [] }), ORDER)).toBe(false)
   })
 
+  it('carries that component on the card (BTN-2776)', () => {
+    expect(toCard(issue('ABC-4', { components: [{ id: '1', name: 'UI' }] }), [], ORDER).component).toBe('UI')
+    expect('component' in toCard(issue('ABC-5', { components: [] }), [], ORDER)).toBe(false)
+  })
+
   it('reads the original estimate as hours for the chain and minutes for the card', () => {
     const sized = issue('ABC-8', { timetracking: { originalEstimate: '1h 30m', originalEstimateSeconds: 5400 } })
     expect(toTrackerTask(sized, ORDER).estimate).toBe(1.5)
