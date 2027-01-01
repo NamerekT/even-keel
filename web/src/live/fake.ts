@@ -5,9 +5,8 @@ import type { TrackerLinkState } from '../../../src/tracker/health.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { isLanguage } from '../../../src/language.js'
 import { COPILOT } from '../../../src/copilot/name.js'
-import { OPENCODE } from '../../../src/opencode/name.js'
 import { isTallyMode, TALLY_DISABLED, TALLY_UNCHOSEN } from '../../../src/stats/mode.js'
-import type { EvenKeelState, GitSetupView, SessionView } from '../../../src/state.js'
+import type { EvenKeelState, GitSetupView } from '../../../src/state.js'
 import type { Link, LiveSnapshot, LiveSource } from './connection.js'
 import { deviceLogin } from '../accounts.js'
 import { accountCommand, fakeAccount, fakeModels, FAKE_LIMITS, MANY_MODEL_PROMPTS, withAccount } from './fakeAccounts.js'
@@ -16,7 +15,7 @@ import { EVENT_MS, fakeEvent } from './fakeEvents.js'
 import { fakeUpdates } from './fakeUpdates.js'
 import { fakeBackup } from './fakeBackup.js'
 import { fakeConfigConflictCommand, fakeConfigConflicts } from './fakeConfigConflicts.js'
-import { FAKE_PROJECTS, FAKE_PULL_READINESS, FAKE_VOCABULARY, fakeHandEdit } from './fakeConfig.js'
+import { FAKE_PROJECTS, FAKE_VOCABULARY, fakeHandEdit } from './fakeConfig.js'
 import { withCarry } from './fakeCarry.js'
 import { withCompletionFailure, withMoveFailure } from './fakeCompletion.js'
 import { withProtection } from './fakeProtection.js'
@@ -34,7 +33,7 @@ import { builtinVocabulary, fakeAttach, fakeBuiltinCard, fakeBuiltinQuery, isBui
 import { addFakeReport, fakeExportQuery, withMovedRefs } from './fakeExport.js'
 import { fakeImportQuery } from './fakeImport.js'
 import { fakeBadgeCheck, fakeBadgeUrl, withFakeBadge } from './fakeBadge.js'
-import { fakeDeliverMail, fakeImageUrl, fakeLateReads, fakeMailbox, fakeSentFileUrl, fakeSharedUrl, fakeAsk, FAKE_UNSAVED_ASK } from './fakeChat.js'
+import { fakeDeliverMail, fakeImageUrl, fakeLateReads, fakeSentFileUrl, fakeSharedUrl } from './fakeChat.js'
 import { fakeTools } from './fakeTools.js'
 import { fakePackages } from './fakePackages.js'
 import { fakeSecrets } from './fakeSecrets.js'
@@ -52,10 +51,12 @@ import { fixGroupSteps, withFixGroupBase } from './fakeFixGroup.js'
 import { REORDER_MS, reorderStep } from './fakeReorder.js'
 import { GROUP_STEP_MS, GROUP_STEPS, withGroupBase } from './fakeGroup.js'
 import { fakeBranchCommand, fakeBranchDrift, fakeMachineDrift, fakeRepoBranches } from './fakeBranches.js'
-import { ago, FEED_STEPS, minutes, session, task, turnStartedAt } from './fakeSessions.js'
-import { closeCurrent, failedRenew, fakeCommand, finishCurrent, setPaused, startChain, startStages, takeNext } from './fakeCommands.js'
+import { ago, FEED_STEPS, session, turnStartedAt } from './fakeSessions.js'
+import { closeCurrent, failedRenew, fakeCommand, finishCurrent, startChain, startStages, takeNext } from './fakeCommands.js'
 import { fakeCheckpoint, fakeGrowingCalls, fakeHandedTranscript, fakeLongTranscript, fakeRecord, fakeTranscript } from './fakeTranscript.js'
-import { withTrustPause } from './fakeTrust.js'
+import { withBlockers } from './fakeBlockers.js'
+import { withLaneHold, withLaneTrouble } from './fakeLaneHolds.js'
+import { withModelError, withSessionState } from './fakeSessionStates.js'
 
 /** How many live reads `?grow=calls` has answered: what the next one adds. */
 let growPolls = 0
@@ -269,78 +270,8 @@ export function createFakeSource(search: string): LiveSource {
   if (current.state !== null && params.has('protection')) current.state = withProtection(current.state, params.get('protection')!)
   if (current.state !== null) current.state = withCliCopies(current.state, params)
   const active = current.state?.chain.active[0]
-  if (['apiError', 'apiRetry', 'transient', 'streamError', 'modelError'].includes(params.get('chain') ?? '') && current.state !== null && active) {
-    const agent = params.get('agent') ?? 'codex'
-    const transient = params.get('chain') === 'transient'
-    const modelError = params.get('chain') === 'modelError'
-    const diagnostic = modelError ? notice('chain.modelUnavailable', { model: 'openai/gpt-6.1-sol' }) : params.get('chain') === 'streamError' ? notice('opencode.streamError', {}) : undefined
-    const error = transient || params.get('chain') === 'apiRetry' ? 'The model is at capacity. Try again later.' : 'The requested model is not supported.'
-    const failed: SessionView = {
-      ...session('ABC-5', contextTokens, params.get('chain') === 'apiRetry' ? 'working' : transient || modelError ? 'waiting' : 'error'),
-      agent: ['claude', 'codex', 'opencode', 'copilot'].includes(agent) ? agent : 'codex',
-      model: null,
-      effort: null,
-      apiErrorKind: modelError ? 'model' : transient || params.get('chain') === 'apiRetry' ? 'transient' : 'error',
-      apiError: error,
-      ...(diagnostic === undefined ? {} : { apiErrorNotice: diagnostic }),
-      asking: false,
-      ask: null,
-      waitingFor: null,
-      feed: [
-        { at: ago(2), kind: 'text', text: 'Checking the chain order before the next edit.' },
-        { at: ago(1), kind: 'tool', text: 'Read src/chain/order.ts' },
-        { at: ago(0), kind: 'error', text: error, ...(diagnostic === undefined ? {} : { notice: diagnostic }) },
-      ],
-      remoteUrl: null,
-      remoteOff: 'no-bridge',
-    }
-    current.state.sessions = current.state.sessions.map((each) => each.task === 'ABC-5' ? failed : each)
-    const limit = transient ? { at: ago(0), account: failed.account, resetsAt: new Date(Date.now() + 15 * 60_000).toISOString(), lastReplyAt: ago(1), then: 'resume' as const, acted: null } : undefined
-    current.state.chain.active = [{ ...active, ...(modelError && { paused: true, error: diagnostic! }), current: { task: 'ABC-5', sessionId: failed.sessionId, since: ago(42), ...(limit === undefined ? {} : { limit }) } }]
-  }
-  if (params.get('chain') === 'limit' && active) {
-    current.state!.chain.active = [{ ...active, current: null, limitUntil: new Date(Date.now() + 95 * 60_000).toISOString() }]
-  }
-  if (params.get('chain') === 'modelWeek' && active) {
-    const modelWeek = { model: 'Fable', until: new Date(Date.now() + 95 * 60_000).toISOString() }
-    current.state!.chain.active = [{ ...active, current: null, modelWeek }]
-  }
-  if (params.get('chain') === 'modelWeekUnknown' && active) {
-    current.state!.chain.active = [{ ...active, current: null, modelWeek: { model: 'Fable', until: null } }]
-  }
-  if (params.get('chain') === 'limitsUnread' && active) {
-    const limitsWait = { account: 'global', next: new Date(Date.now() + 4 * 60_000).toISOString() }
-    current.state!.chain.active = [{ ...active, current: null, limitsWait }]
-  }
-  if (params.get('chain') === 'paused' && current.state !== null) current.state = setPaused(current.state, 'ABC', true)
-  if (params.get('chain') === 'noBranch' && active) {
-    const error = notice('git.noBranch', { project: active.project, branch: 'trunk', repo: 'D:/work/abc' })
-    current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
-  }
-  if (params.get('chain') === 'landingForeign' && active) {
-    const cause = notice('landing.foreign', { main: 'trunk' }, { detail: 'acee4b0 Hand edit on trunk\n5d1f0c2 Merge branch abc-7/task' })
-    const error = notice('landing.refused', { task: 'ABC-5', main: 'trunk' }, { cause })
-    current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
-  }
-  if ((params.get('chain') === 'folderTaken' || params.get('chain') === 'folderTakenGone') && active) {
-    const error = notice('machines.folderTaken', { name: 'Example desktop', owner: 'machine-elsewhere' })
-    current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
-  }
-  if (params.get('chain') === 'accountAbsent' && active) {
-    const error = notice('machines.accountAbsent', { account: 'john.doe@example.com', machine: 'machine-1', name: 'Example laptop' })
-    current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
-  }
-  withTrustPause(current.state, params, asService)
-  if (params.get('chain') === 'slot' && active) {
-    const dirty = notice('slot.dirty', { path: '.claude/worktrees/even-keel', full: 'D:/work/abc/.claude/worktrees/even-keel' },{ detail: 'M src/app.ts\n?? src/scratch.ts' })
-    const slotWait = { notice: notice('slot.waiting', { task: 'ABC-12' }, { items: [dirty] }), at: new Date().toISOString() }
-    current.state!.chain.active = [{ ...active, current: null, slotWait }]
-  }
-  if (params.get('chain') === 'folder' && active) {
-    const slotWait = { notice: notice('folder.busy', { tasks: ['ABC-9'], task: 'ABC-12' }), at: new Date().toISOString() }
-    current.state!.chain.active = [{ ...active, current: null, slotWait }]
-  }
-  if (params.get('chain') === 'closing' && active) current.state!.chain.active = [{ ...active, current: null, closing: 'ABC-4' }]
+  if (current.state !== null) current.state = withModelError(current.state, params, active, contextTokens)
+  if (current.state !== null) current.state = withLaneHold(current.state, params, active, asService)
   // Two lanes of ABC on two machines (BTN-993), and a closed task that moved from one to the other. ABC-20 would go
   // above the queue: its ghost stands right under both running lanes, the place the service gives it (BTN-1641).
   if (params.get('chain') === 'lanes' && active) {
@@ -393,25 +324,7 @@ export function createFakeSource(search: string): LiveSource {
     state.stranded = { [active.project]: held }
     state.queueWaits = { [active.project]: notice('chain.queueHeldAway', { name: state.machineNames?.['machine-1'] ?? 'Example laptop', machine: 'machine-1', tasks: Object.keys(held) }) }
   }
-  const packageWaits: Record<string, string> ={ packages: 'probing', packagesSilent: 'silent', gateway: 'gateway' }
-  const packageWait = packageWaits[params.get('chain') ?? '']
-  if (packageWait !== undefined && active) {
-    current.state!.packages = fakePackages(current.state!.projects, packageWait)
-    current.state!.chain.active = [{ ...active, current: null }]
-  }
   if (current.state !== null) fakeMachineLaneWait(current.state, params.get('chain') ?? '')
-  if (params.get('chain') === 'packagesPause' && active) {
-    const error = notice('chain.packagesNotReady', { project: 'ABC', packages: ['forgejo'] })
-    current.state!.packages = fakePackages(current.state!.projects, 'blocked')
-    current.state!.chain.active = [{ ...active, current: null, paused: true, error }]
-  }
-  const waits = { ci: {}, check: { local: true as const }, afterGreen: { after: true as const }, remoteFix: { by: 'DEMO' } }
-  const wait = params.get('chain') ?? ''
-  if (Object.hasOwn(waits, wait) && active) {
-    const local = waits[wait as keyof typeof waits]
-    const ciWait = { commit: '9f77142a5c0e3d1b7e6f4a2c8d9b0e1f2a3b4c5d', since: new Date(Date.now() - 4 * 60_000).toISOString(), ...local }
-    current.state!.chain.active = [{ ...active, current: null, ciWait }]
-  }
   const parallel = Number(params.get('parallel') ?? 1)
   if (parallel > 1 && current.state !== null) {
     current.state = startChain({ ...current.state, chain: { ...current.state.chain, parallel, queue: current.state.chain.queue.slice(1) } }, 'DEMO', launches)
@@ -421,84 +334,8 @@ export function createFakeSource(search: string): LiveSource {
   if (params.get('chain') === 'long' && current.state !== null) current.state = withLongChain(current.state)
   if (params.get('backlog') === 'changed' && current.state !== null) current.state = withChangedText(current.state)
   if (params.get('backlog') === 'links' && current.state !== null) current.state = withBacklogLinks(current.state)
-  if (params.get('chain') === 'backlog' && current.state !== null) {
-    const { tasks, chain } = current.state
-    current.state.tasks = [
-      ...tasks.map((each) => (each.id === 'ABC-10' ? { ...each, blockedBy: ['ABC-16', 'ABC-21'] } : each)),
-      task('ABC-16', 'Схема базы статистики', 'Backlog', 'UnStarted', ['ABC-17']),
-      task('ABC-17', 'Выбор хранилища', 'Backlog', 'UnStarted'),
-      task('ABC-21', 'Новая схема ключей', 'Backlog', 'UnStarted', [], 'v0.3 — служба'),
-    ]
-    const order = chain.projects['ABC']!
-    chain.projects['ABC'] = {
-      ...order,
-      waiting: ['ABC-16', 'ABC-17', 'ABC-21'],
-      landing: { ...order.landing, 'ABC-16': 'ABC-10', 'ABC-17': null },
-      refused: { 'ABC-21': notice('order.later', { task: 'ABC-10', milestone: 'v0.2 — удобство', blocker: 'ABC-21', blockerMilestone: 'v0.3 — служба' }) },
-    }
-  }
-  if (params.get('chain') === 'blockers' && current.state !== null) {
-    // Every kind of blocker outside the chain in front of ABC-10: a backlog status, an excluding label, another project's task.
-    const { tasks, chain } = current.state
-    const other = task('DEMO-31', 'Общий формат журнала запусков', 'In Progress', 'Active')
-    current.state.tasks = [
-      ...tasks.map((each) => (each.id === 'ABC-10' ? { ...each, blockedBy: ['ABC-16', 'ABC-22', 'DEMO-31'] } : each)),
-      task('ABC-16', 'Схема базы статистики', 'Backlog', 'UnStarted'),
-      task('ABC-22', 'Выпустить ключ API для стенда', 'Todo', 'ToDo', [], 'v0.2 — удобство', { labels: ['Later'] }),
-      other,
-    ]
-    const order = chain.projects['ABC']!
-    chain.projects['ABC'] = { ...order, waiting: ['ABC-16', 'ABC-22', 'DEMO-31'], outside: [other], landing: { ...order.landing, 'ABC-16': 'ABC-10' } }
-  }
-  if (params.get('outside') === 'waiting' && current.state !== null) {
-    // Waiting blockers an excluding label keeps out (BTN-1768): ABC-22 holds ABC-10, ABC-24 holds ABC-14 through ABC-23.
-    const { tasks, chain } = current.state
-    const blockers: Record<string, string> = { 'ABC-10': 'ABC-22', 'ABC-14': 'ABC-23' }
-    current.state.tasks = [
-      ...tasks.map((each) => (blockers[each.id] === undefined ? each : { ...each, blockedBy: [...each.blockedBy, blockers[each.id]!] })),
-      task('ABC-22', 'Проверить импорт на стенде', 'In Progress', 'Active', [], 'v0.2 — удобство', { labels: ['Manual'] }),
-      task('ABC-23', 'Записать видео установки', 'Todo', 'ToDo', ['ABC-24'], 'v0.3 — служба', { labels: ['Manual'] }),
-      task('ABC-24', 'Снять стенд с сервера', 'In Progress', 'Active', [], 'v0.3 — служба', { labels: ['Manual'] }),
-    ]
-    chain.projects['ABC'] = { ...chain.projects['ABC']!, waiting: ['ABC-22', 'ABC-23', 'ABC-24'] }
-  }
-  if (params.get('chain') === 'later' && current.state !== null) {
-    const { tasks, chain } = current.state
-    current.state.tasks = [
-      ...tasks.map((each) => (each.id === 'ABC-10' ? { ...each, blockedBy: ['ABC-21'] } : each)),
-      task('ABC-21', 'Новая схема ключей', 'Todo', 'ToDo', [], 'v0.3 — служба'),
-    ]
-    const error = notice('order.later', { task: 'ABC-10', milestone: 'v0.2 — удобство', blocker: 'ABC-21', blockerMilestone: 'v0.3 — служба' })
-    chain.projects['ABC'] = { ...chain.projects['ABC']!, order: [], waiting: [], error }
-    chain.active = chain.active.map((each) => (each.project === 'ABC' ? { ...each, current: null, paused: true, error } : each))
-  }
-  if (params.get('chain') === 'pushRejected' && current.state !== null) {
-    const detail = [
-      'remote: error: GH013: Repository rule violations found for refs/heads/abc-5/feature.',
-      'remote: Review all repository rules at https://github.com/example/abc/rules?ref=refs%2Fheads%2Fabc-5%2Ffeature',
-      'remote:',
-      'remote: - Cannot update this protected ref.',
-      'remote:',
-      'To github.com:example/abc.git',
-      ' ! [remote rejected] abc-5/feature -> abc-5/feature (push declined due to repository rule violations)',
-      "error: failed to push some refs to 'github.com:example/abc.git'",
-    ].join('\n')
-    const cause = notice('review.pushFailed', { branch: 'abc-5/feature', remote: 'origin' }, { detail })
-    const error = notice('review.notOpened', { task: 'ABC-5' }, { cause })
-    current.state.chain.active = current.state.chain.active.map((each) => (each.project === 'ABC' ? { ...each, paused: true, error } : each))
-  }
-  if ((params.get('chain') === 'pulls' || params.get('chain') === 'pullsRemote') && current.state !== null) {
-    const cause = params.get('chain') === 'pulls' ? FAKE_PULL_READINESS['DEMO']! : notice('review.noRemote', { project: 'ABC' })
-    const error = notice('review.notReady', { project: 'ABC' }, { cause })
-    current.state.pullReadiness = { ...current.state.pullReadiness, ABC: cause }
-    current.state.chain.active = current.state.chain.active.map((each) => (each.project === 'ABC' ? { ...each, current: null, paused: true, error } : each))
-  }
-  if ((params.get('chain') === 'tracker' || params.get('chain') === 'trackerAdd') && current.state !== null) {
-    const error = notice('chain.noTrackerMcp', { project: 'ABC', server: 'huly' })
-    current.state.config.projects['ABC'] = { ...current.state.config.projects['ABC']!, brief: false }
-    current.state.packages = fakePackages(current.state.projects, params.get('chain') === 'tracker' ? 'trackerAbc' : 'noTracker')
-    current.state.chain.active = current.state.chain.active.map((each) => (each.project === 'ABC' ? { ...each, current: null, paused: true, error } : each))
-  }
+  if (current.state !== null) current.state = withBlockers(current.state, params)
+  if (current.state !== null) current.state = withLaneTrouble(current.state, params)
   if (params.get('chain') === 'skip' && current.state !== null) {
     current.state.chain.skipped ={ ABC: ['ABC-12'], OPS: ['OPS-2', 'OPS-3'] }
     current.state.taskSessions['ABC-9'] = [
@@ -539,92 +376,7 @@ export function createFakeSource(search: string): LiveSource {
       ...(active?.current != null && { [active.current.task]: { path: 'D:/work/abc/.claude/worktrees/abc-5', branch: 'abc-5/task', files: 7, ahead: 1 } }),
     }
   }
-  if (params.get('chain') === 'restart' && current.state !== null && active) {
-    const stalled: SessionView = {
-      ...session('ABC-5', contextTokens, 'limit'),
-      apiError: 'Usage limit reached: Claude Code told the session to wrap up the turn',
-      remoteUrl: null,
-      remoteOff: 'lost',
-    }
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? stalled : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: stalled.sessionId, since: ago(42) } }]
-  }
-  if ((params.get('chain') === 'relaying' || params.get('chain') === 'resuming') && current.state !== null && active) {
-    const limited = session('ABC-5', contextTokens, 'limit')
-    const move = params.get('chain') === 'resuming' ? 'resume' : 'relay'
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? limited : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: limited.sessionId, since: ago(42), starting: ago(0), move } }]
-  }
-  if ((params.get('chain') === 'ask' || params.get('chain') === 'unsaved') && current.state !== null && active) {
-    const waiting = session('ABC-5', contextTokens, 'waiting')
-    const asking: SessionView =
-      params.get('chain') === 'ask'
-        ? { ...waiting, ask: fakeAsk(params.get('ask')), ...(params.get('ask') === 'permission' && { waitingFor: 'permission prompt' }) }
-        : { ...waiting, waitingFor: 'input needed', ask: FAKE_UNSAVED_ASK }
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? asking : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: asking.sessionId, since: ago(42) } }]
-  }
-  // A turn that ended on an answer without the `NO CHANGES:` mark: "Accept as answer" (BTN-885).
-  if (params.get('chain') === 'answered' && current.state !== null && active) {
-    const base = session('ABC-5', contextTokens, 'waiting')
-    const answered: SessionView = { ...base, waitingFor: null, asking: false, ask: null, feed: [...base.feed, { at: ago(0), kind: 'text', text: 'Both formats are supported; details are in the task description.' }] }
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? answered : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: answered.sessionId, since: ago(42) } }]
-  }
-  // An OpenCode turn a restart of the service broke off after an edit: the row's line and the chat's "Continue" (BTN-1966).
-  if (params.get('chain') === 'cutOff' && current.state !== null && active) {
-    const base = session('ABC-5', contextTokens, 'waiting')
-    const cut: SessionView = { ...base, agent: 'opencode', model: null, effort: null, waitingFor: null, asking: false, ask: null, cutOff: true, lastActivityAt: ago(4), feed: [...base.feed, { at: ago(4), kind: 'tool', text: 'Edit src/chain/order.ts' }] }
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? cut : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: cut.sessionId, since: ago(42) } }]
-  }
-  if ((params.get('chain') === 'mail' || params.get('chain') === 'steer') && current.state !== null && active) {
-    const working = session('ABC-5', contextTokens)
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? working : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: working.sessionId, since: ago(42) } }]
-    const box = params.get('chain') === 'mail' ? fakeMailbox('ABC-5', working.sessionId, Date.now(), params.get('mail')) : { listens: true, steers: true, mail: [] }
-    current.state.mailbox = { [working.sessionId]: box }
-  }
-  if (params.get('chain') === 'dialog' && current.state !== null && active) {
-    const wedged: SessionView = {
-      ...session('ABC-5', 0, 'waiting'),
-      waitingFor: null,
-      startupDialog: 'approve 1 new project MCP server (example) — attach to respond',
-      lastActivityAt: null,
-      tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      stage: null,
-      action: null,
-      feed: [],
-      cache: null,
-      remoteUrl: null,
-      remoteOff: 'no-bridge',
-    }
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? wedged : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: wedged.sessionId, since: ago(6) } }]
-  }
-  if (params.get('chain')?.startsWith('silent') && current.state !== null && active) {
-    const since = ago(params.get('chain') === 'silent-short' ? 1 : 6)
-    const base = session('ABC-5', contextTokens, 'working')
-    const feed = base.feed.filter((line) => line.at <= since)
-    const quiet: SessionView = { ...base, silentSince: since, lastActivityAt: since, waitingFor: null, feed, action: feed.at(-1) ?? null }
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? quiet : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: quiet.sessionId, since: ago(80) } }]
-  }
-  // A turn that ended while its background command runs (BTN-960); `background-hung` — past the hour without a line.
-  if (params.get('chain')?.startsWith('background') && current.state !== null && active) {
-    const since = ago(params.get('chain') === 'background-hung' ? 70 : 12)
-    const base = session('ABC-5', contextTokens, 'working')
-    const feed = base.feed.filter((line) => line.at <= since)
-    const hangsAt = new Date(Date.parse(since) + 60 * 60_000).toISOString()
-    const waits: SessionView = { ...base, lastActivityAt: since, feed, action: feed.at(-1) ?? null, background: { command: 'npm run test:e2e -- --reporter=dot', hangsAt } }
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? waits : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: waits.sessionId, since: ago(80) } }]
-  }
-  if (params.get('chain') === 'hung' && current.state !== null && active) {
-    const hung: SessionView = { ...session('ABC-5', contextTokens, 'waiting'), agent: OPENCODE, waitingFor: null, hungSince: ago(35), lastActivityAt: ago(35) }
-    current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? hung : each))
-    current.state.chain.active = [{ ...active, current: { task: 'ABC-5', sessionId: hung.sessionId, since: ago(80) } }]
-  }
+  if (current.state !== null) current.state = withSessionState(current.state, params, active, contextTokens)
   if (params.get('chain')?.startsWith('completion') && current.state !== null) current.state = withCompletionFailure(current.state, params.get('chain')!)
   if (params.get('chain')?.startsWith('statusMove') && current.state !== null) current.state = withMoveFailure(current.state, params.get('chain')!)
   if (params.has('forward') && current.state !== null) current.state = withCarry(current.state, params.get('forward')!, session('XYZ-CARRY', 24_000), ago(4))
