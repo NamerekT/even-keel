@@ -12,6 +12,9 @@ const SITES_FILE = 'sites.json'
 /** A page that does not answer in this time keeps what was known of it. */
 const PROBE_MS = 1_000
 
+/** A site that answers no sooner is left to load after the sign-out has answered. */
+const RELOAD_MS = 5_000
+
 /** What of `Browsers` the sign-ins need. */
 export interface SitesHost {
   deps: BrowsersDeps
@@ -122,5 +125,6 @@ async function signOutIn(browser: Running, book: SiteBook, what: SignOut): Promi
     if (anchor !== browser.anchor) await anchor.close().catch(() => {})
   }
   book.cleared(wanted)
-  for (const { page, url } of back) void page.goto(url).catch(() => {})
+  // Waited for: a load still on its way aborts the next address the tab is given.
+  await Promise.all(back.map(({ page, url }) => within(page.goto(url, { waitUntil: 'commit' }).catch(() => {}), RELOAD_MS)))
 }
