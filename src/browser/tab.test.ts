@@ -8,7 +8,7 @@ import { NO_GATE } from './gate.js'
 import { Hidden } from './hidden.js'
 import { coverLive, UNCOVER_LIVE } from './in-page.js'
 import { stepsOf } from './steps.js'
-import { addressOf, CHANGES_CHARS, LIST_CHARS, Tab } from './tab.js'
+import { addressOf, CHANGES_CHARS, LIMITS, LIST_CHARS, Tab } from './tab.js'
 
 const engine = testEngine()
 
@@ -79,7 +79,12 @@ describe.skipIf(engine === undefined)('Tab', { timeout: 30_000 }, () => {
   let local: Site
   let tab: Tab
   const act = (...steps: unknown[]) => tab.act(stepsOf(steps))
-  const impatient = (ms: number) => (tab = new Tab('main', tab.page, new Hidden(), { stepMs: ms, snapshotMs: ms * 2, settleMs: ms, documentMs: ms, actMs: ms }))
+  /** Shorten only what the test waits out: reading a page may take seconds on a busy machine (BTN-2796). */
+  const impatient = (short: Partial<typeof LIMITS>) => {
+    const limits = { ...LIMITS, ...short }
+    tab = new Tab('main', tab.page, new Hidden(), limits)
+    return limits
+  }
   /** The ref of the line with `text`. */
   const refOf = async (text: string) => /\b(?:f\d+)?e\d+\b/.exec((await tab.look({ find: text })).split('\n')[1]!)![0]
 
@@ -142,7 +147,7 @@ describe.skipIf(engine === undefined)('Tab', { timeout: 30_000 }, () => {
   })
 
   it('names what covers an element', async () => {
-    impatient(1_000)
+    impatient({ stepMs: 2_000 })
     await tab.open(`${local.origin}/covered`)
     expect((await act({ do: 'click', on: await refOf('Under') })).text).toContain('another element covers it: <div class="over"')
   }, 20_000)
@@ -248,7 +253,7 @@ describe.skipIf(engine === undefined)('Tab', { timeout: 30_000 }, () => {
   })
 
   it('stops when the steps of one call take too long together', async () => {
-    impatient(1_000)
+    impatient({ actMs: 1_000 })
     await tab.open(`${local.origin}/`)
     const { text, failed } = await act({ do: 'wait', ms: 5_000 }, { do: 'click', on: 'text=Add' })
     expect(failed).toBe(true)
@@ -288,8 +293,10 @@ describe.skipIf(engine === undefined)('Tab', { timeout: 30_000 }, () => {
   })
 
   it('answers for a page whose script hangs', async () => {
-    impatient(500)
+    const limits = impatient({})
     await tab.open(`${local.origin}/hangs`)
+    // Only now: the page still answered when it was opened.
+    Object.assign(limits, { stepMs: 3_000, snapshotMs: 1_000, settleMs: 500 })
     await expect(act({ do: 'click', on: 'text=Hang' })).rejects.toThrow('the page does not answer')
     expect(tab.closed).toBe(false)
   }, 40_000)

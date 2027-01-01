@@ -54,6 +54,7 @@ const WAITED = new Set(['document', 'xhr', 'fetch', 'script'])
 /** A step whose request was held has this long to end by itself once it goes on. */
 const RELEASED_MS = 1_000
 const CURSOR_CHARS = 40
+export const LIMITS = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, documentMs: DOCUMENT_MS, actMs: ACT_MS }
 /** What an answer says of a site in the way: without it the agent looks for the fault in its own work. */
 const WALLED: Record<Wall, string> = {
   captcha: 'this page asks to prove one is not a robot (a captcha): that is the site’s doing, not a fault of the code. Do not try to pass it: ask the person to pass it in this tab, or do without the page',
@@ -160,7 +161,7 @@ export class Tab {
     readonly page: Page,
     private readonly hidden: Hidden,
     /** Shorter ones for tests of what never comes. */
-    private readonly limits = { stepMs: STEP_MS, snapshotMs: SNAPSHOT_MS, settleMs: SETTLE_MS, documentMs: DOCUMENT_MS, actMs: ACT_MS },
+    private readonly limits = LIMITS,
     readonly guard: Guard = NO_GATE,
     /** None — the tab saves no download and takes no file of a person: a page of a grid. */
     files?: FileDeps,
