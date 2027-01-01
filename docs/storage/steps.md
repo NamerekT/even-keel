@@ -131,3 +131,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### The sites kept signed in
 
 - **Step 110** (BTN-2704, [`docs/browser/sign-ins.md`](../browser/sign-ins.md)): the new table `browser_kept_sites`, empty at the update: the sites a project keeps when a person signs its browser out of all. Sample `database-v110/`. Test `database-kept-sites.test.ts`.
+
+### The change mark of the built-in tracker
+
+- **Step 111** (BTN-2808, [`docs/trackers/builtin.md`](../trackers/builtin.md#the-status-poll)): the sequence `builtin_changes` and the triggers `builtin_changed` that move it on every write of `builtin_tasks`, `builtin_history`, `builtin_relations`, `builtin_task_labels`, `builtin_labels`, `builtin_milestones` and `builtin_components`. No table or column changes; a copy leaves the sequence where its own writes put it. Sample `database-v111/`. Test `database-change-mark.test.ts`.

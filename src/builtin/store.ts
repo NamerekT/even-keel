@@ -111,6 +111,12 @@ export class BuiltinStore {
     return (await this.read([key.project], key.number))[0]
   }
 
+  /** Differs after every write of what `heads` gives, by this store or past it: triggers of the database move it. */
+  async changeMark(): Promise<string> {
+    const { rows } = await this.db.query<{ mark: string }>('select last_value::text as mark from builtin_changes')
+    return rows[0]!.mark
+  }
+
   /** The tasks of these keys without descriptions, in one pass over the database (BTN-1473); a key of no task is left out. */
   heads(keys: readonly TaskKey[]): Promise<BuiltinTaskHead[]> {
     return readTaskHeads(this.db, keys)

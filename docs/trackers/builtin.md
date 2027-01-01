@@ -26,6 +26,10 @@ Not served: time logging and a closing reference (`logTime`, `closingRef` in [`l
 - The description has its own revision, grown only by a change of the description: a whole replacement names the revision it started from (`builtin.descriptionConflict`); a patch `old → new` needs none, but `old` must be found exactly once (`builtin.patchMissing`).
 - The task's `version` grows on every change, for a poll to compare; it refuses nothing.
 
+## The status poll
+
+The chain asks for its watched tasks every 5 s (`tasks` of the source). They are read once and kept in memory (`head-cache.ts`) until the database's change mark moves (BTN-2808): the sequence `builtin_changes`, moved by triggers on every write of a table such a task is made of. A write past the store (an import, a hand query) moves it too, and a restored copy is read by a restarted service. A new field of a task that comes from another table needs a trigger on that table in a new schema step.
+
 ## The page's commands
 
 The page reaches the tracker only through `builtin/*` POST commands (`routes.ts` over `BuiltinControl` of `control.ts`). Each answers with the task as the page shows it, every task named by its id, and refreshes the chain's read of the project; a refusal is a `builtin.*` notice.

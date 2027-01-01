@@ -7,6 +7,7 @@ import { BACKLOG, BUILTIN_MEANINGS, BUILTIN_STATUSES, builtinStatus, DONE, TODO,
 import { builtinEditor } from './editor.js'
 import { movedName, movedTasks, withMoved } from './export-store.js'
 import { BuiltinFiles } from './files.js'
+import { headCache } from './head-cache.js'
 import type { BuiltinLabel } from './labels.js'
 import { SERVICE_AUTHOR } from './history-log.js'
 import { BuiltinStore, type BuiltinTask, type BuiltinTaskHead, type TaskKey } from './store.js'
@@ -54,6 +55,7 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
   const names = new BuiltinNames(places)
   const store = new BuiltinStore(db, (key) => names.name(key), undefined, author)
   const files = filesDir === undefined ? undefined : new BuiltinFiles(store, filesDir)
+  const heads = headCache(store)
   const listed = async (task: BuiltinTask) => (files === undefined ? [] : files.list(task, names.name(task)))
 
   const find = async (id: string): Promise<BuiltinTask | undefined> => {
@@ -151,14 +153,13 @@ export function builtinSource(db: Db, places: Readonly<Record<string, TrackerPla
       }))
       return { total: Math.max(0, counted - offset), tasks, next: offset + rows.length < total && rows.length > 0 ? String(offset + rows.length) : null }
     },
-    // One pass for the whole list, as the status poll asks for a thousand tasks every 5 s (BTN-1473); each id is still
-    // the first of its candidates there is, as `find` takes it.
+    // One pass for the whole list, as the status poll asks for a thousand tasks every 5 s (BTN-1473), and none while
+    // nothing changes (BTN-2808); each id is still the first of its candidates there is, as `find` takes it.
     async tasks(list) {
       const candidates = new Map(list.map((id) => [id, names.candidates(id)]))
-      const heads = await store.heads([...candidates.values()].flat())
-      const byKey = new Map(heads.map((task) => [`${task.project}\n${task.number}`, task]))
+      const headOf = await heads([...candidates.values()].flat())
       return list.flatMap((id) => {
-        const task = candidates.get(id)!.map((key) => byKey.get(`${key.project}\n${key.number}`)).find((each) => each !== undefined)
+        const task = candidates.get(id)!.map(headOf).find((each) => each !== undefined)
         return task === undefined ? [] : [trackerTask(task)]
       })
     },
