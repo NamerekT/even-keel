@@ -152,6 +152,8 @@
 /* The connection's count over the block's own grey fill, as a status plaque's. */
 .account-access__title .count-badge { background: color-mix(in srgb, currentColor 14%, transparent); }
 .account-own { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-6) var(--space-16); color: var(--fg-muted); font-size: var(--text-12); }
+/* Only the words with the tip and each × stand above the row's menu button; a press on the rest of the line is the button's. */
+.account-own :is(.tipped, .account-own__drop) { position: relative; }
 /* The machines elsewhere where the account is not signed in (BTN-1245), each with its "Sign in". */
 /* Above the row's menu button, as the overage warning: its buttons do not open the menu. */
 .account-machines { position: relative; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6) var(--space-16); font-size: var(--text-12); }
