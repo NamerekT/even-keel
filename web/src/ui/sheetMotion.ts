@@ -87,6 +87,11 @@ function scrolledDown(target: EventTarget | null, sheet: HTMLElement): boolean {
   return each.scrollTop > 0
 }
 
+/** A toast stands inside the sheet while the sheet is on top (`ToastStack`), and is no part of it. */
+function onToast(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('.toasts') !== null
+}
+
 /** How far down a transform, its own or an animation's, has the sheet now, px. */
 function shiftOf(sheet: HTMLElement): number {
   return Number(/^matrix\(.*,\s*(-?[\d.e-]+)\)$/.exec(getComputedStyle(sheet).transform)?.[1] ?? 0)
@@ -185,7 +190,7 @@ export function useSheetMotion(
       if (leaving.current) return
       // A second finger mid-pull ends it.
       if (before !== null) putBack(before)
-      if (event.touches.length !== 1 || finger === undefined || scrolledDown(event.target, sheet)) return
+      if (event.touches.length !== 1 || finger === undefined || onToast(event.target) || scrolledDown(event.target, sheet)) return
       const raises = place === 'half' && half.height() !== null
       pull = { x: finger.clientX, y: finger.clientY, path: [{ place: finger.clientY, at: event.timeStamp }], raises, moves: null }
     }

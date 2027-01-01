@@ -1,10 +1,8 @@
-import { useState, useSyncExternalStore } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import type { AppDownloadNews } from '../desktop/bridge.js'
 import { appDownloads, folderName, useAppDownloads, useDownloadNews } from '../desktop/downloads.js'
 import { t } from '../i18n/index.js'
-import { Toast, ToastPresence, ToastStack, useToastTimer } from '../ui/Toast.js'
-import { onWindowsChange, topWindow } from '../ui/windowStack.js'
+import { Toast, ToastPresence, useToastTimer } from '../ui/Toast.js'
 
 const TOAST_MS = 8_000
 /** The longest a `setTimeout` takes. */
@@ -14,10 +12,7 @@ const NEVER_MS = 2 ** 31 - 1
 export function DownloadToast() {
   const [news, setNews] = useState<AppDownloadNews | null>(null)
   useDownloadNews(setNews)
-  // A file is mostly taken in a modal window, the chat: the page's corner lies under it and takes no press.
-  const over = useSyncExternalStore(onWindowsChange, topWindow)
-  const toast = <ToastPresence>{news !== null && <NewsToast key={`${news.id}:${news.what}`} news={news} close={() => setNews(null)} />}</ToastPresence>
-  return over === null ? toast : createPortal(<ToastStack>{toast}</ToastStack>, over)
+  return <ToastPresence>{news !== null && <NewsToast key={`${news.id}:${news.what}`} news={news} close={() => setNews(null)} />}</ToastPresence>
 }
 
 function NewsToast({ news, close }: { news: AppDownloadNews; close: () => void }) {

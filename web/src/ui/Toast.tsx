@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.js'
 import { FoldList, type FoldItem } from './Fold.js'
 import { ToastClock, type ToastClockView, type ToastHold } from './toastClock.js'
 import { useToastSwipe } from './toastSwipe.js'
+import { onWindowsChange, topWindow } from './windowStack.js'
 import './toast.css'
 
 export interface ToastAction {
@@ -10,12 +12,44 @@ export interface ToastAction {
   onClick: () => void
 }
 
-/** The corner of the page toasts stack in; it stays in the page empty, so a screen reader hears a toast that appears. */
+/**
+ * The corner of the page toasts stack in; it stays there empty, so a screen reader hears a toast that appears. While a
+ * modal window is open the corner goes into the one on top (BTN-2642): what lies outside that window is under it and
+ * takes no press. The element itself moves, so its toasts keep their state.
+ */
 export function ToastStack({ children }: { children: ReactNode }) {
+  const home = useRef<HTMLDivElement>(null)
+  const [corner] = useState(() => {
+    const section = document.createElement('section')
+    section.className = 'toasts'
+    section.setAttribute('aria-live', 'polite')
+    return section
+  })
+  corner.setAttribute('aria-label', t.toast.region)
+  useLayoutEffect(() => {
+    const place = () => {
+      const over = topWindow()
+      const parent = over ?? home.current!
+      if (corner.parentElement === parent) return
+      corner.removeAttribute('popover')
+      parent.append(corner)
+      // A popover there: of the top layer, where no move or clip of the window reaches it.
+      if (over === null || typeof corner.showPopover !== 'function') return
+      corner.setAttribute('popover', 'manual')
+      corner.showPopover()
+    }
+    place()
+    const stop = onWindowsChange(place)
+    return () => {
+      stop()
+      corner.remove()
+    }
+  }, [corner])
   return (
-    <section className="toasts" aria-label={t.toast.region} aria-live="polite">
-      {children}
-    </section>
+    <>
+      <div ref={home} className="toasts-home" />
+      {createPortal(children, corner)}
+    </>
   )
 }
 
@@ -38,6 +72,8 @@ export interface ToastTimer {
   ms: number
   view: ToastClockView
   hold: (reason: ToastHold, held: boolean) => void
+  /** How much of the time is gone, ms. */
+  spent: () => number
 }
 
 /** Calls `onTimeout` after `ms` of the page in sight with no pointer over the toast and no focus inside it. */
@@ -59,7 +95,8 @@ export function useToastTimer(ms: number, onTimeout: () => void): ToastTimer {
     }
   }, [ms])
   const hold = useCallback((reason: ToastHold, held: boolean) => clock.current?.hold(reason, held), [])
-  return { ms, view, hold }
+  const spent = useCallback(() => clock.current?.spent() ?? 0, [])
+  return { ms, view, hold, spent }
 }
 
 /**
@@ -71,6 +108,13 @@ export function useToastTimer(ms: number, onTimeout: () => void): ToastTimer {
 export function Toast({ source, icon, title, body, href, actions = [], close, timer }: { source: string; icon?: string; title: ReactNode; body?: string; href?: string; actions?: ToastAction[]; close?: ToastAction; timer?: ToastTimer }) {
   const ref = useRef<HTMLDivElement>(null)
   useToastSwipe(ref, close?.onClick)
+  const bar = useRef<HTMLSpanElement>(null)
+  const over = useSyncExternalStore(onWindowsChange, topWindow)
+  // A moved element starts its animations over (`ToastStack` goes with the window on top): the bar is put back.
+  useLayoutEffect(() => {
+    if (timer === undefined) return
+    for (const run of bar.current?.getAnimations?.() ?? []) run.currentTime = timer.spent()
+  }, [over])
   const buttons = close === undefined ? actions : [...actions, close]
   const content = (
     <>
@@ -113,6 +157,7 @@ export function Toast({ source, icon, title, body, href, actions = [], close, ti
       )}
       {timer !== undefined && (
         <span
+          ref={bar}
           key={timer.view.round}
           className="toast__bar"
           data-running={timer.view.running}

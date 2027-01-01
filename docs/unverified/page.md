@@ -624,3 +624,9 @@ The drop ran on Linux only, by an XDND source on Xvfb, in Chromium and Firefox w
 A tap on such a field in a mirrored tab brings up the keyboard by where the machine told the field stands ([how it works](../browser/mirror.md#the-persons-hands)). Seen in headless Chromium on Linux with made touches, the keyboard taken as the focus of the hidden field. Not seen: a real phone, where the keyboard itself must come up and stay, and a real sign-in or payment frame.
 
 **What to check:** on an iPhone and an Android phone, in a mirrored tab, tap a field of a sign-in or payment form of another site and its label, type, erase, press Enter, then tap beside the fields. The keyboard comes with the tap, the site gets the text once, and it goes away beside the fields. **If it is wrong:** no keyboard or it closes at once: switch the tab to **Show as video** and press the keyboard button over the page.
+
+## Toasts over a modal window on a real phone and in the desktop app (BTN-2642)
+
+While a modal window is open the stack of toasts moves into it as a popover (`ToastStack`, `web/src/ui/Toast.tsx`). Seen in headless Chromium and WebKit on `dev:fake` ([verified](../verified/page.md)). Not seen: a real phone, where a finger swipes a toast inside a window or a bottom sheet, and the desktop app, where the toast of a saved file stands over the chat.
+
+**What to check:** on a phone open a chat or the "+" sheet, wait for a toast, press its button and swipe another one away; the window stays and the sheet does not move. In the desktop app save a file from an open chat and press "Show in folder". **If it is wrong:** the toast is under the window, misplaced or takes no press; close the window to reach it.

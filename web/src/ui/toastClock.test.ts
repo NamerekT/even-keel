@@ -42,6 +42,18 @@ describe('ToastClock', () => {
     expect(onTimeout).toHaveBeenCalledTimes(1)
   })
 
+  it('says how much of the time is gone, the held time not counted', () => {
+    const { clock } = start()
+    vi.advanceTimersByTime(4_000)
+    expect(clock.spent()).toBe(4_000)
+    clock.hold('pointer', true)
+    vi.advanceTimersByTime(60_000)
+    expect(clock.spent()).toBe(4_000)
+    clock.hold('pointer', false)
+    vi.advanceTimersByTime(1_000)
+    expect(clock.spent()).toBe(5_000)
+  })
+
   it('stands until both the pointer and the focus are gone', () => {
     const { clock, onTimeout } = start()
     clock.hold('pointer', true)

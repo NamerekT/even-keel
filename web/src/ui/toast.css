@@ -1,5 +1,10 @@
+.toasts-home {
+  display: contents;
+}
+
 .toasts {
   position: fixed;
+  inset: auto;
   right: max(16px, env(safe-area-inset-right));
   /* The last toast's slot ends a gap below it: that gap lies under the corner's edge, not above it. */
   bottom: calc(max(16px, env(safe-area-inset-bottom)) - var(--toast-gap));
@@ -8,6 +13,15 @@
   flex-direction: column;
   width: min(360px, calc(100vw - 32px));
   pointer-events: none;
+  /* In a modal window the corner is a popover (`ToastStack`): none of the browser's box, nor of the window's type. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+  font: var(--text-15) / 1.5 var(--font);
+  text-align: left;
   /* The gap between toasts, and the room around each that keeps its shadow out of the slot's clip. */
   --toast-gap: 10px;
   --toast-shade-side: var(--space-24);

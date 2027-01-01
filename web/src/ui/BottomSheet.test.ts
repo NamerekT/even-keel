@@ -221,6 +221,14 @@ describe('a finger pulling it down', () => {
     expect(fades[0]!.gone).toBe(true)
   })
 
+  // The stack of toasts stands inside the window on top (`ToastStack`), and a toast is swiped by its own rules.
+  it('leaves a finger on a toast to the toast', async () => {
+    sheet().querySelector('p')!.className = 'toasts'
+    await finger('touchstart', 100, 500, 0)
+    expect((await finger('touchmove', 100, 583, 400)).defaultPrevented).toBe(false)
+    expect(sheet().style.transform).toBe('')
+  })
+
   it('leaves a tap, a pull up, a sideways swipe and a scrolled sheet to the browser', async () => {
     const paths: [number, number][] = [
       [101, 503],

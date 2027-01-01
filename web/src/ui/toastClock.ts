@@ -33,6 +33,11 @@ export class ToastClock {
     return this.shown
   }
 
+  /** How much of the time is gone, ms: where the bar stands. */
+  spent(): number {
+    return this.ms - this.left + (this.timer === undefined ? 0 : Date.now() - this.since)
+  }
+
   hide(hidden: boolean): void {
     if (this.done || hidden === this.hidden) return
     this.hidden = hidden
@@ -61,6 +66,7 @@ export class ToastClock {
       this.since = Date.now()
       this.timer = setTimeout(() => {
         this.timer = undefined
+        this.left = 0
         this.done = true
         this.show({ running: false, round: this.shown.round }, true)
         this.onTimeout()

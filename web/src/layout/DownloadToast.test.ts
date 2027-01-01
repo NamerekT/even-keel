@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppDownloadNews, AppDownloadsState } from '../desktop/bridge.js'
 import { fakeAppDownloads } from '../desktop/downloads.fixture.js'
-import { watchWindows } from '../ui/windowStack.js'
 import { DownloadToast } from './DownloadToast.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -94,22 +93,6 @@ describe('the toast of a file the app saved', () => {
     await shown({ ...saved, what: 'failed' })
     expect(toast()!.textContent).toContain('Not saved')
     expect(buttons().map((each) => each.textContent)).toEqual(['Close'])
-  })
-
-  // A toast of the page lies under a modal window, and the chat is one.
-  it('is shown inside the window opened over the page, and on the page again after it', async () => {
-    const stop = watchWindows()
-    const window = document.createElement('dialog')
-    document.body.append(window)
-    await act(async () => window.showModal())
-    await shown(saved)
-    expect(window.querySelector('.toast')).not.toBeNull()
-    await act(async () => window.close())
-    await settle()
-    expect(window.querySelector('.toast')).toBeNull()
-    expect(toast()!.textContent).toContain('report.csv')
-    stop()
-    window.remove()
   })
 
   it('says that the file is not there any more', async () => {
