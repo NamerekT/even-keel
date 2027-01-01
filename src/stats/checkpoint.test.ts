@@ -56,6 +56,15 @@ describe('withinWindow', () => {
     expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 258_400, DEFAULT_SHARES, 'codex', 368_000)).toMatchObject({ late: 199_000, hard: 199_000 })
   })
 
+  it("keeps an OpenCode session without a window before the point of its model's limits", () => {
+    const at = (point: number) => withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 200_000, DEFAULT_SHARES, 'opencode', point)
+    // 168000 on 1.x and 170000 on 2.x for a model of 200000 with 32000 out; a quarter of the point is its margin.
+    expect(at(168_000)).toEqual({ first: 126_000, source: 'window', late: 126_000, hard: 126_000 })
+    expect(at(170_000)).toEqual({ first: 127_000, source: 'window', late: 127_000, hard: 127_000 })
+    // The same model with an input limit of 160000.
+    expect(at(136_000)).toEqual({ first: 102_000, source: 'window', late: 102_000, hard: 102_000 })
+  })
+
   it('takes the share when it comes before the compaction', () => {
     expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 400_000, DEFAULT_SHARES, 'claude')).toMatchObject({ late: 323_000, hard: 323_000 })
     expect(withinWindow({ first: DEFAULT_FIRST, source: 'default' }, 400_000, { first: 50, late: 60, hard: 70 }, 'claude')).toMatchObject({ late: 240_000, hard: 280_000 })

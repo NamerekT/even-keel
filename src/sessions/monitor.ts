@@ -31,6 +31,8 @@ export interface SessionMonitorOptions {
   chatOf?: (sessionId: string) => string | undefined
   /** Optional. The window the agent itself gives for a task's session of the account on the model; `null` — not known yet. */
   contextWindow?: (account: string, model: string, task: string, settings?: string) => number | null
+  /** Optional. Where the agent itself compacts a session of the account on the model; `null` — it does not say. */
+  compactionPoint?: (account: string, sessionId: string, model: string) => Promise<number | null>
   /** Optional. The sessions' windows kept before this start, oldest first (BTN-946). */
   sessionWindows?: [string, number][]
   /** Optional. The windows seen for the first time or changed in one poll, a session once, to keep through a restart. */
@@ -190,9 +192,18 @@ export class SessionMonitor {
     return Object.fromEntries(this.compactions)
   }
 
-  /** Where Even Keel set the session to compact (`AgentEntry.compactAt`); `null` — the agent's own point. */
-  compactAtOf(sessionId: string): number | null {
-    for (const { agent } of this.tracked.values()) if (agent.sessionId === sessionId) return agent.compactAt ?? null
+  /**
+   * Where the session compacts: where Even Keel set it to (`AgentEntry.compactAt`), else where its agent says it does on
+   * the model it answers on; `null` — neither, and the checkpoint's rule for the agent stands (`withinWindow`).
+   */
+  async compactAtOf(sessionId: string): Promise<number | null> {
+    for (const { agent, transcript } of this.tracked.values()) {
+      if (agent.sessionId !== sessionId) continue
+      if (agent.compactAt !== undefined) return agent.compactAt
+      const { model } = transcript.summary()
+      if (model === null) return null
+      return (await this.options.compactionPoint?.(agent.account ?? GLOBAL_ACCOUNT, sessionId, model)) ?? null
+    }
     return null
   }
 

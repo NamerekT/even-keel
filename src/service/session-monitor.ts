@@ -63,6 +63,10 @@ export function wireMonitor(ctx: MachineContext, sessionWindows: [string, number
       const home = ctx.homes.find(key)
       return home === undefined || ctx.agentOf(home).contextWindow === undefined ? null : ctx.contextWindows.peek(key, model, task, settings)
     },
+    compactionPoint: async (key, sessionId, model) => {
+      const home = ctx.homes.find(key)
+      return home === undefined ? null : ((await ctx.agentOf(home).compactionPoint?.(home, sessionId, model)) ?? null)
+    },
     sessionWindows,
     onSessionWindows: (windows) => ctx.writes.add(`the context windows of ${windows.length} sessions`, ctx.tell.record(WINDOWS_EVENT, { windows, at: Date.now() })),
     approval: (sessionId, waiting) => ctx.approvals.ask(sessionId, waiting),

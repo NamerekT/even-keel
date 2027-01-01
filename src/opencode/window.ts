@@ -100,6 +100,32 @@ export function limitOf(catalogue: string, model: string): ModelLimit | null {
   return positive(context) && positive(output) ? { context, output } : null
 }
 
+/** OpenCode's own constants of `compactionPoint`: 1.19.5's, then 2.6.7's. */
+const RESERVED_V1 = 20_000
+const MAX_OUTPUT_V1 = 32_000
+const BUFFER_SHARE_V2 = 0.15
+const MIN_BUFFER_V2 = 16_000
+
+/**
+ * The context a session of `<provider>/<model>` compacts at with no window set, by the model's limits in the catalogue;
+ * `null` — no such model or no limit of its context. OpenCode 1.19.5: the input limit less 20k (the output limit, when
+ * that is less), else the context less the output limit, 32k at most. 2.6.7: the smaller of the input limit and the
+ * context less 15% of it, 16k at least from 32k on. A config of the user's or the project's own is not seen.
+ */
+export function compactionPoint(catalogue: string, model: string, major: number): number | null {
+  const { context, input, output } = (entryOf(catalogue, model)?.limit ?? {}) as Record<string, unknown>
+  if (major >= 2) {
+    const limits = [context, input].filter(positive)
+    if (limits.length === 0) return null
+    const full = Math.min(...limits)
+    return full - Math.max(Math.floor(full * BUFFER_SHARE_V2), full >= 2 * MIN_BUFFER_V2 ? MIN_BUFFER_V2 : 0)
+  }
+  if (!positive(context)) return null
+  const most = positive(output) ? Math.min(output, MAX_OUTPUT_V1) : MAX_OUTPUT_V1
+  const point = positive(input) ? input - Math.min(RESERVED_V1, most) : context - most
+  return point > 0 ? point : null
+}
+
 /** The name the catalogue gives `<provider>/<model>`, as it writes it (`NVIDIA: … (free)`); `null` — none. */
 export function titleOf(catalogue: string, model: string): string | null {
   const name = entryOf(catalogue, model)?.name

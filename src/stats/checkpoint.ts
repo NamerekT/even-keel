@@ -67,8 +67,8 @@ export const CLAUDE_COMPACTION_GAP = 32_000
 /**
  * Where an agent compacts its context by itself, by the window it reports. Claude Code: about 32k short of it (BTN-377),
  * measured on 56 auto-compactions of a 250k window at 216–227k and on a 400k window at a median 369k. Codex: at 90% of
- * the model's raw window, of which it reports 95% (codex-cli 0.179.0, BTN-2768). An agent not here keeps the shares
- * alone until its point is measured.
+ * the model's raw window, of which it reports 95% (codex-cli 0.179.0, BTN-2768). An agent not here has no point by its
+ * window alone: OpenCode's depends on the model's limits and comes as `compactAt` (`compactionPoint`).
  */
 const COMPACTION_POINT: Readonly<Record<string, (window: number) => number>> = {
   [CLAUDE]: (window) => window - CLAUDE_COMPACTION_GAP,
@@ -89,8 +89,9 @@ const shareOf = (window: number, percent: number) => thousands((window * percent
  * The context thresholds of one session: one not pinned over the share of its window goes down to it, and it, the late
  * and the hard ones are capped by theirs and, where the session's compaction point is known, by that point less the
  * margin. One pinned in the settings stays as it is, past the window too, with the hook's own later thresholds: whoever
- * pinned it meant it. `compactAt` — where Even Keel set the session to compact (a Codex or OpenCode session started
- * with its profile's `window`); of it and the agent's own point the earlier one counts.
+ * pinned it meant it. `compactAt` — where this session compacts: as Even Keel set it (a Codex or OpenCode session
+ * started with its profile's `window`), or by its model's limits (OpenCode without one); of it and the agent's point by
+ * the window the earlier one counts.
  */
 export function withinWindow(
   threshold: Pick<SessionCheckpoint, 'first' | 'source'>,

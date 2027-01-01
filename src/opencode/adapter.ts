@@ -20,7 +20,7 @@ import { fetchOpenCode, OPENCODE_PACKAGE, openCodeBinaryIn, openCodePackage } fr
 import { OpenCodeTail } from './tail.js'
 import { foldSession } from './transcript.js'
 import { openCodeLimitsHidden, openCodeUsage } from './usage.js'
-import { modelTitle, readCatalogue } from './window.js'
+import { compactionPoint, modelTitle, readCatalogue } from './window.js'
 import { filterChatGptModels } from './models.js'
 
 const HISTORY_FEED = 5_000
@@ -140,6 +140,9 @@ export const opencode: AgentAdapter = {
         return { models: await filterChatGptModels(models, readAuth(home.dir), timeoutMs, line => log(`${line} (${home.key})`)), complete: models.length > 0 }
       },
       contextWindow: async (home, model) => windowOf(await readCatalogue(home.dir), model),
+      // A record with no major is a session of 1.x.
+      compactionPoint: async (home, sessionId, model) =>
+        compactionPoint(await readCatalogue(home.dir), model, (await registry.get(sessionId))?.major ?? 1),
     }
   },
 }

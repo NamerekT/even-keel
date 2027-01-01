@@ -2,6 +2,10 @@
 
 One area of [What has not been verified](../unverified.md), which says what an entry is, how to report a run into one and where a new one goes. What has been checked in this area is in [What has been verified: OpenCode](../verified/opencode.md).
 
+## The handoff thresholds of an OpenCode session without a window (BTN-2778)
+
+A chain session with no auto-compaction window of its own is asked for a handoff before the point OpenCode compacts at by the model's limits ([OpenCode](../sessions/opencode.md), "The auto-compaction window"). The formulas are read from the code of 1.19.5 and 2.6.7, the limits from a real catalogue of an account folder; covered by unit tests, not run in a service. Assumed: the model in the transcript is the one whose limits OpenCode counts by, and no config of the user's or the project's own changes them. **Check:** an OpenCode 2.6.7 chain task without a window on `opencode/big-pickle`: `GET /api/sessions/<id>/checkpoint` has `late` and `hard` of 102000, and the nudge comes before the compaction. **If it is wrong:** the session compacts before it is asked; set an **Auto-compaction window** below the model's own in the profile.
+
 ## OpenCode Go limits (BTN-803)
 <!-- checked against: BTN-1005 -->
 

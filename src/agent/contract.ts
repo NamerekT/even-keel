@@ -379,6 +379,11 @@ export interface Agent {
    */
   contextWindow?(home: AccountHome, model: string, settings?: string): Promise<number | null>
   /**
+   * Optional. The context a session of the account on `model` compacts at with no window set, where that depends on the
+   * model; `null` — it did not say. A session with a window has it in `AgentEntry.compactAt`.
+   */
+  compactionPoint?(home: AccountHome, sessionId: string, model: string): Promise<number | null>
+  /**
    * Optional. The models a session of the account may run on, as `SessionStart.model` takes them: the page offers them
    * in the model fields, and a model outside a `complete` list is refused before a launch (BTN-336).
    */

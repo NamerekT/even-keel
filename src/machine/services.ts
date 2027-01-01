@@ -42,7 +42,7 @@ export interface CarriedInbox {
 export interface SessionContext {
   /** The session's context as of the monitor's last poll; `null` — its transcript is not followed. */
   context: number | null
-  /** Where Even Keel set the session to compact; `null` — the agent's own point. */
+  /** Where the session compacts, as set by Even Keel or told by its agent for the model; `null` — the hub's rule for the agent. */
   compactAt: number | null
   /** The tokens the session has read in all its requests (`spentOf`); `null` — as `context`; absent — a machine before BTN-2436. */
   spent?: number | null
