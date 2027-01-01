@@ -718,6 +718,8 @@ export const noticesRu: NoticeTexts = {
 
   'request.tooLarge': (p) =>
     `запрос больше ${sizeShown(p.limit, { kb: 'КБ', mb: 'МБ' })} — предела этого действия: сократите текст или вынесите часть его в приложенный файл`,
+  'request.proxyTooLarge': () =>
+    'файл не пропустил прокси перед Even Keel: поднимите его предел размера запроса (у nginx — client_max_body_size) или приложите файл меньше',
   'request.noAnswer': () => 'Even Keel не ответил: возможно, он перезапускается. Повторите через минуту.',
   'request.notJson': () => 'тело запроса — не JSON',
   'request.notObject': () => 'тело запроса должно быть объектом',

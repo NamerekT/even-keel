@@ -5,13 +5,14 @@ const PROXY_DOWN = new Set([502, 503, 504])
 
 /**
  * The failure of a request the page sent: the service's own notice, or `request.noAnswer` for a proxy's bare 502–504
- * (BTN-1847) — the service did not answer, and the request may have done its work before it went. Any other bare
- * status keeps the path and status for the log.
+ * (BTN-1847) — the service did not answer, and the request may have done its work before it went. A bare 413 is a
+ * proxy's own size limit, under the service's (BTN-2774). Any other bare status keeps the path and status for the log.
  */
 export function answerFailure(path: string, status: number, answer: { error?: string; notice?: unknown } | null): NoticeError {
   const own = answer?.notice ?? answer?.error
   if (own !== undefined) return new NoticeError(asNotice(own))
   if (PROXY_DOWN.has(status)) return noAnswer()
+  if (status === 413) return new NoticeError(notice('request.proxyTooLarge', {}))
   return new NoticeError(asNotice(`${path} answered ${status}`))
 }
 
