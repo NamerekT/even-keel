@@ -122,7 +122,10 @@ export const liveTabEn = {
   inexactVideo: 'Show video',
   /** A site in the way (BTN-2705): the app may open it, nothing is promised. */
   wall: {
-    captcha: 'The site asks you to prove you are not a robot. That works only while the page is shown as video.',
+    /** The tab is in the app, whose browser sites believe. */
+    captcha: 'The site asks you to prove you are not a robot.',
+    captchaMachine: 'The site asks you to prove you are not a robot. It may not trust this browser.',
+    captchaApp: 'The site asks you to prove you are not a robot. It may not trust this browser; it may work in the Even Keel app for Windows.',
     blocked: 'The site took this browser for a robot and will not let it in.',
     blockedApp: 'The site took this browser for a robot and will not let it in. It may open in the Even Keel app for Windows.',
     getApp: 'Get the app',

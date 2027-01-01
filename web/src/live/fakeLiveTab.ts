@@ -89,8 +89,8 @@ const PAGES: Record<string, Partial<PageState>> = {
   popups: {},
   popupFull: { failed: FULL },
   inexact: { inexact: `${SITE}/cart` },
-  captcha: { wall: 'captcha' },
-  // A site anybody can open, so the line offers the person's own browser too.
+  // A site anybody can open, so both lines offer the person's own browser too.
+  captcha: { wall: 'captcha', url: 'https://shop.example.com/cart' },
   blocked: { wall: 'blocked', url: 'https://shop.example.com/cart' },
   noPlace: {},
 }

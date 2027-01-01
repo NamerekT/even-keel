@@ -43,14 +43,22 @@ The page runs in the browser on the session's machine, not in yours. So `localho
 
 Over the page are its address, back, forward and reload, and at the end of the row a **⋯** menu with **Open in your browser** and [**Site sign-ins…**](#signing-out-of-sites). **Open in your browser** is grey for a `localhost` address your own browser cannot reach, and says why. Use it for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
 
-The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or asks you to pass a captcha, press **Show as video** over it: you then see exactly what the browser on the session's machine shows. The same button brings the page back. Even Keel remembers the choice for that site, in the browser you made it in.
+The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or a captcha does not show on it, press **Show as video** over it: you then see exactly what the browser on the session's machine shows. The same button brings the page back. Even Keel remembers the choice for that site, in the browser you made it in.
 
 A line over the page says when a site stands in the way:
 
-- **A captcha** on a page drawn by your browser: it can be passed only as video, so the line has **Show video**.
-- **A site that takes this browser for a robot** and will not let it in: **Open in browser** opens the address in your own. On Windows, outside the [Even Keel app](desktop.md), the line also offers **Get the app**: the site may open there, though not for sure.
+- **A captcha**: the site may not trust the browser on the session's machine, however well you answer it. A page drawn by your browser has **Show video** in the line, to try all the same.
+- **A site that takes this browser for a robot** and will not let it in.
 
-The session is told of both too, so it does not look for the fault in its own code. Even Keel does not pass a captcha for you and does not disguise its browser; in the desktop app the session can [leave the tab to you](#signing-in-for-the-session). A captcha in the browser of the session's machine rarely lets even you through, so the session is told to open the page in your desktop app for you, or to do without it. Close the line, and it does not come back for that site while the page of Even Keel is open. A block Even Keel does not know has no line.
+The line offers the way that has the best chance first:
+
+- In the [Even Keel app](desktop.md), **Open here** moves the tab into the app.
+- On Windows outside the app, **Get the app**: the site may open there, though not for sure.
+- **Open in browser** opens the address in your own. A `localhost` address your browser cannot reach has no such button.
+
+A captcha in a tab that already stands in the app is answered right there.
+
+The session is told of both too, so it does not look for the fault in its own code. Even Keel does not pass a captcha for you and does not disguise its browser; in the desktop app the session can [leave the tab to you](#signing-in-for-the-session). For a captcha on the session's machine it is told to open the page in your desktop app for you, or to do without it. Close the line, and it does not come back for that site while the page of Even Keel is open. A block Even Keel does not know has no line.
 
 After you press something, Even Keel also compares what you see with the real page. If they still differ after the page is drawn anew, a line over it says so and offers **Show video**. Close it, and it does not come back for that page.
 
