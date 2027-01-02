@@ -169,7 +169,8 @@ function trackerOf(name: string, mode: string | null): ProjectCheck['tracker'] {
   // The fake GitHub repository is public: the wizard shows its warning.
   const forge = name === 'github' || name === 'gitlab'
   // Whatever the tracker, so that the wizard's default one shows it without a pick.
-  const templateHits = mode === 'templates' ? { templateHits: [{ label: 'bug', template: '.github/ISSUE_TEMPLATE/bug_report.yml' }] } : {}
+  const template = name === 'gitlab' ? '.gitlab/issue_templates/Bug.md' : '.github/ISSUE_TEMPLATE/bug_report.yml'
+  const templateHits = mode === 'templates' ? { templateHits: [{ label: 'bug', template }] } : {}
   return { ok: true, missing: [], open: 7, openToAll: forge && mode !== 'templates', ...templateHits, notice: null }
 }
 

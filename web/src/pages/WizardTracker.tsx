@@ -55,7 +55,7 @@ export function TrackerStep({ state, fields, shape, check, tracker, onChange, la
         )}
         {tracker?.ok === true && (tracker.templateHits ?? []).map((hit) => (
           <p key={`${hit.label}-${hit.template}`} className="project-add__open" role="note">
-            {t.wizard.templateLabel(hit.label, hit.template)}
+            {t.wizard.templateLabel(hit.label, hit.template, fields.tracker === 'gitlab')}
           </p>
         ))}
       </Glide>

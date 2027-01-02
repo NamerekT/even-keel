@@ -27,16 +27,18 @@ export function withPublicSources(state: EvenKeelState): EvenKeelState {
 
 /**
  * `?trackers=templates` (BTN-1130): two issue templates of ABC's GitHub feed put on its required label "bug", and one
- * puts on ABC's intake label "accepted".
+ * puts on ABC's intake label "accepted". `gitlab` (`?trackers=templates-gitlab`) makes the feed a GitLab one.
  */
-export function withTemplateLabels(state: EvenKeelState): EvenKeelState {
+export function withTemplateLabels(state: EvenKeelState, gitlab = false): EvenKeelState {
+  const folder = gitlab ? '.gitlab/issue_templates' : '.github/ISSUE_TEMPLATE'
   const hits = [
-    { label: 'bug', template: '.github/ISSUE_TEMPLATE/bug_report.yml' },
-    { label: 'bug', template: '.github/ISSUE_TEMPLATE/crash.md' },
+    { label: 'bug', template: `${folder}/${gitlab ? 'Bug.md' : 'bug_report.yml'}` },
+    { label: 'bug', template: `${folder}/crash.md` },
   ]
   return {
     ...state,
-    trackers: state.trackers.map((tracker) => (tracker.name === GITHUB_PROFILE ? { ...tracker, templateHits: { 'feed-abc-gh': hits } } : tracker)),
+    trackers: state.trackers.map((tracker) =>
+      tracker.name === GITHUB_PROFILE ? { ...tracker, ...(gitlab && { kind: 'gitlab' }), templateHits: { 'feed-abc-gh': hits } } : tracker),
     intakeTemplates: { ABC: [{ label: 'accepted', template: '.github/ISSUE_TEMPLATE/bug_report.yml' }] },
   }
 }

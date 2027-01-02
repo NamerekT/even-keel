@@ -129,8 +129,8 @@ function OpenToAll({ project, sources }: { project: string; sources: OpenSource[
 }
 
 /**
- * A label the project trusts that an issue template puts on for any author (BTN-1130): it stays while the templates or
- * the label say so, with no "Got it". A source's opens its rules, the intake's the tracker tab with the intake field.
+ * A label the project trusts that an issue template puts on (BTN-1130): it stays while the templates or the label say
+ * so, with no "Got it". A source's opens its rules, the intake's the tracker tab with the intake field.
  */
 function TemplateLabels({ project, labels }: { project: string; labels: TemplateLabel[] }) {
   const toFix = (hit: TemplateLabel) => {
@@ -144,7 +144,7 @@ function TemplateLabels({ project, labels }: { project: string; labels: Template
           {hit.reader === null ? t.project.templateLabelSettings : t.project.openToAllRules}
         </Link>
       }>
-        {hit.place === null ? t.project.templateIntakeLabel(hit.label, hit.templates) : t.project.templateRequiredLabel(hit.label, hit.templates, hit.place)}
+        {hit.place === null ? t.project.templateIntakeLabel(hit.label, hit.templates) : t.project.templateRequiredLabel(hit.label, hit.templates, hit.place, hit.membersOnly === true)}
       </Band>
   }))} />
 }

@@ -2,8 +2,8 @@ import type { EvenKeelState } from '../../src/state.js'
 import type { TemplateHit } from '../../src/tracker/templates.js'
 
 /**
- * A label the project trusts as a person's go that an issue template puts on for any author (BTN-1130): a required
- * label of one of its sources, or its intake label.
+ * A label the project trusts as a person's go that an issue template puts on (BTN-1130): a required label of one of its
+ * sources, or its intake label.
  */
 export interface TemplateLabel {
   /** The reader whose required label it is; `null` — the project's intake label. */
@@ -14,6 +14,8 @@ export interface TemplateLabel {
   label: string
   /** The templates' file names, in order. */
   templates: string[]
+  /** GitLab runs a template's `/label` only for the project's members, Guest and above; elsewhere any author gets it. */
+  membersOnly?: true
 }
 
 /** The reader's required labels a template puts on, by the tracker's last read, one entry a label. */
@@ -27,7 +29,10 @@ export function templateLabels(state: EvenKeelState, project: string): TemplateL
     ...(state.config.feeds[project] ?? []).map((feed) => ({ reader: feed.id, place: feed.place ?? feed.key, feed: true })),
   ]
   return [
-    ...sources.flatMap((source) => readerTemplateLabels(state, source.reader).map((hit) => ({ ...source, ...hit }))),
+    ...sources.flatMap((source) => {
+      const gitlab = state.trackers.some((tracker) => tracker.kind === 'gitlab' && tracker.projects.includes(source.reader))
+      return readerTemplateLabels(state, source.reader).map((hit) => ({ ...source, ...hit, ...(gitlab && { membersOnly: true as const }) }))
+    }),
     ...byLabel(state.intakeTemplates?.[project] ?? []).map((hit) => ({ reader: null, place: null, feed: false, ...hit })),
   ]
 }
