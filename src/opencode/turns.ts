@@ -119,7 +119,7 @@ export class OpenCodeTurns {
     return sessionId
   }
 
-  /** `writeArgs`' turn; its session leaves the account's database after it, so no transcript counts it as a chain session's. */
+  /** `writeArgs`' turn; its session leaves the account's database however it ends, so no transcript counts it as a chain session's. */
   async write(home: AccountHome, { cwd, prompt, model, timeoutMs }: OneTurn): Promise<OneTurnAnswer> {
     keepOwnInstructions(home.dir)
     clearDeadLocks(home.dir)
@@ -127,13 +127,19 @@ export class OpenCodeTurns {
     await copyBeforeRun(home, major)
     const env = { ...this.envOf(home), PWD: cwd, OPENCODE_CONFIG_CONTENT: writeConfig(projectServers(cwd), major) }
     const started = Date.now()
-    const stdout = await runWithInput(this.bin(), writeArgs(model, major), prompt, { cwd, env, timeoutMs })
-    const session = sessionOf(stdout)
-    if (session !== undefined) {
-      const standalone = major >= 2 ? [STANDALONE] : []
-      await run(this.bin(), ['session', 'delete', session, ...standalone], { cwd, env, timeout: this.timeoutMs, windowsHide: true }).catch(() => {})
+    // A run that fails gives back no stdout, but `answerOf` sees it however the run ended.
+    let printed = ''
+    const answerOf = (stdout: string) => (printed = stdout)
+    try {
+      const stdout = await runWithInput(this.bin(), writeArgs(model, major), prompt, { cwd, env, timeoutMs, answerOf })
+      return parseWriteAnswer(stdout, model, Date.now() - started)
+    } finally {
+      const session = sessionOf(printed)
+      if (session !== undefined) {
+        const standalone = major >= 2 ? [STANDALONE] : []
+        await run(this.bin(), ['session', 'delete', session, ...standalone], { cwd, env, timeout: this.timeoutMs, windowsHide: true }).catch(() => {})
+      }
     }
-    return parseWriteAnswer(stdout, model, Date.now() - started)
   }
 
   async live(session: CodexSession): Promise<boolean> {

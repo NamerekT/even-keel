@@ -20,9 +20,9 @@ const chatGpt = (access: string) => ({ type: 'oauth', methodID: 'chatgpt-headles
 
 /**
  * A folder and the `auth` of OpenCode 2 that Node runs in it: it notes its arguments and changes the table as 2.6.7's
- * sources do. `before` runs first and may end the process.
+ * sources do. `before` runs first and may end the process; `afterRun` is how a `run` ends once it has printed.
  */
-function setup(major = 2, before = '') {
+function setup(major = 2, before = '', afterRun = '') {
   const db = new SampleDatabase('v1', 'v2', 'credentials')
   samples.push(db)
   const note = `
@@ -47,7 +47,8 @@ function setup(major = 2, before = '') {
   for (const command of ['models', 'session']) writeFileSync(join(db.dir, command), `${note}\nconsole.log('anthropic/claude-example')`)
   writeFileSync(join(db.dir, 'run'), `${note}
     fs.writeFileSync('config.json', process.env.OPENCODE_CONFIG_CONTENT)
-    console.log(JSON.stringify({ type: 'text', sessionID: 'ses_1', part: { text: 'done' } }))`)
+    console.log(JSON.stringify({ type: 'text', sessionID: 'ses_1', part: { text: 'done' } }))
+    ${afterRun}`)
   const cli = new OpenCodeCli(() => process.execPath, 20_000, () => process.env, new TurnRegistry(db.dir), undefined, { of: async () => major, now: () => major })
   const home = { key: 'example', dir: db.dir, agent: 'opencode' as const, global: false }
   const calls = () => (existsSync(join(db.dir, 'calls')) ? readFileSync(join(db.dir, 'calls'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as string[]) : [])
@@ -183,5 +184,14 @@ describe('the other calls of the CLI', { timeout: 40_000 }, () => {
     await cli.write(home, { cwd: db.dir, prompt: 'go', model: null, timeoutMs: 20_000 })
     expect(calls()).toEqual([['run', flag, '--format', 'json', '--title', 'Even Keel'], ['session', 'delete', 'ses_1', ...flags]])
     expect('policies' in JSON.parse(readFileSync(join(db.dir, 'config.json'), 'utf8'))).toBe(major === 2)
+  })
+
+  it.each([
+    ['exits with an error', 'process.exitCode = 1', 20_000, /^exited with 1: /],
+    ['runs out of time', 'setInterval(() => {}, 1_000)', 5_000, /^timed out after 5000 ms$/],
+  ])('delete the session of a turn that %s, and give its error (BTN-2871)', async (_, afterRun, timeoutMs, message) => {
+    const { db, cli, home, calls } = setup(2, '', afterRun)
+    await expect(cli.write(home, { cwd: db.dir, prompt: 'go', model: null, timeoutMs })).rejects.toThrow(message)
+    expect(calls()).toContainEqual(['session', 'delete', 'ses_1', '--standalone'])
   })
 })
