@@ -83,6 +83,18 @@ describe('remote branch protection', () => {
     expect(await branchProtection(forge, 'develop', 'fake', fetcher)).toMatchObject({ status: 'protected', bypass: true })
   })
 
+  it.each([false, true])('takes Gitea, which has no `apply_to_admins`, as bypassed only by a force-push allowlist: %s', async (allowlist) => {
+    const forge = { ...target, kind: 'forgejo' as const }
+    const fetcher = (async () => response([{ rule_name: 'develop', enable_push: true, enable_force_push: false, enable_force_push_allowlist: allowlist, block_admin_merge_override: false }])) as typeof fetch
+    expect(await branchProtection(forge, 'develop', 'fake', fetcher)).toMatchObject({ status: 'protected', bypass: allowlist })
+  })
+
+  it('keeps the bypass warning for a rule with neither `apply_to_admins` nor a force-push switch', async () => {
+    const forge = { ...target, kind: 'forgejo' as const }
+    const fetcher = (async () => response([{ rule_name: 'develop', enable_push: true }])) as typeof fetch
+    expect(await branchProtection(forge, 'develop', 'fake', fetcher)).toMatchObject({ status: 'protected', bypass: true })
+  })
+
   it('matches a Forgejo wildcard rule but gives an exact rule precedence', async () => {
     const forge = { ...target, kind: 'forgejo' as const, web: 'https://forge.example.com' }
     const fetcher = (async () => response([
