@@ -19,6 +19,11 @@ export interface RemoteFacts {
   now: number
 }
 
+/** Whether the user can open this session through Remote Control, now or in a few seconds. */
+export function reachedByRemote(session: { remoteUrl: string | null; remoteOff: RemoteOff | null }): boolean {
+  return session.remoteUrl !== null || session.remoteOff === 'starting'
+}
+
 const REMOTE_BASE = 'https://claude.ai/code/'
 const STARTUP_GRACE_MS = 30_000
 

@@ -4,6 +4,7 @@ import { CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
 import type { SessionMail } from '../../../src/sessions/mail.js'
 import { ownWords } from '../../../src/sessions/own-words.js'
 import { plainNotes } from '../../../src/sessions/page-note.js'
+import { reachedByRemote } from '../../../src/sessions/remote.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import type { SessionView } from '../../../src/state.js'
 import { inTurn, type ChainBlock } from '../state.js'
@@ -155,7 +156,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
   const steering = midTurn && mail.steers
   const mailing = midTurn && !steering
   const keeps = held !== undefined && !midTurn
-  const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside : null) : lockReason(session, aside, limited, renews)
+  const locked = handing ? t.session.chat.handingHint : closed ? t.session.chat.closed : midTurn ? (aside ? t.session.chat.aside(reachedByRemote(session)) : null) : lockReason(session, aside, limited, renews)
   const disabled = locked !== null || sending || sent.on
   // The question's card stands in for the field until it is answered or skipped; the draft waits unsent (BTN-1949).
   const [skipped, setSkipped] = useState<string | null>(null)
@@ -285,7 +286,7 @@ export function ChatComposer({ project, task, owner, closed, session, aside, hel
       </FoldPresence>
       <FoldPresence className="chat__banner">
         {unsavedShown && (
-          <ComposerBanner tone="warn" tip={t.session.chat.unsaved} onClose={() => setUnsavedClosed(ask.id)}>
+          <ComposerBanner tone="warn" tip={t.session.chat.unsaved(reachedByRemote(session))} onClose={() => setUnsavedClosed(ask.id)}>
             {t.session.chat.unsavedTitle}
           </ComposerBanner>
         )}

@@ -484,6 +484,11 @@ export function createFakeSource(search: string): LiveSource {
     current.state.sessions = current.state.sessions.map((each) => (each.task === 'ABC-5' ? asking : each))
     current.state = withFix(current.state, 'ABC', session(fixName('ABC'), 38_000), ago(6), true)
   }
+  // `remote=key`: the Claude sessions run where Remote Control cannot, as on an API key (BTN-2840).
+  // It goes after the states above, which put sessions of their own in place.
+  if (params.get('remote') === 'key' && current.state !== null) {
+    current.state.sessions = current.state.sessions.map((each) => (each.agent === 'claude' ? { ...each, remoteUrl: null, remoteOff: 'api-key' } : each))
+  }
   const cache = params.get('cache')
   if ((cache === 'warn' || cache === 'cold') && current.state !== null) {
     const until = ago(cache === 'warn' ? -8 : 20)
