@@ -22,7 +22,7 @@ function transientOne(error: Error): boolean {
   const platform = typeof status === 'object' && status !== null ? (status as { code?: unknown }).code : undefined
   if (typeof platform === 'string' && PLATFORM_TRANSIENT.has(platform)) return true
   if (typeof code === 'string' && CODES.has(code)) return true
-  if (error.name === 'NetworkError') return true
+  if (error.name === 'NetworkError' || error.name === 'TimeoutError') return true
   if (error.name === 'StorageError' && STORAGE.test(error.message)) return true
   return MESSAGE.test(error.message)
 }

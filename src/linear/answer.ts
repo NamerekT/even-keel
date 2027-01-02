@@ -11,7 +11,7 @@ export async function graphqlBody<T>(response: Response): Promise<Partial<T>> {
     text = await response.text()
   } catch (error) {
     if (!response.ok) return {}
-    throw new Error(`linear: the answer broke off: ${errorText(error)}`)
+    throw new Error(`linear: the answer broke off: ${errorText(error)}`, { cause: error })
   }
   if (text.trim() === '') return {}
   try {

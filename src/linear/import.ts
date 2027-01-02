@@ -2,6 +2,7 @@ import { linkedFiles } from '../tracker/comments.js'
 import type { ImportAuthor, ImportChange, ImportComment, ImportFile, ImportGone, ImportImage, ImportLink, ImportMilestone, ImportSource, ImportTask } from '../tracker/import.js'
 import { linearMinutes } from './estimate.js'
 import { LINEAR_UPLOADS, linearPriority, linearStatus, type LinearAttachment, type LinearState } from './model.js'
+import { linearTransient } from './transient.js'
 
 export interface LinearImportDeps {
   graphql<T>(query: string, variables: Record<string, unknown>): Promise<T>
@@ -254,6 +255,7 @@ export function linearImport(deps: LinearImportDeps): ImportSource {
 
   return {
     tasks: project,
+    transient: linearTransient,
 
     // A milestone has a target date and a description, no status: each is planned. A name of two projects comes once.
     milestoneGaps: ['status', 'closedAt'],

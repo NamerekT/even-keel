@@ -2,6 +2,7 @@ import { withExtension } from '../tracker/file-names.js'
 import type { ImportAuthor, ImportChange, ImportComment, ImportFile, ImportGone, ImportImage, ImportLink, ImportMilestone, ImportSource, ImportTask } from '../tracker/import.js'
 import type { TaskPriority } from '../tracker/model.js'
 import { githubPriority, githubStatus, PRIORITY_LABEL, type IssueState, type IssueStateReason, type Repo, type RepoMap } from './model.js'
+import { githubTransient } from './transient.js'
 import { uploadId, uploadsIn } from './uploads.js'
 
 export interface GithubImportDeps {
@@ -221,6 +222,7 @@ export function githubImport(deps: GithubImportDeps): ImportSource {
 
   return {
     tasks: async () => (await project()).tasks,
+    transient: githubTransient,
 
     // GitHub keeps a milestone open or closed: a closed one is completed.
     async milestones() {

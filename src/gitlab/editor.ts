@@ -4,7 +4,7 @@ import { markerComment, withMarker } from '../tracker/markers.js'
 import { CreatedThenRefused, descriptionEdits, EditRefused, withFileLinks, type TaskEditor, type TaskLink, type TaskUpload } from '../tracker/editor.js'
 import type { LabelChange } from '../tracker/labels.js'
 import { parseTaskId, type TaskPriority, type TrackerTask } from '../tracker/model.js'
-import { GitlabHttpError } from './api.js'
+import { GitlabHttpError, gitlabTransient } from './api.js'
 import { GITLAB_STATUSES, gitlabEstimate, gitlabPriority, gitlabStatus, type GitlabIssue, type GitlabLink, type GitlabMilestone, type GitlabRef, type ProjectMap } from './model.js'
 
 export interface GitlabEditorDeps {
@@ -125,6 +125,7 @@ export function gitlabEditor(deps: GitlabEditorDeps): TaskEditor {
   }
 
   return {
+    transient: gitlabTransient,
     list: (project) => deps.list(project),
     priorities: (labels) => labels.some((each) => gitlabPriority([each]) !== 'none'),
     blockingLinks,

@@ -4,6 +4,7 @@ import { tracker } from './ids.js'
 import { describeHulyLabels, relabelHuly, type HulyLabelClient } from './labels.js'
 import { fixCodeMarks, marksNote, type FixedMarks, type HulyMarkdown } from './marks.js'
 import { hulyPriority, ISSUE_CLASS, namedStatus, toStatus, type HulyCardIssue, type HulyStatusDoc } from './model.js'
+import { hulyTransient } from './transient.js'
 
 const ISSUE = tracker.class.Issue
 
@@ -148,6 +149,7 @@ export function hulyEditor(deps: HulyEditorDeps): TaskEditor {
   }
 
   return {
+    transient: hulyTransient,
     list: async (project) => deps.issuesOf((await deps.spaceOf(project))._id),
     async create(project, draft, notes, marker) {
       const space = await deps.spaceOf(project)

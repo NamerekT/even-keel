@@ -6,6 +6,7 @@ import { parseTaskId, type TaskPriority, type TrackerTask } from '../tracker/mod
 import { TrackerNotFound } from '../tracker/source.js'
 import { ESTIMATION_FIELDS, linearPoints, linearScale, type LinearEstimation } from './estimate.js'
 import { linearStatus, type LinearState } from './model.js'
+import { linearTransient } from './transient.js'
 
 interface TeamState extends LinearState {
   id: string
@@ -139,6 +140,7 @@ export function linearEditor(deps: LinearEditorDeps): TaskEditor {
   }
 
   return {
+    transient: linearTransient,
     list: (project) => deps.list(project),
     async create(project, draft, _notes, marker) {
       const team = await deps.teamOf(project)

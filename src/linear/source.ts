@@ -12,6 +12,7 @@ import { graphqlBody } from './answer.js'
 import { LINEAR_PRIORITY, linearEditor, teamMilestones } from './editor.js'
 import { ESTIMATION_FIELDS, linearScale, type LinearEstimation } from './estimate.js'
 import { linearImport } from './import.js'
+import { LinearHttpError } from './transient.js'
 import { LINEAR_UPLOADS, backlogState, linearPlace, linearStatus, milestoneOf, readyState, toCard, toTrackerTask, type LinearAttachment, type LinearCardIssue, type LinearIssue, type LinearMilestone, type LinearState, type TeamStateDoc } from './model.js'
 
 export interface LinearSettings {
@@ -202,7 +203,7 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
     if ((body.errors ?? []).some((error) => error.extensions?.code === 'RATELIMITED')) throw new TrackerRateLimited(`linear: ${errors}`, untilOf(response.headers))
     const limited = response.ok ? null : limitOfResponse('linear', response, errors)
     if (limited !== null) throw limited
-    if (!response.ok) throw new Error(`linear: HTTP ${response.status}${errors ? `: ${errors}` : ''}`)
+    if (!response.ok) throw new LinearHttpError(response.status, `linear: HTTP ${response.status}${errors ? `: ${errors}` : ''}`)
     if (errors || body.data == null) throw new Error(`linear: ${errors || 'empty answer'}`)
     return body.data
   }
@@ -579,7 +580,7 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
           const file = await fetchUpload(link)
           if (typeof file === 'number') {
             if (fileGone(file)) return { gone: `the upload got HTTP ${file}` }
-            throw new Error(`linear: ${id}: an upload got HTTP ${file}`)
+            throw new LinearHttpError(file, `linear: ${id}: an upload got HTTP ${file}`)
           }
           const chunks: Uint8Array[] = []
           for await (const chunk of file.body) chunks.push(chunk)
@@ -612,7 +613,7 @@ export async function connectLinear(settings: LinearSettings, timeoutMs: number,
         body: Buffer.from(file.bytes),
         signal: AbortSignal.timeout(timeoutMs),
       }, '/upload/[signed]')
-      if (!response.ok) throw new Error(`linear: the upload of ${file.name} failed: HTTP ${response.status}`)
+      if (!response.ok) throw new LinearHttpError(response.status, `linear: the upload of ${file.name} failed: HTTP ${response.status}`)
       return assetUrl
     },
   })

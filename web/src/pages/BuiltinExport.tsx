@@ -226,7 +226,9 @@ function BuiltinExportDialog({ state, project, onClose }: { state: EvenKeelState
             {phase !== 'pick' && phase !== 'read' && <Progress exported={exported!} />}
             {phase === 'finished' && <p className="transfer__state">{t.transfer.done(exported!.total, tracker)}</p>}
             {phase === 'running' && (
-              <p className="transfer__state">{exported!.waiting === null ? t.transfer.running : t.transfer.waiting(tracker, localMoment(exported!.waiting, new Date(), language))}</p>
+              <p className="transfer__state">
+                {exported!.waiting === null ? t.transfer.running : (exported!.retrying ? t.transfer.retrying : t.transfer.waiting)(tracker, localMoment(exported!.waiting, new Date(), language))}
+              </p>
             )}
             {check !== null && <TransferCheckTable check={check} direction="export" tracker={tracker} />}
           </Loading>

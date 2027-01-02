@@ -72,7 +72,7 @@ Open with `npm run shot -- '/p/ABC?tracker=builtin&chain=idle&export=done' --cli
 
 - Without `export`: the plan of a filled target loses labels, milestones, priority and a link, and "Move" passes a task through a step each 300 ms, every task through one step before the next (BTN-1194).
 - `clean` — the plan loses nothing; `prefix` — the plan refuses the key as the project's own.
-- `running` — a copy runs from the start; `comments` — it runs at the comments step, two tasks through it; `waiting` — at the comments step, a step later it stops and waits out the tracker's rate limit until 12 minutes after its start, the note naming that time (BTN-1190).
+- `running` — a copy runs from the start; `comments` — it runs at the comments step, two tasks through it; `waiting` — at the comments step, a step later it stops and waits out the tracker's rate limit until 12 minutes after its start, the note naming that time (BTN-1190); `retrying` — the same, before a new try after a failed request (BTN-2826).
 - `failed` — stopped at the attachments step, three tasks through it, the band naming the task, the stage, the file and the reason (BTN-1455; wait for `dialog .notice--error`).
 - `done` — every task through, the switch waits (a switch turns the project to the profile's tracker); `held` — through, the switch refused while the chain works on the project, its current task and two released ones each a link to its card (BTN-1459); `mismatch` — through with a check short of two attachments until "Repeat" (BTN-1291).
 - `reports` — the Tracker tab lists two transfer reports, the second switched past a check that did not match.
