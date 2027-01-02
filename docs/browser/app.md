@@ -54,6 +54,7 @@ What goes along with it:
 - **A line broken for up to 15 s** (`BACK_MS`) loses nothing: what the hub says meanwhile waits for it.
 - **Longer, or the app is closed**: the call in the middle is answered as lost. The agent is told that what the call did is not known, that it was not repeated, that the tab is gone and how to open its address on the machine.
 - **A call is never sent twice**, by any part of the way.
+- **A hub that is stopping lets no app in** (`Apps.close`, BTN-2853): the server still listens while the state database closes, so the line of an app that comes then ends without a `hello`, and the app tries again later. What an app's word starts and nobody awaits (`Apps.aside`) is logged when it fails, never left to end the process.
 - An app that comes back later than that is told so (`hello` with `fresh`) and closes the tabs the agents opened. Those the person opened go on, and the app names them to the hub ([`tabs.md`](../desktop/tabs.md#whose-tab-it-is)); a hub from before BTN-2473 does not take them (`hello` without `keeps`), and they close too. A change of the hub's address closes all of them.
 
 ## Open here

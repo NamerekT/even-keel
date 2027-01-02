@@ -84,6 +84,8 @@ export class Apps {
   private readonly reads = new Map<string, (part: Part | undefined) => void>()
   /** The app the person's last message in a chat came from, by the caller. */
   private readonly writers = new Map<string, { id: string; device: string | undefined }>()
+  /** The hub is stopping: its state database closes next. */
+  private over = false
 
   constructor(private readonly deps: AppsDeps) {}
 
@@ -96,6 +98,11 @@ export class Apps {
 
   /** The app's line is up; what its end calls. */
   join(id: string, device: string | undefined, line: AppLine, live = false): () => void {
+    // No `hello`: the app keeps what it has to say and comes again.
+    if (this.over) {
+      line.close()
+      return () => {}
+    }
     let app = this.apps.get(id)
     // An id is the app's own word, and another device with it is another app.
     if (app !== undefined && app.device !== device) {
@@ -138,26 +145,31 @@ export class Apps {
         app.calls.get(up.id)?.done(up)
         return true
       case 'tabs':
-        void this.kept(app, up.tabs)
+        this.aside(this.kept(app, up.tabs), 'the tabs of a desktop app were not taken')
         return true
       case 'cards':
         app.cards = up.cards.filter((card) => [...app.callers].some((each) => each.endsWith(`\0${card.project}/${card.task ?? card.chat ?? ''}`)))
         this.deps.changed()
         return true
       case 'secret':
-        void this.secret(app, up)
+        this.aside(this.secret(app, up), 'a desktop app got no answer about a secret')
         return true
       case 'log':
         // Only of the sessions whose tabs it has had.
         if (isTabLineOf(up.line, [...app.callers].map((key) => key.slice(key.indexOf('\0') + 1)))) this.deps.log(cleaned(up.line).slice(0, 500))
         return true
       case 'downloads':
-        void this.took(app, up.files)
+        this.aside(this.took(app, up.files), 'the downloads of a desktop app were not taken')
         return true
       case 'part':
         this.reads.get(up.id)?.(up)
         return true
     }
+  }
+
+  /** What an app's word starts and nobody awaits: its failure must not end the process. */
+  private aside(work: Promise<void>, failed: string): void {
+    void work.catch((error: unknown) => this.deps.log(`browser: ${failed}: ${error instanceof Error ? error.message : String(error)}`))
   }
 
   /** A session's call as its machine sent it. */
@@ -310,7 +322,9 @@ export class Apps {
     this.say(this.apps.get(app), { kind: 'consent', id, answer })
   }
 
+  /** For good: no app is let in after it. */
   close(): void {
+    this.over = true
     for (const app of [...this.apps.values()]) this.leave(app)
   }
 
