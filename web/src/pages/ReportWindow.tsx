@@ -8,7 +8,8 @@ import { formatDuration } from '../stats/format.js'
 import { Band, Card, EmptyState, Tile, TileGrid } from '../ui/blocks.js'
 import { Loading } from '../ui/Loader.js'
 import { BACKLOG_HASH } from './BacklogPanel.js'
-import { CostBlock, DoneBlock, LimitsBlock, LinesBlock, RedBlock, WaitsBlock } from './ReportBlocks.js'
+import { DoneBlock, LimitsBlock, LinesBlock, RedBlock, WaitsBlock } from './ReportBlocks.js'
+import { CostBlock } from './ReportCost.js'
 import type { ReportAddress } from './reportAddress.js'
 import { ReportDialog } from './ReportDialog.js'
 import { ReadFailure } from './ReadFailure.js'
@@ -118,7 +119,7 @@ function Blocks({ state, report, settings: { blocks }, onTask }: { state: EvenKe
         ))}
       {blocks.code && <LinesBlock done={done} onTask={onTask} />}
       {blocks.red && <RedBlock red={report.data.red} zone={report.zone} />}
-      {blocks.cost && <CostBlock cost={report.data.cost} silent={missing.some((gap) => gap.kind === 'stats')} />}
+      {blocks.cost && <CostBlock cost={report.data.cost} silent={missing.some((gap) => gap.kind === 'stats')} onTask={onTask} />}
     </>
   )
 }

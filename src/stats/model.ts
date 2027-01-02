@@ -162,6 +162,41 @@ export interface StatsChatRow extends StatsSpend, StatsChatFace {
   lastAt: string
 }
 
+/** The money of a row by the kinds of its tokens: cache writes, cache reads, output, input. */
+export type TokenKindCosts = [write: number, read: number, output: number, input: number]
+
+/**
+ * What one task, one chat or the sessions of neither spent of a project between two moments (BTN-2793), by the rule of
+ * the `/stats` rows: as paid, with the keep-warm pings.
+ */
+export interface SpentRow {
+  what: 'task' | 'chat' | 'other'
+  /** A task's key or a chat's id; `''` for `other`. */
+  id: string
+  /** `null` — none known, and for `other`. */
+  title: string | null
+  /** The project of a chat Even Keel keeps a record of: where it opens. */
+  project: string | null
+  /** As the tracker told Tally; `null` — it told nothing, and for a chat. */
+  done: boolean | null
+  usd: number
+  kinds: TokenKindCosts
+  /** The share of a weekly limit; `null` — not known. */
+  limit: number | null
+  /** The 5-hour windows, in percent of one; `null` — not known. */
+  limit5h: number | null
+  sessions: number
+  /** What the task or chat took up to the end of the stretch, when it began before it; `null` — it did not. */
+  all: number | null
+}
+
+export interface ProjectSpent {
+  usd: number
+  tokens: number
+  /** The dearest first. */
+  rows: SpentRow[]
+}
+
 export interface StatsTaskSession {
   sessionId: string
   title: string | null

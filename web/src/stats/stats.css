@@ -403,18 +403,6 @@
   font-weight: 600;
 }
 
-/* The limit of a row (BTN-2791): the figure at the right of its own slot, so that the cells after it stand in one line. */
-.limit-figure {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
-}
-
-.limit-figure__number {
-  min-width: 5ch;
-  text-align: right;
-}
-
 .tasks__num--warn {
   color: var(--lamp-error);
 }

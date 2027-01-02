@@ -141,6 +141,24 @@ describe('a window opened from a window lies over it (BTN-2792)', () => {
     expect([windows(), onTop()]).toEqual([{ report: true, card: true, chat: false }, 'card'])
   })
 
+  // The rows of "Cost" (BTN-2793).
+  it('a chat and a task of the cost block open over the report, which keeps its address', async () => {
+    await render(REPORT)
+    await until(`${REPORT_WINDOW} .report-spent`)
+    const before = `${at.search}${at.hash}`
+
+    await press(`${REPORT_WINDOW} .report-spent button.report-chat`)
+    await until(CHAT)
+    expect([windows(), onTop()]).toEqual([{ report: true, card: false, chat: true }, 'chat'])
+    await closeChat()
+    expect([windows(), onTop()]).toEqual([{ report: true, card: false, chat: false }, 'report'])
+    expect(`${at.search}${at.hash}`).toBe(before)
+
+    await press(`${REPORT_WINDOW} .report-spent button.report-key:not(.report-chat)`)
+    await until(CARD)
+    expect([windows(), onTop()]).toEqual([{ report: true, card: true, chat: false }, 'card'])
+  })
+
   it('the chat button of a card over that chat goes back to it', async () => {
     await render(REPORT)
     await press(chatButton)

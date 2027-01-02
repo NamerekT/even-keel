@@ -53,7 +53,7 @@ The entry of the event log is `eventLog.report` with the place `{ view: 'report'
 | Limits spent | `limit_samples`, by `spentOver`: the growth inside one window, the whole of a new one. Whole accounts, every project |
 | Waits for you | `reportWaits`: the chains' sessions with a question, the tasks unattended mode skipped, the tracker's questions, as they stood when the report was made |
 | Red branch | the fixes of main among the launches, and the commits the event log called red that got no fix |
-| Cost, tokens | the stats (`spent` of `src/stats/reader.ts`), all sessions of the project, the hand ones too |
+| Cost, tokens | the stats (`spent` of `src/stats/reader.ts`, BTN-2793): all sessions of the project, the hand ones too, by the rule of the `/stats` rows — the real spend of a key where Even Keel read one, the estimate by price elsewhere, with the keep-warm pings. Rows: a task, a chat (the rule of [`stats.md`](stats.md)), and one row of the sessions of neither; `costOf` (`cost.ts`) adds the title and whether a task is done |
 
 **The account of a limit** is named by `accountIdOf`: one id on every machine it is signed in on, one for two folders of one subscription. Percentages before the first sample are not counted, so the first report after the turn-on may be short of them.
 
@@ -75,6 +75,8 @@ The entry of the event log is `eventLog.report` with the place `{ view: 'report'
 - **A report's id** is `<project's id>.<uuid>` (`reportId`): a notification's address holds only ids, and the page learns from each which project to ask.
 - **The settings** are held by `useOptimistic` in `ReportWindows`, above both windows, so the report under them changes at the press and keeps its scroll.
 - **"Open chat"** in a row shows only while the session still waits in its chat: what the report says is of its hour.
+- **The tables** of "Limits spent", "Done" and "Cost" are the shared [table of figures](design/table.md): they sort by any column, and past 16 rows are searched and paged. "Waits for you", "Red branch" and "The biggest changes" are plain lines.
+- **"Cost"** (`ReportCost.tsx`): the sum, a bar of the money by kind of token (a kind under 1 % is not drawn), and what it went to, the dearest first. A task's card and a chat open over the report, and `?report=` stays in the address. A chat Even Keel keeps no record of opens nowhere. A report kept before BTN-2793 has no `rows` and shows the sum and the tokens alone.
 - The service sends the event `reports` when some changed; `useReportRead` reads again and keeps the old answer until the new one comes.
 - **The archive** loads 40 rows at a time as it scrolls. Its search takes a task's key or a date as people write it (`coversDate`).
 

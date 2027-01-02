@@ -1,16 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
-import type { ReportAccount, ReportCost, ReportRed, ReportTask, ReportWait } from '../../../src/reports/model.js'
+import type { ReportAccount, ReportRed, ReportTask, ReportWait } from '../../../src/reports/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { reportTexts } from '../i18n/report-texts.js'
 import { asksInChat } from '../state.js'
-import { formatDuration, formatUsd } from '../stats/format.js'
-import { Band, Card, SectionLabel } from '../ui/blocks.js'
+import { formatDuration } from '../stats/format.js'
+import { Card, SectionLabel } from '../ui/blocks.js'
+import { useDataTable, type DataColumn } from '../ui/DataTable.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { codeOf } from './reportLook.js'
-import { openTab, SHARED_SCOPE } from './settingsStore.js'
 import { useTalk } from './taskChat.js'
 
 /** How many more rows a press on "Show more" brings. */
@@ -74,44 +72,84 @@ export function WaitsBlock({ state, project, waits, onTask }: { state: EvenKeelS
 
 const none = <span className="report-quiet">—</span>
 
+const agentName = (agent: string) => (t.account.agents as Record<string, string>)[agent] ?? agent
+
+/** What a month sorts by: the share of its plan; a count without a ceiling has none. */
+function monthShare(month: ReportAccount['month']): number | null {
+  if (month === null) return null
+  if ('now' in month) return month.spent
+  return month.limit === null || month.limit === 0 ? null : (month.spent / month.limit) * 100
+}
+
 export function LimitsBlock({ accounts }: { accounts: readonly ReportAccount[] }) {
   const text = reportTexts()
+  const columns: DataColumn<ReportAccount>[] = [
+    {
+      key: 'account',
+      label: text.account,
+      name: true,
+      value: (row) => row.name,
+      cell: ({ name, agent, plan }) => (
+        <span className="report-account">
+          <span className="report-title">{name}</span>
+          <small>{[agentName(agent), plan].filter(Boolean).join(' ')}</small>
+        </span>
+      ),
+    },
+    {
+      key: 'fiveHour',
+      label: text.fiveHours,
+      numeric: true,
+      value: (row) => row.fiveHour?.spent ?? null,
+      cell: ({ fiveHour, ranOut }) => (
+        <>
+          {fiveHour === null ? none : text.windows(fiveHour.spent)}
+          {ranOut > 0 && <small className="report-waits">{text.ranOutTimes(ranOut)}</small>}
+        </>
+      ),
+    },
+    {
+      key: 'week',
+      label: text.weekLimit,
+      numeric: true,
+      value: (row) => row.week?.spent ?? null,
+      cell: ({ week, models }) => (
+        <>
+          {week === null ? none : text.spent(week.spent)}
+          {week !== null && <small>{text.now(week.now)}</small>}
+          {models.map(({ model, spent, now }) => (
+            <small key={model}>{text.model(model, spent, now)}</small>
+          ))}
+        </>
+      ),
+    },
+    { key: 'month', label: text.monthLimit, numeric: true, value: (row) => monthShare(row.month), cell: (row) => <Month month={row.month} /> },
+    {
+      key: 'waited',
+      label: text.waitedTitle,
+      numeric: true,
+      value: (row) => row.waitedMs || null,
+      cell: ({ waitedMs }) => (waitedMs === 0 ? none : formatDuration(seconds(waitedMs))),
+    },
+  ]
+  const { search, table } = useDataTable({
+    rows: accounts,
+    columns,
+    rowKey: (row) => row.id,
+    initial: { column: 'fiveHour', down: true },
+    searchText: (row) => `${row.name} ${agentName(row.agent)} ${row.plan ?? ''}`,
+  })
   return (
-    <Card title={text.limits} actions={<span className="report-scope">{text.limitsScope}</span>}>
-      <div className="report-table report-table--limits">
-        <div className="report-line report-line--head">
-          <span className="report-account">{text.account}</span>
-          <span className="report-num">{text.fiveHours}</span>
-          <span className="report-num">{text.weekLimit}</span>
-          <span className="report-num">{text.monthLimit}</span>
-          <span className="report-num">{text.waitedTitle}</span>
-        </div>
-        <Rows items={accounts} first={5}>
-          {({ id, name, agent, plan, fiveHour, week, models, month, ranOut, waitedMs }) => (
-            <div key={id} className="report-line">
-              <span className="report-account">
-                <span className="report-title">{name}</span>
-                <small>{[(t.account.agents as Record<string, string>)[agent] ?? agent, plan].filter(Boolean).join(' ')}</small>
-              </span>
-              <span className="report-num">
-                {fiveHour === null ? none : text.windows(fiveHour.spent)}
-                {ranOut > 0 && <small className="report-waits">{text.ranOutTimes(ranOut)}</small>}
-              </span>
-              <span className="report-num">
-                {week === null ? none : text.spent(week.spent)}
-                {week !== null && <small>{text.now(week.now)}</small>}
-                {models.map(({ model, spent, now }) => (
-                  <small key={model}>{text.model(model, spent, now)}</small>
-                ))}
-              </span>
-              <span className="report-num">
-                <Month month={month} />
-              </span>
-              <span className="report-num">{waitedMs === 0 ? none : formatDuration(seconds(waitedMs))}</span>
-            </div>
-          )}
-        </Rows>
-      </div>
+    <Card
+      title={text.limits}
+      actions={
+        <>
+          <span className="report-scope">{text.limitsScope}</span>
+          {search}
+        </>
+      }
+    >
+      <div className="report-table report-table--limits">{table}</div>
     </Card>
   )
 }
@@ -147,26 +185,46 @@ export function DoneBlock({ done, lines, onTask }: { done: readonly ReportTask[]
   const text = reportTexts()
   // A project without git has no lines at all: no column of dashes for it.
   const counted = lines && done.some((task) => task.lines !== null)
+  const columns: DataColumn<ReportTask>[] = [
+    {
+      key: 'task',
+      label: text.task,
+      name: true,
+      value: (row) => row.task,
+      cell: (row) => (
+        <span className="report-name">
+          <TaskKey task={row.task} onTask={onTask} />
+          <span className="report-title">{row.title}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'time',
+      label: text.time,
+      numeric: true,
+      value: (row) => row.workedMs,
+      cell: (row) => (row.workedMs === null ? none : formatDuration(seconds(row.workedMs))),
+    },
+  ]
+  if (counted)
+    columns.push({
+      key: 'lines',
+      label: text.lines,
+      numeric: true,
+      value: (row) => (row.lines === null ? null : row.lines.added + row.lines.removed),
+      cell: (row) => (row.lines === null ? none : <Change {...row.lines} />),
+    })
+  const { search, table } = useDataTable({
+    rows: done,
+    columns,
+    rowKey: (row) => row.task,
+    initial: { column: 'time', down: true },
+    searchText: (row) => `${row.task} ${row.title}`,
+    opens: () => true,
+  })
   return (
-    <Card title={text.done} beside={<span className="count-badge">{text.count(done.length)}</span>}>
-      <div className={counted ? 'report-table report-table--done report-table--lines' : 'report-table report-table--done'}>
-        <div className="report-line report-line--head">
-          <span>{text.task}</span>
-          <span />
-          <span className="report-num">{text.time}</span>
-          {counted && <span className="report-num report-line__wide">{text.lines}</span>}
-        </div>
-        <Rows items={done} first={8}>
-          {(task) => (
-            <div {...pressBlock} key={task.task} className="report-line report-line--open">
-              <TaskKey task={task.task} onTask={onTask} />
-              <span className="report-title">{task.title}</span>
-              <span className="report-num">{task.workedMs === null ? none : formatDuration(seconds(task.workedMs))}</span>
-              {counted && <span className="report-num report-line__wide">{task.lines === null ? none : <Change {...task.lines} />}</span>}
-            </div>
-          )}
-        </Rows>
-      </div>
+    <Card title={text.done} beside={<span className="count-badge">{text.count(done.length)}</span>} actions={search || undefined}>
+      <div className="report-table report-table--done">{table}</div>
     </Card>
   )
 }
@@ -218,36 +276,6 @@ export function RedBlock({ red, zone }: { red: readonly ReportRed[]; zone: strin
           </Rows>
         </div>
       )}
-    </Card>
-  )
-}
-
-/** `silent` — the stats did not answer when the report was made; without it and without a cost they are off. */
-export function CostBlock({ cost, silent }: { cost: ReportCost | null; silent: boolean }) {
-  const text = reportTexts()
-  if (cost === null) {
-    return (
-      <Card title={text.cost}>
-        {silent ? (
-          <Band tone="warn">{text.missingStats}</Band>
-        ) : (
-          <Band
-            tone="note"
-            action={
-              <Link to="/settings" onClick={() => openTab(SHARED_SCOPE, 'stats')}>
-                {text.costOpen}
-              </Link>
-            }
-          >
-            {text.costOff}
-          </Band>
-        )}
-      </Card>
-    )
-  }
-  return (
-    <Card title={text.cost} actions={<span className="report-sum">{formatUsd(cost.usd)}</span>}>
-      <p className="report-text">{text.costLine(formatTokens(cost.tokens))}</p>
     </Card>
   )
 }

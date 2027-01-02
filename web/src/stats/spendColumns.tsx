@@ -59,13 +59,16 @@ export function costColumn<Row extends StatsSpend>(): DataColumn<Row> {
   }
 }
 
+/** What the limit column needs of a row: a report's rows have no more of a table's (BTN-2793). */
+type RowShares = Pick<StatsSpend, 'limit' | 'limit5h'>
+
 /** The share a row shows in a table of this mode. */
-export const limitOf = (row: StatsSpend, mode: LimitMode) => (mode === '5h' ? row.limit5h : row.limit)
+export const limitOf = (row: RowShares, mode: LimitMode) => (mode === '5h' ? row.limit5h : row.limit)
 
 const weekShare = (limit: number) => t.stats.rowLimit.week(limit > 0 && limit < 1 ? t.stats.rowLimit.lessThanOne : formatShare(limit))
 
 /** What the figure leaves out: the week beside the windows, or why there is no figure. */
-function limitNote(row: StatsSpend, mode: LimitMode): ReactNode | null {
+function limitNote(row: RowShares, mode: LimitMode): ReactNode | null {
   if (mode === '5h') {
     const week = row.limit === null ? null : weekShare(row.limit)
     if (row.limit5h !== null) return week
@@ -74,7 +77,7 @@ function limitNote(row: StatsSpend, mode: LimitMode): ReactNode | null {
   return row.limit === null ? t.stats.rowLimit.noLimit : null
 }
 
-export function limitColumn<Row extends StatsSpend>(mode: LimitMode): DataColumn<Row> {
+export function limitColumn<Row extends RowShares>(mode: LimitMode): DataColumn<Row> {
   const [label, tip] = mode === '5h' ? t.stats.rowLimit.limit5h : t.stats.rowLimit.limit7d
   // A cell is a 5-hour window: a share of the week has none.
   const cells = (row: Row) => (mode === '5h' ? row.limit5h : null)

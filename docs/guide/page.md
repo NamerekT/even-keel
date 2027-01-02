@@ -133,6 +133,8 @@ A report says what the chain did over a day or a week. Reports are a preview and
 
 - **What is in one:** how many tasks were done, how many wait for you, how long the sessions worked and how often a limit ran out; then the tasks that wait, what each account's limits lost, the done tasks and the lines of code with the tests apart. The red branch and the cost are off at first; the cost needs the [statistics](stats.md).
 - **Opening things:** press a task to see its card over the report. **Open chat**, there while the task's session waits for your answer, opens the chat over the report. Closing the upper window brings back the one under it as you left it.
+- **The cost** says what it went to: the sum by kind of token, then the tasks and chats, each with its share of the 5-hour limit and its money. Press a task or a chat to open it over the report; a task not done yet is marked.
+- **The tables** of limits, done tasks and cost sort at a press on a column's head. Past 16 rows they get a search and pages.
 - **The limits** are of whole accounts, with every project that used them: a provider does not say what one project took.
 - **The card** shows the last seven. **Show all** opens the rest, with a search by date (`24 Dec`) or by a task's key.
 - **Settings:** the sliders icon on the card, **What to show** in a report, or **Reports** on the **Notifications** tab of the project's settings. There you set when the daily one comes and what stretch it covers, the day and time of the weekly one, and the blocks you want to see. A block you hide is only hidden: turn it on, and the old reports show it too.

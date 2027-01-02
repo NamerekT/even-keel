@@ -8,6 +8,7 @@ import type { PageReads } from '../machine/page.js'
 import { notice } from '../notice/notice.js'
 import type { KnownAccount } from '../reports/build.js'
 import { reportsControl, type ReportsControl } from '../reports/control.js'
+import { costOf, type KnownTask } from '../reports/cost.js'
 import { accountIdOf, readingsOf } from '../reports/limits.js'
 import { limitWaits, reportWaits, workingNow } from '../reports/look.js'
 import { DEFAULT_REPORTS } from '../reports/model.js'
@@ -16,6 +17,7 @@ import { ReportStore } from '../reports/store.js'
 import type { ServiceContext } from '../service.js'
 import type { AccountEntry } from '../account/model.js'
 import { setStateValue, stateValue } from '../storage/service-state.js'
+import { isOpen } from '../tracker/model.js'
 
 type ReportsContext = Pick<
   ServiceContext,
@@ -43,6 +45,15 @@ export function wireReports(ctx: ReportsContext): ReportsService {
   }
   const elsewhere = (): string[] => link().network.live().filter((machine) => machineId(machine) !== '')
   const everywhere = (): AccountEntry[] => ['', ...elsewhere()].flatMap(accountsOf)
+  /** The task as the trackers give it now, else as it was closed. */
+  const knownTask = (project: string, task: string): KnownTask => {
+    const listed = [...(ctx.tasksByProject.get(project) ?? []), ...(ctx.parentsByProject.get(project) ?? [])].find((each) => each.id === task)
+    const archived = ctx.archive.find((each) => each.project === project && each.task === task)
+    return {
+      title: listed?.title || archived?.title || null,
+      done: listed !== undefined ? !isOpen(listed.status) : archived !== undefined ? true : null,
+    }
+  }
 
   const reporter = new Reporter({
     store,
@@ -90,7 +101,8 @@ export function wireReports(ctx: ReportsContext): ReportsService {
       const key = ctx.configStore.current.keys[project]
       if (key === undefined) return null
       const answer = await ctx.stats.spent(key, from, to)
-      return answer.state === 'ok' ? answer.data : answer.state === 'off' ? null : 'silent'
+      if (answer.state !== 'ok') return answer.state === 'off' ? null : 'silent'
+      return costOf(answer.data, (task) => knownTask(project, task))
     },
     quiet: () => ctx.configStore.current.notifications.quiet,
     alive: async () => (await stateValue(ctx.db, 'reports.alive')) as Alive | undefined,

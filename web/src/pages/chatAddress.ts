@@ -17,8 +17,8 @@ export interface ChatAddress {
   back: () => void
 }
 
-/** Marks a step of the history `show` made: the step before it is this page's too. */
-const STEP = { chatStep: true }
+/** Marks a step of the history that opened a chat: the step before it is this page's too. */
+export const CHAT_STEP = { chatStep: true }
 
 /**
  * The open chat as the address names it (BTN-2071): every window opened is a step of the history, so the browser's,
@@ -27,8 +27,8 @@ const STEP = { chatStep: true }
 export function useChatAddress(hash: string): ChatAddress {
   const navigate = useNavigate()
   const { search, state } = useLocation()
-  const stepped = (state as Partial<typeof STEP> | null)?.chatStep === true
-  const show = useCallback((id: string | null, replace = false) => navigate({ search, hash: id ?? CHATS_HASH }, replace ? { replace } : { state: STEP }), [navigate, search])
+  const stepped = (state as Partial<typeof CHAT_STEP> | null)?.chatStep === true
+  const show = useCallback((id: string | null, replace = false) => navigate({ search, hash: id ?? CHATS_HASH }, replace ? { replace } : { state: CHAT_STEP }), [navigate, search])
   const back = useCallback(() => (stepped ? navigate(-1) : show(null, true)), [navigate, show, stepped])
   return { linked: isChatName(hash) ? hash : null, show, back }
 }

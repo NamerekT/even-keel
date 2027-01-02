@@ -58,6 +58,8 @@ export interface DataTableOptions<Row> {
   pinned?: (row: Row) => boolean
   /** What a press on a row unfolds under it; `narrow` — for a narrow screen's list. */
   detail?: (row: Row, narrow: boolean) => ReactNode
+  /** A row that opens something elsewhere: a press anywhere on it goes to the button of its cells that has `pressKey`. */
+  opens?: (row: Row) => boolean
   /**
    * More than four columns: a narrow screen draws each row by these lines and picks the sort from a list. Without it the
    * narrow table keeps its heads, the name on a line of its own and the figures under it in equal columns.
@@ -72,7 +74,7 @@ export interface DataTableOptions<Row> {
  * 16 rows is cut into pages and searched. `search` stands beside the table's title, `table` where the table goes; the
  * caller leaves out `search` while its block is folded.
  */
-export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, pinned, detail, line, id }: DataTableOptions<Row>): { search: ReactNode; table: ReactNode } {
+export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, pinned, detail, opens: opensElsewhere, line, id }: DataTableOptions<Row>): { search: ReactNode; table: ReactNode } {
   const narrow = useNarrow()
   const size = usePageSize()
   const [sort, setSort] = useState(initial)
@@ -175,7 +177,8 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
               <Fragment key={rowKey(row)}>
                 <tr
                   data-glide={rowKey(row)}
-                  className={classes(opens && 'data-table__row', opens && key.open && 'data-table__row--open')}
+                  className={classes((opens || opensElsewhere?.(row)) && 'data-table__row', opens && key.open && 'data-table__row--open')}
+                  {...(opensElsewhere?.(row) && pressBlock)}
                   {...(opens && {
                     tabIndex: 0,
                     'aria-expanded': key.open,
@@ -244,7 +247,7 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
             const opens = opensOf(row)
             return (
               <li key={rowKey(row)} data-glide={rowKey(row)} className={classes('data-table-list__item', key.open && 'data-table-list__item--open')}>
-                <div {...(opens && pressBlock)} className="data-table-list__row">
+                <div {...((opens || opensElsewhere?.(row)) && pressBlock)} className="data-table-list__row">
                   {line!(row, key)}
                 </div>
                 {opens && (

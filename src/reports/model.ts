@@ -3,6 +3,7 @@
  * asks for. Only types and data here: the page imports it.
  */
 import type { TaskLines } from '../git/types.js'
+import type { SpentRow } from '../stats/model.js'
 
 export const REPORT_KINDS = ['day', 'week'] as const
 export type ReportKind = (typeof REPORT_KINDS)[number]
@@ -114,9 +115,17 @@ export interface ReportRed {
   endedAt: string | null
 }
 
+/** A row of "Cost": a task, a chat, or the sessions of neither. */
+export interface ReportSpend extends Omit<SpentRow, 'done'> {
+  /** A task not done when the report was made. */
+  open: boolean
+}
+
 export interface ReportCost {
   usd: number
   tokens: number
+  /** Absent in a report kept before BTN-2793: the page shows the sum alone. */
+  rows?: ReportSpend[]
 }
 
 /** Whose numbers the report lacks: a machine off the link, or the stats that did not answer. */
