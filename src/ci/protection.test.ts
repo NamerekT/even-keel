@@ -89,6 +89,16 @@ describe('remote branch protection', () => {
     expect(await branchProtection(forge, 'develop', 'fake', fetcher)).toMatchObject({ status: 'protected', bypass: allowlist })
   })
 
+  it.each([
+    ['unprotected', true, false],
+    ['unprotected', true, true],
+    ['protected', false, false],
+  ])('is %s on a Gitea rule with deletion enabled: %s, by an allowlist: %s', async (status, deletion, allowlist) => {
+    const forge = { ...target, kind: 'forgejo' as const }
+    const fetcher = (async () => response([{ rule_name: 'develop', enable_push: true, enable_force_push: false, enable_deletion: deletion, enable_deletion_allowlist: allowlist }])) as typeof fetch
+    expect((await branchProtection(forge, 'develop', 'fake', fetcher)).status).toBe(status)
+  })
+
   it('keeps the bypass warning for a rule with neither `apply_to_admins` nor a force-push switch', async () => {
     const forge = { ...target, kind: 'forgejo' as const }
     const fetcher = (async () => response([{ rule_name: 'develop', enable_push: true }])) as typeof fetch

@@ -57,7 +57,8 @@ export async function branchProtection(target: CiTarget, branch: string, token: 
     const matching = exact.length > 0 ? exact : rules.filter(rule => typeof name(rule) === 'string' && matchesGlob(branch, name(rule)))
     if (matching.length === 0) return { ...base, status: 'unprotected' }
     const verdicts = new Set(matching.map(rule => {
-      if (rule.enable_force_push === true) return 'unprotected'
+      // Gitea 29 can allow deleting a protected branch; without the switch the server forbids it.
+      if (rule.enable_force_push === true || rule.enable_deletion === true) return 'unprotected'
       if (rule.enable_force_push === false) return 'protected'
       // Older Forgejo APIs have no force-push switch: a branch rule always forbids it.
       return !Object.hasOwn(rule, 'enable_force_push') && typeof rule.enable_push === 'boolean' ? 'protected' : 'unknown'
