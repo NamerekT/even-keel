@@ -769,7 +769,7 @@ it('shows the first message going again on Continue of a turn cut off before the
 })
 
 it('goes on in the chat that replaced it, the message in its field, when the new session fails to launch (BTN-2830)', async () => {
-  const account = { key: 'global', name: null, global: true, agent: 'claude', status: { loggedIn: true },error: null, loginExpiresAt: null, needsLogin: false, sessions: [], projects: [], removing: false, configPending: false, apiKey: false, limits: null, usage: { state: 'ok', reason: null, since: null } }
+  const account = { key: 'global', name: null, global: true, agent: 'claude', status: { loggedIn: true }, error: null, loginExpiresAt: null, needsLogin: false, sessions: [], projects: [], removing: false, configPending: false, apiKey: false, limits: null, usage: { state: 'ok', reason: null, since: null } }
   live = { config: { projects: {} }, branchDrift: {}, sessions: [], account: { accounts: [account] }, mailbox: {} }
   transcript.mockResolvedValue({ lines: [], turn: null })
   const next: ChatCard = { ...card, id: 'chat-000000000002', previous: card.id }
@@ -785,7 +785,7 @@ it('goes on in the chat that replaced it, the message in its field, when the new
   await render({ ...card, sessionId: 'first-session', state: 'cold' }, () => {}, onOpen)
   await type(host.querySelector<HTMLTextAreaElement>('.chat__box textarea')!, message)
   await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
-  const go =() => host.querySelector<HTMLButtonElement>('.renew-chat__go button[type=submit]:not([disabled])')
+  const go = () => host.querySelector<HTMLButtonElement>('.renew-chat__go button[type=submit]:not([disabled])')
   await vi.waitFor(() => expect(go()).toBeTruthy())
   await act(async () => go()!.click())
   await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith(next))
