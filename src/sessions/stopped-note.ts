@@ -6,9 +6,9 @@ const TITLE_CHARS = 200
 
 const TEXTS: Record<Language, (title: string) => string> = {
   en: (title) =>
-    `I pressed "Stop the command" in the chat on your command "${title}". If it ended with an error exit code or with the status "failed", that is my stop, not a failure of the command. Do not run the same command again: go on with what it printed before the stop.`,
+    `I pressed "Stop the command" in the chat on your command "${title}". If it ended with an error exit code or with the status "failed", that is my stop, not a failure of the command: do not run the same command again, go on with what it printed before the stop. If it ended successfully, it finished by itself before the stop, and its result stands.`,
   ru: (title) =>
-    `В чате нажато «Остановить команду» на твоей команде «${title}». Если она закончилась с кодом ошибки или со статусом "failed", это моя остановка, а не сбой команды. Не запускай ту же команду снова: продолжай с тем, что она успела напечатать.`,
+    `В чате нажато «Остановить команду» на твоей команде «${title}». Если она закончилась с кодом ошибки или со статусом "failed", это моя остановка, а не сбой команды: не запускай ту же команду снова, продолжай с тем, что она успела напечатать. Если она закончилась успешно, то доработала сама раньше остановки, и её результат в силе.`,
 }
 
 /**

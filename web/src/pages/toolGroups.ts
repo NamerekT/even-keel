@@ -64,6 +64,15 @@ export interface GroupSummary {
 }
 
 /**
+ * The calls, by their ids, the user stopped from the chat (BTN-2129). A command that ended by itself a moment before the
+ * stop may have taken the note already (BTN-2852): a successful end keeps no mark, no end yet keeps it.
+ */
+export function stoppedTools(lines: readonly FeedLine[]): Set<string> {
+  const passed = new Set(lines.flatMap((line) => (line.kind === 'tool' && line.ended?.failed === false && !line.ended.stopped ? [line.tool] : [])))
+  return new Set(lines.flatMap((line) => (line.kind === 'stopped' && line.tool !== undefined && !passed.has(line.tool) ? [line.tool] : [])))
+}
+
+/**
  * The lines of a transcript as the chat shows them: calls in a row are one group, and the image, failed and stopped lines
  * of a call go into it. A question stays a line of its own, as it shows as a card, and so does a message to another
  * session, which no folded group may hide (BTN-2216). A send of files that failed sent none: a call with its error, not a
@@ -74,13 +83,13 @@ export function feedEntries(lines: FeedLine[]): FeedEntry[] {
   const failed = failedTools(lines)
   const isCall = (line: FeedLine) => isPlainCall(line) || (line.share !== undefined && line.tool !== undefined && failed.has(line.tool))
   for (const line of lines) if (isCall(line) && line.tool !== undefined) calls.set(line.tool, { line, failure: null })
+  for (const id of stoppedTools(lines)) {
+    const call = calls.get(id)
+    if (call !== undefined) call.stopped = true
+  }
   for (const line of lines) {
-    const call = line.kind === 'failed' || line.kind === 'stopped' ? calls.get(line.tool ?? '') : undefined
+    const call = line.kind === 'failed' ? calls.get(line.tool ?? '') : undefined
     if (call === undefined) continue
-    if (line.kind === 'stopped') {
-      call.stopped = true
-      continue
-    }
     call.failure = line.text
     if (line.interrupted) call.interrupted = true
     if (line.expired) call.expired = true

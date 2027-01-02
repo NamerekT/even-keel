@@ -67,6 +67,13 @@ describe('feedEntries', () => {
     expect(summarize(group!.kind === 'tools' ? group!.calls : []).failed).toBe(0)
   })
 
+  it('keeps no stop mark on a call that ended by itself before the stop, the note taken already (BTN-2852)', () => {
+    const stop = (id: string): FeedLine => ({ at: minute(0), kind: 'stopped', text: '', tool: id })
+    const ends = { passed: { failed: false }, unsure: { failed: false, unsure: true }, failed: { failed: true }, killed: { failed: false, stopped: true } } as const
+    const [group] = feedEntries(Object.entries(ends).flatMap(([id, ended]) => [call(0, 'Bash', id, { ended }), stop(id)]))
+    expect(group!.kind === 'tools' && group!.calls.map((each) => each.stopped === true)).toEqual([false, false, true, true])
+  })
+
   it('lets a question break the group', () => {
     const ask: FeedLine = { ...call(0, 'AskUserQuestion', 'q'), ask: { id: 'q', questions: [] } }
     const entries = feedEntries([call(0, 'Read', 'a'), ask, call(0, 'Read', 'b')])

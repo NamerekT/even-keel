@@ -3,6 +3,7 @@ import { checkOutcome, type CallEnd, type Check, type CheckKind, type CheckOutco
 import type { FeedLine, RunningCommand } from '../../../src/sessions/feed.js'
 import { useLive } from '../live/context.js'
 import { runningNow } from './commandStops.js'
+import { stoppedTools } from './toolGroups.js'
 
 /** What each shell command of a feed checks, by command, as the service read it (`/api/project/checks`, BTN-1304). */
 export type FeedChecks = Readonly<Record<string, Check>>
@@ -74,7 +75,7 @@ function shownRuns({ parts }: Check, kind: CheckKind, command: string): string[]
 export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, now: RunsNow): CheckRun[] {
   const running = runningCalls(lines, now)
   const failures = new Map(lines.flatMap((line) => (line.kind === 'failed' && line.tool !== undefined ? [[line.tool, line.text] as const] : [])))
-  const stopped = new Set(lines.flatMap((line) => (line.kind === 'stopped' ? [line.tool] : [])))
+  const stopped = stoppedTools(lines)
   return lines.flatMap((line) => {
     if (line.kind !== 'tool' || line.detail === undefined || line.tool === undefined) return []
     const check = checks[line.detail]
@@ -82,7 +83,7 @@ export function checkRuns(lines: readonly FeedLine[], checks: FeedChecks, now: R
     const failure = failures.get(line.tool)
     const ended: CallEnd | undefined = line.ended ?? (failure !== undefined ? { failed: true, tail: failure } : line.took === undefined ? undefined : { failed: false })
     const outcomeOf = (kind: CheckKind): CheckOutcome => {
-      if (stopped.has(line.tool)) return 'stopped'
+      if (stopped.has(line.tool!)) return 'stopped'
       const outcome = checkOutcome(check, kind, ended)
       return outcome === 'running' && !running.has(line.tool!) ? 'unknown' : outcome
     }

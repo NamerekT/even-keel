@@ -66,6 +66,14 @@ describe('checkRuns', () => {
     expect(checkRuns(lines, checks, IDLE).map((run) => run.outcome)).toEqual(['stopped', 'stopped'])
   })
 
+  it('takes a run that ended by itself before the stop for what it ended with (BTN-2852)', () => {
+    const lines: FeedLine[] = [
+      call('a', 1, 'npm test', { took: 4_000, ended: { failed: false } }),
+      { at: lines0(1), kind: 'stopped', text: '', tool: 'a' },
+    ]
+    expect(checkRuns(lines, checks, IDLE).map((run) => run.outcome)).toEqual(['passed'])
+  })
+
   it('reads a piped run by its summary line', () => {
     const lines = [call('a', 1, 'npx vitest run src/e2e 2>&1 | tail', { took: 9_000, ended: { failed: false, tail: 'Tests  2 failed' } })]
     expect(checkRuns(lines, checks, IDLE)[0]!.outcome).toBe('failed')
