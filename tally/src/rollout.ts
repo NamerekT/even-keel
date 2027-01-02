@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { createZstdDecompress } from 'node:zlib'
 import { emptyBatch, OPENAI, type Batch, type MessageRow, type ParseContext } from './parse.js'
+import { RolloutCalls } from './rollout-calls.js'
 import { placeOf, taskOf } from './task.js'
 
 /**
@@ -10,7 +11,7 @@ import { placeOf, taskOf } from './task.js'
  * response's `usage`); a CLI that wrote none (0.148) leaves only `token_count`, whose `last_token_usage` is then the
  * response, keyed by the session and the running total. A `token_count` after the file's first record is never a response:
  * a turn stopped between a record and its `token_count` leaves the later totals off the records' (BTN-626).
- * Only `messages` and `sessions` are written: `lines` stay Claude's.
+ * `messages`, `sessions` and the tool calls (`rollout-calls.ts`) are written: `lines` stay Claude's.
  */
 const ROLLOUT = /(?:^|[\\/])rollout-.+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl(?:\.zst)?$/i
 
@@ -45,6 +46,7 @@ export class RolloutBuilder {
   private entrypoint = 'codex'
   private firstAt: string | null = null
   private lastAt: string | null = null
+  private readonly calls = new RolloutCalls()
 
   constructor(
     private readonly context: ParseContext,
@@ -72,12 +74,17 @@ export class RolloutBuilder {
       const usage = usageOf(record(payload.usage))
       if (id === null || usage === null) return
       this.records.set(id, this.row(id, at, usage))
+      this.calls.responded(id)
     } else if (line.type === 'event_msg' && payload.type === 'token_count' && this.records.size === 0) {
       const info = record(payload.info)
       const total = record(info?.total_token_usage)?.total_tokens
       const usage = usageOf(record(info?.last_token_usage))
       if (typeof total !== 'number' || usage === null || this.counts.has(total)) return
-      this.counts.set(total, this.row(`codex:${this.sessionId}:${total}`, at, usage))
+      const id = `codex:${this.sessionId}:${total}`
+      this.counts.set(total, this.row(id, at, usage))
+      this.calls.responded(id)
+    } else if (at !== null) {
+      this.calls.push(line.type, payload, at, this.cwd)
     }
   }
 
@@ -98,6 +105,7 @@ export class RolloutBuilder {
       firstAt: this.firstAt,
       lastAt: this.lastAt,
     })
+    this.calls.finish(batch, this.sessionId, (cwd) => taskOf({ launch: launch?.task, branch: this.branch, cwd }))
     return batch
   }
 

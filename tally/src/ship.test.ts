@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { AGENT_CALLS_VERSION } from './agent-reread.js'
 import { SERVICE_ROWS_VERSION } from './service-rows.js'
 import type { FileState } from './load.js'
 import type { MachineRows } from './machine-rows.js'
@@ -26,6 +27,13 @@ class MemoryMarks implements MarkStore {
   }
   async finishServiceRows(version: string) {
     this.experiments = version
+  }
+  agentCalls: string | null = AGENT_CALLS_VERSION
+  async agentCallsDone() {
+    return this.agentCalls
+  }
+  async finishAgentCalls(version: string) {
+    this.agentCalls = version
   }
 }
 
@@ -101,6 +109,33 @@ describe('shipToHub', () => {
 
     sent = []
     await shipToHub(homes(), marks, taking, log)
+    expect(sent).toEqual([])
+  })
+
+  it('reads the files of Codex, OpenCode and Copilot read before once more for their tool calls, until the hub took them', async () => {
+    const session = join(dir, 'session-state', 's2')
+    mkdirSync(session, { recursive: true })
+    const event = (type: string, data: Record<string, unknown>) => JSON.stringify({ type, data, id: type, timestamp: '2026-11-17T10:00:00.000Z' }) + '\n'
+    appendFileSync(
+      join(session, 'events.jsonl'),
+      event('session.usage_record', { usage: { inputTokens: 10, outputTokens: 1, apiCallId: 'r1' } }) +
+        event('assistant.message', { apiCallId: 'r1', toolRequests: [{ toolCallId: 'toolu_aaaaaaaaaaaaaaaaaaaaaaaa', name: 'bash', arguments: { command: 'ls' } }] }),
+    )
+    const copilot = () => [{ key: 'github', dir, global: false, agent: 'copilot' }]
+    const calls = () => sent.flatMap((rows) => rows.calls.map((row) => row.name))
+    await shipToHub(copilot(), marks, taking, log)
+
+    marks.agentCalls = null
+    sent = []
+    expect(await shipToHub(copilot(), marks, async () => false, log)).toMatchObject({ state: 'away' })
+    expect(marks.agentCalls).toBeNull()
+
+    await shipToHub(copilot(), marks, taking, log)
+    expect(calls()).toEqual(['Shell'])
+    expect(marks.agentCalls).toBe(AGENT_CALLS_VERSION)
+
+    sent = []
+    await shipToHub(copilot(), marks, taking, log)
     expect(sent).toEqual([])
   })
 

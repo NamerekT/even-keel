@@ -19,6 +19,9 @@ it("keeps the machine's read marks in its database and forgets those of gone fil
     expect(await marks.serviceRowsDone()).toBeNull()
     await marks.finishServiceRows('1')
     expect(await marks.serviceRowsDone()).toBe('1')
+    expect(await marks.agentCallsDone()).toBeNull()
+    await marks.finishAgentCalls('1')
+    expect(await marks.agentCallsDone()).toBe('1')
   } finally {
     await db.close()
   }

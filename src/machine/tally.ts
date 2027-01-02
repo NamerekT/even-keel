@@ -40,6 +40,11 @@ export function machineMarks(db: PGlite): MarkStore {
       return typeof value === 'string' ? value : null
     },
     finishServiceRows: (version) => setMachineValue(db, 'tally.experiments', version),
+    agentCallsDone: async () => {
+      const value = await machineValue(db, 'tally.agentCalls')
+      return typeof value === 'string' ? value : null
+    },
+    finishAgentCalls: (version) => setMachineValue(db, 'tally.agentCalls', version),
   }
 }
 

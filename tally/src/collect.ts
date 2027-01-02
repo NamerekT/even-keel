@@ -31,6 +31,7 @@ import type { StoredWarmPing } from '../../src/sessions/warm-pings.js'
 import type { HulyProfiles, TimeTracker } from '../../src/stats/tally.js'
 import { taskHomes } from './task-homes.js'
 import { snapshotsOfFile, snapshotsOfState, type Snapshot } from './limits.js'
+import { AGENT_CALLS_MARK, agentReread } from './agent-reread.js'
 import { loadFile, loadRollout, type Source } from './load.js'
 import { deniedLine, migratedLine } from './migrations.js'
 import { launchMap, type MessageRow } from './parse.js'
@@ -120,11 +121,13 @@ export async function collect(
     const rollouts = await rolloutFiles(homes)
     const openCode = openCodeSources(homes)
     const copilot = await copilotSources(homes)
+    const reread = await agentReread(db, { done: () => db.meta(AGENT_CALLS_MARK), finish: (version) => db.setMeta(AGENT_CALLS_MARK, version) })
+    const earlier = (path: string) => reread.stored(stored.get(path))
     const loads = [
       ...sources.map((source) => () => loadFile(source, stored.get(source.path), db, contextOf(source), CHUNK_BYTES)),
-      ...rollouts.map((source) => () => loadRollout(source, stored.get(source.path), db, { account: source.account, launches })),
-      ...openCode.map((source) => () => loadOpenCode(source, stored.get(source.path), db, { account: source.account, launches })),
-      ...copilot.map((source) => () => loadCopilot(source, stored.get(source.path), db, { account: source.account, launches })),
+      ...rollouts.map((source) => () => loadRollout(source, earlier(source.path), reread.store, { account: source.account, launches })),
+      ...openCode.map((source) => () => loadOpenCode(source, earlier(source.path), reread.store, { account: source.account, launches })),
+      ...copilot.map((source) => () => loadCopilot(source, earlier(source.path), reread.store, { account: source.account, launches })),
     ]
     const paths = [...sources, ...rollouts, ...openCode, ...copilot].map((source) => source.path)
     for (const [index, load] of loads.entries()) {
@@ -137,6 +140,7 @@ export async function collect(
         log(`tally: ${paths[index]}: ${(error as Error).message}`)
       }
     }
+    await reread.finish()
     const forgotten = await db.forgetFilesExcept(paths)
     const relabeled = await db.syncLaunches(launches)
     await db.syncTaskSources(tasked.sources)

@@ -2,10 +2,11 @@ import { readFile } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
 import { SECRET_TOOL } from '../secret-requests/outcome.js'
 import type { TranscriptImage } from '../sessions/entry.js'
-import type { ResponseRow, SessionInfo, SessionRows, SubagentRows, TurnRow } from './db.js'
+import type { ResponseRow, SessionInfo, SessionRows, SubagentRows, ToolRow, TurnRow } from './db.js'
 import { errorV1 } from './errors-v2.js'
 import { blobFile } from './home.js'
-import { nestedCalls } from './execute-calls.js'
+import { nestedCalls, type ToolCall } from './execute-calls.js'
+import { answerOf } from './tool-answer.js'
 import type { MessageRow, PartRow } from './transcript.js'
 
 /**
@@ -119,11 +120,27 @@ function partRows({ message, ordinal, at, data, output, tail, exit, calls, failu
   const row = { id: `${message}:${String(ordinal).padStart(6, '0')}`, message, at, images }
   const part = json(data)
   if (part.type !== 'tool') return [{ ...row, data }]
+  const answer = {
+    ...(output === null ? {} : { output }),
+    ...(tail === null ? {} : { outputTail: tail }),
+    ...(exit === null ? {} : { exitCode: exit }),
+    ...(mail === null ? {} : { metadata: { evenKeel: { mail } } }),
+  }
+  // The pictures belong to the part's own id, which one call of the program keeps.
+  return nestedCalls(callOf(part, failure, answer), calls).map((each, index) => ({
+    ...row,
+    id: `${row.id}:${String(index).padStart(3, '0')}`,
+    images: each.callID === part.id ? images : 0,
+    data: JSON.stringify(each),
+  }))
+}
+
+/** A tool part under 1.x's keys, `answer` in its state. */
+function callOf(part: Json, failure: string | null, answer: Json): ToolCall {
   const state = object(part.state)
   const time = object(part.time)
-  const error = object(state.error)
-  const refusal = failure ?? error.message
-  const call = {
+  const refusal = failure ?? object(state.error).message
+  return {
     type: 'tool',
     tool: part.name,
     callID: part.id,
@@ -132,20 +149,38 @@ function partRows({ message, ordinal, at, data, output, tail, exit, calls, failu
       status: state.status === 'streaming' ? 'pending' : failure === null ? state.status : 'error',
       input: typeof state.input === 'object' ? state.input : {},
       ...(typeof refusal === 'string' ? { error: refusal } : {}),
-      ...(output === null ? {} : { output }),
-      ...(tail === null ? {} : { outputTail: tail }),
-      ...(exit === null ? {} : { exitCode: exit }),
-      ...(mail === null ? {} : { metadata: { evenKeel: { mail } } }),
+      ...answer,
       time: { start: time.ran ?? time.created, end: time.completed },
     },
   }
-  // The pictures belong to the part's own id, which one call of the program keeps.
-  return nestedCalls(call, calls).map((each, index) => ({
-    ...row,
-    id: `${row.id}:${String(index).padStart(3, '0')}`,
-    images: each.callID === part.id ? images : 0,
-    data: JSON.stringify(each),
-  }))
+}
+
+/** Every tool call of every session of the new tables, for Tally (`ToolRow`). */
+export function toolsV2(db: DatabaseSync): ToolRow[] {
+  const shell = `json_extract(p.data, '$.name') in ('bash', 'shell')`
+  const program = `json_extract(p.data, '$.name') = 'execute'`
+  const exit = `json_extract(p.data, '$.state.metadata.exit')`
+  const stored = db
+    .prepare(
+      `with parts as (
+         select message_id as message, ordinal, data from session_part
+         union all
+         select m.id, c.key, c.value from session_message m, json_each(m.data, '$.content') c where m.type = 'assistant' and c.type = 'object')
+       select p.message, m.session_id as session, s.parent_id as parent, m.time_created as at, ${CWD} as cwd,
+              json_remove(p.data, '$.native', '$.state.content', '$.state.metadata') as data,
+              length(${TEXTS}) as chars,
+              case when ${shell} then ${exit} end as exit,
+              case when ${shell} and ${exit} <> 0 then substr(${TEXTS}, 1, 500) end as head,
+              case when ${program} then json_extract(p.data, '$.state.metadata.toolCalls') end as calls,
+              case when ${program} and json_extract(p.data, '$.state.metadata.error') then substr(${TEXTS}, 1, 500) end as failure,
+              json_extract(p.data, '$.state.metadata.dir') as skillDir
+         from parts p join session_message m on m.id = p.message join session_v2 s on s.id = m.session_id
+        where json_extract(p.data, '$.type') = 'tool' order by m.time_created, m.id, p.ordinal`,
+    )
+    .all() as unknown as (Omit<ToolRow, 'call'> & { data: string; chars: number | null; exit: number | null; head: string | null; calls: string | null; failure: string | null })[]
+  return stored.flatMap(({ data, chars, exit, head, calls, failure, ...row }) =>
+    nestedCalls(callOf(json(data), failure, answerOf(chars, exit, head)), calls).map((call) => ({ ...row, call })),
+  )
 }
 
 /** A prompt has no parts of its own: its text and the label of a posted line are on the message. */
