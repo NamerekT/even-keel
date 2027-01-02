@@ -15,6 +15,9 @@ const PAGE = `<title>Video</title><style>body{margin:0;height:4000px;background:
 const MOVING = '<title>Moving</title><h1></h1><script>let n = 0; setInterval(() => (document.querySelector("h1").textContent = n++), 10)</script>'
 const FILM: Cast = { picture: true, mirror: false, video: { density: 2, alone: true } }
 
+/** Answers a press right behind the frame that the wake of the video brings. */
+const LATE = '<title>Late</title><style>body{margin:0;height:4000px;background:rgb(200,0,0)}</style><button onclick="setTimeout(() => (document.body.style.background = \'rgb(0,0,200)\'), 15)">b</button>'
+
 const CORNERS = '<title>Corners</title><style>body{margin:0}i{position:fixed;width:40px;height:40px;background:rgb(200,0,0)}</style><i style="left:0;top:0"></i><i style="right:0;bottom:0"></i>'
 
 const NOISY = `<title>Noisy</title><button style="position:fixed;left:0;top:0;width:100px;height:100px" onclick="const audio = new AudioContext(); const tone = audio.createOscillator(); tone.connect(audio.destination); tone.start()">play</button>`
@@ -68,7 +71,7 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
   let failures: string[]
 
   beforeAll(async () => {
-    local = await site({ '/': PAGE, '/moving': MOVING, '/corners': CORNERS, '/noisy': NOISY })
+    local = await site({ '/': PAGE, '/late': LATE, '/moving': MOVING, '/corners': CORNERS, '/noisy': NOISY })
     other = await launchEngine(engine!)
     viewer = await other.newPage()
     await viewer.goto(`${local.origin}/`)
@@ -161,6 +164,18 @@ describe.skipIf(engine === undefined)('a tab as video (BTN-2480)', { timeout: 60
     channel.input([{ kind: 'mouse', type: 'move', x: 200, y: 200 }])
     await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(before), 5_000)
     channel.close()
+  })
+
+  it('keeps a change drawn right after the frame of the wake (BTN-2869)', async () => {
+    // The two frames come close enough not every time.
+    for (let time = 0; time < 4; time++) {
+      const { channel, pieces } = await watch('/late')
+      await vi.waitFor(() => expect(pieces.length).toBeGreaterThan(0), 10_000)
+      await quiet(pieces)
+      channel.input([{ kind: 'mouse', type: 'down', x: 8, y: 8, clicks: 1 }, { kind: 'mouse', type: 'up', x: 8, y: 8, clicks: 1 }])
+      await turnsBlue(pieces)
+      channel.close()
+    }
   })
 
   it('takes the new size of the page, and goes on after a picture of a part', async () => {
