@@ -131,6 +131,15 @@ describe("the memory conflicts hook", () => {
       expect(call("Skill", { skill: "review", args: "x" })).toBe("merge skills/review/SKILL.md");
     });
 
+    it("tells of a skill's conflict when a message typed as /name loads the skill (BTN-2851)", () => {
+      put(join(store, "skills", "review", "SKILL.md"), KEPT);
+      listConflicts(conflict("skills/review/SKILL.md"));
+      const typed = (prompt) => conflictsFor({ session_id: "s-1", cwd: root, hook_event_name: "UserPromptSubmit", prompt }, marks, env);
+      expect(typed("/review")).toBe("merge skills/review/SKILL.md");
+      expect(typed("/review the diff\nand the docs")).toBe("merge skills/review/SKILL.md");
+      for (const other of ["review", "see /review", "/unknown", "/review/notes.md is stale", "/plugin:review"]) expect(typed(other), other).toBeNull();
+    });
+
     it("says nothing of a skill the copy does not keep", () => {
       listConflicts(conflict("CLAUDE.md"));
       put(join(store, "secret", "SKILL.md"), KEPT);

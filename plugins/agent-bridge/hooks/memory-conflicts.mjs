@@ -7,8 +7,8 @@
 // `.git/even-keel-saved.json` for the next sync to end the conflict (BTN-1746). It reads only the local folder, so it
 // works without the hub.
 // The global configuration's copy `~/.claude-config` (BTN-1690) keeps its conflicts the same way, its files in subfolders.
-// A skill of it loaded by the `Skill` tool counts as a read of its `SKILL.md`, and the `CLAUDE.md` of `~/.claude` or of
-// an account folder, which lies outside the copy, as the copy's `CLAUDE.md` (BTN-2850).
+// A skill of it loaded by the `Skill` tool or by a typed `/<name>` counts as a read of its `SKILL.md`, and the
+// `CLAUDE.md` of `~/.claude` or of an account folder, which lies outside the copy, as the copy's `CLAUDE.md` (BTN-2850).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -130,7 +130,13 @@ function placeOf(path, env) {
   return folder === null ? null : { folder, target: file, file };
 }
 
-/** The `SKILL.md` of a skill the global configuration's copy keeps, by the name the `Skill` tool got; else null. */
+/** The skill a call loads: by the `Skill` tool, or by a message typed as `/<name>`, which makes no tool call (BTN-2851). */
+function loadedSkill(input) {
+  if (input?.hook_event_name !== "UserPromptSubmit") return input?.tool_name === "Skill" ? input.tool_input?.skill : undefined;
+  return /^\/(\S+)/.exec(input.prompt)?.[1];
+}
+
+/** The `SKILL.md` of a skill the global configuration's copy keeps, by its name; else null. */
 function skillFile(name, home) {
   if (typeof name !== "string" || name.startsWith(".") || !/^[^\\/:]+$/.test(name)) return null;
   const path = join(home, CONFIG_STORE, "skills", name, "SKILL.md");
@@ -161,7 +167,8 @@ export function conflictsFor(input, marksDir = MARKS_DIR, env = ownEnv()) {
     if (input.hook_event_name === "PostToolUse") savedByShell(input, env);
     return null;
   }
-  const path = input?.tool_name === "Skill" ? skillFile(input.tool_input?.skill, env.home) : input?.tool_input?.file_path;
+  const skill = loadedSkill(input);
+  const path = skill === undefined ? input?.tool_input?.file_path : skillFile(skill, env.home);
   if (typeof path !== "string" || path === "" || typeof input.session_id !== "string") return null;
   const place = placeOf(resolve(input.cwd || ".", path), env);
   if (place === null) return null;
