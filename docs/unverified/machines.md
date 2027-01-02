@@ -198,6 +198,14 @@ Assumed: the detached update process outlives the machine service's stop under e
 
 The way forward is seen under the Windows tray from a git checkout ([verified](../verified/machines.md)): ten refusals by API version and every build of the hub followed, the machine back within a minute each time. Under systemd, from a git checkout too, the failures are seen as well (the same log, 2027-01-02): a commit that does not build, one that does not start, a dirty checkout. Still to check: the same under launchd; the way forward and a failed update from a global npm package; a commit that changes `package-lock.json`, whose packages are installed after the stop.
 
+## A refused machine that cannot update, in the event log (BTN-2834)
+
+`docs/machines/elsewhere.md`, "Stuck". `src/service/machine-updates.test.ts` covers the three reasons, once per target, a target of an older hub build; `src/service/machine-network.test.ts` carries the refused handshake's report to the comparison.
+
+Assumed: a real refused machine names `follow` at the reconnect that comes after the refusal (`RECONNECT_MAX_MS`), with the target the hub runs. If not, the event log stays silent and only the machine's page says why it takes no work: look there.
+
+To check, on two systemd user units as in the log of 2027-01-02 ([verified](../verified/machines.md)): a hub on a commit with another `API_VERSION`, a tracked file changed in the machine's checkout; within a minute the hub's event log has one entry that opens the machine's page, and no more at the next reconnects.
+
 ## A machine's update cut off and finished at the next start (BTN-2439)
 
 `docs/service/updates.md`, "An update cut off". `src/e2e/cut-update.test.ts` kills a real update process before the build, in its middle and in `npm ci`, on a small checkout with a stand-in for the service manager; `src/updates/build.test.ts` and `src/updates/follow.test.ts` cover the mark and the choice at the start. The page's tag "update cut off" was seen only on `dev:fake` (`?machines=unfinished`).

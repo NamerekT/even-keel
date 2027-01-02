@@ -77,7 +77,7 @@ A chain session's ended turn is a question only once the dispatcher checked it f
 
 - its landing is `underway` in the page's `chain.landings` (`Landings.facts`): behind the chain, waiting to try the remote again or holding a message not delivered yet. A landing given back to its session (`resolving`) is not under way;
 - or its lane's `current.merge` fact, written by `Landings.follow` after the turn (`landed`, `returned`, `failed` — merged; before the landing, and again when it had nothing to land — `merged(project, task, local)`: the task's commits in the checkout's main), says `merged` for this session and is not older than its last activity;
-- or there is no fact for the turn yet, for at most `MERGE_CHECK_MS` (2 min) after it ended: a machine off the link or a failing git shows the question late, never loses it.
+- or there is no fact for the turn yet, for at most `MERGE_CHECK_MS` (2 min) after it ended: a machine off the link or a failing git shows the question late, never loses it. A turn a restart broke off (`SessionView.cutOff`) gets no such wait: the page says so at once, and only a `merged` fact makes it a merge (BTN-2829).
 
 A fact `unmerged` of the turn is a question at once; a real question, a permission or a startup dialog (`needsReply`) is one whatever the fact. The fact is rewritten only when the session, the state or its last reply changes, it lives in the lane's JSON and so outlives a restart of the hub, and for a machine elsewhere the hub writes it, as it calls the machine's `land`. The page shows a merging task at work, merging into the main branch. How the page draws it: `docs/web/project-page.md`.
 

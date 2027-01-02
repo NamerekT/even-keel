@@ -58,7 +58,7 @@ The script builds the machine without the page (`npm run build:machine`), joins 
 
 A machine runs the hub's version. A machine of another version gets no new tasks: it finishes the ones it has, and its page on the hub says which version to install and gives the command to run on the machine, `even-keel update <the hub's version>`. Update the hub first, then each machine.
 
-When the link between the two versions changed and the hub refuses the machine outright, the machine updates itself — to the hub's version if it is a global npm install, to the hub's commit if it runs from a git checkout — and comes back. When it cannot, its page on the hub says why: local changes in its checkout, no service, or a failed update (not retried until the hub moves to another version).
+When the link between the two versions changed and the hub refuses the machine outright, the machine updates itself — to the hub's version if it is a global npm install, to the hub's commit if it runs from a git checkout — and comes back. When it cannot, its page on the hub says why: local changes in its checkout, no service, or a failed update (not retried until the hub moves to another version). The hub's event log says that such a machine takes no work, and its entry opens the machine's page.
 
 A machine on a git checkout that was switched off or signed out in the middle of its update finishes it at its next start. Until then its page on the hub says **update cut off** next to the version, and the machine goes on working. If the mark stays, press **Update** there.
 

@@ -93,10 +93,15 @@ export class MachineUpdates {
     return this.holds.has(machine)
   }
 
-  /** A snapshot of the machine came: its report is its build now. Resolves once the ask, if any, is answered. */
+  /**
+   * The machine's report is its build now: it came with a snapshot, or with a handshake refused for its API version.
+   * Resolves once the ask, if any, is answered.
+   */
   async seen(machine: string, about: MachineAbout): Promise<void> {
     const target = followTarget(this.options.hub, about)
-    if (target === undefined || buildGap(this.options.hub, about) === 'protocol') {
+    const refused = buildGap(this.options.hub, about) === 'protocol'
+    if (refused) this.tellRefused(machine, about)
+    if (target === undefined || refused) {
       this.taken.delete(machine)
       if (this.release(machine)) this.options.log(`machines: machine ${machine} (${this.options.name(machine)}) is back on the hub's build: the chain's commands go to it again`)
       return
@@ -120,6 +125,20 @@ export class MachineUpdates {
     const from = about.commit ?? about.evenKeel
     this.options.log(`machines: machine ${machine} (${this.options.name(machine)}) runs ${from}, the hub ${to}: it is asked to come to the hub's build once its lanes settle`)
     await this.run(machine, target, false)
+  }
+
+  /** A refused machine takes no work and sends no snapshot: what keeps it from the hub's build, once per target (BTN-2834). */
+  private tellRefused(machine: string, about: MachineAbout): void {
+    const { hub } = this.options
+    const { follow } = about
+    // A package and a container name the hub's version as their target, a checkout its commit.
+    if (follow === undefined || (follow.to !== hub.commit && follow.to !== hub.evenKeel)) return
+    const key = `${machine}\0${follow.to}`
+    if (this.failures.has(key)) return
+    this.failures.add(key)
+    const name = this.options.name(machine)
+    this.options.log(`machines: machine ${machine} (${name}) is refused for its API version and does not move to the hub's ${follow.to}: ${follow.stuck}`)
+    this.options.notify(notice('machines.updateRefused', { name, to: shown(follow.to), stuck: follow.stuck }), machine)
   }
 
   /** "Update" on the machine's page: asks at once after the settle, a target an update failed at too. */

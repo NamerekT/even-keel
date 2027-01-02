@@ -7,7 +7,7 @@ import { hubIdentity } from '../link/identity.js'
 import { MemoryMachineStore } from '../link/link.fixture.js'
 import { MachineEnd, type FolderOwner } from '../link/machine.js'
 import { httpsTransport, joinHub } from '../link/machine-transport.js'
-import { ASSIGN_COMMAND, MAX_BODY_BYTES, isRefusal, parseToken, type MachineAbout, type NumberedCommand } from '../link/protocol.js'
+import { API_VERSION, ASSIGN_COMMAND, MAX_BODY_BYTES, isRefusal, parseToken, type MachineAbout, type NumberedCommand } from '../link/protocol.js'
 import { RunLevelStore } from '../link/run-levels.js'
 import type { MachineProjectSettings } from '../link/view.js'
 import { LIMITS_PLAN_COMMAND } from '../limits/polls.js'
@@ -100,6 +100,18 @@ describe("the hub's door for machines", { timeout: 60_000 }, () => {
   it('offers no network card of a hub in a container: those addresses are the container\'s, not the Docker host\'s', async () => {
     const { network } = await started(undefined, undefined, undefined, true)
     expect(network.addresses()).toEqual([{ address: 'box.example.com', from: 'allowedHosts' }])
+  })
+
+  it('compares the build of a machine refused for its API version, which sends no snapshot (BTN-2834)', async () => {
+    const seen: Array<{ machine: string; about: MachineAbout }> = []
+    const { network } = await started(undefined, undefined, undefined, false, { seen: (machine, about) => void seen.push({ machine, about }) })
+    const { machine, secret } = await network.hub.admit()
+    const joined = await network.hub.join(`Bearer ${machine}.${secret}`, { api: API_VERSION, about: ABOUT })
+    if (isRefusal(joined)) throw new Error(joined.refused)
+    const follow = { to: '0.4.0', stuck: 'manual' as const }
+    const hello = { api: API_VERSION - 1, host: 'example-laptop', lastCommand: 0, about: { ...ABOUT, follow } }
+    await network.hub.open(`Bearer ${machine}.${joined.secret}`, hello, { send: () => {}, close: () => {} })
+    expect(seen.map((each) => [each.machine, each.about.api, each.about.follow])).toEqual([[machine, API_VERSION - 1, follow]])
   })
 
   it('listens only while the address is set, and a machine joins, reports itself and gets a project inside its root', async () => {

@@ -94,7 +94,10 @@ export interface MachineNetworkOptions {
   commit?: string
   /** A machine joined, connected, went away or its accounts changed (`cardAccountFacts`): the page asks for the machines again. */
   changed: () => void
-  /** A machine elsewhere's snapshot came with the report of its handshake: its build is compared with the hub's (BTN-1609). */
+  /**
+   * A machine elsewhere's snapshot came with the report of its handshake, or its handshake was refused for its API
+   * version: its build is compared with the hub's (BTN-1609, BTN-2834).
+   */
   seen?: (machine: string, about: MachineAbout) => void
   /** The projects' machines were read anew or one was revoked: a width above them is cut (BTN-1571, `machinesIn`). */
   poolCounted?: () => void

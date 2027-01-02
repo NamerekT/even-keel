@@ -258,7 +258,13 @@ export const en = {
     `Machine ${p.name} did not update to the hub's ${p.to}: its checkout has changes in tracked files. Commit or drop them there, then press "Update" on its page`,
   'machines.updateManual': (p: { name: string; to: string }) =>
     `Machine ${p.name} cannot update itself to the hub's ${p.to}: no service manager runs it, or it is neither a git checkout nor a global npm install. Install the hub's build there by hand`,
-  'machines.noUpdate': (p: { name: string }) => `Machine ${p.name} has nothing to update to: it runs the hub's build, speaks another protocol, or the hub has no build it can move to`,
+  'machines.updateRefused': (p: { name: string; to: string; stuck: 'failed' | 'dirty' | 'manual' }) =>
+    `Machine ${p.name} takes no work: it speaks another protocol than the hub, and ${
+      p.stuck === 'dirty' ? `it does not update to the hub's ${p.to}, since its checkout has changes in tracked files. Commit or drop them there: it then updates by itself`
+        : p.stuck === 'manual' ? `it cannot update itself to the hub's ${p.to}. Install the hub's build there by hand`
+          : `its update to the hub's ${p.to} failed. Its log is logs/update.log on the machine; install the hub's build there by hand`
+    }`,
+  'machines.noUpdate': (p: { name: string }) =>`Machine ${p.name} has nothing to update to: it runs the hub's build, speaks another protocol, or the hub has no build it can move to`,
   'machines.transcriptOffline': (p: { name: string }) => `The session runs on machine ${p.name}, which is not connected to the hub now: its transcript opens once the machine is back`,
   // `agent` and `folder` of these sign-ins (BTN-2560): absent from a machine of an older version.
   'machines.accountAbsent': (p: { account: string; machine: string; name: string; agent?: string }) =>
