@@ -10,6 +10,7 @@ const SNAPSHOT_MS = 60_000
 let starts = new Map<number, number | undefined>()
 let startsAt = -Infinity
 let listing: Promise<void> | undefined
+let clockTicks: Promise<number> | undefined
 
 export function turnStartedAt(out: string): number | undefined {
   const match = /-(\d+)\.jsonl$/.exec(out)
@@ -67,16 +68,15 @@ export async function processStartedAt(pid: number): Promise<number | undefined>
       return stdout.trim() === '' ? undefined : finite(Number(stdout.trim()))
     }
     if (process.platform === 'linux') {
-      const [stat, boot, { stdout }] = await Promise.all([
+      const [stat, boot, frequency] = await Promise.all([
         readFile(`/proc/${pid}/stat`, 'utf8'),
         readFile('/proc/stat', 'utf8'),
-        run('getconf', ['CLK_TCK'], options),
+        clockFrequency(),
       ])
       // Field 22 follows a parenthesised command name which may itself contain spaces or parentheses.
       const ticks = Number(stat.slice(stat.lastIndexOf(')') + 2).split(/\s+/)[19])
       const bootSeconds = /^btime (\d+)$/m.exec(boot)?.[1]
-      const frequency = Number(stdout.trim())
-      if (bootSeconds === undefined || frequency <= 0) return undefined
+      if (bootSeconds === undefined) return undefined
       return finite((Number(bootSeconds) + ticks / frequency) * 1_000)
     }
     if (process.platform === 'darwin') {
@@ -87,6 +87,18 @@ export async function processStartedAt(pid: number): Promise<number | undefined>
     // A missing process or an unavailable start time keeps the existing behaviour.
   }
   return undefined
+}
+
+/** Fixed while the system runs, and a spawn blocks the main thread: asked once, a failure asked again. */
+function clockFrequency(): Promise<number> {
+  return (clockTicks ??= run('getconf', ['CLK_TCK'], { timeout: QUERY_TIMEOUT_MS }).then(({ stdout }) => {
+    const frequency = Number(stdout.trim())
+    if (!(frequency > 0)) throw new Error('getconf gave no CLK_TCK')
+    return frequency
+  }).catch((error: unknown) => {
+    clockTicks = undefined
+    throw error
+  }))
 }
 
 function finite(value: number): number | undefined {

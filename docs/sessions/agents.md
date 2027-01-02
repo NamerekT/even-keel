@@ -68,7 +68,7 @@ A Codex, Copilot or OpenCode turn and the SDK transport's executor are detached 
 **Not a stranger's process** (EKR-33, `src/codex/process.ts`). Codex, Copilot and OpenCode check the turn's process creation time both when polling a running turn and right before `killTree`; the tree is taken after that check, and a process is in it only through a parent chain from the turn at that moment.
 
 - A process created later than the time in the last turn's output file name plus the adapter's launch window (60 s for Codex, 120 s for Copilot and OpenCode) has reused the pid: the session rests, and a stop leaves that tree alive and marks the session stopped. The session's original `startedAt` is not the last turn's start after a resume.
-- On Windows the polls share one `Win32_Process` listing across adapters and accounts, coalescing concurrent requests and listing again only for a new pid or once a minute; a stop uses a fresh lookup of that pid. Linux reads `/proc/<pid>/stat` with the boot time and `getconf CLK_TCK`, macOS uses `ps -o lstart=`.
+- On Windows the polls share one `Win32_Process` listing across adapters and accounts, coalescing concurrent requests and listing again only for a new pid or once a minute; a stop uses a fresh lookup of that pid. Linux reads `/proc/<pid>/stat` with the boot time and `getconf CLK_TCK` (a spawn, so asked once per process; a failure is asked again), macOS uses `ps -o lstart=`.
 - An unknown creation time or an unrecognised output file name keeps the check out.
 - Checked live on Windows for all three adapters ([verified](../verified/sessions.md)); Linux and macOS are open (`docs/unverified/codex.md`, "Stopping a turn on macOS and Linux").
 
