@@ -263,7 +263,7 @@ export class BuiltinImports {
     this.say(`import: ${project}: the last pass took ${taken} of ${tasks.length} tasks, new or changed in ${opened.title}`)
     step('check')(0, tasks.length)
     this.say(`import: ${project}: the check of the switch begins`)
-    const check = await this.count(project, opened.source, true, step('check'))
+    const check = await this.count(project, opened, true, step('check'))
     await this.records.saveCheck(project, check)
     this.say(`import: ${project}: the check of the switch ${checkMatched(check) ? 'matched' : 'did not match'}`)
     const nameOf = (number: number) => `${header.returnKey ?? header.key}-${number}`
@@ -364,12 +364,12 @@ export class BuiltinImports {
     }
   }
 
-  private async check(project: string, opened: OpenedImportSource): Promise<void> {
+  private async check(project: string, opened: OpenedReturn): Promise<void> {
     this.checkFailures.delete(project)
     this.checks.set(project, { done: 0, total: 0 })
     this.say(`import: ${project}: the check of the import begins`)
     try {
-      const check = await this.count(project, opened.source, false, (done, total) => this.checks.set(project, { done, total }))
+      const check = await this.count(project, opened, false, (done, total) => this.checks.set(project, { done, total }))
       await this.records.saveCheck(project, check)
       this.say(`import: ${project}: the check of the import ${checkMatched(check) ? 'matched' : 'did not match'}`)
     } catch (error) {
@@ -399,7 +399,7 @@ export class BuiltinImports {
    * source are kept in its row (`seen`); with `known` — the switch's check — a task unchanged since the last check is
    * counted from them, not read again (BTN-1432). The built-in side is read whole either way.
    */
-  private async count(project: string, source: ImportSource, known = false, progress?: (done: number, total: number) => void): Promise<TransferCheck> {
+  private async count(project: string, { source, returning }: OpenedReturn, known = false, progress?: (done: number, total: number) => void): Promise<TransferCheck> {
     const store = new BuiltinStore(this.deps.db)
     const tasks = await atStage({ stage: 'check', task: null }, () => source.tasks())
     const log = this.records.log(project)
@@ -438,6 +438,7 @@ export class BuiltinImports {
       checkImport(source, (task) => atStage({ stage: 'check', task: task.id }, () => imported(task)), this.now, {
         counts,
         milestones: () => listMilestones(this.deps.db, project),
+        returning: returning !== undefined,
         ...(progress === undefined ? {} : { progress }),
       }),
     )

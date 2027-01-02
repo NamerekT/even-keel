@@ -9,12 +9,13 @@ import { parseConfig } from '../config.js'
 import { NoticeError } from '../notice/notice.js'
 import { openDatabase } from '../storage/database.js'
 import type { ExportLoss, ExportPlan } from '../tracker/export.js'
-import type { ImportChange, ImportComment, ImportSource, ImportTask } from '../tracker/import.js'
+import type { ImportChange, ImportComment, ImportMilestone, ImportSource, ImportTask } from '../tracker/import.js'
 import { checkMatched } from '../tracker/transfer-check.js'
 import { ExportRecords } from './export-store.js'
 import { currentTask, FormerNames } from './former-names.js'
 import { BuiltinImports } from './import.js'
 import { copiedEntry } from './import-return.js'
+import { listMilestones } from './milestones.js'
 import { BuiltinStore } from './store.js'
 import { TransferReports } from './transfer-store.js'
 
@@ -192,6 +193,33 @@ describe('the way back to the built-in tracker', () => {
     // `Bug` was carried and taken off there; `Ops` was never there.
     expect(await store.get(key(1))).toMatchObject({ status: { name: 'In Review' }, priority: 'high', estimate: 20, labels: ['Ops'] })
     expect(await store.get(key(2))).toMatchObject({ status: { name: 'Done' }, priority: 'low' })
+  })
+
+  it("keeps a milestone's date, description and status over empty ones there, and takes the filled ones (BTN-2842)", async () => {
+    const DATE = Date.UTC(2027, 1, 15)
+    const mine = (name: string, status: ImportMilestone['status']) => ({ name, date: DATE, status, description: `Goal of ${name}` })
+    const empty = (name: string): ImportMilestone => ({ name, date: null, status: 'planned', description: '', closedAt: null })
+    for (const each of [mine('v1', 'completed'), mine('v2', 'active'), mine('v3', 'active'), mine('v4', 'active')]) await store.editMilestone(ABC, null, each)
+    const closedHere = (await listMilestones(db, ABC))[0]!.closedAt
+    await store.create({ project: ABC, title: 'Parser', milestone: 'v2' })
+    await copied({ 1: 5 })
+    const there3: ImportMilestone = { ...empty('v3'), date: DATE + 86_400_000, description: 'Set there' }
+    const there4: ImportMilestone = { ...empty('v4'), status: 'completed', closedAt: AFTER }
+    // GitHub: every field has a place, so none is a gap.
+    const source = { ...sourceOf([there(5, { milestone: 'v2' })]), milestoneGaps: [], milestones: async () => [empty('v1'), empty('v2'), there3, there4] }
+    const { back } = imports(source)
+    await back()
+    const milestones = await listMilestones(db, ABC)
+    // By date: v3 took a later one from there.
+    expect(milestones.map(({ name, date, status, description }) => [name, date, status, description])).toEqual([
+      ['v1', DATE, 'completed', 'Goal of v1'],
+      ['v2', DATE, 'active', 'Goal of v2'],
+      ['v4', DATE, 'completed', 'Goal of v4'],
+      ['v3', DATE + 86_400_000, 'active', 'Set there'],
+    ])
+    expect([milestones[0]!.closedAt, milestones[2]!.closedAt]).toEqual([closedHere, new Date(AFTER).toISOString()])
+    const { check } = await report()
+    expect(check.rows.find((row) => row.kind === 'milestones')).toMatchObject({ source: 4, target: 4, tasks: [] })
   })
 
   it('of a copy in the default status, takes the status once it is work there', async () => {

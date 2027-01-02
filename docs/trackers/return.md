@@ -20,6 +20,7 @@ Without a finished copy to that very place and tracker, old tasks cannot be matc
 ## What a returned task takes
 
 - **Fields** as they stand in the tracker. A field the tracker has no place for, by the losses of the copy's plan, keeps the value it had here: priority, estimate, milestone, component, labels, a parent, links of a kind the copy could not carry.
+- **Milestones** (BTN-2842). The copy gives a task only its milestone's name, so the milestones of the tracker may be empty. An empty date or description there leaves the one here, and `planned` (an open milestone of GitHub) does not undo `active`, `completed` or `canceled`; a filled field is taken from there, so a milestone closed there closes here. The check counts such a milestone as matched.
 - **The status** stays the old one while the copy stands where the copy put it: "In Review" that became "In Progress" there is still in review. For a copy put into the tracker's default status that means open and not under way.
 - **The journal** without what the copy wrote there: an entry with the head of `journalEntry` (`copiedEntry`) is the project's own and is here already. The "Moved to" note goes at the switch.
 - **Files** the task has here by name and size are marked `here` and not taken again.
