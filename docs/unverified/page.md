@@ -630,3 +630,9 @@ A tap on such a field in a mirrored tab brings up the keyboard by where the mach
 While a modal window is open the stack of toasts moves into it as a popover (`ToastStack`, `web/src/ui/Toast.tsx`). Seen in headless Chromium and WebKit on `dev:fake` ([verified](../verified/page.md)). Not seen: a real phone, where a finger swipes a toast inside a window or a bottom sheet, and the desktop app, where the toast of a saved file stands over the chat.
 
 **What to check:** on a phone open a chat or the "+" sheet, wait for a toast, press its button and swipe another one away; the window stays and the sheet does not move. In the desktop app save a file from an open chat and press "Show in folder". **If it is wrong:** the toast is under the window, misplaced or takes no press; close the window to reach it.
+
+## A state build of a project with a thousand tasks (BTN-2825)
+
+The places of the backlog's tasks are kept between state builds and worked out on one prepared graph ([how](../chain/entry.md#the-backlog-and-the-archive-on-the-page)). Timed on the Linux server on 1,000 tasks, half in the backlog: through the dispatcher with fake dependencies 55–105 ms after a change (125–150 ms with 50 refused places) and ~5 ms without one; a whole `getState` with its JSON on the assembled hub of the e2e harness 77–100 ms after a new order and 11–19 ms without one. Not timed: a running service with large built-in trackers, as the bench of BTN-1191 that found the delay.
+
+**What to check:** on that bench, two built-in projects of several hundred tasks each: how long `/api/state` takes after a write and without one, how long the event loop stands, and how soon the page shows the first row of the chain; a CPU profile (`docs/service/start.md`) names what is left. **If it is wrong:** the page lags after each write to the tracker; cancel or close part of the backlog.

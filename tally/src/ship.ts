@@ -1,4 +1,5 @@
 import type { AccountHome } from '../../src/account/homes.js'
+import { agentReread } from './agent-reread.js'
 import { copilotSources, loadCopilot } from './copilot.js'
 import { backfillServiceRows } from './service-rows.js'
 import { loadFile, loadRollout, type FileState, type Source, type Store } from './load.js'
@@ -23,6 +24,9 @@ export interface MarkStore {
   /** The version the experiment ids' backfill finished at (BTN-2166), null before any. */
   serviceRowsDone(): Promise<string | null>
   finishServiceRows(version: string): Promise<void>
+  /** The version the re-read for the other agents' tool calls finished at (BTN-2671), null before any. */
+  agentCallsDone(): Promise<string | null>
+  finishAgentCalls(version: string): Promise<void>
 }
 
 /** `true` — the hub wrote the rows; `false` — it did not take them now (no link, Tally off there, a failed write). */
@@ -52,11 +56,13 @@ export async function shipToHub(homes: AccountHome[], marks: MarkStore, send: Se
   const rollouts = await rolloutFiles(homes)
   const openCode = openCodeSources(homes)
   const copilot = await copilotSources(homes)
+  const reread = await agentReread(store, { done: () => marks.agentCallsDone(), finish: (version) => marks.finishAgentCalls(version) })
+  const earlier = (path: string) => reread.stored(stored.get(path))
   const loads: [string, () => Promise<number>][] = [
     ...sources.map((source) => [source.path, () => loadFile(source, stored.get(source.path), store, context(source), chunkBytes)] as [string, () => Promise<number>]),
-    ...rollouts.map((source) => [source.path, () => loadRollout(source, stored.get(source.path), store, context(source))] as [string, () => Promise<number>]),
-    ...openCode.map((source) => [source.path, () => loadOpenCode(source, stored.get(source.path), store, context(source))] as [string, () => Promise<number>]),
-    ...copilot.map((source) => [source.path, () => loadCopilot(source, stored.get(source.path), store, context(source))] as [string, () => Promise<number>]),
+    ...rollouts.map((source) => [source.path, () => loadRollout(source, earlier(source.path), reread.store, context(source))] as [string, () => Promise<number>]),
+    ...openCode.map((source) => [source.path, () => loadOpenCode(source, earlier(source.path), reread.store, context(source))] as [string, () => Promise<number>]),
+    ...copilot.map((source) => [source.path, () => loadCopilot(source, earlier(source.path), reread.store, context(source))] as [string, () => Promise<number>]),
   ]
   let files = 0
   let lines = 0
@@ -72,6 +78,7 @@ export async function shipToHub(homes: AccountHome[], marks: MarkStore, send: Se
       log(`tally: ${path}: ${(error as Error).message}`)
     }
   }
+  await reread.finish()
   const forgotten = await marks.forgetExcept(loads.map(([path]) => path))
   try {
     await backfillServiceRows(sources, {

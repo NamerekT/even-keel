@@ -395,7 +395,7 @@ class SessionFold {
 }
 
 /** A call as the feed knows it: OpenCode's tool under Claude Code's name, its input under Claude Code's keys. */
-function claudeCall(tool: string, input: Json): { name: string; input: Json } {
+export function claudeCall(tool: string, input: Json): { name: string; input: Json } {
   const known = TOOLS[tool]
   if (known === undefined) return { name: tool, input }
   return { name: known.name, input: Object.fromEntries(Object.entries(input).map(([key, value]) => [known.keys[key] ?? key, value])) }

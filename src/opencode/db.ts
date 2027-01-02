@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import { SECRET_TOOL } from '../secret-requests/outcome.js'
 import type { TranscriptImage } from '../sessions/entry.js'
-import { hasTable, imageV2, inV2, readImage, responsesV2, rowsV2, sessionsV2, stampV2, subagentsV2, turnsV2, type StoredImage } from './db-v2.js'
+import { hasTable, imageV2, inV2, readImage, responsesV2, rowsV2, sessionsV2, stampV2, subagentsV2, toolsV2, turnsV2, type StoredImage } from './db-v2.js'
+import type { ToolCall } from './execute-calls.js'
 import { databaseFile } from './home.js'
+import { answerOf } from './tool-answer.js'
 import type { MessageRow, PartRow } from './transcript.js'
 
 /**
@@ -176,6 +178,49 @@ export async function responseRows(file: string): Promise<ResponseRow[] | undefi
         )
         .all() as unknown as ResponseRow[]
     return bothSchemas(db, () => responsesV2(db), old)
+  })
+}
+
+/** A tool call of a session or of its subagent, as Tally counts it. */
+export interface ToolRow {
+  session: string
+  parent: string | null
+  /** The response that asked for it. */
+  message: string
+  at: number
+  cwd: string | null
+  /** In the shape of 1.x; of its answer `state` holds only what `answerOf` keeps, so no output is loaded whole. */
+  call: ToolCall
+  /** The folder of a loaded skill, which names its plugin. */
+  skillDir: string | null
+}
+
+/** Every tool call in the account's `opencode.db`, those of one id once; `undefined` when it cannot be read. */
+export async function toolRows(file: string): Promise<ToolRow[] | undefined> {
+  return withFile(file, (db) => {
+    const rows = [...(hasTable(db, 'session') ? toolsV1(db) : []), ...(hasTable(db, 'session_v2') ? toolsV2(db) : [])]
+    return [...new Map(rows.map((row) => [`${row.session} ${String(row.call.callID)}`, row])).values()]
+  })
+}
+
+function toolsV1(db: DatabaseSync): ToolRow[] {
+  const exit = `json_extract(p.data, '$.state.metadata.exit')`
+  const output = `json_extract(p.data, '$.state.output')`
+  const stored = db
+    .prepare(
+      `select p.message_id as message, p.session_id as session, s.parent_id as parent, p.time_created as at,
+              json_extract(m.data, '$.path.cwd') as cwd,
+              json_remove(p.data, '$.state.output', '$.state.metadata', '$.state.attachments') as data,
+              length(${output}) as chars, ${exit} as exit,
+              case when ${exit} <> 0 then substr(${output}, 1, 500) end as head,
+              json_extract(p.data, '$.state.metadata.dir') as skillDir
+         from part p join message m on m.id = p.message_id join session s on s.id = p.session_id
+        where json_extract(p.data, '$.type') = 'tool' order by p.time_created, p.id`,
+    )
+    .all() as unknown as (Omit<ToolRow, 'call'> & { data: string; chars: number | null; exit: number | null; head: string | null })[]
+  return stored.map(({ data, chars, exit, head, ...row }) => {
+    const call = JSON.parse(data) as ToolCall
+    return { ...row, call: { ...call, state: { ...call.state, ...answerOf(chars, exit, head) } } }
   })
 }
 

@@ -2,6 +2,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AccountHome } from '../../src/account/homes.js'
 import { COPILOT } from '../../src/copilot/name.js'
+import { CopilotCalls } from './copilot-calls.js'
 import type { FileState, Source, Store } from './load.js'
 import { emptyBatch, type Batch, type MessageRow, type ParseContext } from './parse.js'
 import { rolloutLines } from './rollout.js'
@@ -12,7 +13,7 @@ import { placeOf, taskOf } from './task.js'
  * `{type, data, id, timestamp, agentId?}`, a resume appending to the same file. A model call is a
  * `session.usage_record`, key `copilot:<event id>`: `usage.inputTokens` is the whole prompt, the cache read and write
  * included, `outputTokens` holds the reasoning. The folder and branch come from `session.start`/`session.resume`.
- * Only `messages` and `sessions` are written, as for a Codex rollout.
+ * Written: `messages`, `sessions` and the tool calls with their results (`copilot-calls.ts`), no `lines`.
  */
 const EVENTS = /(?:^|[\\/])session-state[\\/]([^\\/]+)[\\/]events\.jsonl$/
 const ID_PREFIX = 'copilot:'
@@ -50,6 +51,7 @@ export class CopilotBuilder {
   private branch: string | null = null
   private firstAt: string | null = null
   private lastAt: string | null = null
+  private readonly calls = new CopilotCalls()
 
   constructor(
     private readonly context: ParseContext,
@@ -70,7 +72,13 @@ export class CopilotBuilder {
     } else if (event.type === 'session.usage_record') {
       const id = str(event.id)
       const usage = record(data.usage)
-      if (id !== null && usage !== undefined) this.call(`${ID_PREFIX}${id}`, at, usage, str(event.agentId))
+      if (id === null || usage === undefined) return
+      const messageId = `${ID_PREFIX}${id}`
+      this.response(messageId, at, usage, str(event.agentId))
+      if (this.batch.messages.has(messageId)) this.calls.responded(usage.apiCallId, messageId)
+    } else {
+      const task = taskOf({ launch: this.context.launches.get(this.sessionId)?.task, branch: this.branch, cwd: this.cwd })
+      this.calls.push(event.type, data, at, task, this.cwd)
     }
   }
 
@@ -89,10 +97,11 @@ export class CopilotBuilder {
       firstAt: this.firstAt,
       lastAt: this.lastAt,
     })
+    this.calls.finish(this.batch, this.sessionId)
     return this.batch
   }
 
-  private call(messageId: string, at: string, usage: Record<string, unknown>, agentId: string | null): void {
+  private response(messageId: string, at: string, usage: Record<string, unknown>, agentId: string | null): void {
     const cacheRead = num(usage.cacheReadTokens)
     const cacheWrite = num(usage.cacheWriteTokens)
     const input = Math.max(0, num(usage.inputTokens) - cacheRead - cacheWrite)

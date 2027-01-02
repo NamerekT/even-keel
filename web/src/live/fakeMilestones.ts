@@ -1,5 +1,5 @@
 import { milestoneSequence } from '../../../src/chain/milestone-sequence.js'
-import { activeMilestone, milestoneCandidate } from '../../../src/chain/milestones.js'
+import { activeMilestone, builds, milestoneCandidate } from '../../../src/chain/milestones.js'
 import { chainOrder, withFresh } from '../../../src/chain/order.js'
 import type { EvenKeelState } from '../../../src/state.js'
 
@@ -40,7 +40,7 @@ export function withMilestonePreview(state: EvenKeelState, mode: string): EvenKe
   const chain = order.order.map((id) => tasks.find((task) => task.id === id)!)
   const task = tasks.find((task) => task.id === 'ABC-20')!
   const donor = mode === 'off' ? undefined : activeMilestone(chain, current)
-  const candidate = milestoneCandidate(task, donor, [...chain, task])
+  const candidate = milestoneCandidate(task, donor, (as) => builds([...chain, as]))
   const planned = [...chain, candidate]
   const placed = chainOrder(planned, withFresh(planned, order.order, [task.id], 1))
   return {

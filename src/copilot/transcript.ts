@@ -550,7 +550,7 @@ function sizeOf(tool: string, input: Json): EditSize | undefined {
 }
 
 /** A finished call's output: its error's message or its result's text, after a failed shell's exit code. */
-function resultOf(data: Json): string {
+export function resultOf(data: Json): string {
   const error = record(data.error)
   const result = record(data.result)
   const exit = record(data.shellExecution)?.exitCode

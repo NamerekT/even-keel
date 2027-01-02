@@ -486,7 +486,7 @@ function commandOf(command: unknown): string {
  * A file change as the arguments of Claude's edit (BTN-2079): its unified diff as `diff`, a new file's text as Write's
  * `content`, a deleted one's as the old text of an `Edit`.
  */
-function changeInput(path: string, change: Record<string, unknown> | undefined): Record<string, unknown> {
+export function changeInput(path: string, change: Record<string, unknown> | undefined): Record<string, unknown> {
   if (typeof change?.unified_diff === 'string') return { file_path: path, diff: change.unified_diff }
   if (typeof change?.content !== 'string') return { file_path: path }
   return change.type === 'delete' ? { file_path: path, old_string: change.content, new_string: '' } : { file_path: path, content: change.content }

@@ -1,9 +1,10 @@
 import { notice, noticeOf, type Notice } from '../notice/notice.js'
 import { isOpen, type Task } from '../tracker/model.js'
+import { EntryPlacesKept, placedOrder, underWayFirst, type EntryPlaces } from './into-chain.js'
 import type { BlockerRef, ChainState, DispatcherDeps, ProjectOrder } from './model.js'
 import { milestoneSequence, withMilestoneOrder, type SequencedMilestone } from './milestone-sequence.js'
-import { activeMilestone, milestoneCandidate, type ChainView } from './milestones.js'
-import { ancestorsOf, chainOrder, waitingBlockers, withFresh, withWaiting } from './order.js'
+import { activeMilestone, type ChainView } from './milestones.js'
+import { chainOrder, waitingBlockers } from './order.js'
 import type { Reviews } from './reviews.js'
 import { admits, changedAfterEntry, isActive, isTerminal, missingLabel, requiredOn, type ChainRules } from './rules.js'
 
@@ -23,6 +24,7 @@ export class TaskLists {
   readonly backlog = new Map<string, Task[]>()
   readonly done = new Map<string, Set<string>>()
   private readonly changed = new Set<string>()
+  private readonly places = new EntryPlacesKept()
 
   constructor(
     private readonly state: ChainState,
@@ -35,7 +37,7 @@ export class TaskLists {
   ) {}
 
   maps(): Map<string, unknown>[] {
-    return [this.listed, this.tasks, this.waiting, this.outside, this.backlog, this.done]
+    return [this.listed, this.tasks, this.waiting, this.outside, this.backlog, this.done, this.places.last]
   }
 
   /** The tasks of the list the chain would take, and their open blockers outside it. */
@@ -171,48 +173,17 @@ export class TaskLists {
     return { tasks: chain, blockers: waiting.filter((task) => !outside.includes(task)), current: this.currentOf(project) }
   }
 
-  /** The stored order with every running lane's task ahead of it, so nothing lands between or above them. */
   private preferred(project: string, stored = this.state.orders[project]): string[] | undefined {
-    const running = this.runningOf(project)
-    if (running.length === 0) return stored
-    return [...running, ...(stored ?? []).filter((id) => !running.includes(id))]
+    return underWayFirst(this.runningOf(project), stored)
   }
 
   placeNew(project: string): boolean {
-    const placed = this.placed(project, this.tasks.get(project) ?? [])
+    const stored = this.state.orders[project]
+    if (stored === undefined) return false
+    const placed = placedOrder(stored, this.runningOf(project), this.tasks.get(project) ?? [], this.waiting.get(project) ?? [])
     if (placed === undefined) return false
     this.state.orders[project] = placed
     return true
-  }
-
-  /** The manual order with the chain's new tasks put in and the gone ones dropped; `undefined` — there is none or nothing changes. */
-  private placed(project: string, tasks: Task[], waiting: Task[] = this.waiting.get(project) ?? []): string[] | undefined {
-    const stored = this.state.orders[project]
-    if (stored === undefined) return undefined
-    const open = new Set(tasks.map((task) => task.id))
-    const kept = stored.filter((id) => open.has(id))
-    const fresh = [...open].filter((id) => !stored.includes(id))
-    if (fresh.length === 0 && kept.length === stored.length) return undefined
-
-    const preferred = this.preferred(project, kept)!.filter((id) => open.has(id))
-    const running = new Set(this.runningOf(project))
-    const pinned = preferred.findIndex((id) => !running.has(id))
-    // A new task that holds another, even through a blocker still locked — a locked blocker put "Into the chain" — keeps
-    // the place it stood at locked, as `withWaiting` shows it (BTN-1642).
-    const locked = waiting.filter((task) => !open.has(task.id))
-    const all = [...tasks, ...locked]
-    const holding = new Set(all.flatMap((task) => [...task.blockedBy, ...ancestorsOf(task)]))
-    const holds = fresh.filter((id) => holding.has(id))
-    const ranked = withFresh(tasks, preferred, fresh.filter((id) => !holding.has(id)), pinned < 0 ? preferred.length : pinned)
-    const blockers = new Map(all.map((task) => [task.id, task.blockedBy]))
-    const ancestors = new Map(all.map((task) => [task.id, ancestorsOf(task)]))
-    const shown = new Set(locked.map((task) => task.id))
-    const base = withWaiting(ranked, [...holds, ...shown], blockers, ancestors).filter((id) => !shown.has(id))
-    try {
-      return chainOrder(tasks, base)
-    } catch {
-      return base
-    }
   }
 
   /** The milestones of the tasks of the chain, its own waiting blockers and the backlog, already ranked by `setTasks`. */
@@ -234,32 +205,17 @@ export class TaskLists {
   }
 
   /** Called only once the chain's own order builds, so a refusal is the task's doing. */
-  private landing(project: string): Pick<Required<ProjectOrder>, 'landing' | 'landingMilestones' | 'refused'> {
+  private landing(project: string): EntryPlaces {
     const chain = this.tasks.get(project) ?? []
-    const outside = this.outside.get(project) ?? []
-    const blockers = (this.waiting.get(project) ?? []).filter((task) => !outside.some((each) => each.id === task.id))
-    const landing: Record<string, string | null> = {}
-    const landingMilestones: NonNullable<ProjectOrder['landingMilestones']> = {}
-    const refused: Record<string, Notice> = {}
-    const donor = this.deps.fillsMilestone?.(project) ? activeMilestone(chain, this.currentOf(project)) : undefined
-    for (const listed of [...(this.backlog.get(project) ?? []), ...blockers]) {
+    const outside = new Set((this.outside.get(project) ?? []).map((task) => task.id))
+    const blockers = (this.waiting.get(project) ?? []).filter((task) => !outside.has(task.id))
+    const entering = [...(this.backlog.get(project) ?? []), ...blockers].filter((listed) => {
       const rules = this.deps.rules(project, listed.id)
       // "Into the chain" puts the missing required label on, or on again over a changed text: the place is the labelled task's.
       const label = missingLabel(rules, listed)
-      const task = label === null ? listed : labelledAnew(listed, label)
-      if (!admits(rules, task)) continue
-      const planned = [...chain, task, ...blockers.filter((each) => each.id !== task.id)]
-      const candidate = milestoneCandidate(task, donor, planned)
-      const tasks = [...chain, candidate]
-      try {
-        const rest = blockers.filter((each) => each.id !== task.id)
-        const order = chainOrder(tasks, this.preferred(project, this.placed(project, tasks, rest) ?? this.state.orders[project]))
-        landing[task.id] = order[order.indexOf(task.id) + 1] ?? null
-        if (candidate !== task) landingMilestones[task.id] = candidate.milestone!
-      } catch (error) {
-        refused[task.id] = noticeOf(error)
-      }
-    }
-    return { landing, landingMilestones, refused }
+      return admits(rules, label === null ? listed : labelledAnew(listed, label))
+    })
+    const donor = this.deps.fillsMilestone?.(project) ? activeMilestone(chain, this.currentOf(project)) : undefined
+    return this.places.of(project, { chain, blockers, entering, donor, stored: this.state.orders[project], running: this.runningOf(project) })
   }
 }

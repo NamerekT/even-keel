@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import type { AccountHome } from '../../src/account/homes.js'
-import { responseRows, type ResponseRow } from '../../src/opencode/db.js'
+import { responseRows, toolRows, type ResponseRow, type ToolRow } from '../../src/opencode/db.js'
 import { databaseFile } from '../../src/opencode/home.js'
 import { OPENCODE } from '../../src/opencode/name.js'
 import type { FileState, Source, Store } from './load.js'
+import { addOpenCodeCalls } from './opencode-calls.js'
 import { emptyBatch, type Batch, type MessageRow, type ParseContext, type SessionRow } from './parse.js'
 import { placeOf, taskOf } from './task.js'
 
@@ -13,7 +14,7 @@ import { placeOf, taskOf } from './task.js'
  * response is an assistant message, its JSON `data` holding the model (`providerID`, `modelID`), the folder
  * (`path.cwd`) and the tokens. `tokens.input` leaves out the cache read and write; `output` leaves out `reasoning`,
  * which is billed as output. A subagent's session (`parent_id`) counts under its parent's, as a Claude subagent does.
- * Only `messages` and `sessions` are written, as for a Codex rollout.
+ * Written: `messages`, `sessions` and the tool calls with their results (`opencode-calls.ts`), no `lines`.
  */
 const ID_PREFIX = 'opencode:'
 const ENTRYPOINT = 'opencode'
@@ -24,8 +25,8 @@ export function openCodeSources(homes: AccountHome[]): Source[] {
     .map((home) => ({ path: databaseFile(home.dir), account: home.key }))
 }
 
-/** The batch of every response of the database. */
-export function openCodeBatch(rows: ResponseRow[], context: ParseContext): Batch {
+/** The batch of every response of the database and of the tool calls of their sessions. */
+export function openCodeBatch(rows: ResponseRow[], context: ParseContext, tools: ToolRow[] = []): Batch {
   const batch = emptyBatch()
   for (const row of rows) {
     const data = parse(row.data)
@@ -78,6 +79,7 @@ export function openCodeBatch(rows: ResponseRow[], context: ParseContext): Batch
     if (at > session.lastAt!) session.lastAt = at
     batch.sessions.set(sessionId, session)
   }
+  addOpenCodeCalls(batch, tools, context)
   return batch
 }
 
@@ -91,9 +93,9 @@ export async function loadOpenCode(source: Source, stored: FileState | undefined
   const mtime = new Date(Math.max(main.mtime.getTime(), wal?.mtime.getTime() ?? 0)).toISOString()
   const ino = main.ino.toString()
   if (stored !== undefined && stored.size === size && stored.mtime === mtime && stored.ino === ino) return 0
-  const rows = await responseRows(source.path)
-  if (rows === undefined) throw new Error('the OpenCode database could not be read')
-  await store.write(openCodeBatch(rows, context), { ...source, offset: size, size, mtime, ino, head: '', headLen: 0 })
+  const [rows, tools] = await Promise.all([responseRows(source.path), toolRows(source.path)])
+  if (rows === undefined || tools === undefined) throw new Error('the OpenCode database could not be read')
+  await store.write(openCodeBatch(rows, context, tools), { ...source, offset: size, size, mtime, ino, head: '', headLen: 0 })
   return rows.length
 }
 
