@@ -342,6 +342,11 @@
   display: none;
 }
 
+/* Under a name the figure starts where the name does; its slot stays, so the cells stand in one line. */
+.report-spent__under .limit-figure__number {
+  text-align: left;
+}
+
 .report-spent__sum {
   font-variant-numeric: tabular-nums;
 }

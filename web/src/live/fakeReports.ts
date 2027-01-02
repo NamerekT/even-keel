@@ -143,8 +143,8 @@ function costOf(project: string, prefix: string, week: boolean, mode: string | n
   const chats = ['Plan the cache warm-up for long tasks', 'Read the flaky e2e logs of the Windows runner', 'Sketch the export format']
   const tasks = mode === 'one' ? 1 : mode === 'many' ? 40 : 5
   const rows = [
-    // The fake chats' ids, so a press opens one.
-    ...(mode === 'one' ? [] : chats.map((name, index) => row('chat', fakeChatId(project, index + 1), mode === 'long' && index === 0 ? LONG : name, [9.8, 5.2, 3.1][index]!, [38, 13, 10][index]!, 2))),
+    // The ids of the fake chats of these names (the first of them is the one that asks), so a press opens its own.
+    ...(mode === 'one' ? [] : chats.map((name, index) => row('chat', fakeChatId(project, index + 2), mode === 'long' && index === 0 ? LONG : name, [9.8, 5.2, 3.1][index]!, [38, 13, 10][index]!, 2))),
     ...Array.from({ length: tasks }, (_, index) => ({
       ...row('task', `${prefix}-${41 + index}`, title(index), 8.4 / (index + 1.2), index === 3 ? null : 40 / (index + 2), 1 + (index % 3)),
       open: index === 0,
