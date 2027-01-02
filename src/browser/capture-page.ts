@@ -96,7 +96,9 @@ export const CAPTURE = `(() => {
       id = await chrome.tabCapture.getMediaStreamId({ targetTabId: found })
     }
     const taken = (more) => ({ mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: id, ...more } })
-    return navigator.mediaDevices.getUserMedia({ ...(size && { video: taken({ maxWidth: size.width, maxHeight: size.height, maxFrameRate: FPS }) }), ...(hears && { audio: taken() }) })
+    // No maxFrameRate: the track would drop a frame that comes sooner than that after the one before, and of a page that
+    // then stands still no other follows (BTN-2869). Chromium takes 30 a second by itself.
+    return navigator.mediaDevices.getUserMedia({ ...(size && { video: taken({ maxWidth: size.width, maxHeight: size.height }) }), ...(hears && { audio: taken() }) })
   }
   const listen = async (id, { target }) => {
     ears.set(id, undefined)
