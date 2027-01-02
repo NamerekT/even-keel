@@ -74,3 +74,9 @@ To check, at the next such line in `logs/even-keel.log`: its `its fields:` part 
 Seen on Linux with a stand-in model ([verified](../verified/copilot.md)), not on Windows or macOS and not with a real model. Assumed there too: `--add-dir` opens the copies' folder and the `write(…)` rule, with Windows' backslashes in it, refuses the edit tools. **If it is wrong:** a chain session is refused the `view` of a shared rule and may stop with a question, or rewrites a copy other sessions read until the next turn.
 
 To check: a task on Copilot with a shared rule that has `paths`. The `view` of the copy answers with its text, and an `edit` of the copy is refused by the rule.
+
+## The model list of Copilot Free (BTN-2856)
+
+The list was read from a free token folder ([verified](../verified/copilot.md)); the refusal under a running service on that plan was not seen. Assumed: only a plan without a choice answers `session/new` without `models`. **If it is wrong:** a paid plan whose list failed to load reads as `auto` only, and a chosen model is refused until the next good read.
+
+To check: on a Free folder, a project with the model `gpt-6-luna` pauses its chain naming only `auto`, and goes on once the model is empty. A refusal naming only `auto` on a paid plan is the assumption gone wrong.
