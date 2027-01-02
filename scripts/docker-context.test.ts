@@ -2,7 +2,7 @@
  * Only what `.dockerignore` lets in reaches `docker build`, and the image is built at a release tag alone: what the
  * build reads is held to the list here instead.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -25,13 +25,24 @@ const sources = (folder: string): string[] =>
     .map((file) => `${folder}/${file.replaceAll('\\', '/')}`)
     .filter((file) => /\.tsx?$/.test(file) && !file.includes('node_modules'))
 
+const folders = new Map<string, Set<string>>()
+
+/** Lists each folder once: a `stat` for every import made the walk slow on Windows. */
+function isFile(path: string): boolean {
+  const folder = posix.dirname(path)
+  let names = folders.get(folder)
+  if (!names) {
+    const entries = existsSync(`${ROOT}/${folder}`) ? readdirSync(`${ROOT}/${folder}`, { withFileTypes: true }) : []
+    folders.set(folder, (names = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name))))
+  }
+  return names.has(posix.basename(path))
+}
+
 /** The file a relative import names; TypeScript sources are imported as `.js`. */
 function resolve(from: string, specifier: string): string | undefined {
   const path = posix.join(posix.dirname(from), specifier)
   const stem = path.replace(/\.js$/, '')
-  return [path, `${stem}.ts`, `${stem}.tsx`, `${path}/index.ts`].find(
-    (file) => existsSync(`${ROOT}/${file}`) && statSync(`${ROOT}/${file}`).isFile(),
-  )
+  return [path, `${stem}.ts`, `${stem}.tsx`, `${path}/index.ts`].find(isFile)
 }
 
 /** The files and everything they import, directly or not. */
@@ -47,7 +58,8 @@ function withImports(roots: string[]): string[] {
   return [...found]
 }
 
-describe('the Docker build context', () => {
+// The test reads every source file, so a loaded Windows machine brings it close to the default 5 s.
+describe('the Docker build context', { timeout: 30_000 }, () => {
   it('admits every file the build compiles or runs', () => {
     const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts
     const run = ['build', 'build:server'].flatMap((name) => scripts[name]!.match(/scripts\/[\w-]+\.ts/g) ?? [])
