@@ -36,13 +36,15 @@ interface Props {
   /** Where the page is scrolled to in a frame between the render and its commit. */
   scrolled?: number
   view?: string
+  /** How many times "Collapse" has been pressed. */
+  collapses?: number
 }
 
-function Page({ to, scrolled, view = 'p1' }: Props) {
+function Page({ to, scrolled, view = 'p1', collapses = 0 }: Props) {
   useLayoutEffect(() => {
     if (to !== undefined) scroll = to
   })
-  const kept = useKeptScroll(view)
+  const kept = useKeptScroll(view, collapses)
   if (scrolled !== undefined) scroll = scrolled
   return kept
 }
@@ -73,5 +75,13 @@ describe('useKeptScroll', () => {
     await show({})
     await show({ to: 0, view: 'p2' })
     expect(scroll).toBe(0)
+  })
+
+  it('leaves the scroll a "Collapse" moved to hold its button, and keeps guarding after it', async () => {
+    await show({})
+    await show({ to: 100, collapses: 1 })
+    expect(scroll).toBe(100)
+    await show({ to: 50, collapses: 1 })
+    expect(scroll).toBe(100)
   })
 })

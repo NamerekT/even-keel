@@ -12,7 +12,7 @@ A long list is either opened a portion at a time under its **list foot**, or tur
 - **One portion for all** — the number of rows is the person's own, the same as a table's (`usePageSize` of `pageSize.ts`: 16, 32, 50 or 100). A list never holds a number of its own. `portionOf` and `stepsShowing` (`portion.ts`) cut a list held whole.
 - **The first view** is one portion. A digest inside a window of fixed height may open with fewer rows (the `first` of `portionOf`: the biggest parts of a finding in the Leaks windows); every press then adds a whole portion.
 - **"Show more" leaves the screen where it is**: the new rows stand where the list grows, the scroller's anchoring off until they come, also when they come from the server later. In an archive that reads oldest first they come above (BTN-2000).
-- **"Collapse" leaves the button where it was pressed** (`useSteady`) and shows the first view again.
+- **"Collapse" leaves the button where it was pressed** (`useSteady`) and shows the first view again. A list that guards its own scroll must let that commit through (`useKeptScroll`'s `collapses`), or the guard puts the page back.
 - A list read from the server by pages shows a portion once it is read whole, so one press brings all its rows at once whatever the server's page is (`outsideArchiveWindow`, the chain's `ArchiveFeed`). `busy` spins the button meanwhile; where the number left is unknown, the button says "Show more" with no number.
 - A row that must stay in view (the current task, a live session, a question) never hides: in a long milestone it stands under the foot.
 - `keepRoom` holds the room of a foot with nothing to press, so what stands under a short list does not move.

@@ -120,6 +120,7 @@ export function ChainList(props: Props) {
   const unfolding = useRef(0)
   /** The presses of each milestone's "N more" button, by milestone; a fold of the milestone forgets them. */
   const [more, setMore] = useState<ReadonlyMap<string, number>>(new Map())
+  const [collapses, setCollapses] = useState(0)
   const command = useCommand()
   // A drop's refusal is a toast in sight (BTN-1644), not the band under the list's last row the row buttons' errors take.
   const ordering = useCommand()
@@ -233,6 +234,7 @@ export function ChainList(props: Props) {
   const collapseArchiveRows = () => {
     unfolding.current += 1
     setAsked(portion)
+    setCollapses((count) => count + 1)
     const first = archiveView(ordered, portion, '', past?.older, portion)
     unfocus([...first.visible, ...first.archived])
   }
@@ -241,6 +243,7 @@ export function ChainList(props: Props) {
     const section = view.sections[index]!
     const key = pageKey(section)
     setMore((current) => new Map([...current].filter(([each]) => each !== key)))
+    setCollapses((count) => count + 1)
     const first = milestonePage(section.blocks, 0, pageRules(portion, ''))
     const others = rows.flatMap((each, at) => (at === index ? [] : each))
     unfocus([...archive.archived, ...others, ...first.head, ...first.kept])
@@ -286,7 +289,7 @@ export function ChainList(props: Props) {
     if (ordering.failure !== null && dropped.current !== null) chainRefusal.set({ task: dropped.current, notice: ordering.failure })
   }, [ordering.failure])
   useRowGlide(listRef, frameRef, members, glide, chainView, held, carried)
-  const keptScroll = useKeptScroll(chainView)
+  const keptScroll = useKeptScroll(chainView, collapses)
 
   const gaps = stoppable ? stopGaps(ordered) : NO_GAPS
   const choice = useStopChoice(project, chain, shown)

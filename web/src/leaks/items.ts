@@ -184,7 +184,7 @@ function startItem(part: StartPart, inventory: LeaksInventory, unused: readonly 
   const blocks: Block[] = [
     part.items.length === 0
       ? { kind: 'note', text: part.kind === 'other' ? notes.other : notes.whole }
-      : { kind: 'pieces', title: parts.inside, pieces:piecesOf(part.items, (item) => item.tokens, (item) => startPiece(item, start!.machine)) },
+      : { kind: 'pieces', title: parts.inside, pieces: piecesOf(part.items, (item) => item.tokens, (item) => startPiece(item, start!.machine)) },
   ]
   if (load !== null && unused.some((row) => row.kind === load)) blocks.unshift({ kind: 'unused', load })
   return {

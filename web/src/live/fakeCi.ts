@@ -59,6 +59,12 @@ const HISTORY: CiRun[] = [
   run(36, { push: 1, status: 'success', startedAgo: 90_000, length: 201 }),
 ]
 
+/** `?ci=long`: older pushes, each with a commit of its own, for more than one portion of the history. */
+const LONG: CiRun[] = Array.from({ length: 35 }, (_, index) => ({
+  ...run(35 - index, { push: 1, status: index % 7 === 3 ? 'failure' : 'success', startedAgo: 100_000 + index * 5_000, length: 190 }),
+  commit: sha(index + 100),
+}))
+
 const FIX_RUN = run(41, { push: 9, status: 'success', startedAgo: 900, length: 180 })
 /** The push no run has taken yet, of `ci=push` and `ci=redpush`. */
 const PUSHED = '5c95521730bbc58ab20052f7ff807c29a8fbeb65'
@@ -186,7 +192,7 @@ function retryView(rows: boolean): CiView {
 }
 
 /**
- * `?ci=failure|redpush|stuck|busy|nottaken|retry|retryrows|push|fixed|mirror|partial|error|off|none`, and the cases of `fakeMainCi`; without it ABC has a running Forgejo run and
+ * `?ci=failure|long|redpush|stuck|busy|nottaken|retry|retryrows|push|fixed|mirror|partial|error|off|none`, and the cases of `fakeMainCi`; without it ABC has a running Forgejo run and
  * an uncounted GitHub Actions whose push runs two workflows, one still going. `partial` — a counted GitHub run at work with one job waiting for a runner.
  * `redpush` — `failure` with a later push no run has taken yet, the one the next task waits on (the guide's frame, BTN-1816).
  * `retry` — a GitHub run no runner took with its rerun to come, `retryrows` — three workflows: to come, spent, refused.
@@ -213,6 +219,7 @@ export function fakeCi(kind: string | null): Record<string, CiView[]> {
   })
   const views: Record<string, CiView> = {
     failure,
+    long: { ...failure, history: [...failure.history, ...LONG] },
     redpush: { ...failure, pushed: { commit: PUSHED, at: ago(40) } },
     stuck: forgejo({ current: current([[queued, [job(1, 'test', 'queued', null, null, false)]]], ['ABC-5']), history: [queued, ...HISTORY] }),
     busy: forgejo({
