@@ -143,6 +143,32 @@ describe('MachineUpdates', () => {
     expect(log.join('\n')).toContain('failed and was rolled back')
   })
 
+  it('tells once per target what keeps a machine of another protocol from the hub\'s build (BTN-2834)', async () => {
+    for (const stuck of ['failed', 'dirty', 'manual'] as const) {
+      const { made, asks, notices } = updates()
+      const refused = { ...ABOUT, api: API_VERSION - 1, follow: { to: HUB_COMMIT, stuck } }
+      await made.seen('m-1', refused)
+      await made.seen('m-1', refused)
+      expect(notices).toEqual([{ machine: 'm-1', notice: { code: 'machines.updateRefused', params: { name: 'name of m-1', to: HUB_COMMIT.slice(0, 7), stuck } } }])
+      expect(asks).toEqual([])
+    }
+  })
+
+  it('tells it of a package and of a container, whose target is the hub\'s version', async () => {
+    const { made, notices } = updates()
+    const { commit: _commit, ...packaged } = { ...ABOUT, evenKeel: '0.3.0', api: API_VERSION - 1, follow: { to: HUB.evenKeel!, stuck: 'manual' as const } }
+    await made.seen('m-1', packaged)
+    await made.seen('m-2', { ...packaged, container: true })
+    expect(notices.map((each) => each.machine)).toEqual(['m-1', 'm-2'])
+  })
+
+  it('tells nothing of a refused machine that still moves, or is stuck at an older target', async () => {
+    const { made, notices } = updates()
+    await made.seen('m-1', { ...ABOUT, api: API_VERSION - 1 })
+    await made.seen('m-1', { ...ABOUT, api: API_VERSION - 1, follow: { to: OLD, stuck: 'failed' } })
+    expect(notices).toEqual([])
+  })
+
   it('tells a failed ask, the machine off the link among them', async () => {
     const { made, notices } = updates({ ask: async () => { throw new Error('the machine went off the link') } })
     await made.seen('m-1', ABOUT)

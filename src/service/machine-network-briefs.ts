@@ -2,7 +2,7 @@ import type { LaunchEntry } from '../chain/model.js'
 import type { HubHandlers } from '../link/hub.js'
 import { ASSIGN_COMMAND, SNAPSHOT_TOO_LARGE_EVENT, TAKEN_EVENT, megabytes, type AssignPayload, type FolderTaken, type SnapshotTooLarge } from '../link/protocol.js'
 import { ROOTS_EVENT } from '../link/roots.js'
-import type { MachineProjectSettings } from '../link/view.js'
+import type { MachineAbout, MachineProjectSettings } from '../link/view.js'
 import { SELECTION_EVENT, type MachineSelection } from '../machine/config.js'
 import { sameJson } from '../machine/facts.js'
 import { RemoteMachine } from '../machine/remote.js'
@@ -41,8 +41,10 @@ export function hubHandlers(host: NetworkHost): HubHandlers {
     }
     host.options.changed()
   }
+  const turnedAway = (machine: string, about: MachineAbout) => host.options.seen?.(machine, about)
   if (peers === undefined) {
     return {
+      refused: turnedAway,
       snapshot: () => {},
       event: () => {
         throw new Error('the events of a machine elsewhere are taken only by a hub that serves them')
@@ -52,6 +54,7 @@ export function hubHandlers(host: NetworkHost): HubHandlers {
     }
   }
   return {
+    refused: turnedAway,
     snapshot: async (machine, snapshot) => {
       const peer = peerOf(host, machine, peers)
       const record = await host.options.store.machine(machine)

@@ -36,6 +36,8 @@ export interface HubHandlers {
   online?(machine: string): void
   /** The connection is gone: the stream closed, two pulses were missed, a newer connection took its place or the token was revoked. */
   offline?(machine: string): void
+  /** A handshake refused for its API version brought the machine's report, already kept: no snapshot will follow. */
+  refused?(machine: string, about: MachineAbout): void
   /** A large command the machine did not take in `COMMAND_TRIES` connections in a row is not sent again (EKR-240). */
   undelivered?(machine: string, command: Undelivered): void
   /** A session's request to an MCP server of the hub, carried by the machine's gateway (BTN-990). */
@@ -231,7 +233,11 @@ export class HubEnd {
     if (record === undefined) return { refused: 'token' }
     if (hello.api !== API_VERSION) {
       // The report's shape has not changed since API 10: the page names the machine's version and API beside the hub's.
-      if (typeof hello.about === 'object' && hello.about !== null) await this.options.store.described(record.id, withApi(hello.about, hello.api))
+      if (typeof hello.about === 'object' && hello.about !== null) {
+        const about = withApi(hello.about, hello.api)
+        await this.options.store.described(record.id, about)
+        this.options.handlers.refused?.(record.id, about)
+      }
       return this.otherVersion()
     }
     const machine = record.id
