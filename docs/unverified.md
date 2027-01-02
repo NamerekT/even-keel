@@ -390,6 +390,7 @@ The **Task** column is the manual "Проверка" task that checks the row, o
 | 595 | [A reply after a reboot whose old pid a service took](unverified/sessions.md#a-reply-after-a-reboot-whose-old-pid-a-service-took-ekr-271) | Windows users writing after a reboot to a chat that was live before it | the chat hangs at the launch and fails with a stop error | — |
 | 596 | [The name of another account's Jira MCP grant](unverified/trackers.md#the-name-of-another-accounts-jira-mcp-grant-ekr-274) | Jira profiles connected through OAuth whose grant is another account's | the warning names no one, "another Atlassian account", though the site shows the name | — |
 | 597 | [A Copilot refusal written before the result line](unverified/copilot.md#a-copilot-refusal-written-before-the-result-line-ekr-275) | Copilot sessions refused by a policy or a plan before the first model call | the session stands as waiting for a reply with an empty feed, or shows only the exit code | — |
+| 598 | [An account folder that refuses its session listing](unverified/sessions.md#an-account-folder-that-refuses-its-session-listing-ekr-279) | installations with several accounts, while one folder refuses `claude agents` or another agent's listing | the page freezes, or a running session of that folder is shown finished | — |
 
 ### Waiting for the event / not checked by choice
 

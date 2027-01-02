@@ -67,7 +67,8 @@ export function wireMonitor(ctx: MachineContext, sessionWindows: [string, number
     onSessionWindows: (windows) => ctx.writes.add(`the context windows of ${windows.length} sessions`, ctx.tell.record(WINDOWS_EVENT, { windows, at: Date.now() })),
     approval: (sessionId) => ctx.approvals.ask(sessionId),
     intervalMs: ctx.SESSION_POLL_MS,
-    onAgents: (list) => {
+    // Until every folder has been listed (`complete`), the sessions stay unread for all that acts on one being gone.
+    onAgents: (list, complete) => {
       const before = JSON.stringify(ctx.account.view.loginBlock)
       // The facts' busy, mid-turn and live sessions come from this list: a change of it is told (BTN-1475).
       const listed = JSON.stringify(list)
@@ -76,16 +77,16 @@ export function wireMonitor(ctx: MachineContext, sessionWindows: [string, number
       ctx.agents = list
       ctx.keySpend.observe(list.flatMap((agent) => (agent.account === undefined ? [] : [{ account: agent.account, sessionId: agent.sessionId, busy: agent.status === 'busy' || agent.status === 'shell' }])))
       // Every tick, not only on a change of the views: a session in the task's folder may have none (BTN-616).
-      void ctx.stopLingering()
+      if (complete) void ctx.stopLingering()
       for (const agent of turns.ended(list)) {
         // Only a session Even Keel launched: a hand session's branch is pushed by its person.
         const launched = ctx.journal.findLast((entry) => entry.sessionId === agent.sessionId)
         if (launched !== undefined) ctx.writes.add(`the push of ${launched.task}`, pushOf(ctx, launched.project, launched.task, agent.cwd, true))
       }
-      ctx.approvals.settle(new Set(list.filter((agent) => agent.status === 'waiting').map((agent) => agent.sessionId)))
+      if (complete) ctx.approvals.settle(new Set(list.filter((agent) => agent.status === 'waiting').map((agent) => agent.sessionId)))
       if (agentsChanged || JSON.stringify(ctx.account.view.loginBlock) !== before) ctx.machineChanged()
     },
-    onChange: (views) => {
+    onChange: (views, complete) => {
       for (const view of views) {
         if (view.apiErrorKind === 'auth') {
           const refused = ctx.agents.find(agent => agent.sessionId === view.sessionId)?.account
@@ -102,10 +103,10 @@ export function wireMonitor(ctx: MachineContext, sessionWindows: [string, number
       }
       ctx.sessions = views
       // Set with the views, not with the entries: the tick reads them after its entries, and `liveView` needs both.
-      ctx.agentsRead = true
+      if (complete) ctx.agentsRead = true
       ctx.logStartupDialogs(views)
       ctx.machineChanged()
-      ctx.writes.add('the session monitor tick', ctx.tell.record('sessions.read', null))
+      if (complete) ctx.writes.add('the session monitor tick', ctx.tell.record('sessions.read', null))
     },
     onError: (error) => console.error(`sessions: ${error instanceof Error ? error.message : String(error)}`),
     log: (line) => console.log(line),

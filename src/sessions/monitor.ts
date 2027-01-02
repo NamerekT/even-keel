@@ -35,8 +35,9 @@ export interface SessionMonitorOptions {
   /** Optional. The tool call a waiting session's permission hook holds, as a question (BTN-269). */
   approval?: (sessionId: string) => Ask | null
   intervalMs: number
-  onAgents: (agents: AgentEntry[]) => void
-  onChange: (views: SessionView[]) => void
+  /** `complete: false` — a folder has not been listed since the start: a session missing here is unknown, not gone. */
+  onAgents: (agents: AgentEntry[], complete: boolean) => void
+  onChange: (views: SessionView[], complete: boolean) => void
   onError: (error: unknown) => void
   /** Optional. Takes the line about a folder listed again. */
   log?: (line: string) => void
@@ -51,6 +52,8 @@ interface Tracked {
   present: boolean
   transcript: SessionTail
   bridge: string | null
+  /** When the entry was listed, while its folder refuses the listing: the lamp is read as of then. */
+  asOf: number | undefined
 }
 
 export class SessionMonitor {
@@ -62,6 +65,10 @@ export class SessionMonitor {
   private readonly activity = new TurnActivity()
   /** By account folder, why its listing fails now and since when. */
   private readonly unlisted = new Map<string, { message: string; since: number }>()
+  /** By account folder, its sessions as last listed and when: what it goes by while it refuses its listing (EKR-279). */
+  private readonly lastListed = new Map<string, { agents: AgentEntry[]; at: number }>()
+  /** Every folder has been listed by now; never unset. */
+  private complete = false
   /** The sessions the chain is resuming: shown working, not finished, while the daemon respawns them. */
   readonly holds = new ResumeHolds()
   /** By account; `null` when its agent has no Remote Control. */
@@ -213,12 +220,15 @@ export class SessionMonitor {
       const homes = this.options.homes()
       const homeOf = new Map(homes.map((home) => [home.key, home]))
       for (const key of this.unlisted.keys()) if (!homeOf.has(key)) this.unlisted.delete(key)
+      for (const key of this.lastListed.keys()) if (!homeOf.has(key)) this.lastListed.delete(key)
       const listed = await Promise.all(homes.map((home) => this.agentsOf(home)))
-      if (!listed.every((entries) => entries !== null)) return
-      const agents = steadyJobs(listed.flat(), this.jobIds)
+      const refused = new Set(homes.filter((_, index) => listed[index] === null).map((home) => home.key))
+      const isKept = (agent: AgentEntry) => refused.has(agent.account ?? GLOBAL_ACCOUNT)
+      const agents = steadyJobs(homes.flatMap((home, index) => listed[index] ?? this.lastListed.get(home.key)?.agents ?? []), this.jobIds)
+      const fresh = agents.filter((agent) => !isKept(agent))
       this.holds.sweep(
-        (sessionId) => agents.some((agent) => agent.sessionId === sessionId && isLive(agent)),
-        (sessionId) => agents.some((agent) => agent.sessionId === sessionId && isLive(agent) && agent.status === 'busy'),
+        (sessionId) => fresh.some((agent) => agent.sessionId === sessionId && isLive(agent)),
+        (sessionId) => fresh.some((agent) => agent.sessionId === sessionId && isLive(agent) && agent.status === 'busy'),
       )
       for (const agent of agents) {
         const tail = this.tails.get(agent.sessionId)
@@ -232,14 +242,22 @@ export class SessionMonitor {
       const reads = await Promise.allSettled([...this.tails.values()].map((tail) => this.readTail(tail)))
       for (const read of reads) if (read.status === 'rejected') this.options.onError(read.reason)
       this.activity.sweep(live)
-      const dated = await Promise.all(agents.map((agent) => this.activity.read(agent, this.tails.get(agent.sessionId)!, Date.now())))
-      this.options.onAgents(dated)
+      // A kept entry is not dated anew: its status is old, and a quiet transcript would read as a hung turn.
+      const dated = await Promise.all(agents.map((agent) => (isKept(agent) ? agent : this.activity.read(agent, this.tails.get(agent.sessionId)!, Date.now()))))
+      for (const home of homes) {
+        if (refused.has(home.key)) continue
+        this.lastListed.set(home.key, { agents: dated.filter((agent) => (agent.account ?? GLOBAL_ACCOUNT) === home.key), at: Date.now() })
+      }
+      this.complete ||= homes.every((home) => this.lastListed.has(home.key))
+      this.options.onAgents(dated, this.complete)
       for (const [id, tail] of this.tails) {
         const compactions = tail.summary().compactions
         if (compactions > 0) this.compactions.set(id, compactions)
       }
 
+      // A folder that refuses its listing is not asked anything else either: that may fail too and end the tick.
       for (const home of homes) {
+        if (refused.has(home.key)) continue
         const remote = this.options.agentOf(home).remote
         this.remoteEnabled.set(home.key, remote === undefined ? null : await remote.enabled(home))
       }
@@ -248,11 +266,12 @@ export class SessionMonitor {
       for (const [task, agent] of byTask) {
         const home = homeOf.get(agent.account ?? GLOBAL_ACCOUNT)!
         const { remote, warmMs } = this.options.agentOf(home)
-        const live = (await remote?.bridge(home, agent)) ?? null
+        const live = isKept(agent) ? null : ((await remote?.bridge(home, agent)) ?? null)
         const before = this.tracked.get(task)
         const bridge = live ?? before?.bridge ?? null
         if (before !== undefined) this.holds.follow(before.agent.sessionId, agent.sessionId)
-        this.tracked.set(task, { agent: withLaunch(agent, before?.agent), runsOn: home.agent, warmMs, present: true, transcript: this.tails.get(agent.sessionId)!, bridge })
+        const asOf = isKept(agent) ? this.lastListed.get(home.key)!.at : undefined
+        this.tracked.set(task, { agent: withLaunch(agent, before?.agent), runsOn: home.agent, warmMs, present: true, transcript: this.tails.get(agent.sessionId)!, bridge, asOf })
       }
       for (const [task, known] of this.tracked) if (!byTask.has(task)) known.present = false
 
@@ -274,10 +293,10 @@ export class SessionMonitor {
         this.options.onSessionWindows?.([...changed])
         this.forgetWindows(new Set(views.map((view) => view.sessionId)))
       }
-      const snapshot = JSON.stringify([views, [...this.compactions]])
+      const snapshot = JSON.stringify([views, [...this.compactions], this.complete])
       if (snapshot !== this.lastSnapshot) {
         this.lastSnapshot = snapshot
-        this.options.onChange(views)
+        this.options.onChange(views, this.complete)
       }
     } catch (error) {
       this.options.onError(error)
@@ -324,7 +343,7 @@ function withLaunch(agent: AgentEntry, before: AgentEntry | undefined): AgentEnt
 
 function toView(
   task: string,
-  { agent, runsOn, present, transcript, bridge }: Tracked,
+  { agent, runsOn, present, transcript, bridge, asOf }: Tracked,
   remoteOf: { enabled: boolean | null; apiKey: boolean; longToken?: boolean },
   email: string | null,
   now: number,
@@ -342,7 +361,7 @@ function toView(
     now,
   })
   const ask = present ? (approval ?? summary.ask ?? agent.ask ?? null) : null
-  const lamp = lampOf(present ? agent : undefined, summary.apiError?.kind ?? null, now)
+  const lamp = lampOf(present ? agent : undefined, summary.apiError?.kind ?? null, asOf ?? now)
   return {
     task,
     sessionId: agent.sessionId,
