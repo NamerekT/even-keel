@@ -22,10 +22,10 @@ const columns: DataColumn<Row>[] = [
 /** `count` rows, the row `R<n>` with the figure n. */
 const rowsOf = (count: number): Row[] => Array.from({ length: count }, (_, index) => ({ id: `R${index + 1}`, figure: index + 1 }))
 
-function Harness({ rows }: { rows: Row[] }) {
+function Harness({ rows, shown = columns }: { rows: Row[]; shown?: DataColumn<Row>[] }) {
   const { search, table } = useDataTable({
     rows,
-    columns,
+    columns: shown,
     rowKey: (row) => row.id,
     initial: { column: 'figure', down: true },
     searchText: (row) => row.id,
@@ -66,6 +66,11 @@ afterEach(async () => {
 })
 
 describe('useDataTable (BTN-2790)', () => {
+  it('takes no rows and no columns, as for a period with nothing in it (BTN-2791)', async () => {
+    await act(async () => root.render(createElement(Harness, { rows: [], shown: [] })))
+    expect(names()).toEqual([])
+  })
+
   it('shows a short list whole, without a search or arrows', async () => {
     await show(rowsOf(16))
     expect(names()).toHaveLength(16)

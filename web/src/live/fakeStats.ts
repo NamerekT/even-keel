@@ -155,6 +155,8 @@ function limitWindows(filter: StatsFilter, range: DayRange): StatsLimitWindow[] 
 
 /** `stats=unshared`: every project but `ABC` ran on a machine elsewhere, so its share of the limit is not known. */
 const unshared = (mode: string | null, project: string) => mode === 'unshared' && project !== 'ABC'
+/** `stats=week`: no plan has a 5-hour window, so the tables' limit column shows the week. */
+const windowsOf = (mode: string | null, share: number) => (mode === 'week' ? null : share)
 
 function rows(filter: StatsFilter, mode: string | null): { day: string; project: string; cost: number; sessions: number; limit: number | null }[] {
   const today = localDay(new Date())
@@ -285,7 +287,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
         agentMisses: index % 3 === 1 ? 1 + (index % 4) : 0,
         agentMissCost: index % 3 === 1 ? paid * 0.04 : null,
         limit: unshared(mode, project) ? null : (cost / count) * 0.11,
-        limit5h: unshared(mode, project) ? null : paid * 2.2,
+        limit5h: unshared(mode, project) ? null : windowsOf(mode, paid * 6),
         sessions,
         relays: next() > 0.8 ? 1 : 0,
         checkpoints: sessions > 3 ? sessions - 2 : 0,
@@ -308,7 +310,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
   if (abc !== undefined) {
     tasks.push({
       task: 'ABC-FIX.2', project: 'ABC', title: null, status: null, url: null, cost: abc * 0.2, priceEstimate: null, warmCost: null, warmPings: 0,
-      agentMisses: 0, agentMissCost: null, limit: abc * 0.01, limit5h: abc * 0.4, sessions: 2, relays: 0, checkpoints: 1, restarts: 0, compactsAuto: 0, compactsManual: 0,
+      agentMisses: 0, agentMissCost: null, limit: abc * 0.01, limit5h: windowsOf(mode, abc * 0.4), sessions: 2, relays: 0, checkpoints: 1, restarts: 0, compactsAuto: 0, compactsManual: 0,
       spans: 0, estimateH: null, activeS: 1_500, waitS: 0, totalS: 1_800, done: null, component: null, model: 'opus',
     })
   }
@@ -335,7 +337,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
           agentMisses: 0,
           agentMissCost: null,
           limit: keyed ? null : paid * 0.13,
-          limit5h: keyed ? null : paid * (index === 0 ? 6 : 2.4),
+          limit5h: keyed ? null : windowsOf(mode, paid * (index === 0 ? 24 : 7)),
           sessions: 1 + Math.floor(talk() * 3),
           compactsAuto: index % 4 === 0 ? 1 : 0,
           compactsManual: 0,

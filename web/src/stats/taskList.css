@@ -7,6 +7,14 @@
   z-index: 1;
 }
 
+/* A finger's target over the dense button's 22 px, without making the row's line taller. */
+.data-table-list .chats__icon {
+  align-items: center;
+  width: 32px;
+  height: 32px;
+  margin-block: calc(var(--space-8) / -2);
+}
+
 .task-list__key {
   min-width: 0;
   padding: 0;

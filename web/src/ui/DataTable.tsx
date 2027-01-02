@@ -86,7 +86,10 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
   const body = useRef<HTMLTableSectionElement>(null)
   const ownId = useId()
 
-  const column = columns.find((each) => each.key === sort.column) ?? columns.find((each) => each.key === initial.column) ?? columns[0]!
+  // A period with nothing in it has no column with a value; the caller draws its own empty line.
+  if (columns.length === 0) return { search: false, table: null }
+
+  const column =columns.find((each) => each.key === sort.column) ?? columns.find((each) => each.key === initial.column) ?? columns[0]!
   const loose = pinned === undefined ? rows : rows.filter((row) => !pinned(row))
   const sorted = sortRows(loose, column.value, sort.down, rowKey, language)
   const paged = loose.length > PAGE_SIZES[0]
