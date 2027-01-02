@@ -1,5 +1,6 @@
 import pg from 'pg'
-import type { AccountSpend, AccountTokens, PeriodQuery, ProjectFolder, ReaderSettings, StatsAnswer, StatsChatFace, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail, TrackedFolder } from './model.js'
+import type { AccountSpend, AccountTokens, PeriodQuery, ProjectFolder, ProjectSpent, ReaderSettings, StatsAnswer, StatsChatFace, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail, TrackedFolder } from './model.js'
+import { mapSpent, PROJECT_SPENT } from './report-spend.js'
 import { isChatName } from '../chats/model.js'
 import { BASE, attributed, excludingProjects, familyOf, onMachine } from './base-sql.js'
 import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs } from './attribution.js'
@@ -78,14 +79,6 @@ const ACCOUNTS = `select distinct account from messages order by account`
 // $1 time zone, $2…$3 local days, inclusive: the machines that answered in them, the hub's own as ''.
 const MACHINES = `select distinct coalesce(machine, '') as machine from messages
 where at >= ($2::date::timestamp at time zone $1::text) and at < (($3::date + 1)::timestamp at time zone $1::text)`
-
-// $8 the project's key, $9 and $10 the ends of a stretch of time; $3, which it has no use for, is named for its type.
-const SPENT = `${BASE}
-select coalesce(sum(b.cost), 0) as usd,
-  coalesce(sum(m.input + m.cache_write_5m + m.cache_write_1h + m.cache_read + m.output), 0) as tokens
-from base b
-join messages m on m.message_id = b.message_id
-where b.project = $8::text and b.at >= $9::timestamptz and b.at < $10::timestamptz and $3::text is not null`
 
 // $1 time zone: the spend since local midnight and over the last 30 days, per account folder key; a session's real
 // spend on its key where Even Keel read one (BTN-860), the estimate by price otherwise.
@@ -379,11 +372,17 @@ export class StatsReader {
     })
   }
 
-  /** What the project's sessions spent between two moments (ms), the tokens of the cache too: its report's (BTN-2430). */
-  spent(project: string, from: number, to: number): Promise<StatsAnswer<{ usd: number; tokens: number }>> {
+  /** What the project's sessions spent between two moments (ms), by task and chat: its report's (BTN-2430, BTN-2793). */
+  spent(project: string, from: number, to: number): Promise<StatsAnswer<ProjectSpent>> {
     return this.cached(`spent|${project}|${from}|${to}`, async (pool) => {
-      const [row] = await this.query(pool, SPENT, { scope: 'all', account: null, tz: 'UTC', includeTests: true }, [project, new Date(from).toISOString(), new Date(to).toISOString()])
-      return { usd: number(row!.usd), tokens: number(row!.tokens) }
+      const filter: StatsFilter = { scope: 'all', account: null, tz: 'UTC', includeTests: true }
+      const spent = mapSpent(await this.query(pool, PROJECT_SPENT, filter, [project, new Date(from).toISOString(), new Date(to).toISOString()]))
+      const faces = await this.chatFaces(spent.rows.flatMap((row) => (row.what === 'chat' ? [row.id] : [])))
+      const rows = spent.rows.map((row) => {
+        const face = faces[row.id]
+        return face === undefined ? row : { ...row, project: face.projectId, title: face.title ?? row.title }
+      })
+      return { ...spent, rows }
     })
   }
 

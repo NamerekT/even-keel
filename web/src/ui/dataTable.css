@@ -80,6 +80,12 @@
   text-align: right !important;
 }
 
+/* No neighbour's padding after the last column: its sort arrow needs the room here, or the table's box cuts it. */
+.data-table th.data-table__num:last-child,
+.data-table td.data-table__num:last-child {
+  padding-right: var(--space-16);
+}
+
 /* The name takes what the other columns leave. */
 .data-table td.data-table__name {
   width: 100%;

@@ -74,9 +74,10 @@ it("shows a task's cost as paid and its estimate by price beside it; the period'
 
 it("sums a project's cost and tokens between two moments, the end left out (BTN-2430)", async () => {
   const at = Date.parse('2026-11-03T12:00:00Z')
-  expect(data(await reader.spent('ABC', at, at + 1))).toEqual({ usd: 7, tokens: 7_000_000 })
-  expect(data(await reader.spent('ABC', at - 60_000, at))).toEqual({ usd: 0, tokens: 0 })
-  expect(data(await reader.spent('XYZ', at, at + 1))).toEqual({ usd: 0, tokens: 0 })
+  // As paid, like the rows of /stats: 3 for the metered session beside the estimate of the others (BTN-2793).
+  expect(data(await reader.spent('ABC', at, at + 1))).toMatchObject({ usd: 6, tokens: 7_000_000 })
+  expect(data(await reader.spent('ABC', at - 60_000, at))).toMatchObject({ usd: 0, tokens: 0 })
+  expect(data(await reader.spent('XYZ', at, at + 1))).toMatchObject({ usd: 0, tokens: 0 })
 })
 
 it("gives the accounts panel a key's real spend: the estimate it replaces and a model with no price", async () => {

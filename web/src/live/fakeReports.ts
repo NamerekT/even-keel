@@ -1,7 +1,8 @@
 import { fail } from '../../../src/notice/notice.js'
 import { coversDate, isTaskKey } from '../../../src/reports/find.js'
-import { DEFAULT_REPORTS, REPORT_ROWS, reportId, type Report, type ReportAccount, type ReportData, type ReportKind, type ReportList, type ReportPage, type ReportRow, type ReportSettings } from '../../../src/reports/model.js'
+import { DEFAULT_REPORTS, REPORT_ROWS, reportId, type Report, type ReportAccount, type ReportCost, type ReportData, type ReportKind, type ReportList, type ReportPage, type ReportRow, type ReportSettings, type ReportSpend } from '../../../src/reports/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
+import { fakeChatId } from './fakeChats.js'
 
 /**
  * `?reportsState=<state>`: the reports are on and there are some (BTN-2430). `on` — two weeks of them; `one` — a single one of
@@ -84,10 +85,10 @@ const rowOf = ({ id, kind, from, to, zone: of, data }: Report): ReportRow => ({ 
 function reportOf(project: string, prefix: string, { kind, back }: Period, mode: string | null): Report {
   const to = lastEnd() - back * DAY_MS
   const from = to - (kind === 'week' ? 7 : 1) * DAY_MS
-  return { id: reportId(project, `${kind}-${back}`), project, kind, from: new Date(from).toISOString(), to: new Date(to).toISOString(), zone: zone(), madeAt: new Date(to).toISOString(), data: dataOf(prefix, kind, back, to, mode) }
+  return { id: reportId(project, `${kind}-${back}`), project, kind, from: new Date(from).toISOString(), to: new Date(to).toISOString(), zone: zone(), madeAt: new Date(to).toISOString(), data: dataOf(project, prefix, kind, back, to, mode) }
 }
 
-function dataOf(prefix: string, kind: ReportKind, back: number, to: number, mode: string | null): ReportData {
+function dataOf(project: string, prefix: string, kind: ReportKind, back: number, to: number, mode: string | null): ReportData {
   const week = kind === 'week'
   const idle = mode === 'idle' && back === 0
   const partial = mode === 'partial' && back === 0
@@ -116,9 +117,42 @@ function dataOf(prefix: string, kind: ReportKind, back: number, to: number, mode
       { at: new Date(to - 5 * HOUR_MS).toISOString(), commit: '3f9c2ab', end: 'fixed', endedAt: new Date(to - 5 * HOUR_MS + 18 * 60_000).toISOString() },
       { at: new Date(to - HOUR_MS).toISOString(), commit: 'b71e004', end: 'open', endedAt: null },
     ],
-    cost: partial ? null : { usd: week ? 214.6 : 38.2, tokens: week ? 71_300_000 : 11_400_000 },
+    cost: partial ? null : costOf(project, prefix, week, mode, idle, title),
     missing: partial ? [{ kind: 'machine', id: 'laptop', name: 'laptop' }, { kind: 'stats' }] : [],
   }
+}
+
+/** Chats, tasks (one not done, one with no limit) and the rest; `many` — more tasks than a page holds. */
+function costOf(project: string, prefix: string, week: boolean, mode: string | null, idle: boolean, title: (index: number) => string): ReportCost {
+  if (idle) return { usd: 0, tokens: 0, rows: [] }
+  const times = week ? 5.6 : 1
+  const row = (what: ReportSpend['what'], id: string, name: string | null, usd: number, limit5h: number | null, sessions: number): ReportSpend => ({
+    what,
+    id,
+    title: name,
+    project: what === 'chat' ? project : null,
+    open: false,
+    usd: usd * times,
+    // By kind of token: cache writes, cache reads, output, and an input too small to be drawn.
+    kinds: [usd * 0.47 * times, usd * 0.35 * times, usd * 0.176 * times, usd * 0.004 * times],
+    limit: limit5h === null ? null : (limit5h * times) / 8,
+    limit5h: limit5h === null ? null : limit5h * times,
+    sessions,
+    all: null,
+  })
+  const chats = ['Plan the cache warm-up for long tasks', 'Read the flaky e2e logs of the Windows runner', 'Sketch the export format']
+  const tasks = mode === 'one' ? 1 : mode === 'many' ? 40 : 5
+  const rows = [
+    // The ids of the fake chats of these names (the first of them is the one that asks), so a press opens its own.
+    ...(mode === 'one' ? [] : chats.map((name, index) => row('chat', fakeChatId(project, index + 2), mode === 'long' && index === 0 ? LONG : name, [9.8, 5.2, 3.1][index]!, [38, 13, 10][index]!, 2))),
+    ...Array.from({ length: tasks }, (_, index) => ({
+      ...row('task', `${prefix}-${41 + index}`, title(index), 8.4 / (index + 1.2), index === 3 ? null : 40 / (index + 2), 1 + (index % 3)),
+      open: index === 0,
+      all: index === 0 ? 14.2 * times : null,
+    })),
+    row('other', '', null, 0.42, 1, 7),
+  ]
+  return { usd: rows.reduce((total, each) => total + each.usd, 0), tokens: week ? 71_300_000 : 11_400_000, rows }
 }
 
 /** Every kind of account a report has: a week with a model's own, a month of requests, a month of money. */

@@ -152,10 +152,6 @@
   z-index: 1;
 }
 
-.report-table--limits .report-line {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.8fr);
-}
-
 .report-account {
   display: flex;
   flex-direction: column;
@@ -182,12 +178,28 @@
   align-items: baseline;
 }
 
-.report-table--done .report-line {
-  grid-template-columns: minmax(88px, max-content) minmax(0, 1fr) 88px;
+/* A task's or a chat's name in a table: the key, the title, its mark (BTN-2793). */
+.report-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
 }
 
-.report-table--done.report-table--lines .report-line {
-  grid-template-columns: minmax(88px, max-content) minmax(0, 1fr) 88px 132px;
+.report-name > :first-child {
+  flex: none;
+  min-width: 88px;
+}
+
+.report-name > .tag {
+  flex: none;
+}
+
+.report-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-family: inherit;
 }
 
 .report-table--code .report-line {
@@ -236,6 +248,106 @@
 .report-sum {
   font-size: var(--text-16);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Cost": the sum by the kinds of tokens, then what it went to (BTN-2793). */
+.report-kinds__bar {
+  display: flex;
+  gap: var(--space-2);
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+}
+
+.report-kinds__bar > span {
+  min-width: 2px;
+  background: var(--series);
+}
+
+.report-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-13);
+}
+
+.report-kinds > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.report-kinds__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.report-kinds__sum {
+  display: inline-flex;
+  gap: var(--space-6);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-spent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  padding-top: var(--space-8);
+}
+
+.report-spent__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  min-height: 32px;
+}
+
+.report-spent__title {
+  margin: 0;
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+
+/* A narrow screen's row: the name over its mark and limit, the sum at the right. */
+.report-spent__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-8);
+}
+
+.report-spent__what {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.report-spent__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.report-spent__under:empty {
+  display: none;
+}
+
+/* Under a name the figure starts where the name does; its slot stays, so the cells stand in one line. */
+.report-spent__under .limit-figure__number {
+  text-align: left;
+}
+
+.report-spent__sum {
   font-variant-numeric: tabular-nums;
 }
 
@@ -369,8 +481,7 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .report-row__wide,
-  .report-line__wide {
+  .report-row__wide {
     display: none;
   }
 
@@ -388,9 +499,22 @@
     grid-template-columns: minmax(0, 1fr) 56px 56px;
   }
 
-  .report-table--done .report-line,
-  .report-table--done.report-table--lines .report-line {
-    grid-template-columns: minmax(80px, max-content) minmax(0, 1fr) auto;
+  .report-name > :first-child {
+    min-width: 0;
+  }
+
+  .report-kinds {
+    flex-direction: column;
+  }
+
+  .report-kinds > li {
+    justify-content: space-between;
+  }
+
+  /* A table's search in a card's head: a line of its own, the whole width. */
+  .ui-card__actions:has(> .data-table-find) {
+    flex-basis: 100%;
+    margin: 0;
   }
 
   .report-table--code .report-line {
@@ -410,29 +534,11 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  /* An account's numbers stand under its name, as wide as the screen. */
-  .report-table--limits .report-line {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: start;
-    gap: var(--space-4) var(--space-8);
-  }
-
-  .report-table--limits .report-account {
-    grid-column: 1 / -1;
-  }
-
-  .report-table--limits .report-line--head > .report-account {
-    display: none;
-  }
-
-  .report-table--limits .report-num {
-    text-align: left;
-  }
-
   .report-table--done .report-title,
   .report-table--code .report-title,
   .report-table--red .report-title,
-  .report-table--waits .report-title {
+  .report-table--waits .report-title,
+  .report-spent__line .report-title {
     display: -webkit-box;
     white-space: normal;
     -webkit-box-orient: vertical;

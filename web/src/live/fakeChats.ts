@@ -108,7 +108,7 @@ const NEW = 0x1000
  * A fake chat's id in the service's shape, so `/p/<project>#<id>` opens it as it opens a real one (BTN-2071): the
  * project's hash, then the chat's number.
  */
-function fakeChatId(project: string, number: number): string {
+export function fakeChatId(project: string, number: number): string {
   let hash = 0x811c9dc5
   for (const char of project) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0
   return `chat-${hash.toString(16).padStart(8, '0')}${number.toString(16).padStart(4, '0')}`

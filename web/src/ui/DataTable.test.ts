@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDataTable, type DataColumn } from './DataTable.js'
 import { setPageSize } from './pageSize.js'
+import { pressKey } from './press.js'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -150,6 +151,20 @@ describe('useDataTable (BTN-2790)', () => {
     await type('r')
     await press(button('Last page')!)
     expect(names()).not.toContain(REST)
+  })
+
+  it('gives a press anywhere on a row that opens something to the row’s own key (BTN-2793)', async () => {
+    const opened: string[] = []
+    const keyed: DataColumn<Row> = { ...columns[0]!, cell: (row) => createElement('button', { ...pressKey, type: 'button', onClick: () => opened.push(row.id) }, row.id) }
+    function Opens() {
+      return useDataTable({ rows: rowsOf(2), columns: [keyed, columns[1]!], rowKey: (row) => row.id, initial: { column: 'figure', down: true }, opens: (row) => row.id === 'R2' }).table
+    }
+    await act(async () => root.render(createElement(Opens)))
+    const [first, second] = [...host.querySelectorAll('tbody tr')]
+    await press(first!.querySelectorAll('td')[1]!)
+    await press(second!.querySelectorAll('td')[1]!)
+    expect(opened).toEqual(['R2'])
+    expect(first!.hasAttribute('tabindex')).toBe(false)
   })
 
   it('measures a column by every row, not by the shown ones', async () => {
