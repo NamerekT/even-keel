@@ -86,6 +86,23 @@ describe('messageText', () => {
     expect(messageText(push, 'none', 'en', label).body).toBe('Even Keel waits for you')
   })
 
+  it('names the secrets a session waits for only when a notification says everything (BTN-2859)', () => {
+    const waits = event({ kind: 'ask', project: 'p1', task: 'SHOP-1', notice: notice('eventLog.secret', { task: 'SHOP-1', secret: 'mail-password, api-key' }) })
+    expect(messageText(waits, 'full', 'en', label).body).toBe('A session waits for a secret: mail-password, api-key')
+    expect(messageText(waits, 'full', 'ru', label).body).toBe('Сессия ждёт секрет: mail-password, api-key')
+    expect(messageText(waits, 'event', 'en', label).body).toBe('A session waits for a secret')
+    expect(messageText(waits, 'event', 'ru', label).body).toBe('Сессия ждёт секрет')
+    expect(messageText(waits, 'none', 'en', label).body).toBe('Even Keel waits for you')
+  })
+
+  it("says that a session's browser waits for a permission (BTN-2859)", () => {
+    const waits = event({ kind: 'ask', project: 'p1', task: 'SHOP-1', notice: notice('eventLog.consent', { task: 'SHOP-1', id: 'c1', kind: 'press', site: 'example.com', label: 'Pay' }) })
+    for (const preview of ['full', 'event'] as const) {
+      expect(messageText(waits, preview, 'en', label).body).toBe("A session's browser waits for your permission")
+      expect(messageText(waits, preview, 'ru', label).body).toBe('Браузер сессии ждёт разрешения')
+    }
+  })
+
   it('says that a task unattended mode skipped is skipped (BTN-2139)', () => {
     const skipped = event({ kind: 'ask', project: 'p1', task: 'SHOP-1', notice: notice('eventLog.skipped', { task: 'SHOP-1', session: 's1', text: 'Which way?' }), question: 'Which way?' })
     expect(messageText(skipped, 'full', 'en', label).body).toBe('The task is skipped, its session waits for your answer: Which way?')
