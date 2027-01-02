@@ -101,9 +101,9 @@ export const en = {
   'run.modelWithoutProvider': (p: { model: string }) => `the model ${p.model} needs a provider: name the provider of the run with it`,
   'run.unknownEffort': (p: { effort: string; provider: string; known: string[] }) =>
     `the effort ${p.effort} is not known${p.provider === '' ? '' : ` to ${p.provider}`}; ${p.known.length === 0 ? 'this provider takes none' : `it takes ${list(p.known)}`}`,
-  /** `known` — what the account has, the nearest first: only for the log (`wireRequireModel`), not for the text (BTN-2113). */
+  /** `known` — what the account has, the nearest first: for the log (`wireRequireModel`), not listed in the text (BTN-2113); a lone `auto` is named (BTN-2856). */
   'chain.unknownModel': (p: { task: string; model: string; agent: string; account: string; known: string[] }) =>
-    `chain: ${p.task} waits: the account ${p.account} does not have the model “${p.model}”`,
+    `chain: ${p.task} waits: the account ${p.account} does not have the model “${p.model}”${p.known.length === 1 && p.known[0] === 'auto' ? ', only “auto”' : ''}`,
   'chain.opencodeCopilot': () => 'OpenCode does not run on Copilot Free. Upgrade the Copilot plan, or pick another account in the session settings, and in Launch on the task’s card if it names this one, then resume the chain.',
   'chain.modelUnavailable': (p: { model: string; agent?: string }) => `The ChatGPT account cannot run ${p.model} through ${p.agent ?? 'OpenCode'}. Pick another launch profile or account in the session settings, or in Launch on the task’s card if it has its own: a new session then starts by itself.`,
   'account.opencodeCopilot': () => 'OpenCode does not run on Copilot Free: it needs a paid Copilot plan',

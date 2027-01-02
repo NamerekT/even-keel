@@ -143,3 +143,5 @@ The session reads the project's `CLAUDE.md` and `AGENTS.md`, both when both are 
 The handoff on a full context and your chat messages reach a Copilot session mid-turn, at its next tool call. A small model may still ignore such a message: if it does, write again once the turn ends, or press **New session** for a handoff.
 
 If Copilot rejects an unavailable model before the session starts, the session shows the reason and a button to the project's session settings. Choose a profile on an available model there (or on the task's card), then press **New session**; Even Keel does not switch models by itself.
+
+Copilot Free runs only `auto`: on it, leave the profile's model empty or put `auto`. With any other model nothing starts, and Even Keel says that the account has only `auto`.

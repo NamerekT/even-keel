@@ -13,8 +13,14 @@ export interface AcpRun {
   timeoutMs: number
 }
 
-/** `session/new`'s `models`: `availableModels[].modelId`; an empty or malformed one says nothing, so it is not complete. */
-export function modelListOfAcp(models: unknown): ModelList {
+/**
+ * The list of a `session/new` answer: `models.availableModels[].modelId`. A session opened with no `models` at all is a
+ * plan without a choice (Copilot Free, BTN-2856): it runs `auto` only. An empty or malformed list says nothing, so it is
+ * not complete.
+ */
+export function modelListOfAcp(answer: unknown): ModelList {
+  const { sessionId, models } = (answer ?? {}) as { sessionId?: unknown; models?: unknown }
+  if (typeof sessionId === 'string' && models === undefined) return { models: ['auto'], complete: true }
   const available = (models as { availableModels?: unknown } | null | undefined)?.availableModels
   const ids = Array.isArray(available)
     ? available.map((entry: unknown) => (entry as { modelId?: unknown } | null)?.modelId).filter((id): id is string => typeof id === 'string' && id !== '')
@@ -60,7 +66,7 @@ export function readCopilotModels({ bin, env, cwd, home, timeoutMs }: AcpRun): P
           // The CLI's own words: they tell Copilot turned off from another failure.
           if (reply.error !== undefined) return finish(new Error(`session/new was refused: ${JSON.stringify(reply.error).slice(0, 300)}`))
           const result = reply.result as { sessionId?: unknown; models?: unknown } | undefined
-          return finish(null, modelListOfAcp(result?.models), typeof result?.sessionId === 'string' && /^[\w-]+$/.test(result.sessionId) ? result.sessionId : undefined)
+          return finish(null, modelListOfAcp(result), typeof result?.sessionId === 'string' && /^[\w-]+$/.test(result.sessionId) ? result.sessionId : undefined)
         }
       }
     })

@@ -6,9 +6,14 @@ import { modelListOfAcp, readCopilotModels } from './models.js'
 
 describe('Copilot model list through --acp', () => {
   it('reads the available models, ignoring malformed ones', () => {
-    expect(modelListOfAcp({ currentModelId: 'a', availableModels: [{ modelId: 'auto' }, { modelId: 'gpt-6-luna' }, { modelId: 'auto' }, {}, null] })).toEqual({ models: ['auto', 'gpt-6-luna'], complete: true })
-    expect(modelListOfAcp({ availableModels: [] }).complete).toBe(false)
+    const availableModels = [{ modelId: 'auto' }, { modelId: 'gpt-6-luna' }, { modelId: 'auto' }, {}, null]
+    expect(modelListOfAcp({ sessionId: 's', models: { currentModelId: 'a', availableModels } })).toEqual({ models: ['auto', 'gpt-6-luna'], complete: true })
+    expect(modelListOfAcp({ sessionId: 's', models: { availableModels: [] } }).complete).toBe(false)
     expect(modelListOfAcp(undefined)).toEqual({ models: [], complete: false })
+  })
+
+  it('takes a session opened with no models for a plan that runs auto only, as Copilot Free answers', () => {
+    expect(modelListOfAcp({ sessionId: 's', modes: {}, configOptions: [] })).toEqual({ models: ['auto'], complete: true })
   })
 
   it.skipIf(process.platform === 'win32')('asks initialize then session/new and removes the probe session folder', async () => {

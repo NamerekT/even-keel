@@ -132,7 +132,7 @@ export const noticesRu: NoticeTexts = {
   'run.unknownEffort': (p) =>
     `усилие ${p.effort} неизвестно${p.provider === '' ? '' : ` провайдеру ${p.provider}`}; ${p.known.length === 0 ? 'у этого провайдера усилия нет' : `можно указать ${list(p.known)}`}`,
   'chain.unknownModel': (p) =>
-    `${p.task} ждёт: у аккаунта ${p.account} нет модели «${p.model}»`,
+    `${p.task} ждёт: у аккаунта ${p.account} нет модели «${p.model}»${p.known.length === 1 && p.known[0] === 'auto' ? ', есть только «auto»' : ''}`,
   'chain.opencodeCopilot': () => 'OpenCode не работает на Copilot Free. Перейдите на платный Copilot или выберите другой аккаунт в настройках сессий, а если он выбран у самой задачи — в «Запуске» на её карточке, и снимите цепочку с паузы.',
   'account.opencodeCopilot': () => 'OpenCode не работает на Copilot Free: нужен платный план Copilot',
   'chain.modelUnavailable': (p) => `Аккаунту ChatGPT недоступна модель ${p.model} через ${p.agent ?? 'OpenCode'}. Выберите другой профиль запуска или аккаунт в настройках сессий, а если у задачи свой — в «Запуске» на её карточке: новая сессия начнётся сама.`,
