@@ -35,6 +35,14 @@ const TITLES = [
   'Тёмная тема для настроек',
 ]
 
+const CHAT_TITLES = [
+  'Plan the cache warm-up for long tasks',
+  'Read the flaky e2e logs of the Windows runner and say which test waits on a timer it never sets',
+  'Sketch the export format',
+  'Words for the release notes',
+  'Why the sign-in expires overnight',
+]
+
 interface Profile {
   project: string
   start: string
@@ -277,6 +285,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
         agentMisses: index % 3 === 1 ? 1 + (index % 4) : 0,
         agentMissCost: index % 3 === 1 ? paid * 0.04 : null,
         limit: unshared(mode, project) ? null : (cost / count) * 0.11,
+        limit5h: unshared(mode, project) ? null : paid * 2.2,
         sessions,
         relays: next() > 0.8 ? 1 : 0,
         checkpoints: sessions > 3 ? sessions - 2 : 0,
@@ -299,7 +308,7 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
   if (abc !== undefined) {
     tasks.push({
       task: 'ABC-FIX.2', project: 'ABC', title: null, status: null, url: null, cost: abc * 0.2, priceEstimate: null, warmCost: null, warmPings: 0,
-      agentMisses: 0, agentMissCost: null, limit: abc * 0.01, sessions: 2, relays: 0, checkpoints: 1, restarts: 0, compactsAuto: 0, compactsManual: 0,
+      agentMisses: 0, agentMissCost: null, limit: abc * 0.01, limit5h: abc * 0.4, sessions: 2, relays: 0, checkpoints: 1, restarts: 0, compactsAuto: 0, compactsManual: 0,
       spans: 0, estimateH: null, activeS: 1_500, waitS: 0, totalS: 1_800, done: null, component: null, model: 'opus',
     })
   }
@@ -308,10 +317,32 @@ export function fakePeriod(mode: string | null, query: PeriodQuery): StatsAnswer
   const talk = random(dayCount(range) * 71 + byProject.size)
   const chats: StatsChatRow[] = [...byProject]
     .filter(([project]) => TRACKED.includes(project))
-    .map(([project, cost]) => {
-      const count = 1 + Math.floor(talk() * 6)
-      return { project, chats: count, sessions: count + Math.floor(talk() * 2), cost: cost * (0.02 + talk() * 0.06), limit: unshared(mode, project) ? null : cost * 0.005 }
-    })
+    .flatMap(([project, cost]) =>
+      Array.from({ length: 1 + Math.floor(talk() * 6) }, (_, index): StatsChatRow => {
+        const paid = cost * (0.01 + talk() * 0.05)
+        // Every seventh chat ran on an API key: no limit to take a share of.
+        const keyed = unshared(mode, project) || index % 7 === 5
+        return {
+          // A hexadecimal id in the service's shape, so the address opens it as a real chat's.
+          chat: `chat-${(project.charCodeAt(0) * 256 + index).toString(16).padStart(12, '0')}`,
+          project,
+          projectId: project,
+          title: CHAT_TITLES[(index + project.length) % CHAT_TITLES.length]!,
+          cost: paid,
+          priceEstimate: null,
+          warmCost: index % 3 === 0 ? paid * 0.05 : null,
+          warmPings: index % 3 === 0 ? 2 : 0,
+          agentMisses: 0,
+          agentMissCost: null,
+          limit: keyed ? null : paid * 0.13,
+          limit5h: keyed ? null : paid * (index === 0 ? 6 : 2.4),
+          sessions: 1 + Math.floor(talk() * 3),
+          compactsAuto: index % 4 === 0 ? 1 : 0,
+          compactsManual: 0,
+          lastAt: new Date(Date.now() - (index + 1) * 5 * 3_600_000).toISOString(),
+        }
+      }),
+    )
     .sort((a, b) => b.cost - a.cost)
 
   const activeDays = [...new Set(list.filter((row) => row.day >= range.from && row.day <= range.to).map((row) => row.day))]

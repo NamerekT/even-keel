@@ -8,7 +8,7 @@ import { parseConfig } from '../config.js'
 import { StatsReader } from './reader.js'
 import type { StatsAnswer } from './model.js'
 
-// Project chats on /stats (BTN-1233): their spend per project next to the tasks, never in a task's row.
+// Project chats on /stats (BTN-1233, BTN-2791): a row a chat next to the tasks, never in a task's row.
 
 const proxy = vi.hoisted(() => ({ query: null as null | ((sql: string, params?: unknown[]) => Promise<unknown>) }))
 vi.mock('pg', () => ({ default: { Client: class {}, Pool: class {
@@ -50,22 +50,65 @@ beforeAll(async () => {
     { session: 'other', chat: 'chat-000000000002' },
     { session: 'older', chat: 'chat-000000000003' },
   ])])
+  await db.exec(`update sessions set custom_title = 'Export format' where session_id = 'again'`)
+  await db.exec(`update sessions set prompt = 'Why does the sign-in expire?' where session_id = 'other'`)
+  await db.exec(`insert into limit_shares_stored (account, span, since, till, message_id, session_id, task, share) values
+    ('a', '5h', '2026-11-03', '2026-11-04', 'm1', 'task', 'ABC-1', 40), ('a', '7d', '2026-11-03', '2026-11-04', 'm1', 'task', 'ABC-1', 4),
+    ('a', '5h', '2026-11-03', '2026-11-04', 'c1', 'talk', null, 30), ('a', '7d', '2026-11-03', '2026-11-04', 'c1', 'talk', null, 3),
+    ('a', '5h', '2026-11-04', '2026-11-05', 'c2', 'again', null, 210), ('a', '7d', '2026-11-04', '2026-11-05', 'c2', 'again', null, 0.5)`)
+  // A main thread's compaction of each of the chat's sessions, and an agent's, which is not counted.
+  await db.exec(`insert into compaction_nodes (uuid, kind, parent, session_id, agent_id, at, meta) values
+    ('k1', 'system', null, 'talk', null, '2026-11-03T13:30:00Z', '{"trigger":"auto"}'),
+    ('k2', 'system', null, 'again', null, '2026-11-04T13:30:00Z', '{"trigger":"manual"}'),
+    ('k3', 'system', null, 'again', 'agent-1', '2026-11-04T13:40:00Z', '{"trigger":"auto"}')`)
+  await db.exec(`insert into warm_pings (session_id, at, account, task, model, input, cache_write_5m, cache_write_1h, cache_read, output)
+    values ('again', '2026-11-04T13:50:00Z', 'a', 'chat-000000000001', 'qwen-9', 1000000, 0, 0, 0, 0)`)
   await db.exec(SESSION_FOLDERS)
   await syncPrices(db)
   reader = new StatsReader({ host: 'localhost', port: 1, database: 'tally', user: 'reader', password: 'fake' },
     () => ({ ABC: 'C:/abc', DEF: 'C:/def' }), () => parseConfig({ projects: [] }).stats)
+  // The state database knows the first chat; the second is gone with its record.
+  reader.chatFaces = async () => ({ 'chat-000000000001': { projectId: 'guid-abc', title: 'Named by the user' } })
 }, 30_000)
 
 afterAll(async () => { await db?.close() })
 
-it("counts a project's chats and their spend in the period, apart from the tasks", async () => {
+it('gives every chat of the period its own row, and its money to no task', async () => {
   const period = data(await reader.period(query))
-  expect(period.chats).toEqual([
-    { project: 'ABC', chats: 1, sessions: 2, cost: 3, limit: null },
-    { project: 'DEF', chats: 1, sessions: 1, cost: 1, limit: null },
+  expect(period.chats.map((row) => [row.chat, row.project, row.cost, row.sessions])).toEqual([
+    ['chat-000000000001', 'ABC', 4, 2],
+    ['chat-000000000002', 'DEF', 1, 1],
   ])
   expect(period.tasks.map((row) => [row.task, row.cost, row.sessions])).toEqual([['ABC-1', 4, 1]])
   expect(period.current.cost).toBeCloseTo(8)
+})
+
+it("takes the 5-hour and the weekly share of each chat's and task's answers", async () => {
+  const period = data(await reader.period(query))
+  expect(period.tasks.map((row) => [row.limit5h, row.limit])).toEqual([[40, 4]])
+  expect(period.chats.map((row) => [row.limit5h, row.limit])).toEqual([[240, 3.5], [null, null]])
+})
+
+it("counts a chat's compactions and keep-warm pings, and names its last answer", async () => {
+  const [chat] = data(await reader.period(query)).chats
+  expect(chat).toMatchObject({ compactsAuto: 1, compactsManual: 1, warmPings: 1, warmCost: 1, lastAt: '2026-11-04T13:00:00.000Z' })
+})
+
+it("names a chat as Even Keel does, and one it has no record of by its session", async () => {
+  const period = data(await reader.period(query))
+  expect(period.chats.map((row) => [row.title, row.projectId])).toEqual([
+    ['Named by the user', 'guid-abc'],
+    ['Why does the sign-in expire?', null],
+  ])
+})
+
+it("opens a chat's sessions as a task's", async () => {
+  const chat = data(await reader.task('chat-000000000001'))
+  expect(chat.sessions.map((each) => [each.sessionId, each.title, each.cost])).toEqual([
+    ['talk', null, 1],
+    ['again', 'Export format', 3],
+  ])
+  expect(chat.compactions.map((each) => each.sessionId)).toEqual(['talk', 'again'])
 })
 
 it('keeps to the projects asked for', async () => {

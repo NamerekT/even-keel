@@ -23,6 +23,8 @@ export interface DataColumn<Row> {
   pick?: string
   /** Figures: at the right, and sorted from the largest at the first press. */
   numeric?: boolean
+  /** A figure with a drawing after it: sorted as a number, held to the left with its head. */
+  lead?: boolean
   /** The name of the row: it takes the width the other columns leave. */
   name?: boolean
   /** What the column sorts by; `null` — the cell is empty, and the row stands last in either direction. */
@@ -141,7 +143,7 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
               <th
                 key={each.key}
                 scope="col"
-                className={classes(each.numeric && 'data-table__num', each.name && 'data-table__name')}
+                className={classes(figureClass(each), each.name && 'data-table__name')}
                 aria-sort={column.key === each.key ? (sort.down ? 'descending' : 'ascending') : 'none'}
               >
                 <button
@@ -187,7 +189,7 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
                   {columns.map((each) => (
                     <td
                       key={each.key}
-                      className={classes(each.numeric && 'data-table__num', each.name && 'data-table__name', each.cellClass?.(row))}
+                      className={classes(figureClass(each), each.name && 'data-table__name', each.cellClass?.(row))}
                       title={each.cellTitle?.(row)}
                       style={each.cellStyle?.(row)}
                     >
@@ -319,5 +321,7 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
     ),
   }
 }
+
+const figureClass = <Row,>(column: DataColumn<Row>) => (column.lead ? 'data-table__lead' : column.numeric && 'data-table__num')
 
 const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ') || undefined

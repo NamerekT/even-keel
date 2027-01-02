@@ -1,0 +1,12 @@
+/* The cells of `LimitCells` (BTN-2791): each is one window, filled from the left. */
+.limit-cells {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.limit-cells__cell {
+  width: 30px;
+  height: 10px;
+  border-radius: var(--radius-small);
+  background: linear-gradient(to right, var(--accent) var(--fill), color-mix(in srgb, var(--accent) 16%, var(--surface-muted)) 0);
+}

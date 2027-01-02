@@ -1,7 +1,8 @@
-/* The tasks of `/stats` on a narrow screen (BTN-2272): the two lines of a task in the list of `ui/DataTable`. */
+/* The tasks and chats of `/stats` on a narrow screen (BTN-2272): the two lines of a row in the list of `ui/DataTable`. */
 
-/* The key of the row is stretched over it; the link to the tracker stands above. */
-.data-table-list__row .stats__key {
+/* The key of the row is stretched over it; the link to the tracker or to the chat stands above. */
+.data-table-list__row .stats__key,
+.data-table-list__row .chats__icon {
   position: relative;
   z-index: 1;
 }
@@ -29,21 +30,17 @@
   text-overflow: ellipsis;
 }
 
-.task-list__time {
+.task-list__figure {
   color: var(--fg-muted);
   font-size: var(--text-13);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* Over `.tasks__cost` of `stats.css`, which loads later. */
-.data-table-list .task-list__cost {
+.task-list__cost {
   flex: none;
   margin-left: auto;
-  padding: var(--space-2) var(--space-6);
-  background-size: 100% 100%;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .data-table-list .task-detail {

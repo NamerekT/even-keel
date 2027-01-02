@@ -5,6 +5,7 @@ import type { RulesQuery } from '../../../src/stats/rules.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { folderAccount, folderLabel, tallyPlace } from '../accountName.js'
 import { formatMoment } from '../format.js'
+import { ChatTable } from './ChatTable.js'
 import { formatUsd } from './format.js'
 import { t } from '../i18n/index.js'
 import { Basement } from '../layout/Basement.js'
@@ -240,7 +241,8 @@ export function StatsPage({ state }: { state: EvenKeelState }) {
                 {checkpoints !== null && <Checkpoints fold={fold('checkpoints')} thresholds={checkpoints.filter(each => includeTests || !tests.includes(each.project))} projects={view.projects} />}
                 </div>
                 <div className="stats-page__group">
-                <TaskTable fold={fold('tasks')} tasks={period.tasks} chats={period.chats ?? []} trackerUrls={state.trackerUrls} />
+                <TaskTable fold={fold('tasks')} tasks={period.tasks} trackerUrls={state.trackerUrls} />
+                <ChatTable fold={fold('chats')} chats={period.chats ?? []} />
                 <StuckSection fold={fold('stuck')} weeks={period.weeks} stuck={period.stuck} trackerUrls={state.trackerUrls} />
                 <StepsSection fold={fold('steps')} loaded={stepsLoaded} busy={isStale(stepsLoaded, periodKey)} />
                 </div>

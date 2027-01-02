@@ -38,6 +38,7 @@ import { serveStatic } from './static-files.js'
 import { blockedChangeOf } from './storage/move.js'
 import type { BlockedStateDb, BlockedStateDbChange } from './storage/move-model.js'
 import { isTaskId, parsePeriodQuery, parseStatsFilter, type StatsAnswer } from './stats/model.js'
+import { isChatName } from './chats/model.js'
 import { parseChangeIds, parseCompareQuery, parseRulesQuery } from './stats/rules.js'
 import { fileAskOf } from './leaks/file-model.js'
 import { parseLeakInsideQuery, parseLeaksQuery } from './stats/leaks.js'
@@ -571,7 +572,8 @@ async function route(deps: ServerDeps, request: IncomingMessage, response: Serve
         read = () => deps.stats.compare(query)
       } else {
         const task = decodeURIComponent(stats[2]!)
-        if (!isTaskId(task)) throw fail('request.taskId', {})
+        // A project chat opens its sessions as a task does (BTN-2791).
+        if (!isTaskId(task) && !isChatName(task)) throw fail('request.taskId', {})
         read = () => deps.stats.task(task)
       }
     } catch (error) {

@@ -1,5 +1,6 @@
 import pg from 'pg'
-import type { AccountSpend, AccountTokens, PeriodQuery, ProjectFolder, ReaderSettings, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail, TrackedFolder } from './model.js'
+import type { AccountSpend, AccountTokens, PeriodQuery, ProjectFolder, ReaderSettings, StatsAnswer, StatsChatFace, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail, TrackedFolder } from './model.js'
+import { isChatName } from '../chats/model.js'
 import { BASE, attributed, excludingProjects, familyOf, onMachine } from './base-sql.js'
 import { ATTRIBUTION_MARK, Attribution, attributionKey, type AttributionInputs } from './attribution.js'
 import { mapCalibration, type Calibration } from './calibration.js'
@@ -135,7 +136,11 @@ from (
 ) f
 group by 1, 2`
 
-const TASK_SESSIONS = `
+/**
+ * The three queries of an opened row over the sessions `of` picks: a task's, or a chat's (BTN-2791); `$1` — the task or
+ * the chat id.
+ */
+const detailQueries = (of: (row: string) => string) => [`
 select c.session_id, coalesce(s.custom_title, s.ai_title) as title, s.launch_reason, mode() within group (order by c.model) as model,
   min(c.at) as first_at, max(c.at) as last_at, coalesce(sum(c.paid), 0) + coalesce(max(w.cost), 0) as cost,
   case when max(k.session_id) is not null then coalesce(sum(c.cost), 0) + coalesce(max(w.cost), 0) end as price_estimate,
@@ -147,29 +152,28 @@ left join sessions s on s.session_id = c.session_id
 left join key_spends k on k.session_id = c.session_id and not k.shared
 -- The session's keep-warm pings (BTN-1413), of all time as its responses are.
 left join (
-  select session_id, count(*) as pings, sum(cost) as cost from warm_ping_costs where task = $1::text group by session_id
+  select session_id, count(*) as pings, sum(cost) as cost from warm_ping_costs x where ${of('x')} group by session_id
 ) w on w.session_id = c.session_id
 left join (
   select session_id, count(*) as misses, sum(cost) as cost
-  from (${agentRequests(`message_costs_stored m where m.task = $1::text and m.agent_id is not null`, 'm', 'm.session_id')}) a
+  from (${agentRequests(`message_costs_stored m where ${of('m')} and m.agent_id is not null`, 'm', 'm.session_id')}) a
   where ${AGENT_MISS}
   group by session_id
 ) am on am.session_id = c.session_id
-where c.task = $1::text
+where ${of('c')}
 group by c.session_id, s.custom_title, s.ai_title, s.launch_reason
-order by first_at`
-
-const TASK_SPANS = `
+order by first_at`, `
 select sp.id, sp.task, null as project, sp.session_id, sp.from_at, sp.to_at, sp.kinds, sp.reason, sp.note
 from stuck_spans sp
-where sp.session_id in (select session_id from message_costs_stored where task = $1::text)
-order by sp.from_at`
-
-const TASK_COMPACTIONS = `
+where sp.session_id in (select session_id from message_costs_stored m where ${of('m')})
+order by sp.from_at`, `
 select k.session_id, k.at, k.trigger, k.pre_tokens, k.post_tokens
 from compactions k
-where k.agent_id is null and k.session_id in (select session_id from message_costs_stored where task = $1::text)
-order by k.at`
+where k.agent_id is null and k.session_id in (select session_id from message_costs_stored m where ${of('m')})
+order by k.at`]
+
+const TASK_DETAIL = detailQueries((row) => `${row}.task = $1::text`)
+const CHAT_DETAIL = detailQueries((row) => `${row}.session_id in (select session_id from chat_sessions where chat = $1::text)`)
 
 const CALIBRATION = `
 select task, title, component, estimate_h, active_min
@@ -203,6 +207,8 @@ export class StatsReader {
   private readonly shares: SharesRefresh | null
   /** The stored attribution's mark as last read; `null` value — none stored. */
   private mark: { at: number; value: Promise<string | null> } | null = null
+  /** What Even Keel's own records add to the chats of a period, by chat id; the service sets it. */
+  chatFaces: (chats: string[]) => Promise<Record<string, StatsChatFace>> = async () => ({})
 
   constructor(
     settings: ReaderSettings | string | Promise<ReaderSettings>,
@@ -314,15 +320,24 @@ export class StatsReader {
         this.machinesIn(pool, query),
       ])
       const stuck = parts!.stuck.map((row) => ({ ...row, from_at: new Date(String(row.from_at)), to_at: new Date(String(row.to_at)) }))
-      return { ...mapPeriod(query, { ...parts!, stuck, coverage, windows }, new Date()), machines }
+      const answered = parts!.chats.map((row) => ({ ...row, last_at: new Date(String(row.last_at)) }))
+      const period = mapPeriod(query, { ...parts!, chats: answered, stuck, coverage, windows }, new Date())
+      const faces = await this.chatFaces(period.chats.map((row) => row.chat))
+      const chats = period.chats.map((row) => {
+        const face = faces[row.chat]
+        return face === undefined ? row : { ...row, projectId: face.projectId, title: face.title ?? row.title }
+      })
+      return { ...period, chats, machines }
     })
   }
 
+  /** A task's sessions, or a project chat's by its id (`chat-<hex>`): a chat has no steps of its own. */
   task(task: string): Promise<StatsAnswer<StatsTaskDetail>> {
     return this.cached(`task|${task}`, async (pool) => {
+      const chat = isChatName(task)
       const [[sessions, spans, compactions], steps] = await Promise.all([
-        Promise.all([TASK_SESSIONS, TASK_SPANS, TASK_COMPACTIONS].map((sql) => pool.query<Row>(sql, [task]).then((result) => result.rows))),
-        readTaskSteps(this.db(pool), task),
+        Promise.all((chat ? CHAT_DETAIL : TASK_DETAIL).map((sql) => pool.query<Row>(sql, [task]).then((result) => result.rows))),
+        chat ? [] : readTaskSteps(this.db(pool), task),
       ])
       return mapTask(task, sessions!, spans!, steps, compactions)
     })

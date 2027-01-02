@@ -1,4 +1,4 @@
-import type { LimitCoverage, PeriodQuery, StatsCell, StatsHistory, StatsPeriod, StatsStuck, StatsTaskDetail, StatsTotals } from './model.js'
+import type { LimitCoverage, PeriodQuery, StatsCell, StatsHistory, StatsPeriod, StatsSpend, StatsStuck, StatsTaskDetail, StatsTotals } from './model.js'
 import type { StatsTaskStep } from './steps.js'
 
 /** A row of a Tally query as `pg` gives it. */
@@ -79,6 +79,23 @@ export interface PeriodRows {
   stuck: Row[]
 }
 
+/** The figures a task's row and a chat's share. */
+function spend(row: Row): StatsSpend {
+  return {
+    cost: number(row.cost),
+    priceEstimate: maybe(row.price_estimate),
+    warmCost: maybe(row.warm_cost),
+    warmPings: number(row.warm_pings),
+    agentMisses: number(row.agent_misses),
+    agentMissCost: maybe(row.agent_miss_cost),
+    limit: maybe(row.limit_share),
+    limit5h: maybe(row.five_share),
+    sessions: number(row.sessions),
+    compactsAuto: number(row.compacts_auto),
+    compactsManual: number(row.compacts_manual),
+  }
+}
+
 export function mapPeriod(query: PeriodQuery, rows: PeriodRows, at: Date): StatsPeriod {
   const share = (row: Row) => ({ key: String(row.key), cost: number(row.cost) })
   return {
@@ -91,24 +108,15 @@ export function mapPeriod(query: PeriodQuery, rows: PeriodRows, at: Date): Stats
     models: rows.models.map(share),
     entrypoints: rows.entrypoints.map(share),
     tasks: rows.tasks.map((row) => ({
+      ...spend(row),
       task: String(row.task),
       project: String(row.project),
       title: text(row.title),
       status: text(row.status),
       url: text(row.url),
-      cost: number(row.cost),
-      priceEstimate: maybe(row.price_estimate),
-      warmCost: maybe(row.warm_cost),
-      warmPings: number(row.warm_pings),
-      agentMisses: number(row.agent_misses),
-      agentMissCost: maybe(row.agent_miss_cost),
-      limit: maybe(row.limit_share),
-      sessions: number(row.sessions),
       relays: number(row.relays),
       checkpoints: number(row.checkpoints),
       restarts: number(row.restarts),
-      compactsAuto: number(row.compacts_auto),
-      compactsManual: number(row.compacts_manual),
       spans: number(row.spans),
       estimateH: maybe(row.estimate_h),
       activeS: maybe(row.active_s),
@@ -119,11 +127,12 @@ export function mapPeriod(query: PeriodQuery, rows: PeriodRows, at: Date): Stats
       model: text(row.model),
     })),
     chats: (rows.chats ?? []).map((row) => ({
+      ...spend(row),
+      chat: String(row.chat),
       project: String(row.project),
-      chats: number(row.chats),
-      sessions: number(row.sessions),
-      cost: number(row.cost),
-      limit: maybe(row.limit_share),
+      lastAt: iso(row.last_at),
+      projectId: null,
+      title: text(row.title),
     })),
     weeks: rows.weeks.map((row) => ({ week: String(row.week), reason: text(row.reason), spans: number(row.spans) })),
     stuck: rows.stuck.map(stuck),

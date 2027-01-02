@@ -48,8 +48,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
 ## The `/stats` page (BTN-44, BTN-49, `web/src/stats/`)
 
 - **What is on it.** A link in the header, across all Tally projects: a project column (filter and legend), a period,
-  tiles, the spend chart, "Where the spend goes", the task table (a row expands into sessions on a time axis and
-  stuck spans) and stuck spans.
+  tiles, the spend chart, "Where the spend goes", the tables of tasks and of chats (a row expands into sessions on a
+  time axis and stuck spans) and stuck spans.
 - **Fixes and carries** (BTN-1955). Each fix of a red main branch and each carry is a row of its own, by its episode
   (`ABC-FIX.2`, `REL-CARRY.1`, Tally's launch task). The row has no tracker task: its title ("Fix of red `<branch>` at
   `<red>`", "Carry of `<release>` into `<branch>` at `<head>`", the branch the project's `branch` key), its status
@@ -81,7 +81,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
   captioned rows under its number — within ×2, compared, skipped (the count; no estimate and not closed apart in its
   tip) — and the baseline tile its within ×2 the same way.
 - **Groups.** Overview (tiles, chart, sources, "Limits by account"), "Rule changes", time and quality ("Time and
-  estimates", "Checkpoint threshold"), then lists ("Tasks", "Stuck", "Steps"), with a larger gap between groups:
+  estimates", "Checkpoint threshold"), then lists ("Tasks", "Chats", "Stuck", "Steps"), with a larger gap between groups:
   48 px, 24 px up to 640 px wide, against 16 px inside a group.
   A group none of whose sections has anything to show takes no place (`.stats-page__group:empty`).
   - "Rule changes" starts open; the other foldable sections start closed (`folds.ts`). The saved browser choice
@@ -99,34 +99,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   fixed widths, so the folded tail lines up under the major keys; in a task's timeline a session's model is a tag
   beside its cost and the steps stand apart by the gap. An account of a machine elsewhere shows the machine's name as
   a tag beside the key in the Account filter. The foot reads "Read from Tally at …".
-- **The task table** has "Estimate", "Time" (active, over the whole task rather than the period; the full one is in the
-  tooltip), "Waiting" (from the `task_times` view) and "Compactions" — the main threads' context compactions in the
-  period (the `compactions` view; automatic and `/compact` apart in the tooltip), also marked as ticks on the sessions'
-  time axis of an expanded row.
-  - A column no task has a value for is hidden, "Project" shows only with several projects (`taskColumns.ts`). The
-    table itself — sort, widths, search by id, title, project and status, pages — is the shared block
-    ([`design/table.md`](design/table.md), BTN-2790).
-  - A task's id links to the `url` the launch log recorded for it (`tasks.url`, BTN-66: a task of a feed lives in
-    another tracker than its project), else to the tracker's template.
-  - On a narrow screen (`useNarrow`, BTN-2272) the table is a list, `TaskLine` in `TaskTable.tsx` and `taskList.css`:
-    the id and the title, under them the project, status and time with the cost at the right edge. The rest of the
-    row's columns (`detailColumns`) and the notes of the cost's tip open with the row, above its sessions.
-- **Keep-warm pings** (BTN-1413, Tally's `warm_ping_costs`, `docs/tally/migrations.md` step 20) count in a task's cost
-  and weekly-limit share of the period.
-  - `TASKS` in `reader.ts` adds the pings of the period's sessions by their task; the cost's tip says how much of it
-    the pings took and how many there were (`warmCost`, `warmPings`), under the OpenRouter estimate when both apply. A
-    session of an expanded row shows its pings of all time the same way (`TASK_SESSIONS`). The period's totals, the
-    chart and the breakdowns stay on the responses.
-  - Under the pings the tip counts the agents gone cold (BTN-1530, `agentMisses`, `agentMissCost`): an agent's request
-    after a pause longer than its cache's lifetime that wrote more than it read, which keep-warm cannot prevent
-    (`docs/sessions/cache.md`, "A turn ended on a background job"). Its cost is already part of the task's; the pause
-    before the period's first request of an agent is taken from the earlier period's messages.
-- **Project chats** (BTN-1233, `ChatSpend.tsx`) are a line under the task table, inside the "Tasks" fold, shown only
-  when the period has any: per project the number of chats and their spend as paid, the sessions and the weekly-limit
-  share in the tip, the project's key only with several projects. The server's `period.chats` (`CHATS` in
-  `reader.ts`) groups the period's responses of sessions in Tally's `chat_sessions` by project; those sessions are no
-  task's, so the table, the medians and the task strip never count them (`docs/tally/migrations.md`, step 18). The
-  page's filters (projects, accounts, tests) apply as to the tasks.
+- **The tables of tasks and of chats** — their columns, the 5-hour limit and its cells, keep-warm pings, which money is
+  in which, a narrow screen — are in [`stats/tables.md`](stats/tables.md).
 - **"Time and estimates"** (BTN-55, `EstimateSection.tsx`, `accuracy.ts`) — the median active time of closed tasks,
   the share within ×1.5 and ×2 of the estimate and the median "actual / estimate" by project, component and model;
   only closed tasks with an estimate are compared, those without an estimate and open ones go into a counter. The
@@ -173,8 +147,8 @@ The `/stats` page, its server and rule changes. The collector and the database t
   - The tile holds one number and "since <day>": up to 7 covered days the sum of shares, more — the weekly average; no
     snapshots — "no data", not 0 (`weeklyLimit` in `web/src/stats/format.ts`).
   - A share that is not known is `null` all the way from the query, never 0: spend with no known share (all of it on a
-    machine elsewhere) is "no data" in the tile and the strip, a dash in the tip of the "% of limit" chart, an empty
-    cell in the task table. A sum with some shares known counts those alone; 0 % is only a period without spend.
+    machine elsewhere) is "no data" in the tile and the strip, a dash in the tip of the "% of limit" chart, a dash in
+    the tables. A sum with some shares known counts those alone; 0 % is only a period without spend.
   - For a period longer than 7 days, the folded "Limits by account" section lists weekly window peaks, with full
     wrapping account names and separate closed/ongoing columns (`period.windows`, `limitAccounts`).
 

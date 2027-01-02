@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export const FOLDS = ['rules', 'estimate', 'steps', 'tasks', 'stuck', 'checkpoints', 'limits'] as const
+export const FOLDS = ['rules', 'estimate', 'steps', 'tasks', 'chats', 'stuck', 'checkpoints', 'limits'] as const
 export type Fold = (typeof FOLDS)[number]
 
 const OPEN_KEY = 'even-keel.stats.open'

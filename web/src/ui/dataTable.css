@@ -69,11 +69,15 @@
   min-width: 220px;
 }
 
-.data-table__num {
+.data-table__num,
+.data-table__lead {
   width: 1%;
-  text-align: right !important;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.data-table__num {
+  text-align: right !important;
 }
 
 /* The name takes what the other columns leave. */

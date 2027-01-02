@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { accountsRoot, codexAccountsRoot, copilotAccountsRoot, openCodeAccountsRoot } from '../account/homes.js'
+import { chatFaces } from '../chats/store.js'
 import { firstByKey, localUrlOf } from '../config.js'
 import { envTargets } from '../env-file.js'
 import { home as dataHome, root } from '../locations.js'
@@ -19,6 +20,7 @@ type StatsContext = Pick<ServiceContext,
   | 'applyGuard'
   | 'applyTally'
   | 'configStore'
+  | 'db'
   | 'dispatcher'
   | 'getState'
   | 'homes'
@@ -78,7 +80,7 @@ function hubGroups(ctx: StatsContext, hub: ReturnType<StatsContext['machineLink'
 }
 
 export function wireStats(ctx: StatsContext): StatsReader {
-  return new StatsReader(
+  const reader = new StatsReader(
     ctx.tally.reader,
     () => Object.fromEntries(Object.entries(firstByKey(ctx.configStore.current)).map(([key, project]) => [key, ctx.configStore.current.projects[project]!])),
     () => ctx.configStore.current.stats,
@@ -112,6 +114,8 @@ export function wireStats(ctx: StatsContext): StatsReader {
       })
     },
   )
+  reader.chatFaces = (chats) => chatFaces(ctx.db, chats)
+  return reader
 }
 
 export function applyTally(ctx: StatsContext): Promise<void> {

@@ -1,5 +1,5 @@
 import type { Db, Queryable, Writes } from '../storage/database.js'
-import { ARCHIVE_PAGE, type ChatChoice, type ChatMessage, type ChatRecord } from './model.js'
+import { ARCHIVE_PAGE, chatTitleOf, cut, type ChatChoice, type ChatMessage, type ChatRecord } from './model.js'
 
 export interface ChatStoreDeps {
   db: Db
@@ -213,6 +213,17 @@ export class ChatStore {
     }
     return found
   }
+}
+
+/** The project and title of each of `ids` that has a record, archived ones too: what `/stats` shows a chat by (BTN-2791). */
+export async function chatFaces(db: Queryable, ids: string[]): Promise<Record<string, { projectId: string; title: string | null }>> {
+  if (ids.length === 0) return {}
+  const { rows } = await db.query<ChatRow>(`select ${COLUMNS} from chats where id in (${ids.map((_, index) => `$${index + 1}`).join(', ')})`, ids)
+  return Object.fromEntries(rows.map((row) => {
+    const chat = recordOf(row)
+    const title = chatTitleOf(chat)
+    return [chat.id, { projectId: chat.project, title: title === null ? null : cut(title) }]
+  }))
 }
 
 /** `[chat, sessionId]` of the machine's active chats with a session: handed back at its connection (`ChatSessions`, BTN-1772). */

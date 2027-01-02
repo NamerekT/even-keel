@@ -6,7 +6,7 @@ The one table for figures the page shows: money, time, limits, counts. The index
 
 ## What a caller gives
 
-`useDataTable` returns `{ search, table }`: `search` stands beside the table's title, `table` where the table goes. A column says its head and tip, what it sorts by (`value`, `null` for an empty cell) and its `cell`; `numeric` puts it at the right and sorts it from the largest at the first press, `name` gives it the room the others leave. The rest is optional: `detail` (what a press on a row unfolds), `searchText` (no search without it), `pinned` (a row that always stands last), `line` (the narrow list).
+`useDataTable` returns `{ search, table }`: `search` stands beside the table's title, `table` where the table goes. A column says its head and tip, what it sorts by (`value`, `null` for an empty cell) and its `cell`; `numeric` puts it at the right and sorts it from the largest at the first press, `lead` with it keeps the column and its head at the left (a figure with a drawing after it, such as the limit's cells), `name` gives it the room the others leave. The rest is optional: `detail` (what a press on a row unfolds), `searchText` (no search without it), `pinned` (a row that always stands last), `line` (the narrow list).
 
 ## What the block does
 

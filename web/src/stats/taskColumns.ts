@@ -1,4 +1,4 @@
-import type { StatsTaskRow } from '../../../src/stats/model.js'
+import type { StatsSpend, StatsTaskRow } from '../../../src/stats/model.js'
 
 export type Column = 'task' | 'project' | 'status' | 'cost' | 'limit' | 'estimate' | 'active' | 'wait' | 'sessions' | 'handoffs' | 'compacts' | 'spans'
 
@@ -23,7 +23,15 @@ export const COLUMNS: TaskColumn[] = [
 ]
 
 export const handoffs = (row: StatsTaskRow) => row.relays + row.checkpoints + row.restarts
-export const compacts = (row: StatsTaskRow) => row.compactsAuto + row.compactsManual
+export const compacts = (row: Pick<StatsSpend, 'compactsAuto' | 'compactsManual'>) => row.compactsAuto + row.compactsManual
+
+/** What a table's limit column shows: the 5-hour windows, the week where no row has one, or nothing. */
+export type LimitMode = '5h' | '7d'
+
+export function limitMode(rows: readonly Pick<StatsSpend, 'limit' | 'limit5h'>[]): LimitMode | null {
+  if (rows.some((row) => row.limit5h !== null)) return '5h'
+  return rows.some((row) => row.limit !== null) ? '7d' : null
+}
 
 /** What a column sorts by; `null` — its cell is empty. */
 export function sortValue(row: StatsTaskRow, column: Column): string | number | null {
@@ -53,7 +61,7 @@ function filled(row: StatsTaskRow, column: Column): boolean {
     case 'status':
       return row.status !== null && row.status !== ''
     case 'limit':
-      return row.limit !== null
+      return limitMode([row]) !== null
     case 'estimate':
       return row.estimateH !== null
     case 'active':
@@ -72,7 +80,7 @@ function filled(row: StatsTaskRow, column: Column): boolean {
 }
 
 /** What a narrow screen's row shows by itself; the rest of the columns are facts of its expanded part (BTN-2272). */
-const ON_ROW: readonly Column[] = ['task', 'project', 'status', 'cost', 'active']
+const ON_ROW: readonly Column[] = ['task', 'project', 'status', 'cost', 'limit', 'active']
 
 export function detailColumns(row: StatsTaskRow): TaskColumn[] {
   return COLUMNS.filter((column) => !ON_ROW.includes(column.key) && filled(row, column.key))

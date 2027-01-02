@@ -16,6 +16,7 @@ function task(id: string, fields: Partial<StatsTaskRow>): StatsTaskRow {
     agentMisses: 0,
     agentMissCost: null,
     limit: null,
+    limit5h: null,
     sessions: 1,
     relays: 0,
     checkpoints: 0,

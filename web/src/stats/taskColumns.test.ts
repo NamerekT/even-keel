@@ -16,6 +16,7 @@ function task(id: string, fields: Partial<StatsTaskRow> = {}): StatsTaskRow {
     agentMisses: 0,
     agentMissCost: null,
     limit: null,
+    limit5h: null,
     sessions: 1,
     relays: 0,
     checkpoints: 0,
@@ -57,6 +58,11 @@ describe('shownColumns', () => {
     expect(keys([task('ABC-1', { compactsAuto: 2 })])).toContain('compacts')
   })
 
+  it('shows the limit by either window (BTN-2791)', () => {
+    expect(keys([task('ABC-1', { limit5h: 40 })])).toContain('limit')
+    expect(keys([task('ABC-1', { limit: 3 })])).toContain('limit')
+  })
+
   it('does not count a zero wait or an empty status as a value', () => {
     expect(keys([task('ABC-1', { waitS: 0, status: null })])).toEqual(['task', 'cost', 'sessions'])
   })
@@ -80,7 +86,7 @@ describe('detailColumns', () => {
 
   it('names what the two lines of a narrow row leave out', () => {
     const row = task('ABC-1', { limit: 3, estimateH: 1, activeS: 600, waitS: 60, checkpoints: 1, compactsManual: 1, spans: 2 })
-    expect(detail(row)).toEqual(['limit', 'estimate', 'wait', 'sessions', 'handoffs', 'compacts', 'spans'])
+    expect(detail(row)).toEqual(['estimate', 'wait', 'sessions', 'handoffs', 'compacts', 'spans'])
   })
 
   it('leaves out what this very task has no value for', () => {

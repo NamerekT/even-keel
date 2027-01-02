@@ -35,7 +35,7 @@ The chats are the **Chats** tab of the project page, between Backlog and Setting
   - A switch turns a package on or off for this chat only, at once and without a message to the agent. A name with a blue line under it differs from the project; **As in the project** drops everything this chat has set for itself, what you set under **More** too. "Did not connect" marks a package that is on but whose server the chat could not reach. Packages of skills alone are not here.
   - With OpenCode, and with some models of Copilot, other tools make the next message read the whole chat again; an amber line then says how many tokens that is. Put the switch back and the line goes. Claude and Codex chats have no such cost.
 - A restart of Even Keel keeps every chat and finds its session again.
-- On the stats page a chat's spend counts for no task: the project's chats and their spend stand on a line of their own under the task table.
+- On the stats page a chat's spend counts for no task: each chat has a row of its own in **Chats**, under **Tasks**.
 
 ## Archiving and going on
 

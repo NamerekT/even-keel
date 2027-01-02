@@ -62,13 +62,8 @@ export interface StatsShare {
   cost: number
 }
 
-export interface StatsTaskRow {
-  task: string
-  project: string
-  title: string | null
-  status: string | null
-  /** The task's link as the launch log recorded it (BTN-66); `null` — the page builds it from the tracker's template. */
-  url: string | null
+/** What the sessions of one row spent in a period: a task's or a chat's. */
+export interface StatsSpend {
   /**
    * As paid: a session's real spend on its key where Even Keel read one (BTN-860), the estimate by price elsewhere;
    * with the keep-warm pings of the period (BTN-1413) at their price.
@@ -85,13 +80,24 @@ export interface StatsTaskRow {
   agentMissCost: number | null
   /** The share of a weekly limit, the pings' with it. */
   limit: number | null
+  /** The 5-hour windows it took, in percent of one: 233 is two windows and a third; `null` — not known. */
+  limit5h: number | null
   sessions: number
+  /** Context compactions of the main threads in the period, by the CLI itself and by `/compact`. */
+  compactsAuto: number
+  compactsManual: number
+}
+
+export interface StatsTaskRow extends StatsSpend {
+  task: string
+  project: string
+  title: string | null
+  status: string | null
+  /** The task's link as the launch log recorded it (BTN-66); `null` — the page builds it from the tracker's template. */
+  url: string | null
   relays: number
   checkpoints: number
   restarts: number
-  /** Context compactions of the task's main threads in the period, by the CLI itself and by `/compact`. */
-  compactsAuto: number
-  compactsManual: number
   spans: number
   // Times of the whole task (BTN-55), not only of the period; null when the task has no turns yet.
   estimateH: number | null
@@ -131,7 +137,7 @@ export interface StatsPeriod {
   models: StatsShare[]
   entrypoints: StatsShare[]
   tasks: StatsTaskRow[]
-  /** The project chats of the period, one row per project with any (BTN-1233). */
+  /** The project chats with spend in the period, one row a chat (BTN-1233, BTN-2791). */
   chats: StatsChatRow[]
   weeks: StatsWeekReason[]
   stuck: StatsStuck[]
@@ -139,15 +145,21 @@ export interface StatsPeriod {
   machines?: string[]
 }
 
-/** A project's chats (BTN-1229) in a period: sessions without a task, apart from the tasks. */
-export interface StatsChatRow {
+/** What Even Keel's own record of a chat adds to its row: where it opens and how it is called. */
+export interface StatsChatFace {
+  projectId: string | null
+  title: string | null
+}
+
+/**
+ * A project chat (BTN-1229) in a period: its sessions have no task, so their money is in no task's row. `projectId` is
+ * `null` for a chat Even Keel keeps no record of: it opens nowhere, and `title` is its latest session's.
+ */
+export interface StatsChatRow extends StatsSpend, StatsChatFace {
+  chat: string
   project: string
-  chats: number
-  sessions: number
-  /** As paid, like `StatsTaskRow.cost`. */
-  cost: number
-  /** The share of a weekly limit; `null` — not known. */
-  limit: number | null
+  /** The chat's last answer in the period. */
+  lastAt: string
 }
 
 export interface StatsTaskSession {
