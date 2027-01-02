@@ -134,6 +134,7 @@ describe('syncMain', () => {
     ' ! [remote rejected] main -> main (incorrect old value provided)\nerror: failed to push some refs',
     ' ! [remote rejected] main -> main (failed to update ref)\nerror: failed to push some refs',
     " ! [remote rejected] main -> main (cannot lock ref 'refs/heads/main': is at 1a2b but expected 3c4d)",
+    ' ! [remote rejected] main -> main (reference already exists)\nerror: failed to push some refs',
   ])('syncs once more when the remote refused to update its ref: %s', async (out) => {
     const { git, calls } = fakeGit({ ...builtIn, 'push origin main': [{ code: 1, out }, { code: 0 }] })
     expect(await syncMain(git, repo, ['origin'])).toBeNull()

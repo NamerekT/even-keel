@@ -473,8 +473,7 @@
 }
 
 .ci__summary:focus-visible,
-.ci__job-summary:focus-visible,
-.ci__more:focus-visible {
+.ci__job-summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--radius-small);
@@ -487,20 +486,8 @@
 .ci__job-summary:hover .ci__line-name { text-decoration: underline; }
 .ci__job .ci__steps { margin-left: 22px; }
 
-.ci__more {
-  align-self: flex-start;
-  margin-top: var(--space-4);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--text-12);
-  cursor: pointer;
-}
-
-.ci__more:hover {
-  text-decoration: underline;
+.ci__history-foot {
+  margin-top: var(--space-8);
 }
 
 .ci__run {

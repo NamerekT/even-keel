@@ -17,7 +17,6 @@ import type { LeakFileAsk } from '../../../src/leaks/file-model.js'
 import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { formatRatio, formatShare, formatUsd, modelLabel } from '../stats/format.js'
-import { LIST_PAGE } from '../ui/listPage.js'
 import { approx, callText, loadTokens, machinesText, minutes } from './findings.js'
 import type { ChatOf } from './TaskLink.js'
 
@@ -56,10 +55,10 @@ export interface CallRef {
 
 export type Block =
   /**
-   * `first` — how many show before "Show N smaller"; `hold` keeps their room and the button's, so what stands under a
-   * short list does not move. `pieces` `null` — still being read.
+   * `first` — how many of the biggest show before "Show more", one portion when absent; `hold` keeps their room and the
+   * buttons', so what stands under a short list does not move. `pieces` `null` — still being read.
    */
-  | { kind: 'pieces'; title: string; pieces: Piece[] | null; first: number; tone?: 'wait'; hold?: boolean }
+  | { kind: 'pieces'; title: string; pieces: Piece[] | null; first?: number; tone?: 'wait'; hold?: boolean }
   /** How the answer of a call begins, from the session's transcript; `call` `null` — which one is still being read. */
   | { kind: 'answer'; title: string; call: CallRef | null }
   /** The whole call and error of a loop from the transcript, `text` and `error` — as Tally cut them — until it comes. */
@@ -185,7 +184,7 @@ function startItem(part: StartPart, inventory: LeaksInventory, unused: readonly 
   const blocks: Block[] = [
     part.items.length === 0
       ? { kind: 'note', text: part.kind === 'other' ? notes.other : notes.whole }
-      : { kind: 'pieces', title: parts.inside, first: LIST_PAGE, pieces: piecesOf(part.items, (item) => item.tokens, (item) => startPiece(item, start!.machine)) },
+      : { kind: 'pieces', title: parts.inside, pieces: piecesOf(part.items, (item) => item.tokens, (item) => startPiece(item, start!.machine)) },
   ]
   if (load !== null && unused.some((row) => row.kind === load)) blocks.unshift({ kind: 'unused', load })
   return {
@@ -334,7 +333,6 @@ function overEstimateItem(row: OverEstimateRow, waited: boolean, group: string |
         : {
             kind: 'pieces',
             title: parts.commands,
-            first: LIST_PAGE,
             tone: 'wait',
             pieces: piecesOf(row.commands, (each) => each.minutes, (each) => ({
               name: each.command,

@@ -47,7 +47,7 @@ The optional `isPublic` (GitHub: GraphQL `isPrivate`; Forgejo: "not private", so
 
 ### Labels an issue template puts on (BTN-1130)
 
-GitHub, Forgejo and Gitea put the `labels` of an issue form or of a Markdown template's front matter on an issue of any author, and GitLab runs a description template's `/label`, so a required label there lets anyone's issue in (`src/tracker/templates.ts`).
+GitHub, Forgejo and Gitea put the `labels` of an issue form or of a Markdown template's front matter on an issue of any author, so a required label there lets anyone's issue in (`src/tracker/templates.ts`). GitLab runs a description template's `/label` only for the project's members (checked live, GitLab CE 19.5): an account outside the project gets no label, but a Guest does, and a Guest is still an outsider to Even Keel (its own are from Reporter). So on a GitLab source the band and the wizard's note say "any project member, Guests included" (`membersOnly`, `web/src/templateHits.ts`).
 
 - Every full read of a reader of a tracker with `isPublic` reads the issue templates (`.github/`, `.gitea/`, `.forgejo/` `ISSUE_TEMPLATE`, `.gitlab/issue_templates/`) off the project's main branch, again only once the branch moves (`IssueTemplateReader`), and only where one of the folder's remotes is the reader's repository (`isOwnRepo`): a feed of another repository is not checked.
 - The required labels found there go into `TrackerView.templateHits` by reader; the intake's tick does the same for `intakeLabel` into `EvenKeelState.intakeTemplates`; the wizard's check gives them as `templateHits`.

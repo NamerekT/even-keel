@@ -3,8 +3,9 @@ import type { Git } from '../git/types.js'
 
 /**
  * Issue templates of a branch and the labels they put on (BTN-1130): GitHub, Forgejo and Gitea put a template's labels
- * on an issue of any author, GitLab runs a description template's `/label`. A label the chain or the intake trusts as a
- * person's go must not be among them.
+ * on an issue of any author; GitLab runs a description template's `/label` only for the project's members, Guest and
+ * above, and a Guest is still an outsider to Even Keel. A label the chain or the intake trusts as a person's go must not
+ * be among them.
  */
 export interface IssueTemplate {
   /** Its path on the branch. */

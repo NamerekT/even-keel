@@ -2,34 +2,34 @@ import { describe, expect, it } from 'vitest'
 import { taskRun } from '../../../src/sessions/runs.js'
 import type { TaskComment } from '../../../src/tracker/card.js'
 import type { TaskChange } from '../../../src/tracker/history.js'
-import { changeRows, changeRun, journalAuthor, journalItems, journalModel, journalWindow, JOURNAL_SHOWN, repliesOf } from './journalView.js'
+import { changeRows, changeRun, journalAuthor, journalItems, journalModel, journalWindow, repliesOf } from './journalView.js'
 
 const note = (at: number, journal?: TaskComment['journal']): TaskComment => ({ author: 'John Doe', at, text: `note ${at}`, journal })
 
 const texts = { you: 'You', agent: 'Agent', service: 'Even Keel', noAuthor: 'no author' }
 
 describe('journalWindow', () => {
+  const entries = (count: number) => Array.from({ length: count }, (_, index) => note(index))
+
   it('puts the newest entry first whatever order the tracker gave (BTN-1451)', () => {
-    const { shown, hidden } = journalWindow([note(1), note(3), note(2)], false)
+    const { shown, next } = journalWindow([note(1), note(3), note(2)], 0, 16)
     expect(shown.map((each) => each.at)).toEqual([3, 2, 1])
-    expect(hidden).toBe(0)
+    expect(next).toBe(0)
   })
 
-  it('shows only the newest entries of a long journal and counts the older rest', () => {
-    const comments = Array.from({ length: JOURNAL_SHOWN + 5 }, (_, index) => note(index))
-    const { shown, hidden } = journalWindow(comments, false)
-    expect(shown).toHaveLength(JOURNAL_SHOWN)
-    expect(shown[0]!.at).toBe(JOURNAL_SHOWN + 4)
+  it('shows only the newest portion of a long journal and counts the next one', () => {
+    const { shown, next, collapsible } = journalWindow(entries(21), 0, 16)
+    expect(shown).toHaveLength(16)
+    expect(shown[0]!.at).toBe(20)
     expect(shown.at(-1)!.at).toBe(5)
-    expect(hidden).toBe(5)
+    expect([next, collapsible]).toEqual([5, false])
   })
 
-  it('shows every entry once asked to, the oldest last', () => {
-    const comments = Array.from({ length: JOURNAL_SHOWN + 5 }, (_, index) => note(index))
-    const { shown, hidden } = journalWindow(comments, true)
-    expect(shown).toHaveLength(JOURNAL_SHOWN + 5)
+  it('adds a portion a press, the oldest last', () => {
+    const { shown, next, collapsible } = journalWindow(entries(21), 1, 16)
+    expect(shown).toHaveLength(21)
     expect(shown.at(-1)!.at).toBe(0)
-    expect(hidden).toBe(0)
+    expect([next, collapsible]).toEqual([0, true])
   })
 })
 

@@ -6,7 +6,13 @@ import type { Git, GitResult } from './types.js'
  * as `[rejected]` before sending, or as the remote's refusal to update the ref when the other push landed after this
  * one read the remote's refs (BTN-686). Other `[remote rejected]` reasons, a declined server hook among them, stay.
  */
-export const REJECTED = /\[rejected\]|\[remote rejected\][^\n]*\((?:incorrect old value|failed to update ref|cannot lock ref|failed to lock|stale info)/
+export const REJECTED = /\[rejected\]|\[remote rejected\][^\n]*\((?:incorrect old value|failed to update ref|cannot lock ref|failed to lock|stale info|reference already exists)/
+
+/** The line of a failed push's output that says why: the ref's refusal, else the first one besides the remote's address. */
+export function pushRefusal(out: string): string {
+  const lines = out.split('\n').map((line) => line.trim()).filter((line) => line !== '' && !line.startsWith('To '))
+  return lines.find((line) => line.startsWith('! ')) ?? lines[0] ?? out
+}
 
 /** What git (curl or ssh under it) says when it never reached the remote; a refusal of the remote is not among it. */
 const UNREACHABLE =

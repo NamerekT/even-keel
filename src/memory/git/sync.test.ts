@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync, unlinkSync } from 'node:fs'
+import { mkdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runGit } from '../../git/run.js'
@@ -171,5 +171,51 @@ describe('MemorySync', { timeout: 120_000 }, () => {
     a.timers[0]!.run()
     await a.sync.sync()
     expect(await inBare()).toContain('one.md')
+  })
+
+  const preReceive = async (script: string) => {
+    const hooks = join(bare, 'hooks')
+    mkdirSync(hooks, { recursive: true })
+    writeFileSync(join(hooks, 'pre-receive'), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
+    await git(bare, 'config', 'core.hooksPath', hooks.replaceAll('\\', '/'))
+  }
+
+  // Another copy's push lands after this one read the remote's refs: the hook moves `main` under the push (BTN-2849).
+  it.each(['a remote that has commits', 'a still empty remote'])('pushes again at once when main moved during the push to %s', async (to) => {
+    const a = copy('a')
+    await a.sync.start()
+    if (to === 'a remote that has commits') {
+      write(a, 'first.md', record('first', 'Before'))
+      await a.sync.sync()
+    }
+    const b = copy('b')
+    await b.sync.start()
+    const before = to === 'a remote that has commits' ? await git(bare, 'rev-parse', MEMORY_BRANCH) : null
+    write(b, 'theirs.md', record('theirs', 'Theirs'))
+    await b.sync.sync()
+    await git(bare, 'update-ref', 'refs/heads/theirs', MEMORY_BRANCH)
+    if (before === null) await git(bare, 'update-ref', '-d', `refs/heads/${MEMORY_BRANCH}`)
+    else await git(bare, 'update-ref', `refs/heads/${MEMORY_BRANCH}`, before)
+    // A hook may not update refs inside the push's quarantine.
+    await preReceive(`[ -f raced ] && exit 0\ntouch raced\nenv -u GIT_QUARANTINE_PATH git update-ref refs/heads/${MEMORY_BRANCH} refs/heads/theirs`)
+
+    write(a, 'mine.md', record('mine', 'Mine'))
+    a.commands.length = 0
+    expect(await a.sync.sync()).toMatchObject({ reached: true })
+    expect(a.commands.filter((command) => command === 'push')).toHaveLength(2)
+    expect(a.timers).toEqual([])
+    expect(await inBare()).toEqual(expect.arrayContaining(['mine.md', 'theirs.md']))
+  })
+
+  it("does not repeat a push a hook of the remote declined, and logs git's reason", async () => {
+    const a = copy('a')
+    await a.sync.start()
+    await preReceive('exit 1')
+    write(a, 'tone.md', record('tone', 'Short'))
+    a.commands.length = 0
+    expect(await a.sync.sync()).toMatchObject({ reached: false })
+    expect(a.commands.filter((command) => command === 'push')).toHaveLength(1)
+    expect(a.timers.map((timer) => timer.ms)).toEqual([RETRY_MS])
+    expect(logs.filter((line) => line.includes('cannot push'))).toEqual([expect.stringMatching(/the commits stay here: ! \[remote rejected\] .*\(pre-receive hook declined\)$/)])
   })
 })

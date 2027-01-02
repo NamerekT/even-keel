@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -96,6 +96,17 @@ describe('RemoteMirror (BTN-1649)', { timeout: 60_000 }, () => {
     await mirror.push(ONE)
     expect(await branchOf(ONE)).toBe(head)
     expect(logs[1]).toBe(`memory: ${ONE} reached the mirror again`)
+  })
+
+  it("logs git's reason for a push the mirror's hook declined, not a branch left behind (BTN-2849)", async () => {
+    const hooks = join(root, 'mirror.git', 'hooks')
+    mkdirSync(hooks, { recursive: true })
+    writeFileSync(join(hooks, 'pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    await git(root, '-C', join(root, 'mirror.git'), 'config', 'core.hooksPath', hooks.replaceAll('\\', '/'))
+    await land(ONE, 'a.md')
+    await mirror.push(ONE)
+    expect(logs).toEqual([expect.stringMatching(/tried again at its next push: ! \[remote rejected\] .*\(pre-receive hook declined\)$/)])
+    expect(mirror.view()?.code).toBe('memory.mirrorPrivate')
   })
 
   it("never rewrites the mirror's branch when it holds commits the hub lacks", async () => {

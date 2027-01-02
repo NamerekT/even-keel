@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { isOwnName } from '../../../src/chain/fix.js'
 import type { FixEpisode } from '../../../src/chain/launches.js'
@@ -24,8 +24,11 @@ import { runnerText } from '../ci.js'
 import { formatAgo, formatClock } from '../format.js'
 import { t } from '../i18n/index.js'
 import { issueLink } from '../state.js'
-import { Fold, FoldBody, FoldPresence, FoldSlot } from '../ui/Fold.js'
+import { Fold, FoldSlot } from '../ui/Fold.js'
 import { ClockIcon } from '../ui/icons.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
+import { portionOf, stepsShowing } from '../ui/portion.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { useHeightGlide } from '../ui/useHeightGlide.js'
 
@@ -49,8 +52,8 @@ export interface Fixes {
   pushes: Record<string, PushBy>
 }
 
-/** How many pushes the history shows before "Show all". */
-const HISTORY_SHOWN = 5
+/** How many pushes the folded history shows as dots. */
+const HISTORY_DOTS = 5
 
 /** A run's length after a clock, a cell of its own; `title` says it in words. */
 export function Length({ length }: { length: number }) {
@@ -325,7 +328,7 @@ function Line({ status, name, length, steps }: { status: CiRun['status']; name: 
   )
 }
 
-/** A row per push, folded to the last pushes as dots; open on the fix the panel was opened on, with every push when its one is past the first ones. */
+/** A row per push, folded to the last pushes as dots; open on the fix the panel was opened on, as far as its push. */
 export function History({
   runs,
   now,
@@ -341,11 +344,13 @@ export function History({
   brought: Record<string, string[]>
   urls: TrackerUrls
 }) {
-  const [more, setMore] = useState(false)
-  const older = useId()
+  /** The portions the person asked for (BTN-2795); `null` — nothing pressed yet. */
+  const [pressed, setPressed] = useState<number | null>(null)
+  const portion = usePageSize()
   const pushes = pushesOf(runs)
   const markedAt = pushes.findIndex((push) => marked.has(push.commit))
-  const all = more || markedAt >= HISTORY_SHOWN || pushes.length <= HISTORY_SHOWN
+  const steps = pressed ?? (markedAt >= 0 ? stepsShowing(markedAt, portion) : 0)
+  const page = portionOf(pushes.length, steps, portion)
   const row = (push: PushRuns) => (
     <PushRow key={push.key} push={push} now={now} marked={marked.has(push.commit)} by={by[push.commit]} brought={brought[push.commit]} urls={urls} />
   )
@@ -357,25 +362,22 @@ export function History({
       summary={
         <>
           {t.ci.history}
-          <Dots looks={pushes.slice(0, HISTORY_SHOWN).map((push) => pushStatus(push.runs))} />
+          <Dots looks={pushes.slice(0, HISTORY_DOTS).map((push) => pushStatus(push.runs))} />
         </>
       }
     >
       {() => (
         <>
-          <ul className="ci__history">{pushes.slice(0, HISTORY_SHOWN).map(row)}</ul>
-          {pushes.length > HISTORY_SHOWN && (
-            <FoldBody id={older} open={all}>
-              <ul className="ci__history">{pushes.slice(HISTORY_SHOWN).map(row)}</ul>
-            </FoldBody>
-          )}
-          <FoldPresence appear={false}>
-            {!all && (
-              <button type="button" className="ci__more" aria-controls={older} aria-expanded={false} onClick={() => setMore(true)}>
-                {t.ci.showAll(pushes.length)}
-              </button>
-            )}
-          </FoldPresence>
+          <ul className="ci__history">{pushes.slice(0, page.shown).map(row)}</ul>
+          <ListFoot
+            className="ci__history-foot"
+            shown={page.shown}
+            next={page.next}
+            collapsible={page.collapsible}
+            tip={t.listFoot.hidden(pushes.length - page.shown)}
+            onMore={() => setPressed(steps + 1)}
+            onCollapse={() => setPressed(0)}
+          />
         </>
       )}
     </Fold>

@@ -84,12 +84,13 @@ export interface OutsidePage {
   hidden: number
   /** How many rows the next press adds. */
   next: number
+  collapsible: boolean
 }
 
 /** A group cut as a long milestone of the chain is (`milestonePage`), across its milestones and statuses: the rest goes on under the same headings. */
-export function outsidePage(group: OutsideGroup, more: number): OutsidePage {
+export function outsidePage(group: OutsideGroup, more: number, size: number): OutsidePage {
   const rows = group.milestones.flatMap((section) => section.statuses.flatMap((status) => status.tasks.map((each) => ({ id: each.task.id, each }))))
-  const page = milestonePage(rows, more, { keeps: () => false })
+  const page = milestonePage(rows, more, { keeps: () => false, size })
   const kept = new Set(page.head.map((row) => row.id))
   const sections = group.milestones.flatMap((section) => {
     const statuses = section.statuses.flatMap((status) => {
@@ -99,7 +100,30 @@ export function outsidePage(group: OutsideGroup, more: number): OutsidePage {
     const count = section.statuses.reduce((sum, status) => sum + status.tasks.length, 0)
     return statuses.length === 0 ? [] : [{ milestone: section.milestone, count, statuses }]
   })
-  return { sections, hidden: page.hidden, next: page.next }
+  return { sections, hidden: page.hidden, next: page.next, collapsible: page.collapsible }
+}
+
+/** What the view's archive shows of the rows read so far (BTN-2795): the last closed first, `shown` of them. */
+export interface ArchiveWindow {
+  shown: number
+  /** How many rows the next press adds; `null` — older pages are left, how many there are is unknown; 0 — none. */
+  next: number | null
+  collapsible: boolean
+  /** The portions asked for are not read whole yet: the next page is to be read. */
+  short: boolean
+}
+
+/**
+ * `loaded` — the rows read so far, `more` — the server has older pages, `presses` — of "Show more". A portion shows once
+ * it is read whole, so a press brings all its rows at once whatever the server's page is.
+ */
+export function outsideArchiveWindow(loaded: number, more: boolean, presses: number, size: number): ArchiveWindow {
+  const wanted = size * (presses + 1)
+  const short = more && loaded < wanted
+  const shown = Math.min(loaded, short ? size * Math.max(1, presses) : wanted)
+  const left = loaded - shown
+  const next = more ? null : Math.min(size, left)
+  return { shown, next, collapsible: shown > size, short }
 }
 
 /**

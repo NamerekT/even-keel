@@ -123,31 +123,8 @@
   gap: 6px;
 }
 
-.chain__more {
-  flex: none;
-  margin: -4px 0;
-  padding: 3px 8px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--text-12);
-  font-weight: 400;
-  cursor: pointer;
-}
-
-.chain__more:hover {
-  background: var(--surface-muted);
-}
-
-.chain__more:focus-visible {
-  outline: 2px solid var(--accent);
-}
-
 /* An older page of the archive on its way (BTN-1445): the pressed button spins, the page's loader stays still. */
-.chain__toggle[aria-busy='true'],
-.chain__more[aria-busy='true'] {
+.chain__toggle[aria-busy='true'] {
   cursor: progress;
 }
 
@@ -155,8 +132,7 @@
   display: none;
 }
 
-.chain__toggle[aria-busy='true']::before,
-.chain__more[aria-busy='true']::before {
+.chain__toggle[aria-busy='true']::before {
   content: '';
   flex: none;
   width: 12px;
@@ -168,22 +144,8 @@
   animation: spin var(--motion-spin) linear infinite var(--endless);
 }
 
-.chain__more[aria-busy='true'] {
-  position: relative;
-  color: transparent;
-}
-
-.chain__more[aria-busy='true']::before {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  border-color: var(--accent);
-  border-right-color: transparent;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .chain__toggle[aria-busy='true']::before,
-  .chain__more[aria-busy='true']::before {
+  .chain__toggle[aria-busy='true']::before {
     animation-duration: 3s;
   }
 }

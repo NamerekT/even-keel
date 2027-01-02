@@ -8,14 +8,18 @@ import { Component, createElement, useLayoutEffect, useRef, type ReactNode, type
  *
  * The scroll is read as the commit begins, not in the render: a long render takes several frames, and a page scrolled up
  * in them, by a finger or by "Show" (BTN-2257), would be thrown back.
+ *
+ * A commit of "Collapse" (`collapses` counts them) is left as it is: there the page was scrolled up on purpose, to hold
+ * the pressed button (`useSteady`, BTN-2795).
  */
-export function useKeptScroll(view: string): ReactNode {
-  const committed = useRef(view)
+export function useKeptScroll(view: string, collapses: number): ReactNode {
+  const shows = `${view}#${collapses}`
+  const committed = useRef(shows)
   const before = useRef(0)
 
   useLayoutEffect(() => {
-    const same = committed.current === view
-    committed.current = view
+    const same = committed.current === shows
+    committed.current = shows
     const page = document.scrollingElement
     if (same && page !== null && page.scrollTop < before.current) page.scrollTop = before.current
   })

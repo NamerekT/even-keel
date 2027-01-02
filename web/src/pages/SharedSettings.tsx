@@ -102,8 +102,6 @@ import { poolShown } from './ProjectMachinesTab.js'
 import './settings.css'
 
 const SCOPE = SHARED_SCOPE
-/** Of the button words, before "N more". */
-const WORDS_SHOWN = 16
 
 export function SharedSettings({ state }: { state: EvenKeelState }) {
   const { config, configError } = state
@@ -498,7 +496,6 @@ export function SharedSettings({ state }: { state: EvenKeelState }) {
                 empty={t.shared.browserRiskyEmpty}
                 factory={DEFAULT_RISKY}
                 finds={(word, label) => isRisky(label, [word])}
-                first={WORDS_SHOWN}
                 invalid={errorOf('browserRisky') !== null}
                 onChange={(value) => edit('browserRisky', value)}
               />

@@ -2,9 +2,6 @@ import type { Task } from '../../../src/tracker/model.js'
 import { searchWords } from '../ui/foundPieces.js'
 import { runSearchText, type RunLook } from '../ui/runLabel.js'
 
-/** How many backlog rows show at first and how many each "More" adds (BTN-982). */
-export const BACKLOG_PAGE = 50
-
 const haystack = (task: Task, run: RunLook | null): string =>
   [task.id, task.title, run === null ? '' : runSearchText(run), task.milestone?.label ?? ''].join('\n').toLowerCase()
 
@@ -22,6 +19,3 @@ export function searchBacklog(tasks: readonly Task[], query: string, runOf: (tas
     return words.every((word) => text.includes(word))
   })
 }
-
-/** The rows shown after a press of "More": one page more, never past the list. */
-export const nextLimit = (limit: number, total: number): number => Math.min(limit + BACKLOG_PAGE, Math.max(limit, total))

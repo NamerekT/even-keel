@@ -1,16 +1,14 @@
 import { taskRun, type TaskRun } from '../../../src/sessions/runs.js'
 import type { TaskComment } from '../../../src/tracker/card.js'
 import { groupChanges, type ChangeField, type ChangeGroup, type TaskChange } from '../../../src/tracker/history.js'
+import { portionOf } from '../ui/portion.js'
 import type { RunLook } from '../ui/runLabel.js'
 
-/** How many of the latest entries a long journal shows before "N more". */
-export const JOURNAL_SHOWN = 20
-
-/** The entries the newest first (BTN-1451); `hidden` — how many older ones stay folded under "N more". */
-export function journalWindow<T extends { at: number }>(entries: T[], all: boolean): { shown: T[]; hidden: number } {
+/** The entries the newest first (BTN-1451), cut by portions after `steps` presses of "Show more". */
+export function journalWindow<T extends { at: number }>(entries: T[], steps: number, size: number): { shown: T[]; next: number; collapsible: boolean } {
   const sorted = [...entries].sort((a, b) => b.at - a.at)
-  const hidden = all ? 0 : Math.max(0, sorted.length - JOURNAL_SHOWN)
-  return { shown: sorted.slice(0, sorted.length - hidden), hidden }
+  const { shown, next, collapsible } = portionOf(sorted.length, steps, size)
+  return { shown: sorted.slice(0, shown), next, collapsible }
 }
 
 /** The replies in a comment's thread (BTN-909), the oldest first; never folded. */

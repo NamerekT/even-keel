@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runGit } from '../../git/run.js'
+import { pushRefusal, REJECTED } from '../../git/sync.js'
 import type { Git, GitResult } from '../../git/types.js'
 import { fileHash, MEMORY_INDEX, MIRROR_MARK, parseMemoryFile, type MemoryFact } from '../record.js'
 import { conflictTrailer, openConflicts, pendingConflicts, SAVED_FILE, saveConflicts, savedMarks } from './conflicts.js'
@@ -455,8 +456,8 @@ export class MemorySync {
       this.deps.pushed?.()
       return 'pushed'
     }
-    if (/\[rejected\]|fetch first|non-fast-forward/.test(pushed.out)) return 'rejected'
-    this.deps.log(`${this.label}: ${folder} cannot push to its repository, the commits stay here: ${pushed.out.split('\n')[0]}`)
+    if (REJECTED.test(pushed.out)) return 'rejected'
+    this.deps.log(`${this.label}: ${folder} cannot push to its repository, the commits stay here: ${pushRefusal(pushed.out)}`)
     return 'failed'
   }
 

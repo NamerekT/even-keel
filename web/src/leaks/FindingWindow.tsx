@@ -9,7 +9,9 @@ import { useBackdropClose } from '../ui/backdrop.js'
 import { Band } from '../ui/blocks.js'
 import { FoldBody } from '../ui/Fold.js'
 import { ChevronIcon, CloseIcon, PrevIcon } from '../ui/icons.js'
-import { LIST_PAGE } from '../ui/listPage.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
+import { portionOf, stepsShowing } from '../ui/portion.js'
 import { canCopy } from '../ui/useCopied.js'
 import { FindingInside } from './FindingInside.js'
 import type { Item } from './items.js'
@@ -172,12 +174,13 @@ export function FindingWindow(props: Props) {
 /** The rows and what is inside the picked one. */
 function Body({ items, query, total, first, project, taskTip, chosen, extra, onUnused = () => {}, onChat }: Props & { onChat: (of: ChatOf) => void }) {
   const [picked, setPicked] = useState(first ?? items[0]?.key)
-  const [shown, setShown] = useState(() => Math.max(LIST_PAGE, Math.ceil((items.findIndex((item) => item.key === first) + 1) / LIST_PAGE) * LIST_PAGE))
+  const portion = usePageSize()
+  const [steps, setSteps] = useState(() => stepsShowing(items.findIndex((item) => item.key === first), portion))
   // A phone shows one side at a time, the list first; a row named by the caller opens at once.
   const [inside, setInside] = useState(first !== undefined)
   const back = useRef<HTMLButtonElement>(null)
   const item = items.find((each) => each.key === picked) ?? items[0]
-  const rest = items.length - shown
+  const page = portionOf(items.length, steps, portion)
 
   useEffect(() => {
     if (inside) back.current?.focus({ preventScroll: true })
@@ -187,7 +190,7 @@ function Body({ items, query, total, first, project, taskTip, chosen, extra, onU
   return (
     <div className="finding__body" data-inside={inside}>
       <nav className="finding__list" aria-label={t.leaks.window.list}>
-        {items.slice(0, shown).map((each, index) => (
+        {items.slice(0, page.shown).map((each, index) => (
           <Row
             key={each.key}
             item={each}
@@ -200,12 +203,16 @@ function Body({ items, query, total, first, project, taskTip, chosen, extra, onU
             }}
           />
         ))}
-        {rest > 0 && (
-          <button type="button" className="button button--small finding__more" onClick={() => setShown(shown + LIST_PAGE)}>
-            {t.leaks.window.more(Math.min(rest, LIST_PAGE))}
-          </button>
-        )}
-        {rest <= 0 && total > items.length && <p className="finding__beyond">{t.leaks.window.beyond(total - items.length)}</p>}
+        <ListFoot
+          className="finding__paging"
+          shown={page.shown}
+          next={page.next}
+          collapsible={page.collapsible}
+          tip={t.listFoot.hidden(items.length - page.shown)}
+          onMore={() => setSteps(steps + 1)}
+          onCollapse={() => setSteps(0)}
+        />
+        {page.next === 0 && total > items.length && <p className="finding__beyond">{t.leaks.window.beyond(total - items.length)}</p>}
       </nav>
       <div key={item.key} className="finding__inside">
         <FindingInside

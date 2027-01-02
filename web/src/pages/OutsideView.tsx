@@ -8,11 +8,13 @@ import { chainTo } from '../parents.js'
 import type { ChainBlock } from '../state.js'
 import { taskLamp } from '../taskLamp.js'
 import { Bracket } from '../ui/Bracket.js'
-import { ChevronIcon, FlagIcon } from '../ui/icons.js'
+import { FlagIcon } from '../ui/icons.js'
 import { FoldBody } from '../ui/Fold.js'
 import { Lamp } from '../ui/Lamp.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
 import { Loading } from '../ui/Loader.js'
-import { chainHolders, freshArchive, heldInChain, openText, outsideGroups, outsidePage, outsideShown, parseOpen, type OutsideGroup } from '../ui/outside.js'
+import { chainHolders, freshArchive, heldInChain, openText, outsideArchiveWindow, outsideGroups, outsidePage, outsideShown, parseOpen, type ArchiveWindow, type OutsideGroup } from '../ui/outside.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { Tipped } from '../ui/Tipped.js'
 import { compareTasks, OUTSIDE_ORDER_KEY, useBacklogOrder } from './backlogOrder.js'
@@ -61,6 +63,12 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
   const [archiveOpen, setArchiveOpen] = useArchiveOpen(project)
   const [order, setOrder] = useBacklogOrder(OUTSIDE_ORDER_KEY)
   const [more, setMore] = useState<Partial<Record<OutsideReason, number>>>({})
+  /** The rows of one portion of the long lists (BTN-2795). */
+  const portion = usePageSize()
+  /** The presses of "Show more" under the archive. */
+  const [presses, setPresses] = useState(0)
+  /** A page that failed is not asked again until a press. */
+  const halted = useRef(false)
   const readAt = state?.trackers.find((view) => view.projects.includes(project))?.readAt[project]
   /** Bumped by every read: an answer of an earlier one is late. */
   const reads = useRef(0)
@@ -84,6 +92,8 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
   }
 
   useEffect(() => {
+    setPresses(0)
+    halted.current = false
     readAll(false)
     return () => {
       reads.current += 1
@@ -113,9 +123,19 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
           return { tasks: [...(current?.tasks ?? []), ...page.tasks.filter((task) => !known.has(task.id))], next: page.next }
         })
       })
-      .catch((error: unknown) => console.warn(`outside/archive ${project}: ${error instanceof Error ? error.message : String(error)}`))
+      .catch((error: unknown) => {
+        console.warn(`outside/archive ${project}: ${error instanceof Error ? error.message : String(error)}`)
+        if (id !== epoch.current) return
+        halted.current = true
+        setPresses((count) => Math.max(0, count - 1))
+      })
       .finally(() => setArchiveBusy(false))
   }
+  const cut = outsideArchiveWindow(archive?.tasks.length ?? 0, archive !== null && archive.next !== null, presses, portion)
+  // The server's page is smaller than a portion may be: pages are read until the asked portions are whole.
+  useEffect(() => {
+    if (archiveOpen && cut.short && !archiveBusy && !halted.current) older()
+  }, [archive, archiveOpen, archiveBusy, cut.short])
 
   const chain = state?.chain.projects[project]
   // What the chain orders and the backlog stay theirs, whatever the read said; a waiting blocker stands in both (BTN-1768).
@@ -132,9 +152,14 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
       <OutsideArchive
         archive={archive}
         open={archiveOpen}
-        busy={archiveBusy}
+        cut={cut}
+        busy={archiveBusy && cut.short}
         onToggle={() => setArchiveOpen(!archiveOpen)}
-        onOlder={older}
+        onMore={() => {
+          halted.current = false
+          setPresses(presses + 1)
+        }}
+        onCollapse={() => setPresses(0)}
         onCard={onCard}
         tools={
           <span className="chain__switch outside__tools">
@@ -162,8 +187,10 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
                 chain={blocks}
                 open={open.includes(group.reason)}
                 more={more[group.reason] ?? 0}
+                portion={portion}
                 onToggle={() => setOpen(group.reason, !open.includes(group.reason))}
                 onMore={() => setMore((current) => ({ ...current, [group.reason]: (current[group.reason] ?? 0) + 1 }))}
+                onCollapse={() => setMore((current) => ({ ...current, [group.reason]: 0 }))}
                 onCard={onCard}
               />
             ))
@@ -177,11 +204,14 @@ export function OutsideView({ project, switcher, chain: blocks, edits = 0, onCar
 interface ArchiveProps {
   archive: Archive | null
   open: boolean
+  cut: ArchiveWindow
+  /** The next portion is being read. */
   busy: boolean
   /** The order switch and the view switch, at the right of the top row. */
   tools: ReactNode
   onToggle: () => void
-  onOlder: () => void
+  onMore: () => void
+  onCollapse: () => void
   onCard: (task: string) => void
 }
 
@@ -189,24 +219,17 @@ interface ArchiveProps {
  * The top row: the archive's line while it has tasks, the switches at its right; unfolded, the closed rows under it, the
  * last closed at the bottom next to the open groups, as the chain's archive has them (BTN-1972).
  */
-function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard }: ArchiveProps) {
-  const tasks = (archive?.tasks ?? []).toReversed()
+function OutsideArchive({ archive, open, cut, busy, tools, onToggle, onMore, onCollapse, onCard }: ArchiveProps) {
+  const read = archive?.tasks ?? []
+  const tasks = read.slice(0, cut.shown).toReversed()
   const left = archive?.next != null
   const line =
-    tasks.length === 0 ? null : (
+    read.length === 0 ? null : (
       <Divider
         name={t.chain.archive}
-        count={t.chain.outside.archiveCount(tasks.length, left)}
+        count={t.chain.outside.archiveCount(read.length, left)}
         hidden={!open}
         toggle={{ expanded: open, title: open ? t.chain.foldArchive : t.chain.openArchive, run: onToggle }}
-        action={
-          open &&
-          left && (
-            <button type="button" className="chain__more" title={t.chain.outside.archiveOlderTip} aria-busy={busy ? 'true' : undefined} onClick={onOlder}>
-              {t.chain.outside.archiveOlder}
-            </button>
-          )
-        }
       />
     )
   return (
@@ -222,6 +245,7 @@ function OutsideArchive({ archive, open, busy, tools, onToggle, onOlder, onCard 
           ))}
         </ol>
       )}
+      {open && tasks.length > 0 && <ListFoot shown={cut.shown} next={cut.next} collapsible={cut.collapsible} busy={busy} onMore={onMore} onCollapse={onCollapse} />}
     </section>
   )
 }
@@ -250,12 +274,14 @@ interface GroupProps {
   chain: readonly ChainBlock[]
   open: boolean
   more: number
+  portion: number
   onToggle: () => void
   onMore: () => void
+  onCollapse: () => void
   onCard: (task: string) => void
 }
 
-function Group({ group, chain, open, more, onToggle, onMore, onCard }: GroupProps) {
+function Group({ group, chain, open, more, portion, onToggle, onMore, onCollapse, onCard }: GroupProps) {
   const id = `outside-${group.reason}`
   return (
     <section className="outside__group">
@@ -265,14 +291,14 @@ function Group({ group, chain, open, more, onToggle, onMore, onCard }: GroupProp
         toggle={{ expanded: open, title: open ? t.chain.outside.fold : t.chain.outside.unfold, run: onToggle }}
       />
       <FoldBody open={open} id={id}>
-        {() => <GroupRows group={group} chain={chain} more={more} onMore={onMore} onCard={onCard} />}
+        {() => <GroupRows group={group} chain={chain} more={more} portion={portion} onMore={onMore} onCollapse={onCollapse} onCard={onCard} />}
       </FoldBody>
     </section>
   )
 }
 
-function GroupRows({ group, chain, more, onMore, onCard }: Omit<GroupProps, 'open' | 'onToggle'>) {
-  const page = outsidePage(group, more)
+function GroupRows({ group, chain, more, portion, onMore, onCollapse, onCard }: Omit<GroupProps, 'open' | 'onToggle'>) {
+  const page = outsidePage(group, more, portion)
   const location = useLocation()
   // A holder's link opens its session panel in the chain, the rest of the address kept.
   const toChain = chainTo(location.search).search
@@ -311,12 +337,7 @@ function GroupRows({ group, chain, more, onMore, onCard }: Omit<GroupProps, 'ope
           ))}
         </div>
       ))}
-      {page.hidden > 0 && (
-        <button type="button" className="chain__page-more" onClick={onMore}>
-          <ChevronIcon />
-          <span>{t.chain.pageMore(page.next, page.hidden)}</span>
-        </button>
-      )}
+      <ListFoot shown={group.count - page.hidden} next={page.next} collapsible={page.collapsible} tip={t.listFoot.hidden(page.hidden)} onMore={onMore} onCollapse={onCollapse} />
     </div>
   )
 }

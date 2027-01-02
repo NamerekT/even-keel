@@ -250,7 +250,7 @@ export function createFakeSource(search: string): LiveSource {
   if (params.get('history') === 'left' && current.state !== null) current.state = withHistoryLeft(current.state)
   if (params.get('trackers') === 'problems' && current.state !== null) current.state.trackers = fakeTrackerProblems(current.state.trackers)
   if (params.get('trackers') === 'public' && current.state !== null) current.state = withPublicSources(current.state)
-  if (params.get('trackers') === 'templates' && current.state !== null) current.state = withTemplateLabels(current.state)
+  if (params.get('trackers')?.startsWith('templates') && current.state !== null) current.state = withTemplateLabels(current.state, params.get('trackers') === 'templates-gitlab')
   if (params.get('trackers') === 'scope' && current.state !== null) current.state = withScopeRefusal(current.state)
   if (params.get('trackers') === 'feedScope' && current.state !== null) current.state = withFeedScopeRefusal(current.state)
   if (params.get('trackers') === 'orgScope' && current.state !== null) current.state = withOrgScopeRefusal(current.state)

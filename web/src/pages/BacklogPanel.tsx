@@ -15,6 +15,9 @@ import { OrderGlide } from '../ui/OrderGlide.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { FoundText } from '../ui/FoundText.js'
 import { foundPieces, searchWords } from '../ui/foundPieces.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
+import { portionOf } from '../ui/portion.js'
 import { PriorityIcon } from '../ui/Priority.js'
 import type { RunLook } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
@@ -25,7 +28,7 @@ import { BACKLOG_PLACE } from '../ui/addGhost.js'
 import { AddGhost } from './AddGhost.js'
 import { sortBacklog, useBacklogOrder } from './backlogOrder.js'
 import { OrderSwitch } from './OrderSwitch.js'
-import { BACKLOG_PAGE, nextLimit, searchBacklog } from './backlogSearch.js'
+import { searchBacklog } from './backlogSearch.js'
 import { CardError } from './CardError.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import { useBacklogDescriptions } from './useBacklogDescriptions.js'
@@ -114,7 +117,9 @@ export function BacklogPanel({ project, describes = false, tasks, runOf, works, 
   const mixed = new Set(tasks.map((task) => task.status.name)).size > 1
   const [order, setOrder] = useBacklogOrder()
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(BACKLOG_PAGE)
+  /** The portions opened past the first one (BTN-2795). */
+  const [steps, setSteps] = useState(0)
+  const portion = usePageSize()
   const words = searchWords(query)
   const searching = words.length > 0
   const [descriptions, setDescriptions] = useDescriptionsSwitch()
@@ -123,11 +128,11 @@ export function BacklogPanel({ project, describes = false, tasks, runOf, works, 
   // The row finishes sliding out even when the chain takes the task before it is gone.
   const rows =
     out === null || found.some((task) => task.id === out.task.id) ? found : [...found.slice(0, out.index), out.task, ...found.slice(out.index)]
-  const shown = rows.slice(0, limit)
-  const left = rows.length - shown.length
+  const page = portionOf(rows.length, steps, portion)
+  const shown = rows.slice(0, page.shown)
   const search = (text: string) => {
     setQuery(text)
-    setLimit(BACKLOG_PAGE)
+    setSteps(0)
   }
   const queryRef = useRef(query)
   queryRef.current = query
@@ -167,7 +172,7 @@ export function BacklogPanel({ project, describes = false, tasks, runOf, works, 
       if (event.key !== 'Escape' || document.querySelector('dialog[open]') !== null) return
       if (queryRef.current === '') return onClose()
       setQuery('')
-      setLimit(BACKLOG_PAGE)
+      setSteps(0)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -288,13 +293,14 @@ export function BacklogPanel({ project, describes = false, tasks, runOf, works, 
       </ol>
       <OrderGlide list={listRef} order={order} />
       {searching && rows.length === 0 && !remote.waiting && <p className="placeholder backlog__nothing">{t.project.backlogNothing}</p>}
-      {left > 0 && (
-        <Tipped tip={t.project.backlogMoreTip(left)} className="backlog__more">
-          <button type="button" className="button button--small" onClick={() => setLimit(nextLimit(limit, rows.length))}>
-            {t.project.backlogMore(Math.min(left, BACKLOG_PAGE))}
-          </button>
-        </Tipped>
-      )}
+      <ListFoot
+        shown={page.shown}
+        next={page.next}
+        collapsible={page.collapsible}
+        tip={t.listFoot.hidden(rows.length - page.shown)}
+        onMore={() => setSteps(steps + 1)}
+        onCollapse={() => setSteps(0)}
+      />
     </aside>
   )
 }

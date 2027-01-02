@@ -86,11 +86,13 @@ describe('the list of a finding', () => {
   it('shows a portion at a time and at its end says how many are not listed', async () => {
     await open('loops', true)
     expect(all('.finding__row')).toHaveLength(16)
-    expect(one('.finding__more').textContent).toBe(t.leaks.window.more(14))
+    expect(one('.finding__list .list-foot__more').textContent).toBe(t.listFoot.more(14))
     expect(one('.finding__beyond')).toBeNull()
-    await press('.finding__more')
+    await press('.finding__list .list-foot__more')
     expect(all('.finding__row')).toHaveLength(30)
-    expect([one('.finding__more'), one('.finding__beyond').textContent]).toEqual([null, t.leaks.window.beyond(7)])
+    expect(one('.finding__beyond').textContent).toBe(t.leaks.window.beyond(7))
+    await press('.finding__list .list-foot__collapse')
+    expect(all('.finding__row')).toHaveLength(16)
   })
 
   it('leads from the servers of the start to the barely used ones, and to the norm', async () => {

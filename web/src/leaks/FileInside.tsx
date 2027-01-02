@@ -5,7 +5,9 @@ import { SourceView } from '../pages/FileTab.js'
 import { ReadFailure } from '../pages/ReadFailure.js'
 import { NextIcon } from '../ui/icons.js'
 import { stillMotion } from '../ui/landing.js'
-import { LIST_PAGE } from '../ui/listPage.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
+import { portionOf } from '../ui/portion.js'
 import { SessionMarkdown } from '../ui/SessionMarkdown.js'
 import { memoryFile, type Item, type ItemFact, type ItemFile } from './items.js'
 import { TaskLink } from './TaskLink.js'
@@ -182,7 +184,8 @@ function whyWhole({ look }: LeakFileText): string {
 
 /** What the file is made of; a record of the memory's index has a button to its file. */
 function Made({ text, picked, onPick, onOpen }: { text: LeakFileText; picked: Spot | null; onPick: (piece: Spot) => void; onOpen: (name: string) => void }) {
-  const [shown, setShown] = useState(TOP_PIECES)
+  const size = usePageSize()
+  const [steps, setSteps] = useState(0)
   const { pieces, measure, look } = text
   const title = <h3 className="finding__label">{madeTitle(text)}</h3>
   if (pieces === null) {
@@ -194,23 +197,27 @@ function Made({ text, picked, onPick, onOpen }: { text: LeakFileText; picked: Sp
     )
   }
   const longest = Math.max(1, pieces[0]?.[measure] ?? 1)
-  const rest = pieces.length - shown
+  const page = portionOf(pieces.length, steps, size, TOP_PIECES)
   return (
     <section className="finding__part">
       {title}
       <div className="finding__pieces">
-        {pieces.slice(0, shown).map((piece) => (
+        {pieces.slice(0, page.shown).map((piece) => (
           <div key={piece.line} className="finding__entry">
             <PieceLine piece={piece} measure={measure} share={piece[measure] / longest} code={look === 'code'} current={piece.line === picked?.line} onPick={() => onPick(piece)} />
             {look === 'index' && <span className="finding__leads">{piece.file !== undefined && <OpenButton name={piece.file} onOpen={onOpen} />}</span>}
           </div>
         ))}
       </div>
-      {rest > 0 && (
-        <button type="button" className="button button--small finding__smaller" onClick={() => setShown(shown + LIST_PAGE)}>
-          {t.leaks.window.smaller(Math.min(rest, LIST_PAGE))}
-        </button>
-      )}
+      <ListFoot
+        className="finding__pieces-foot"
+        shown={page.shown}
+        next={page.next}
+        collapsible={page.collapsible}
+        tip={t.listFoot.hidden(pieces.length - page.shown)}
+        onMore={() => setSteps(steps + 1)}
+        onCollapse={() => setSteps(0)}
+      />
     </section>
   )
 }

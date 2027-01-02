@@ -61,9 +61,9 @@ export const wizardRU = {
     openToAll:
       'Репозиторий публичный: задачу в нём может открыть кто угодно. Задача человека не из репозитория ждёт в бэклоге, пока вы не нажмёте на ней «В цепочку»; ' +
       'задачи участников входят в цепочку сразу. Чтобы решать по каждой задаче самим, когда проект добавится, задайте в его настройках «Только задачи с метками», например ready.',
-    templateLabel: (label: string, template: string) =>
-      `Шаблон issue ${template} в этой папке ставит метку «${label}» любому автору, а с «${label}» задачи входят в цепочку: ` +
-      'issue кого угодно, открытая по нему, входит сразу. Уберите метку из шаблона или, когда проект добавится, назовите другую в его правилах.',
+    templateLabel: (label: string, template: string, membersOnly: boolean) =>
+      `Шаблон issue ${template} в этой папке ставит метку «${label}» ${membersOnly ? 'на issue любого участника проекта, включая Guest' : 'любому автору'}, а с «${label}» задачи входят в цепочку: ` +
+      `issue ${membersOnly ? 'участника с ролью Guest' : 'кого угодно'}, открытая по нему, входит сразу. Уберите метку из шаблона или, когда проект добавится, назовите другую в его правилах.`,
     stepProject: 'Проект',
     prefix: 'Префикс задач',
     prefixHint: 'Латинская заглавная буква и до 4 заглавных, цифр или _. Им названы задачи, их ветки и статистика.',
@@ -161,8 +161,6 @@ export const projectRU = {
     backlogSearchClear: 'Очистить поиск (Esc)',
     backlogFound: (found: number, total: number) => `найдено ${found} из ${total}`,
     backlogNothing: 'Ничего не найдено',
-    backlogMore: (count: number) => `Ещё ${count}`,
-    backlogMoreTip: (left: number) => `Ниже ещё ${left}; каждое нажатие показывает до 50`,
     ...projectNoticesRu,
     pullAddRemote: 'Добавьте remote или выключите PR-режим',
     trackerPackageOn: (name: string) => `Включить ${name}`,

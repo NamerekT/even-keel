@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RISKY, isRisky } from '../../../src/browser/risky.js'
-import { fits, foundTag, orderedTags, rowsTaken, sameTag, tagsOf, withTag } from './tagRows.js'
+import { foundTag, orderedTags, sameTag, tagsOf, withTag } from './tagRows.js'
 
 const byButton = (word: string, label: string) => isRisky(label, [word])
 
@@ -51,21 +51,5 @@ describe('the search', () => {
   it('knows an exact repeat whatever its case and spaces', () => {
     expect(sameTag('Send', ' send ')).toBe(true)
     expect(sameTag('send', 'sen')).toBe(false)
-  })
-})
-
-describe('the rows of the tags', () => {
-  it('counts them as they wrap', () => {
-    expect(rowsTaken([], 100, 6)).toBe(0)
-    expect(rowsTaken([47, 47], 100, 6)).toBe(1)
-    expect(rowsTaken([47, 48], 100, 6)).toBe(2)
-    expect(rowsTaken([300, 10], 100, 6)).toBe(2)
-  })
-
-  it('leaves the button its place at the end of the last row', () => {
-    const tags = Array.from({ length: 10 }, () => 47)
-    expect(fits(tags, 40, 100, 6, 2)).toBe(3)
-    expect(fits(tags, 60, 100, 6, 2)).toBe(2)
-    expect(fits(tags.slice(0, 3), 40, 100, 6, 2)).toBe(3)
   })
 })

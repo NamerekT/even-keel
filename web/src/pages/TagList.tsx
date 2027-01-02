@@ -1,14 +1,15 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { flushSync } from 'react-dom'
 import { language, t } from '../i18n/index.js'
 import { tagListTexts } from '../i18n/tag-list.js'
 import { FoundText } from '../ui/FoundText.js'
 import { CloseIcon, SearchIcon } from '../ui/icons.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
+import { portionOf } from '../ui/portion.js'
 import { SuggestField } from '../ui/SuggestField.js'
 import { pendingRow } from './settingsDraft.js'
 import { linesText } from './settingsRows.js'
 import { useTableDraft } from './settingsTableDraft.js'
-import { layTags } from './tagLayout.js'
 import { foundTag, orderedTags, sameTag, tagsOf, withTag } from './tagRows.js'
 import './tagList.css'
 
@@ -33,25 +34,28 @@ interface TagListProps {
   builtin?: { values: readonly string[]; already: string }
   mono?: boolean
   invalid?: boolean
-  /** So many tags stand at first, with "N more" after them, instead of the four rows. */
-  first?: number
   onChange: (value: string) => void
 }
 
 /**
- * A list field as tags, four rows of them until "Show all", over one field that finds as it is typed and adds
- * (BTN-2357). A text that finds something is a search and stays out of the draft; one that finds nothing is a new value
- * on its way: it counts as a change and a save takes it, added or not.
+ * A list field as tags, a portion of them under the shared list foot (BTN-2795), over one field that finds as it is
+ * typed and adds (BTN-2357). A text that finds something is a search and stays out of the draft; one that finds nothing
+ * is a new value on its way: it counts as a change and a save takes it, added or not.
  */
-export function TagList({ field, label, value, add, empty, factory, finds, suggest, reading, builtin, mono = false, invalid = false, first, onChange }: TagListProps) {
+export function TagList({ field, label, value, add, empty, factory, finds, suggest, reading, builtin, mono = false, invalid = false, onChange }: TagListProps) {
   const texts = tagListTexts()
   const store = useTableDraft()
   const pending = store?.draft.adding?.[field]
   const [search, setSearch] = useState('')
-  const [open, setOpen] = useState(false)
+  /** The portions opened, and under which search: a search over, the list stands as it was. */
+  const [opened, setOpened] = useState({ query: '', steps: 0 })
+  const portion = usePageSize()
   const [editing, setEditing] = useState<number | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  // The height without a search: a search keeps it, so the field under the tags stays under the fingers.
+  const height = useRef(0)
   // The tag whose editor a key closed: it takes the focus back.
   const refocus = useRef<number | null>(null)
 
@@ -60,7 +64,9 @@ export function TagList({ field, label, value, add, empty, factory, finds, sugge
   const query = pending?.cells[0] ?? search
   const searching = query.trim() !== ''
   const found = (name: string, text = query) => text.trim() === '' || foundTag(name, text, finds)
-  const count = tags.filter((tag) => found(tag.name)).length
+  const matching = tags.filter((tag) => found(tag.name))
+  const steps = opened.query === query ? opened.steps : 0
+  const page = portionOf(matching.length, steps, portion)
   const builtIn = (text: string) => builtin?.values.some((each) => sameTag(each, text)) === true
   const repeat = searching && values.some((each) => sameTag(each, query))
   const refused = repeat || (searching && builtIn(query))
@@ -89,41 +95,23 @@ export function TagList({ field, label, value, add, empty, factory, finds, sugge
     }
   }
 
-  const lay = () => {
-    if (list.current !== null) layTags(list.current, { open, searching, first })
-  }
+  useLayoutEffect(() => {
+    const node = body.current!
+    if (!searching) {
+      node.style.minHeight = ''
+      height.current = node.getBoundingClientRect().height
+    } else if (height.current > 0) node.style.minHeight = `${height.current}px`
+  })
   useLayoutEffect(() => {
     if (editing !== null) return
-    lay()
     const back = refocus.current
     refocus.current = null
     if (back !== null) list.current?.querySelector<HTMLElement>(`[data-at="${back}"] .tag-list__text`)?.focus()
-  }, [value, query, open, editing, language])
-
-  const relay = useRef(lay)
-  relay.current = lay
-  useLayoutEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return
-    let width = list.current!.clientWidth
-    const observer = new ResizeObserver(() => {
-      const now = list.current?.clientWidth ?? width
-      if (now === width) return
-      width = now
-      relay.current()
-    })
-    observer.observe(list.current!)
-    return () => observer.disconnect()
-  }, [])
-
-  const fold = () => {
-    flushSync(() => setOpen(!open))
-    // Folded, a long list leaves the reader below it.
-    if (open) box.current?.scrollIntoView({ block: 'nearest' })
-  }
+  }, [value, editing])
 
   /** The keyboard goes on from the next cross; a press by a hand takes the focus nowhere. */
   const remove = (at: number, cross: HTMLElement, byKey: boolean) => {
-    const seen = [...list.current!.querySelectorAll<HTMLElement>('.tag-list__tag:not([hidden]) .tag-list__remove')]
+    const seen = [...list.current!.querySelectorAll<HTMLElement>('.tag-list__remove')]
     const place = seen.indexOf(cross)
     const next = seen[place + 1] ?? seen[place - 1] ?? box.current!.querySelector<HTMLElement>('.tag-list__input')
     if (byKey) next?.focus()
@@ -139,30 +127,36 @@ export function TagList({ field, label, value, add, empty, factory, finds, sugge
   const input = { className: 'tag-list__input', placeholder: add, value: query }
   return (
     <div className={`tag-list${mono ? ' tag-list--mono' : ''}${invalid ? ' tag-list--invalid' : ''}`} ref={box} role="group" aria-label={label}>
-      <ul className="tag-list__tags" ref={list}>
-        {tags.map(({ name, at }) => (
-          <li key={values.indexOf(name) === at ? name : `${name}\n${at}`} className={`tag-list__tag${searching && sameTag(name, query) ? ' tag-list__tag--same' : ''}`} data-at={at} data-found={found(name)}>
-            {editing === at ? (
-              <TagEdit name={name} label={texts.change(name)} taken={[...values.filter((_, each) => each !== at), ...(builtin?.values ?? [])]} onEnd={(next, byKey) => end(at, next, byKey)} />
-            ) : (
-              <>
-                <button type="button" className="tag-list__text" title={texts.changeTitle(name)} aria-label={texts.change(name)} onClick={() => setEditing(at)}>
-                  <FoundText text={name} words={searching ? [query.trim().toLowerCase()] : []} />
-                </button>
-                <button type="button" className="tag-list__remove" title={t.settings.remove(name)} aria-label={t.settings.remove(name)} onClick={(event) => remove(at, event.currentTarget, event.detail === 0)}>
-                  <CloseIcon />
-                </button>
-              </>
-            )}
-          </li>
-        ))}
-        {count === 0 && <li className="tag-list__empty">{values.length === 0 && !searching ? empty : texts.nothing}</li>}
-        <li className="tag-list__rest" hidden>
-          <button type="button" className="tag-list__more" aria-expanded={open} onClick={fold}>
-            {open ? texts.showLess : first === undefined ? texts.showAll(count) : texts.more(count - first)}
-          </button>
-        </li>
-      </ul>
+      <div className="tag-list__body" ref={body}>
+        <ul className="tag-list__tags" ref={list}>
+          {matching.slice(0, page.shown).map(({ name, at }) => (
+            <li key={values.indexOf(name) === at ? name : `${name}\n${at}`} className={`tag-list__tag${searching && sameTag(name, query) ? ' tag-list__tag--same' : ''}`} data-at={at}>
+              {editing === at ? (
+                <TagEdit name={name} label={texts.change(name)} taken={[...values.filter((_, each) => each !== at), ...(builtin?.values ?? [])]} onEnd={(next, byKey) => end(at, next, byKey)} />
+              ) : (
+                <>
+                  <button type="button" className="tag-list__text" title={texts.changeTitle(name)} aria-label={texts.change(name)} onClick={() => setEditing(at)}>
+                    <FoundText text={name} words={searching ? [query.trim().toLowerCase()] : []} />
+                  </button>
+                  <button type="button" className="tag-list__remove" title={t.settings.remove(name)} aria-label={t.settings.remove(name)} onClick={(event) => remove(at, event.currentTarget, event.detail === 0)}>
+                    <CloseIcon />
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+          {matching.length === 0 && <li className="tag-list__empty">{values.length === 0 && !searching ? empty : texts.nothing}</li>}
+        </ul>
+        <ListFoot
+          className="tag-list__paging"
+          shown={page.shown}
+          next={page.next}
+          collapsible={page.collapsible}
+          tip={t.listFoot.hidden(matching.length - page.shown)}
+          onMore={() => setOpened({ query, steps: steps + 1 })}
+          onCollapse={() => setOpened({ query, steps: 0 })}
+        />
+      </div>
       <div className="tag-list__foot">
         <SearchIcon />
         {suggest === undefined ? (

@@ -173,7 +173,7 @@ The block's head is its lamp, kind, remote and a quiet ↗ to all runs; the API'
 
 The jobs (each job's steps folded under it, open when the job failed or is the only one; a job without steps from the API has a ↗ to the run page) and the history are folds with their statuses as dots in the label; a red run opens its jobs.
 
-The service keeps the last `HISTORY` (20) runs, and the history groups them by push (`pushesOf`). A row is the push's dot, commit, what it brought as the head says it, a dot per workflow when there are several (its name the dot's tip), length and when. The state, events, who pushed it and run numbers are the row's tip — "Status: green", "Event: push", "Pushed: by the chain", "Runs: Tests #41, macOS #186" a line each, then "Commits:" and what it brought (`pushTip`). A manual run is a row of its own. The history shows 5 pushes and "Show all"; opened on a fix (`#ci/<fix>`), it opens on its own, with every push when a marked one is past the first 5.
+The service keeps the last `HISTORY` (20) runs, and the history groups them by push (`pushesOf`). A row is the push's dot, commit, what it brought as the head says it, a dot per workflow when there are several (its name the dot's tip), length and when. The state, events, who pushed it and run numbers are the row's tip — "Status: green", "Event: push", "Pushed: by the chain", "Runs: Tests #41, macOS #186" a line each, then "Commits:" and what it brought (`pushTip`). A manual run is a row of its own. The history shows one portion of pushes under the list foot ([`design/lists.md`](../design/lists.md)); opened on a fix (`#ci/<fix>`), it opens on its own, as far as the marked push.
 
 ### What the chain waits for
 

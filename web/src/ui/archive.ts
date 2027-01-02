@@ -1,6 +1,5 @@
 import { isClosedLamp, type BlockLamp } from '../state.js'
-
-export const ARCHIVE_PAGE = 16
+import { PAGE_SIZES } from './pageSize.js'
 
 export interface ArchiveView<T> {
   /** The chain outside the archive. */
@@ -36,6 +35,8 @@ export function archiveView<T extends { id: string; lamp: BlockLamp; work?: unkn
   asked: number,
   focus: string,
   older: OlderRows<T> = { rows: [], left: 0 },
+  /** The rows of one portion (BTN-2795). */
+  page: number = PAGE_SIZES[0],
 ): ArchiveView<T> {
   const closed = blocks.findIndex((block) => !isClosedLamp(block.lamp))
   const ids = new Set(blocks.map((block) => block.id))
@@ -44,7 +45,7 @@ export function archiveView<T extends { id: string; lamp: BlockLamp; work?: unkn
   const archived = archivable.length
   const target = archivable.findIndex((block) => block.id === focus)
   const down = target >= 0 ? archived - target : 0
-  const wanted = Math.max(asked, Math.ceil(down / ARCHIVE_PAGE) * ARCHIVE_PAGE)
+  const wanted = Math.max(asked, Math.ceil(down / page) * page)
   const shown = Math.max(down, Math.min(archived - (older.spare ?? 0), wanted))
   const hidden = archived - shown + older.left
   const gone = new Set(live)
@@ -55,7 +56,7 @@ export function archiveView<T extends { id: string; lamp: BlockLamp; work?: unkn
     archived: archivable.slice(from),
     shown,
     hidden,
-    next: Math.min(ARCHIVE_PAGE, hidden),
+    next: Math.min(page, hidden),
     loaded: archived,
     shownFixes: fixes(archivable.slice(from)),
     hiddenFixes: fixes(archivable.slice(0, from)),

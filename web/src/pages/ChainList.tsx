@@ -6,10 +6,11 @@ import { say, t } from '../i18n/index.js'
 import { useCommand } from '../live/useCommand.js'
 import { chainRefusal } from '../chainRefusal.js'
 import { blockMetered, type ChainBlock, type Ghost, type ReadyButton, type TaskLinks } from '../state.js'
-import { ARCHIVE_PAGE, archiveView } from '../ui/archive.js'
+import { archiveView } from '../ui/archive.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
 import { inOrder, underWayFirst, withOrder } from '../ui/chainOrder.js'
 import { isStopName, isTaskRow, placeAfter, regrouped, stopGaps, stopIdOf, stopMoves, taskNumbers } from '../ui/chainStops.js'
-import { ChevronIcon } from '../ui/icons.js'
 import { Lamp } from '../ui/Lamp.js'
 import { landingIndex, revealElement } from '../ui/landing.js'
 import { railsOf, tiersOf, type Rail, type Tier } from '../ui/look.js'
@@ -111,12 +112,15 @@ export function ChainList(props: Props) {
   /** The ghost is a locked blocker's: its row stays in the chain beside it and its button is under the cursor. */
   const lockedAim = aimed !== null && chain.some((block) => block.id === aimed.id && block.locked)
   const stands = (block: ChainBlock) => block.id === ghost?.id && !block.locked && !block.open
+  /** How a milestone's long list is cut: a stop and a row that asks for attention never hide. */
+  const pageRules = (size: number, focus: string) => ({ size, focus, keeps: (block: ChainBlock) => block.stop !== undefined || staysInView(block), counts: (block: ChainBlock) => !stands(block) })
   /** How many rows of the archive the presses opened. */
   const [asked, setAsked] = useState(0)
   /** The archive's last press or fold: rows that come for an earlier one open nothing. */
   const unfolding = useRef(0)
   /** The presses of each milestone's "N more" button, by milestone; a fold of the milestone forgets them. */
   const [more, setMore] = useState<ReadonlyMap<string, number>>(new Map())
+  const [collapses, setCollapses] = useState(0)
   const command = useCommand()
   // A drop's refusal is a toast in sight (BTN-1644), not the band under the list's last row the row buttons' errors take.
   const ordering = useCommand()
@@ -134,10 +138,12 @@ export function ChainList(props: Props) {
   const milestoneOf = (row: string) => milestones.get(row) ?? null
   const ordered = pending === null ? underWayFirst(chain) : regrouped(withOrder(chain, pending), milestoneOf)
   const target = ghost?.id ?? arrival?.id ?? focus
-  const archive = archiveView(withGhost(ordered, ghost), asked, target, past?.older)
-  /** Opens sixteen more rows of the archive, asking the server first for those the page does not have (BTN-1445). */
+  /** The rows of one portion of the long lists (BTN-2795). */
+  const portion = usePageSize()
+  const archive = archiveView(withGhost(ordered, ghost), asked, target, past?.older, portion)
+  /** Opens one portion more of the archive, asking the server first for those the page does not have (BTN-1445). */
   const unfold = (button: 'open' | 'more') => {
-    const count = archive.shown + ARCHIVE_PAGE
+    const count = archive.shown + portion
     const missing = Math.min(count, archive.shown + archive.hidden) - archive.loaded
     const press = ++unfolding.current
     const came = past?.press(missing, button)
@@ -145,7 +151,7 @@ export function ChainList(props: Props) {
     else void came.then(() => press === unfolding.current && setAsked(count))
   }
   // The next rows come before the press that shows them (BTN-2111); the feed itself refuses a call too many.
-  const short = archive.shown > 0 && archive.loaded - archive.shown <= ARCHIVE_PAGE && (past?.older.left ?? 0) > 0
+  const short = archive.shown > 0 && archive.loaded - archive.shown <= portion && (past?.older.left ?? 0) > 0
   const unknown = focus !== '' && !ordered.some((block) => block.id === focus)
   useEffect(() => {
     if (unknown) past?.seek(focus)
@@ -164,13 +170,13 @@ export function ChainList(props: Props) {
   // the person asked to see (BTN-2257) open the page.
   const sought = arrival?.asked === true ? arrival.id : null
   const pages = view.sections.map((section) =>
-    milestonePage(section.blocks, more.get(pageKey(section)) ?? 0, { keeps: (block) => block.stop !== undefined || staysInView(block), counts: (block) => !stands(block), focus: sought ?? focus }),
+    milestonePage(section.blocks, more.get(pageKey(section)) ?? 0, pageRules(portion, sought ?? focus)),
   )
   // The page opened for it stays open once its mark is over.
   useEffect(() => {
     const section = sought === null ? undefined : view.sections.find((each) => each.blocks.some((block) => block.id === sought))
     if (section === undefined) return
-    const steps = stepsTo(section.blocks.filter((block) => !stands(block)), sought!)
+    const steps = stepsTo(section.blocks.filter((block) => !stands(block)), sought!, portion)
     setMore((current) => (steps <= (current.get(pageKey(section)) ?? 0) ? current : new Map(current).set(pageKey(section), steps)))
   }, [sought])
   const rows = pages.map((page) => [...page.head, ...page.kept])
@@ -224,6 +230,24 @@ export function ChainList(props: Props) {
     setAsked(0)
     unfocus(archiveView(ordered, 0, '').visible)
   }
+  /** "Collapse" under the archive: back to its first portion. */
+  const collapseArchiveRows = () => {
+    unfolding.current += 1
+    setAsked(portion)
+    setCollapses((count) => count + 1)
+    const first = archiveView(ordered, portion, '', past?.older, portion)
+    unfocus([...first.visible, ...first.archived])
+  }
+  /** "Collapse" under a milestone: back to its first portion. */
+  const collapseMilestone = (index: number) => {
+    const section = view.sections[index]!
+    const key = pageKey(section)
+    setMore((current) => new Map([...current].filter(([each]) => each !== key)))
+    setCollapses((count) => count + 1)
+    const first = milestonePage(section.blocks, 0, pageRules(portion, ''))
+    const others = rows.flatMap((each, at) => (at === index ? [] : each))
+    unfocus([...archive.archived, ...others, ...first.head, ...first.kept])
+  }
   const foldMilestones = (kept: number) => {
     keepRevealed(kept)
     const folded = view.sections.slice(view.fixed + kept).map(pageKey)
@@ -265,7 +289,7 @@ export function ChainList(props: Props) {
     if (ordering.failure !== null && dropped.current !== null) chainRefusal.set({ task: dropped.current, notice: ordering.failure })
   }, [ordering.failure])
   useRowGlide(listRef, frameRef, members, glide, chainView, held, carried)
-  const keptScroll = useKeptScroll(chainView)
+  const keptScroll = useKeptScroll(chainView, collapses)
 
   const gaps = stoppable ? stopGaps(ordered) : NO_GAPS
   const choice = useStopChoice(project, chain, shown)
@@ -292,6 +316,8 @@ export function ChainList(props: Props) {
         onOpen={() => unfold('open')}
         onMore={() => unfold('more')}
         onFold={collapseArchive}
+        portion={portion}
+        onCollapse={collapseArchiveRows}
       />
       {motion.quiet && (
         <p className="chain__away" role="status">
@@ -326,10 +352,12 @@ export function ChainList(props: Props) {
                     <MoreRows
                       key="more"
                       page={pages[index]!}
+                      shown={rows[index]!.length}
                       onMore={(button) => {
                         rowsMotion.press(button)
-                        setMore((current) => pressed(current, section))
+                        setMore((current) => pressed(current, section, pages[index]!.steps))
                       }}
+                      onCollapse={() => collapseMilestone(index)}
                     />
                   )
                 }
@@ -470,28 +498,25 @@ function pageKey(section: Section<ChainBlock>): string {
   return section.milestone ?? ''
 }
 
-function pressed(more: ReadonlyMap<string, number>, section: Section<ChainBlock>): Map<string, number> {
-  const key = pageKey(section)
-  return new Map(more).set(key, (more.get(key) ?? 0) + 1)
+/** One press more than what shows, which a focused row may have opened past the presses made. */
+function pressed(more: ReadonlyMap<string, number>, section: Section<ChainBlock>, steps: number): Map<string, number> {
+  return new Map(more).set(pageKey(section), steps + 1)
 }
 
-/** The section's slots with the "N more" button after the last row of its head, above the rows kept past the cut. */
+/** The section's slots with the block of its long list after the last row of its head, above the rows kept past the cut. */
 function withButton(slots: Slot<ChainBlock>[], page: MilestonePage<ChainBlock>): (Slot<ChainBlock> | 'more')[] {
-  if (page.hidden === 0) return slots
+  if (page.hidden === 0 && !page.collapsible) return slots
   const kept = new Set(page.kept.map((block) => block.id))
   const cut = slots.findIndex((slot) => !slot.leaving && kept.has(slot.block.id))
   const at = cut < 0 ? slots.length : cut
   return [...slots.slice(0, at), 'more', ...slots.slice(at)]
 }
 
-/** A row of the chain's width that adds the next rows of a long milestone (BTN-1188). */
-function MoreRows({ page, onMore }: { page: MilestonePage<ChainBlock>; onMore: (button: HTMLElement) => void }) {
+/** A row of the chain's width under a long milestone's rows (BTN-1188, BTN-2795). */
+function MoreRows({ page, shown, onMore, onCollapse }: { page: MilestonePage<ChainBlock>; shown: number; onMore: (button: HTMLElement) => void; onCollapse: () => void }) {
   return (
     <li className="chain__page">
-      <button type="button" className="chain__page-more" onClick={(event) => onMore(event.currentTarget)}>
-        <ChevronIcon />
-        <span>{t.chain.pageMore(page.next, page.hidden)}</span>
-      </button>
+      <ListFoot shown={shown} next={page.next} collapsible={page.collapsible} tip={t.listFoot.hidden(page.hidden)} onMore={onMore} onCollapse={onCollapse} />
     </li>
   )
 }

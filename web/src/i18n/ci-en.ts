@@ -71,7 +71,6 @@ export const ciEn = {
   noJobs: 'No jobs yet',
   stepsOnPage: 'Steps are on the run page',
   history: 'History',
-  showAll: (count: number) => `Show all ${count}`,
   noRuns: 'No runs yet',
   status: {
     queued: 'queued',

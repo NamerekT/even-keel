@@ -7,9 +7,11 @@
 // `.git/even-keel-saved.json` for the next sync to end the conflict (BTN-1746). It reads only the local folder, so it
 // works without the hub.
 // The global configuration's copy `~/.claude-config` (BTN-1690) keeps its conflicts the same way, its files in subfolders.
+// A skill of it loaded by the `Skill` tool counts as a read of its `SKILL.md`, and the `CLAUDE.md` of `~/.claude` or of
+// an account folder, which lies outside the copy, as the copy's `CLAUDE.md` (BTN-2850).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { contextOutput } from "./evenkeel.mjs";
@@ -21,8 +23,22 @@ export const SAVED_FILE = join(".git", "even-keel-saved.json");
 const SAVES = new Set(["Edit", "Write", "MultiEdit"]);
 const SHELLS = new Set(["Bash", "PowerShell"]);
 const MARKS_DIR = join(tmpdir(), "even-keel-memory-conflicts");
+const CONFIG_STORE = ".claude-config";
+const CLAUDE_MD = "CLAUDE.md";
+/** What the global folder and the copy last exchanged: `STATE_FILE` of src/memory/git/config-files.ts. */
+const EXCHANGE_FILE = join(".git", "even-keel-config-files.json");
 
 const hashOf = (text) => createHash("sha256").update(text).digest("hex");
+const ownEnv = () => ({ home: homedir(), configDir: process.env.CLAUDE_CONFIG_DIR });
+const samePath = (a, b) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+
+function hashAt(path) {
+  try {
+    return hashOf(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
 
 function readJson(path, fallback) {
   try {
@@ -48,18 +64,16 @@ export function pendingIn(folder) {
   return conflicts.filter((conflict) => {
     if (conflict.human === true) return false;
     if (saved.some((mark) => mark?.file === conflict.file && mark?.hash === conflict.hash)) return false;
-    try {
-      return typeof conflict.note === "string" && hashOf(readFileSync(join(folder, conflict.file), "utf8")) === conflict.hash;
-    } catch {
-      return false;
-    }
+    return typeof conflict.note === "string" && hashAt(join(folder, conflict.file)) === conflict.hash;
   });
 }
 
 /** A save that left the file of an open conflict as it was: marked, so Even Keel's next sync ends the conflict. */
-function markSaved(folder, file) {
-  const conflict = pendingIn(folder).find((each) => resolve(folder, each.file) === file);
+function markSaved({ folder, target, file }) {
+  const conflict = pendingIn(folder).find((each) => resolve(folder, each.file) === target);
   if (conflict === undefined) return;
+  // A `CLAUDE.md` outside the copy may be stale: it ends the conflict only with the conflict's own text.
+  if (file !== target && hashAt(file) !== conflict.hash) return;
   writeFileSync(join(folder, SAVED_FILE), JSON.stringify({ saved: [...savedIn(folder), { file: conflict.file, hash: conflict.hash }] }));
 }
 
@@ -91,19 +105,50 @@ function folderOf(file) {
   }
 }
 
+/** Whether the path names a `CLAUDE.md` the CLI reads as the user's own: of the global folder or of an account's. */
+function claudeMdOf(path, { home, configDir }) {
+  if (!samePath(basename(path), CLAUDE_MD)) return null;
+  const at = realOf(dirname(path));
+  if (samePath(at, realOf(join(home, ".claude")))) return "global";
+  if (samePath(dirname(at), realOf(join(home, ".claude-accounts")))) return "account";
+  return configDir && samePath(at, realOf(resolve(configDir))) ? "account" : null;
+}
+
+/**
+ * Where a session's path lies for the conflicts: the working copy `folder`, the file there (`target`) and the file the
+ * path really names. The CLI's `CLAUDE.md` stands for the global configuration copy's one while the two are exchanged,
+ * which they are not on a machine with its own configuration.
+ */
+function placeOf(path, env) {
+  const file = realOf(path);
+  const claudeMd = claudeMdOf(path, env);
+  if (claudeMd !== null) {
+    const store = realOf(join(env.home, CONFIG_STORE));
+    if (readJson(join(store, EXCHANGE_FILE), {})?.[CLAUDE_MD] !== undefined) return { folder: store, target: join(store, CLAUDE_MD), file, claudeMd };
+  }
+  const folder = folderOf(file);
+  return folder === null ? null : { folder, target: file, file };
+}
+
+/** The `SKILL.md` of a skill the global configuration's copy keeps, by the name the `Skill` tool got; else null. */
+function skillFile(name, home) {
+  if (typeof name !== "string" || name.startsWith(".") || !/^[^\\/:]+$/.test(name)) return null;
+  const path = join(home, CONFIG_STORE, "skills", name, "SKILL.md");
+  return existsSync(path) ? path : null;
+}
+
 /**
  * The files a shell command saved: those the CLI saw change (`bashEditDiff`) and those its text writes — a save that
  * left the text as it was is in no diff.
  */
-function savedByShell(input) {
+function savedByShell(input, env) {
   const changed = input.tool_response?.bashEditDiff?.changedFiles;
   const cwd = input.cwd || ".";
   const paths = [...(Array.isArray(changed) ? changed : []), ...writtenFiles(input.tool_input?.command, resolve(cwd))];
   for (const path of new Set(paths)) {
     if (typeof path !== "string" || path === "") continue;
-    const file = realOf(resolve(cwd, path));
-    const folder = folderOf(file);
-    if (folder !== null) markSaved(folder, file);
+    const place = placeOf(resolve(cwd, path), env);
+    if (place !== null) markSaved(place);
   }
 }
 
@@ -111,18 +156,18 @@ function savedByShell(input) {
  * The text for the context of this tool call, or null; `marks` keeps what the session was told. A save done (after an
  * edit tool) says nothing: it ends its file's conflict, by a commit when it changed the text, else by `markSaved`.
  */
-export function conflictsFor(input, marksDir = MARKS_DIR) {
+export function conflictsFor(input, marksDir = MARKS_DIR, env = ownEnv()) {
   if (SHELLS.has(input?.tool_name)) {
-    if (input.hook_event_name === "PostToolUse") savedByShell(input);
+    if (input.hook_event_name === "PostToolUse") savedByShell(input, env);
     return null;
   }
-  const path = input?.tool_input?.file_path;
+  const path = input?.tool_name === "Skill" ? skillFile(input.tool_input?.skill, env.home) : input?.tool_input?.file_path;
   if (typeof path !== "string" || path === "" || typeof input.session_id !== "string") return null;
-  const file = realOf(resolve(input.cwd || ".", path));
-  const folder = folderOf(file);
-  if (folder === null) return null;
+  const place = placeOf(resolve(input.cwd || ".", path), env);
+  if (place === null) return null;
+  const { folder, target, file } = place;
   if (input.hook_event_name === "PostToolUse" && SAVES.has(input.tool_name)) {
-    markSaved(folder, file);
+    markSaved(place);
     return null;
   }
   const pending = pendingIn(folder);
@@ -131,7 +176,7 @@ export function conflictsFor(input, marksDir = MARKS_DIR) {
   const told = new Set(readJson(marksFile, []));
   const due = pending.filter((conflict) => {
     const key = `${folder}\0${conflict.file}\0${conflict.hash}`;
-    const touched = resolve(folder, conflict.file) === file;
+    const touched = resolve(folder, conflict.file) === target;
     if (told.has(key) && !touched) return false;
     told.add(key);
     return true;
@@ -141,7 +186,10 @@ export function conflictsFor(input, marksDir = MARKS_DIR) {
     mkdirSync(marksDir, { recursive: true });
     writeFileSync(marksFile, JSON.stringify([...told]));
   } catch {}
-  return due.map((conflict) => conflict.note).join("\n\n");
+  const notes = due.map((conflict) => conflict.note);
+  if (place.claudeMd === "account" && due.some((conflict) => conflict.file === CLAUDE_MD))
+    notes.push(`${file} is an account folder's copy of CLAUDE.md, overwritten at that account's next launch: merge into ${join(env.home, ".claude", CLAUDE_MD)}, not into it.`);
+  return notes.join("\n\n");
 }
 
 function main() {

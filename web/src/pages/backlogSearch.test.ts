@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../../../src/tracker/model.js'
 import type { RunLook } from '../ui/runLabel.js'
-import { BACKLOG_PAGE, nextLimit, searchBacklog } from './backlogSearch.js'
+import { searchBacklog } from './backlogSearch.js'
 
 const task = (id: string, title: string, milestone: string | null = null) =>
   ({ id, title, milestone: milestone === null ? null : { id: milestone, label: milestone } }) as Task
@@ -52,14 +52,5 @@ describe('searchBacklog', () => {
     const described = new Set(['BTN-12', 'BTN-120'])
     expect(ids(searchBacklog(tasks, 'keel', runOf, described))).toEqual(['BTN-12', 'BTN-7', 'BTN-120'])
     expect(ids(searchBacklog(tasks, 'backlog', runOf, described))).toEqual(['BTN-12', 'BTN-120'])
-  })
-})
-
-describe('nextLimit', () => {
-  it('shows the first page, then adds one page at a time up to the whole list', () => {
-    expect(BACKLOG_PAGE).toBe(50)
-    expect(nextLimit(BACKLOG_PAGE, 130)).toBe(100)
-    expect(nextLimit(100, 130)).toBe(130)
-    expect(nextLimit(130, 130)).toBe(130)
   })
 })

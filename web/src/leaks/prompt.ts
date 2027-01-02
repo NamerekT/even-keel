@@ -1,9 +1,11 @@
 import type { LeakId } from '../../../src/stats/leaks.js'
 import { t } from '../i18n/index.js'
 import type { Sub } from '../i18n/leaks-window-ru.js'
-import { LIST_PAGE } from '../ui/listPage.js'
 import { NORM_OF } from './findings.js'
 import type { Item } from './items.js'
+
+/** How many of a finding's rows the prompt names; the rest are counted. */
+const TOLD = 16
 
 export interface PromptInput {
   id: LeakId
@@ -17,11 +19,11 @@ export interface PromptInput {
   total: number
 }
 
-/** The text a person pastes into a new chat of the project: the finding with one portion of its rows, and what to do with it. */
+/** The text a person pastes into a new chat of the project: the finding with its worst rows, and what to do with it. */
 export function promptOf({ id, project, sub, norm, items, total }: PromptInput): string {
   const { prompt } = t.leaks.window
   const told = items.filter((item) => item.prompt !== null)
-  const rows = told.slice(0, LIST_PAGE).map((item) => `- ${item.prompt}`)
+  const rows = told.slice(0, TOLD).map((item) => `- ${item.prompt}`)
   // The rows the prompt leaves out on purpose are not "more".
   const more = Math.max(told.length, total - (items.length - told.length)) - rows.length
   return [

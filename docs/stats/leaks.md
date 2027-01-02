@@ -38,8 +38,8 @@ fills it for ten findings, `UnusedModal.tsx` for "Connected but barely used" wit
   many the finding counted; the server lists fifty at most (`TOP_ROWS`, `BIG_FILE_ROWS`), and the end of the list says
   how many more there are.
 - **Nothing moves when another row is picked.** The height is constant, both sides keep the room of a scrollbar, every
-  row and the head are one height, long names are cut with the whole in the tip. Lists open by `LIST_PAGE` (16,
-  `web/src/ui/listPage.ts`).
+  row and the head are one height, long names are cut with the whole in the tip. Lists open under the list foot
+  ([`design/lists.md`](../design/lists.md)).
 - **On a phone** one side shows at a time, the arrow leads back; both stay laid out, so the list keeps its scroll.
 - **Why and what to do** (`adviceOf`, `advice.ts`) opens over the buttons and takes its room from the body. "Change the
   norm" opens the Norms on the finding's line.

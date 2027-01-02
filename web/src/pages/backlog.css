@@ -167,10 +167,6 @@
   text-align: center;
 }
 
-.backlog__more {
-  align-self: center;
-}
-
 /*
  * The run and the milestone start from their least and grow up to their text, the run far faster: a row wraps only when
  * their least does not fit, and then the work chip goes to a line of its own instead of cutting the run.

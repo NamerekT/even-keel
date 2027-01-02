@@ -16,18 +16,23 @@
 }
 
 /* A search keeps the height, and what it finds stands at the field. */
+.tag-list__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
 .tag-list__tags {
   display: flex;
   flex-wrap: wrap;
-  align-content: flex-end;
   gap: var(--space-6);
   margin: 0;
   padding: 10px;
   list-style: none;
 }
 
-.tag-list__tags > [hidden] {
-  display: none;
+.tag-list__paging {
+  padding: 0 10px 10px;
 }
 
 .tag-list__tag {
@@ -125,22 +130,12 @@
   line-height: var(--tag-height);
 }
 
-.tag-list__more,
 .tag-list__add {
   border: 0;
   background: none;
   color: var(--accent);
   font: var(--text-13) var(--font);
   cursor: pointer;
-}
-
-.tag-list__more {
-  height: var(--tag-height);
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-}
-
-.tag-list__add {
   flex: none;
   height: calc(var(--field-height) - 8px);
   margin-right: var(--space-4);
@@ -148,7 +143,6 @@
   border-radius: var(--radius-control);
 }
 
-.tag-list__more:hover,
 .tag-list__add:not(:disabled):hover {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
@@ -160,7 +154,6 @@
 
 .tag-list__text:focus-visible,
 .tag-list__remove:focus-visible,
-.tag-list__more:focus-visible,
 .tag-list__add:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;

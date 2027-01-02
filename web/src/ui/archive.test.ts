@@ -55,6 +55,13 @@ describe('archiveView', () => {
     expect(all.next).toBe(0)
   })
 
+  it("cuts by the person's portion, focused rows too", () => {
+    const view = archiveView(chain(80, 1), 32, '', undefined, 32)
+    expect(view.archived).toHaveLength(32)
+    expect([view.hidden, view.next]).toEqual([47, 32])
+    expect(archiveView(chain(80, 1), 0, 'T-60', undefined, 32).shown).toBe(32)
+  })
+
   it('treats canceled blocks as closed', () => {
     const blocks = [
       { id: 'T-1', lamp: 'canceled' as BlockLamp },

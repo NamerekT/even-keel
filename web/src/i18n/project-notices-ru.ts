@@ -24,9 +24,9 @@ export const projectNoticesRu = {
     `Репозиторий ${place} публичный: задачу в нём может открыть кто угодно. Задача человека не из репозитория ждёт в бэклоге, пока вы не нажмёте на ней «В цепочку»; ` +
     'задачи участников входят в цепочку сразу. Чтобы решать по каждой задаче самим, выберите в правилах этого источника «Только с обязательной меткой» и назовите метку.',
   openToAllRules: 'Правила',
-  templateRequiredLabel: (label: string, templates: string[], place: string) =>
-    `${templates.length === 1 ? 'Шаблон' : 'Шаблоны'} issue ${templates.join(', ')} в ${place} ${templates.length === 1 ? 'ставит' : 'ставят'} метку «${label}» любому автору, ` +
-    `а без «${label}» задачи этого источника в цепочку не входят: issue кого угодно, ${templates.length === 1 ? 'открытая по нему' : 'открытая по ним'}, входит сразу. ` +
+  templateRequiredLabel: (label: string, templates: string[], place: string, membersOnly: boolean) =>
+    `${templates.length === 1 ? 'Шаблон' : 'Шаблоны'} issue ${templates.join(', ')} в ${place} ${templates.length === 1 ? 'ставит' : 'ставят'} метку «${label}» ${membersOnly ? 'на issue любого участника проекта, включая Guest' : 'любому автору'}, ` +
+    `а без «${label}» задачи этого источника в цепочку не входят: issue ${membersOnly ? 'участника с ролью Guest' : 'кого угодно'}, ${templates.length === 1 ? 'открытая по нему' : 'открытая по ним'}, входит сразу. ` +
     'Уберите метку из шаблона или назовите другую в правилах этого источника.',
   templateIntakeLabel: (label: string, templates: string[]) =>
     `${templates.length === 1 ? 'Шаблон' : 'Шаблоны'} issue ${templates.join(', ')} ${templates.length === 1 ? 'ставит' : 'ставят'} метку «${label}» любому автору, ` +

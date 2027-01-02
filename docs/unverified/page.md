@@ -648,3 +648,9 @@ A chat or a card opened from a window lies over it, and each close request close
 A table is exactly as high as its rows, and what was pressed or typed into stays put: the page scrolls by the difference before the paint (`useSteady`, [table.md](../design/table.md)). Seen on `dev:fake` with an emulated phone in Chromium, WebKit and Firefox: the arrows, the number of rows and the search field stay. Not seen: Safari on an iPhone, with its moving address bar, its keyboard over the search field and a press while the page still glides by momentum.
 
 **What to check:** on an iPhone open `/stats`, unfold "Tasks" over more than 16 tasks, press the forth arrow several times down to the last, short page, pick 32 and 16 rows, then type in the search with the keyboard up. The pressed control stays under the finger, and the field stays above the keyboard as the rows get fewer. **If it is wrong:** the page jumps at a press or the field leaves the screen; scroll back to it.
+
+## A long list's foot on a real iPhone (BTN-2795)
+
+"Show more" leaves the screen where it is, also when the rows come from the server later, and "Collapse" leaves the button where it was pressed ([lists.md](../design/lists.md)). Checked only on `dev:fake` with emulated phones. Not seen: Safari on an iPhone, with its moving address bar and a press while the page still glides by momentum.
+
+**What to check:** on an iPhone open a chain with more tasks than one portion, its archive and the backlog; press "Show more" to the last row, then scroll far down and press "Collapse", also while the page still glides. The rows before the press do not move, and "Collapse" stays under the finger. **If it is wrong:** the page jumps at a press; scroll back to the list.
