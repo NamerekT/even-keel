@@ -110,7 +110,7 @@ async function serveBlocked(error: unknown, retry: () => void): Promise<BlockedP
   const reason = noticeWithCause(error)
   const envFile = loadEnv()
   const storage = blockedStorage({ stateDir: stateDirOf(), envFile: join(home, '.env'), env: process.env, outer: (name) => envFile.isOuter(name), reason: () => deps.reason, retry })
-  const deps = { guard: () => ({ hosts, token, keyTries }), publicDir: join(root, 'dist', 'web'), reason, shown: shownOf(reason), storage }
+  const deps = { guard: () => ({ hosts, token, keyTries }), publicDir: join(root, 'dist', 'web'), reason, shown: shownOf(reason), tried: undefined as string | undefined, storage }
   const server = createBlockedServer(deps)
   // A rollback that brought this version back writes its outcome up to two minutes after this start (BTN-2019).
   const reshow = () => {
@@ -129,12 +129,14 @@ async function serveBlocked(error: unknown, retry: () => void): Promise<BlockedP
     })
   })
   return {
-    update: (error) => {
+    update: (error, asked) => {
       const reason = noticeWithCause(error)
-      if (sameNotice(reason, deps.reason)) return
+      const same = sameNotice(reason, deps.reason)
+      if (asked) deps.tried = new Date().toISOString()
+      else if (same) return
       deps.reason = reason
       deps.shown = shownOf(reason)
-      if (!(error instanceof DatabaseHeldError)) logBlocked(error)
+      if (!same && !(error instanceof DatabaseHeldError)) logBlocked(error)
       server.closeAllConnections()
     },
     close: () => new Promise<void>((resolve, reject) => {

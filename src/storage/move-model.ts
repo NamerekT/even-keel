@@ -1,4 +1,8 @@
 // The page's form of the state database's Postgres (BTN-2163). Only types here: the page imports it.
+import type { Notice } from '../notice/notice.js'
+
+/** The event `blocked`: why the service started nothing and, after a save of the form, when the start last tried again. */
+export type BlockedNotice = Notice & { tried?: string }
 
 /** What the form sends; an empty password keeps the one set. */
 export interface StateDbForm {

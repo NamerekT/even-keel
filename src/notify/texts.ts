@@ -33,6 +33,9 @@ const TEXTS = {
     /** The names of an `ask` whose session stopped on an error: there is nothing to answer (BTN-2731). */
     failed: 'The session stopped on an error',
     skippedFailed: 'The task is skipped, its session stopped on an error',
+    /** The names of an `ask` that no words answer: it is given on the page (BTN-2859). */
+    secret: 'A session waits for a secret',
+    consent: "A session's browser waits for your permission",
     /** A sign-in that ends soon: its account, the machine of a folder elsewhere, the day. */
     signIn: (account: string, machine: string | null, day: string) => `${account}${machine === null ? '' : ` on ${machine}`}, until ${day}`,
     waiting: 'Even Keel waits for you',
@@ -84,6 +87,8 @@ const TEXTS = {
     skipped: 'Задача пропущена, сессия ждёт ответа',
     failed: 'Сессия остановилась с ошибкой',
     skippedFailed: 'Задача пропущена, сессия остановилась с ошибкой',
+    secret: 'Сессия ждёт секрет',
+    consent: 'Браузер сессии ждёт разрешения',
     signIn: (account: string, machine: string | null, day: string) => `${account}${machine === null ? '' : ` на машине ${machine}`}, до ${day}`,
     waiting: 'Even Keel ждёт тебя',
     digest: (count: number) => `За тихие часы: событий — ${count}`,
@@ -195,6 +200,7 @@ export function eventPath(event: NotifyEvent): string {
 /** What the event comes with for "full": the question, the commit, the version, the account to switch to. */
 function detailOf(event: NotifyEvent, language: Language): string {
   const params = event.notice.params as Record<string, unknown>
+  if (event.notice.code === 'eventLog.secret') return String(params.secret)
   if (event.kind === 'ask') return event.question ?? ''
   if (event.kind === 'push') return String(params.text ?? '')
   if (event.kind === 'red' || event.kind === 'fixRed') return String(params.commit ?? '')
@@ -204,9 +210,11 @@ function detailOf(event: NotifyEvent, language: Language): string {
   return ''
 }
 
-/** The event's name: by its kind, but an `ask` also says whether its task is skipped and whether there is a question at all. */
+/** The event's name: by its kind, but an `ask` also says what it waits for, whether its task is skipped and whether there is a question at all. */
 function nameOf(event: NotifyEvent, language: Language): string {
   const texts = textsOf(language)
+  if (event.notice.code === 'eventLog.secret') return texts.secret
+  if (event.notice.code === 'eventLog.consent') return texts.consent
   const skipped = event.notice.code === 'eventLog.skipped'
   if ((event.notice.params as { failed?: unknown }).failed === true) return skipped ? texts.skippedFailed : texts.failed
   return skipped ? texts.skipped : texts.events[event.kind]

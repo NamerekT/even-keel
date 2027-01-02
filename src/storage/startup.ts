@@ -3,7 +3,8 @@ import { DatabaseHeldError } from './owner.js'
 import { ServerWaitError } from './postgres-client.js'
 
 export interface BlockedPage {
-  update(error: unknown): void
+  /** `asked` — the outcome of the try the page's form called: the same refusal again is news for it (BTN-2854). */
+  update(error: unknown, asked: boolean): void
   close(): Promise<void>
 }
 
@@ -30,13 +31,14 @@ export async function startWithStorageRetry(deps: {
     wake()
   }
   for (;;) {
+    const forForm = asked
     try {
       asked = false
       await deps.prepare()
       break
     } catch (error) {
       if (page === undefined) page = await deps.blocked(error, retry)
-      else page.update(error)
+      else page.update(error, forForm)
       const transient = passes(error)
       if (!transient && !fixedByForm(error)) return false
       if (asked) continue

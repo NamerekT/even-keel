@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { guideUrl } from '../../../src/docs-site.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
-import type { BlockedStateDb, StateDbFields, StateDbForm } from '../../../src/storage/move-model.js'
+import type { BlockedNotice, BlockedStateDb, StateDbFields, StateDbForm } from '../../../src/storage/move-model.js'
+import { formatSecondTime } from '../format.js'
 import { say, t } from '../i18n/index.js'
 import { whilePressed } from '../live/press.js'
 import { useCommand } from '../live/useCommand.js'
@@ -152,27 +153,36 @@ export function StateDbServerFields({ fields, action, busy, failure, onSubmit, o
   )
 }
 
+/** A failed try in a few words: the banner above already gives the reason whole. */
+function triedWords(code: Notice['code'], time: string): string {
+  if (code === 'storage.serverRefused') return t.stateDb.blockedRefused(time)
+  if (code === 'storage.serverUnreachable') return t.stateDb.blockedUnreachable(time)
+  return t.stateDb.blockedFailed(time)
+}
+
 /**
  * The page blocked on its Postgres (BTN-2163): the same fields under the banner, saved into `.env` with the start tried
  * again at once, and the way back to the folder while its state was never moved out. Nothing — the reason is another.
  */
-export function BlockedStateDbForm() {
+export function BlockedStateDbForm({ reason }: { reason: BlockedNotice }) {
   const [view, setView] = useState<BlockedStateDb | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Notice | null>(null)
-  const [saved, setSaved] = useState(false)
+  // The last try's time as the save was pressed: a later one is the outcome of that save (BTN-2854).
+  const [saved, setSaved] = useState<{ tried: string | undefined } | null>(null)
+  // Another reason may be one the form cannot fix, or take the way back with it. An unanswered read keeps what is shown.
   useEffect(() => {
-    void blockedStorage.view().then(setView, () => setView(null))
-  }, [])
+    void blockedStorage.view().then(setView, () => {})
+  }, [reason.code])
   if (view === null) return null
 
   const change = async (body: Parameters<typeof blockedStorage.change>[0]) => {
     setBusy(true)
     setFailure(null)
-    setSaved(false)
+    setSaved(null)
     try {
       await whilePressed(() => blockedStorage.change(body))
-      setSaved(true)
+      setSaved({ tried: reason.tried })
     } catch (error) {
       setFailure(noticeOf(error))
     } finally {
@@ -184,7 +194,11 @@ export function BlockedStateDbForm() {
     <div className="state-db-blocked">
       <Section title={t.stateDb.blockedTitle}>
         <StateDbServerFields fields={view.fields} action={t.stateDb.blockedSave} busy={busy} failure={failure} onSubmit={(server) => change({ mode: 'server', server })} />
-        {saved && <p className="notice state-db__saved" role="status">{t.stateDb.blockedSaved}</p>}
+        {saved !== null && (reason.tried === undefined || reason.tried === saved.tried ? (
+          <p className="notice state-db__outcome state-db__saved" role="status">{t.stateDb.blockedSaved}</p>
+        ) : (
+          <p className="notice notice--error state-db__outcome" role="alert">{triedWords(reason.code, formatSecondTime(reason.tried))}</p>
+        ))}
         {view.back && (
           <div className="state-db__back">
             <span className="state-db__state">{t.stateDb.blockedBackHint}</span>

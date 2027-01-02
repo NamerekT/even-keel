@@ -139,15 +139,15 @@ opens it, Telegram gives "Open the page": a chat is answered through `chats/send
 A session waiting for a secret (BTN-2075, [secret requests](sessions/secrets.md)) is the event log's `eventLog.secret`,
 written by `watchedOf` for each open request: the secret's name and the task, or the project, chat and its title. In
 the channels it is an `ask` event with no action (`classify`), its glue key the chat or task with the secret's name; a
-tap opens that chat. The message carries only the name: a value is given on the page alone, never through a channel.
-Its notification closes by the request itself, not by the session's `ask` ([A closed event on the
+tap opens that chat. The message says that a secret is waited for and, at the "full" preview, names it (several,
+comma-separated). It never carries a value: that is given on the page alone, never through a channel. Its notification closes by the request itself, not by the session's `ask` ([A closed event on the
 phone](#a-closed-event-on-the-phone)): a session in a `secret_request` call is not asking.
 
 ### A browser's card
 
 What a session's browser waits for a yes to (BTN-2209, [consent](browser/consent.md)) is `eventLog.consent`, an `ask`
-event with no action: the yes is given on the page, where the card says what it is for. The message names the site and
-the button. It is glued and closed as a secret request is, but by the card's id (`consentKey`, `src/notify/holds.ts`):
+event with no action: the yes is given on the page, where the card says what it is for. The message says only that the
+browser waits for a permission, at the "full" preview too. It is glued and closed as a secret request is, but by the card's id (`consentKey`, `src/notify/holds.ts`):
 two presses of one button are two events.
 
 ## Where it is kept
