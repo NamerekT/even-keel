@@ -128,6 +128,11 @@ export interface TaskEditor {
    * limit is waited out.
    */
   writes?: readonly WriteWindow[]
+  /**
+   * Optional. A refusal that passes by itself (BTN-2826): a timeout, the network, a server failure. The copy into this
+   * tracker then goes on after a pause. Absent — every refusal but the rate limit stops it.
+   */
+  transient?: (error: unknown) => boolean
   /** The description's revision: it grows only with a change of the description, not of any other field. */
   revision(id: string): Promise<number>
   /** Replaces the description whole; refused when its revision is not `rev` any more. `false` — the text was the same. */

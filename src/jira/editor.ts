@@ -6,6 +6,7 @@ import { parseTaskId, type TaskPriority, type TrackerTask } from '../tracker/mod
 import { adfToMarkdown, markdownToAdf } from './adf.js'
 import { JiraHttpError } from './api.js'
 import { BLOCKS, jiraEstimate, priorityFor, type JiraIssue, type JiraLink, type JiraVersion } from './model.js'
+import { jiraTransient } from './transient.js'
 
 export interface JiraIssueType {
   id: string
@@ -135,6 +136,7 @@ export function jiraEditor(deps: JiraEditorDeps): TaskEditor {
   }
 
   return {
+    transient: jiraTransient,
     list: (project) => deps.list(project),
     async create(project, draft, _notes, marker) {
       const key = deps.keyOf(project)

@@ -6,6 +6,7 @@ import { parseTaskId, type TaskPriority, type TrackerTask } from '../tracker/mod
 import { GITHUB_WRITES } from '../tracker/pace.js'
 import { TrackerNotFound } from '../tracker/source.js'
 import { GITHUB_STATUSES, githubPriority, githubStatus, PRIORITY_LABEL, type IssueRef, type IssueState, type IssueStateReason, type Repo, type RepoMap } from './model.js'
+import { githubTransient } from './transient.js'
 
 export interface GithubEditorDeps {
   graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T>
@@ -169,6 +170,7 @@ export function githubEditor(deps: GithubEditorDeps): TaskEditor {
   }
 
   return {
+    transient: githubTransient,
     list: (project) => deps.list(project),
     priorities: (labels) => labels.some((each) => PRIORITY_LABEL.test(each.trim())),
     async create(project, draft, _notes, marker) {

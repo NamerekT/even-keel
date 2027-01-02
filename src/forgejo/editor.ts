@@ -8,6 +8,7 @@ import type { LabelChange } from '../tracker/labels.js'
 import { parseTaskId, type TaskPriority, type TrackerTask } from '../tracker/model.js'
 import { TrackerNotFound } from '../tracker/source.js'
 import { FORGEJO_STATUSES, forgejoPriority, forgejoStatus, idOf, labelNames, type ForgejoIssue, type ForgejoLabel, type ForgejoMilestone } from './model.js'
+import { forgejoTransient } from './transient.js'
 
 export interface ForgejoEditorDeps {
   rest<T>(path: string, method?: string, body?: unknown): Promise<T>
@@ -101,6 +102,7 @@ export function forgejoEditor(deps: ForgejoEditorDeps): TaskEditor {
   }
 
   return {
+    transient: forgejoTransient,
     list: (project) => deps.list(project),
     priorities: (labels) => labels.some((each) => forgejoPriority([each]) !== 'none'),
     async create(project, draft, _notes, marker) {

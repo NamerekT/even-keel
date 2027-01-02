@@ -1,5 +1,6 @@
 import { commentsAfterId } from '../tracker/comments.js'
 import { trackedFetch } from '../tracker/diagnostics.js'
+import { errorText } from '../tracker/error-text.js'
 import { meaningsOf, resolveLabels, undescribed, type DescribedLabel, type NamedLabel } from '../tracker/labels.js'
 import { fileGone, type ImportGone } from '../tracker/import.js'
 import { limitOfResponse, TrackerRateLimited, untilOf } from '../tracker/rate-limit.js'
@@ -11,6 +12,7 @@ import { githubEditor } from './editor.js'
 import { githubImport } from './import.js'
 import { EDITS, textEditOf, type GithubEdits } from './edits.js'
 import { Skipped, trustedAuthor } from './trust.js'
+import { GithubHttpError } from './transient.js'
 import { nextPage, signedLink, uploadId, UPLOADS, uploadsIn } from './uploads.js'
 
 export interface GithubSettings {
@@ -208,9 +210,13 @@ export async function connectGithub(
       body: JSON.stringify({ query, variables }),
       signal: AbortSignal.timeout(timeoutMs),
     }, '/graphql')
-    const body = (await response.json().catch(() => ({}))) as { data?: T | null; errors?: GraphqlError[]; message?: string }
+    // A 2xx body that breaks off mid-read is a network failure, not an empty answer.
+    const body = (await response.json().catch((error: unknown) => {
+      if (response.ok) throw new Error(`github: the answer could not be read: ${errorText(error)}`, { cause: error })
+      return {}
+    })) as { data?: T | null; errors?: GraphqlError[]; message?: string }
     if (!response.ok) {
-      throw limitOfResponse('github', response, body.message ?? '') ?? new Error(`github: HTTP ${response.status}${body.message ? `: ${body.message}` : ''}`)
+      throw limitOfResponse('github', response, body.message ?? '') ?? new GithubHttpError(response.status, `github: HTTP ${response.status}${body.message ? `: ${body.message}` : ''}`)
     }
     const failed = (body.errors ?? []).filter((error) => error.type !== 'NOT_FOUND')
     const limited = failed.find((error) => error.type === 'RATE_LIMITED')
@@ -286,17 +292,17 @@ export async function connectGithub(
     const direct = await fetchUpload(file, true)
     if (typeof direct !== 'number') return direct
     const refused = `the token got HTTP ${direct} for ${file.split('?')[0]}`
-    if (direct !== 401 && direct !== 403 && !fileGone(direct)) throw new Error(`github: ${refused}`)
+    if (direct !== 401 && direct !== 403 && !fileGone(direct)) throw new GithubHttpError(direct, `github: ${refused}`)
     if (upload === null) {
       if (fileGone(direct)) return { gone: refused }
-      throw new Error(`github: ${refused}`)
+      throw new GithubHttpError(direct, `github: ${refused}`)
     }
     const signed = await signedUpload(id, upload)
     if ('gone' in signed) return signed
     const found = await fetchUpload(signed.link, false)
     if (typeof found !== 'number') return found
     if (fileGone(found)) return { gone: `its signed link got HTTP ${found}` }
-    throw new Error(`github: the signed link of ${upload} got HTTP ${found}`)
+    throw new GithubHttpError(found, `github: the signed link of ${upload} got HTTP ${found}`)
   }
 
   /**
@@ -320,7 +326,7 @@ export async function connectGithub(
       if (link !== null) return { link }
     } else {
       await own.body?.cancel()
-      if (!fileGone(own.status)) throw new Error(`github: ${issue} got HTTP ${own.status}`)
+      if (!fileGone(own.status)) throw new GithubHttpError(own.status, `github: ${issue} got HTTP ${own.status}`)
     }
     let page: string | null = `${base}/comments?per_page=100`
     while (page !== null) {
@@ -329,7 +335,7 @@ export async function connectGithub(
         await response.body?.cancel()
         const failed = `the comments of ${issue} got HTTP ${response.status}`
         if (fileGone(response.status)) return { gone: failed }
-        throw new Error(`github: ${failed}`)
+        throw new GithubHttpError(response.status, `github: ${failed}`)
       }
       for (const comment of (await response.json()) as { body_html?: string }[]) {
         const link = signedLink(comment.body_html ?? '', upload)
@@ -690,7 +696,7 @@ export async function connectGithub(
       }, '/repos/issues')
       if (!response.ok) {
         const message = await response.json().then((body: { message?: string }) => body.message ?? '', () => '')
-        throw limitOfResponse('github', response, message) ?? new Error(`github: HTTP ${response.status} reading recent issues`)
+        throw limitOfResponse('github', response, message) ?? new GithubHttpError(response.status, `github: HTTP ${response.status} reading recent issues`)
       }
       return await response.json() as T
     },

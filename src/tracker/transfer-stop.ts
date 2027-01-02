@@ -42,6 +42,11 @@ export async function atStage<T>(place: TransferPlace, body: () => Promise<T>): 
   }
 }
 
+/** A stage's failure without its stage: the stop's message quotes the task's id and file names. */
+export function underStages(error: unknown): unknown {
+  return error instanceof TransferStop ? underStages(error.cause) : error
+}
+
 function stopOf(error: unknown): TransferStop | null {
   for (let each = error, depth = 0; each instanceof Error && depth < 10; each = each.cause, depth += 1) {
     if (each instanceof TransferStop) return each

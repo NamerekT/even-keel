@@ -65,16 +65,26 @@ After `created` the copied tasks' labels get their meanings as descriptions wher
 
 ### A failed write
 
-It stops the copy; the project stays on the built-in tracker, the log gets the English line, the state the code `export.failed`, kept in `tracker_exports.failed` (step 73) until the next run, over a restart too. A start repeats it from where it stopped. The notice says where it stopped as the import's does ([`import.md`](import.md#where-a-transfer-stopped-btn-1455)): `runExport` wraps each stage (`read`, `create`, `links`, `attach` with the file, `journal` with the comment, `mark`) and the copy's check (`check`, no task). A copy out has no link to the task: its source is the built-in tracker.
+A failure that does not pass by itself, or one still there after the tries below, stops the copy; the project stays on the built-in tracker, the log gets the English line, the state the code `export.failed`, kept in `tracker_exports.failed` (step 73) until the next run, over a restart too. A start repeats it from where it stopped. The notice says where it stopped as the import's does ([`import.md`](import.md#where-a-transfer-stopped-btn-1455)): `runExport` wraps each stage (`read`, `create`, `links`, `attach` with the file, `journal` with the comment, `mark`) and the copy's check (`check`, no task). A copy out has no link to the task: its source is the built-in tracker.
 
 ### The tracker's rate limit (BTN-1190)
 
 A rate limit is no failure.
 
 - The adapters throw a refusal of it as `TrackerRateLimited` (`src/tracker/rate-limit.ts`, which also lists the headers read) with the time it names: GitHub, GitLab, Forgejo and Jira on HTTP 429 and on 403 that says the limit is spent, GitHub's GraphQL `RATE_LIMITED` and Linear's `RATELIMITED` too. Huly has no known limit. A `CreatedThenRefused` keeps the refusal as its `cause`, so `rateLimitOf` finds it.
-- The run (`throughLimits` in `src/builtin/export.ts`, for the start and "Repeat" alike) waits until that time and a second, or, without one, a minute, doubled at each refusal in a row that moved nothing on, up to 30 minutes, and runs again. The stages are saved, so it goes on from the same place, a `pending` task found by its marker.
+- The run (`throughRefusals` in `src/builtin/export.ts`, for the start and "Repeat" alike) waits until that time and a second, or, without one, a minute, doubled at each refusal in a row that moved nothing on, up to 30 minutes, and runs again. The stages are saved, so it goes on from the same place, a `pending` task found by its marker.
 - Meanwhile the copy counts as running, the lock holds and `ExportState.waiting` is the time it waits until (in memory; the window says "waits until HH:MM").
 - **The pace.** An editor with `writes` (`WriteWindow[]`, `src/tracker/pace.ts`) gets each of the copy's writes held by `WritePace` so that no window gets more than its count. GitHub's `GITHUB_WRITES` are 60 a minute and 400 an hour, under the 80 and 500 of its secondary limits, so a large copy runs hours without a refusal. The other trackers have no pace and only wait out a refusal.
+
+### A passing failure (BTN-2826)
+
+A timeout, the network, a 5xx or GitHub's internal failure of a GraphQL query ("Something went wrong while executing your query", HTTP 200) does not stop the copy either.
+
+- Each editor says which of its refusals pass by themselves (`TaskEditor.transient`), by the same rule as its tracker's import ([`import.md`](import.md#a-transient-refusal-btn-1460)); without it every refusal stops the copy. No access, a wrong token and an archived repository stop at once.
+- `throughRefusals` runs the copy again after 5 s, 30 s, 2 min and 5 min (`PASSING_PAUSES_MS`); the count starts anew once a row moved on, which a `pending` row saved again before a new create does not. After the last pause the failure stops the copy as above.
+- The check and "Repeat" read every copied task, so such a read is asked again by itself, with the same pauses (`readingAgain`); its last refusal is a `SourceBusy`, not tried again by the run.
+- `ExportState.retrying` marks such a wait, and the window says the copy tries again at HH:MM.
+- A comment or file the tracker took while its answer was lost is written a second time, as after "Continue"; a task is found by its marker.
 
 ### A restart
 

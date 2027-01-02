@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { GithubHttpError, githubTransient } from '../github/transient.js'
 import { NoticeError } from '../notice/notice.js'
 import { openDatabase } from '../storage/database.js'
 import type { TrackerCard } from '../tracker/card.js'
@@ -50,9 +51,17 @@ const refusal = async (work: Promise<unknown>) => {
   return 'no refusal'
 }
 
+/** Errors the target's calls throw, one a call; `answer` — after the task is created there. */
+type Refusals = Partial<Record<'create' | 'answer' | 'comment' | 'read', Error[]>>
+
 /** A tracker that keeps what it is given; `hold` keeps the first create waiting until it is let go. */
-function fakeTarget(options: { failComment?: boolean; components?: string[]; limited?: (Date | null)[]; writes?: TaskEditor['writes'] } = {}) {
+function fakeTarget(options: { failComment?: boolean; components?: string[]; limited?: (Date | null)[]; writes?: TaskEditor['writes']; refusals?: Refusals } = {}) {
   const created: TaskDraft[] = []
+  const marks = new Map<string, string>()
+  const refuse = (call: 'create' | 'comment' | 'read') => {
+    const error = options.refusals?.[call]?.shift()
+    if (error !== undefined) throw error
+  }
   const comments: { id: string; body: string }[] = []
   const attached: string[] = []
   const attachedTo: string[] = []
@@ -63,12 +72,18 @@ function fakeTarget(options: { failComment?: boolean; components?: string[]; lim
   const target = (): OpenedExportTarget => {
     const editor: TaskEditor = {
       list: async () => [],
-      create: async (_project, draft) => {
+      create: async (_project, draft, _notes, marker) => {
         await held
+        refuse('create')
         created.push(draft)
+        if (marker !== undefined) marks.set(marker, `GH-${created.length}`)
+        // The tracker took the task and its answer was lost.
+        const lost = options.refusals?.answer?.shift()
+        if (lost !== undefined) throw lost
         return `GH-${created.length}`
       },
-      markers: { make: () => `m${created.length + 1}`, find: async () => null },
+      markers: { make: () => `m${created.length + 1}`, find: async (_project, marker) => marks.get(marker) ?? null },
+      ...(options.refusals === undefined ? {} : { transient: githubTransient }),
       set: async () => false,
       revision: async () => 0,
       describe: async () => false,
@@ -78,6 +93,7 @@ function fakeTarget(options: { failComment?: boolean; components?: string[]; lim
       },
       relabel: async () => [],
       comment: async (id, body) => {
+        refuse('comment')
         if (options.failComment === true) {
           options.failComment = false
           throw new Error('HTTP 502')
@@ -104,7 +120,10 @@ function fakeTarget(options: { failComment?: boolean; components?: string[]; lim
         ...(options.components === undefined ? {} : { components: options.components }),
       },
       url: (key) => `https://github.example.com/${key}`,
-      read: async (key) => card(key),
+      read: async (key) => {
+        refuse('read')
+        return card(key)
+      },
     }
   }
   /** A created task read back as the check reads it; `lose` — the attachments dropped since. */
@@ -344,24 +363,88 @@ describe('BuiltinExports', () => {
   })
 })
 
-describe("the tracker's rate limit and a restart (BTN-1190)", () => {
-  const NOW = Date.parse('2026-11-21T12:00:00Z')
+const NOW = Date.parse('2026-11-21T12:00:00Z')
 
-  /** The copy with a clock that moves only by its waits; `during` — the state and the lock at each wait. */
-  function waitingExports(tracker: ReturnType<typeof fakeTarget>) {
-    let at = NOW
-    const waits: number[] = []
-    const during: { state: ExportState; locked: boolean }[] = []
-    const exports: BuiltinExports = new BuiltinExports({
-      db, places: () => PLACES, filesDir: dir, connect: async () => tracker.target(), refresh: async () => true, say: () => {}, now: () => new Date(at),
-      sleep: async (ms) => {
-        waits.push(ms)
-        during.push({ state: await exports.state(ABC), locked: isExporting(ABC) })
-        at += ms
-      },
-    })
-    return { exports, waits, during }
+/** The copy with a clock that moves only by its waits; `during` — the state and the lock at each wait. */
+function waitingExports(tracker: ReturnType<typeof fakeTarget>) {
+  let at = NOW
+  const waits: number[] = []
+  const during: { state: ExportState; locked: boolean }[] = []
+  const exports: BuiltinExports = new BuiltinExports({
+    db, places: () => PLACES, filesDir: dir, connect: async () => tracker.target(), refresh: async () => true, say: () => {}, now: () => new Date(at),
+    sleep: async (ms) => {
+      waits.push(ms)
+      during.push({ state: await exports.state(ABC), locked: isExporting(ABC) })
+      at += ms
+    },
+  })
+  return { exports, waits, during }
+}
+
+describe('a passing failure of the target (BTN-2826)', () => {
+  const internal = () => new Error('github: Something went wrong while executing your query on 2026-11-21. Please include …')
+  const timeout = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+  const run = async (refusals: Refusals) => {
+    await seed()
+    const tracker = fakeTarget({ refusals })
+    const waiting = waitingExports(tracker)
+    await waiting.exports.start(ABC, TARGET)
+    await waiting.exports.settled(ABC)
+    return { tracker, ...waiting, state: await waiting.exports.state(ABC) }
   }
+
+  it('waits, says it is a retry, and goes on with no duplicate', async () => {
+    const { tracker, waits, during, state } = await run({ comment: [internal()] })
+    expect(waits).toEqual([5_000])
+    expect(during).toMatchObject([{ state: { running: true, failed: null, retrying: true, waiting: '2026-11-21T12:00:05.000Z' }, locked: true }])
+    expect(state).toMatchObject({ failed: null, waiting: null, progress: { marked: 2 } })
+    expect(state.retrying).toBeUndefined()
+    expect(tracker.created).toHaveLength(2)
+    expect(tracker.comments).toHaveLength(2)
+  })
+
+  it('finds by its marker a task whose answer was lost', async () => {
+    const { tracker, waits, state } = await run({ answer: [timeout()] })
+    expect(waits).toEqual([5_000])
+    expect(state).toMatchObject({ failed: null, progress: { marked: 2 } })
+    expect(tracker.created).toHaveLength(2)
+  })
+
+  it('stops after the last pause: a create that saves its pending row each time is no progress', async () => {
+    const { waits, state } = await run({ create: Array.from({ length: 10 }, timeout) })
+    expect(waits).toEqual([5_000, 30_000, 120_000, 300_000])
+    expect(state).toMatchObject({ running: false, waiting: null, failed: { code: 'export.failed', detail: 'The operation was aborted due to timeout' } })
+  })
+
+  it('counts anew once the copy moved on', async () => {
+    const { waits, state } = await run({ create: [timeout()], comment: [internal()] })
+    expect(waits).toEqual([5_000, 5_000])
+    expect(state).toMatchObject({ failed: null, progress: { marked: 2 } })
+  })
+
+  it('stops at once on a refused token and on an archived repository', async () => {
+    for (const refused of [new GithubHttpError(401, 'github: HTTP 401: Bad credentials'), new Error('github: Repository was archived so is read-only.')]) {
+      await db.exec('truncate builtin_tasks, builtin_counters, tracker_exports, tracker_export_tasks cascade')
+      const { waits, state } = await run({ create: [refused] })
+      expect(waits).toEqual([])
+      expect(state).toMatchObject({ failed: { code: 'export.failed', detail: refused.message } })
+    }
+  })
+
+  it('asks again only the read of the check that failed', async () => {
+    const { waits, state } = await run({ read: [internal()] })
+    expect(waits).toEqual([5_000])
+    expect(state).toMatchObject({ failed: null, checkFailed: null, check: { rows: expect.any(Array) } })
+  })
+
+  it('gives up a check whose read keeps failing, with the copy finished', async () => {
+    const { waits, state } = await run({ read: Array.from({ length: 10 }, internal) })
+    expect(waits).toEqual([5_000, 30_000, 120_000, 300_000])
+    expect(state).toMatchObject({ failed: null, finishedAt: expect.any(String), checkFailed: { code: 'export.checkFailed' } })
+  })
+})
+
+describe("the tracker's rate limit and a restart (BTN-1190)", () => {
 
   it('waits until the time the tracker names and goes on from the same stage, with no duplicate', async () => {
     await seed()

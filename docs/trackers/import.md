@@ -135,8 +135,8 @@ Never seen live for GitHub and Linear: [unverified](../unverified/trackers.md#a-
 - `BuiltinImports` opens every source through `retryingSource`, so the plan's read, the run, its check and the switch's pass ask each such read again — `tasks`, `milestones`, `comments`, `files`, `changes` and a file's `read` — after pauses of 5, 15 and 40 s (`RETRY_PAUSES_MS`, the deps' `retryPausesMs` in tests). Each new ask is a log line `import: the tracker refused <what>, asking again in N s: <reason>`.
 - The last refusal becomes a `SourceBusy` (its `tries`, the refusal its cause). The plan's read is refused with `import.planBusy`: the tracker was overloaded, nothing is written, press "Read again"; the refusal itself is only in the log. A run's or a check's stop gets `transfer.busy` under its `transfer.stop` (`stopExtras`).
 - Huly's (`hulyTransient`, `src/huly/transient.ts`): the SQL server's shared memory pool full ("memory budget exceeded", 128 MB on the self-hosted server, seen on a plan's read and on eight parallel file reads), `platform:status:ConnectionClosed`, the network (`NetworkError`, socket codes, "fetch failed"), a storage answer of 429 or 5xx — its `StorageError` keeps only the answer's text, so it is known by its words.
-- Forgejo's, GitLab's and Jira's (`httpTransient`, `src/tracker/transient.ts`): the rate limit, a 5xx, a timeout, the network.
-- GitHub and Linear give none yet.
+- Forgejo's, GitLab's, Jira's and Linear's (`httpTransient`, `src/tracker/transient.ts`): the rate limit, a 5xx, a timeout, the network.
+- GitHub's (`githubTransient`, `src/github/transient.ts`): the same, and its internal failure of a GraphQL query, "Something went wrong while executing your query" with HTTP 200.
 
 ## The import into the built-in tracker (BTN-1405)
 

@@ -8,7 +8,8 @@ import { rateLimitOf } from '../tracker/rate-limit.js'
 import type { TaskChange } from '../tracker/history.js'
 import type { OpenedExportTarget } from '../tracker/export-target.js'
 import { errorText } from '../tracker/link.js'
-import { atStage, stackOf, stopExtras } from '../tracker/transfer-stop.js'
+import { atStage, stackOf, stopExtras, underStages } from '../tracker/transfer-stop.js'
+import { sourceBusy, SourceBusy } from '../tracker/import-retry.js'
 import type { TrackerPlace } from '../tracker/source.js'
 import { checkExport, checkMatched, repairExport, type TransferReport, type TransferSummary } from '../tracker/transfer-check.js'
 import { ExportRecords, type ExportHeader, type ExportTargetFields } from './export-store.js'
@@ -141,6 +142,8 @@ const FIRST_PAUSE_MS = 60_000
 const LAST_PAUSE_MS = 30 * 60_000
 /** Past the tracker's own time: its clock and ours may differ by a little. */
 const AFTER_RESET_MS = 1_000
+/** The pauses before each new try after a passing failure in a row (BTN-2826): some seven minutes in all. */
+const PASSING_PAUSES_MS = [5_000, 30_000, 120_000, 300_000]
 
 /**
  * The copy of a built-in project's tasks into another tracker (BTN-1073): the plan, the start and the state. A copy runs
@@ -149,8 +152,8 @@ const AFTER_RESET_MS = 1_000
 export class BuiltinExports {
   private readonly records: ExportRecords
   private readonly runs = new Map<string, Promise<void>>()
-  /** Until when each project's run waits out its tracker's rate limit (ISO). */
-  private readonly waiting = new Map<string, string>()
+  /** Until when each project's run waits (ISO); `retrying` — after a passing failure, else for the rate limit. */
+  private readonly waiting = new Map<string, { until: string; retrying: boolean }>()
   private readonly checkFailures = new Map<string, Notice>()
   private readonly reports: TransferReports
   private readonly say: (line: string) => void
@@ -226,6 +229,7 @@ export class BuiltinExports {
   async state(project: string): Promise<ExportState> {
     const header = await this.records.header(project)
     const rows = await this.records.rows(project)
+    const wait = this.waiting.get(project)
     return {
       target:
         header === null
@@ -237,7 +241,8 @@ export class BuiltinExports {
       progress: progressOf(rows),
       total: await this.total(project, rows, header?.closed),
       failed: header?.failed ?? null,
-      waiting: this.waiting.get(project) ?? null,
+      waiting: wait?.until ?? null,
+      ...(wait?.retrying === true ? { retrying: true } : {}),
       check: header?.checked ?? null,
       checkFailed: this.checkFailures.get(project) ?? null,
     }
@@ -368,15 +373,16 @@ export class BuiltinExports {
     const place: EventPlace = { view: 'tracker', project }
     const { writes } = target.editor
     const clock = { now: () => this.now().getTime(), sleep: this.sleep }
-    const paced = writes === undefined ? target : { ...target, editor: pacedEditor(target.editor, new WritePace(writes, clock)) }
+    const reading = this.readingAgain(project, target)
+    const paced = writes === undefined ? reading : { ...reading, editor: pacedEditor(target.editor, new WritePace(writes, clock)) }
     try {
       await whileExporting(project, async () => {
-        await this.throughLimits(project, target.title, (log) => work({ source, target: paced, log, say: this.say }))
+        await this.throughRefusals(project, paced, (log) => work({ source, target: paced, log, say: this.say }))
         await this.records.finish(project)
         this.say(`export: ${project}: the tasks are copied to ${target.title}`)
         const copied = progressOf(await this.records.rows(project)).marked
         this.event('info', notice('eventLog.exportFinished', { project, tracker: target.title, copied }), place)
-        await this.check(project, source, target)
+        await this.check(project, source, reading)
       })
     } catch (error) {
       const stop = stopExtras(error)
@@ -391,39 +397,74 @@ export class BuiltinExports {
   }
 
   /**
-   * Runs `work` again after each refusal of the tracker's rate limit (BTN-1190): its stages are saved, so it goes on from
-   * where the refusal stopped it. The wait is the tracker's time, else a pause doubled at each refusal in a row that
-   * moved nothing on; the run counts as going on meanwhile, the project's edits still refused.
+   * Runs `work` again after each refusal of the tracker that passes by itself: its stages are saved, so it goes on from
+   * where the refusal stopped it. The run counts as going on meanwhile, the project's edits still refused. For the rate
+   * limit (BTN-1190) the wait is the tracker's time, else a pause doubled at each refusal in a row; any other passing
+   * one (BTN-2826, `TaskEditor.transient`) gets `PASSING_PAUSES_MS`, then stops the copy. Both counts start anew once a
+   * task moved on.
    */
-  private async throughLimits(project: string, tracker: string, work: (log: ExportLog) => Promise<void>): Promise<void> {
+  private async throughRefusals(project: string, target: OpenedExportTarget, work: (log: ExportLog) => Promise<void>): Promise<void> {
     const records = this.records.log(project)
-    let saves = 0
+    let moved = 0
     const log: ExportLog = {
       rows: () => records.rows(),
       save: async (row) => {
-        saves += 1
         await records.save(row)
+        // A `pending` row is saved again before each new try to create its task.
+        if (row.stage !== 'pending') moved += 1
       },
     }
-    for (let pauses = 0; ; ) {
-      const before = saves
+    for (let limits = 0, failures = 0; ; ) {
+      const before = moved
       try {
         return await work(log)
       } catch (error) {
+        if (moved > before) limits = failures = 0
         const limit = rateLimitOf(error)
-        if (limit === null) throw error
-        if (saves > before) pauses = 0
-        const now = this.now().getTime()
-        const ms = limit.until === null ? Math.min(FIRST_PAUSE_MS * 2 ** pauses++, LAST_PAUSE_MS) : Math.max(limit.until.getTime() - now, 0) + AFTER_RESET_MS
-        const until = new Date(now + ms).toISOString()
-        this.waiting.set(project, until)
-        this.say(`export: ${project}: ${tracker} limits the writes, the copy waits until ${until}: ${errorText(error)}`)
-        try {
-          await this.sleep(ms)
-        } finally {
-          this.waiting.delete(project)
+        if (limit !== null) {
+          const ms = limit.until === null ? Math.min(FIRST_PAUSE_MS * 2 ** limits++, LAST_PAUSE_MS) : Math.max(limit.until.getTime() - this.now().getTime(), 0) + AFTER_RESET_MS
+          await this.pause(project, ms, false, (until) => `${target.title} limits the writes, the copy waits until ${until}: ${errorText(error)}`)
+        } else {
+          const ms = PASSING_PAUSES_MS[failures++]
+          // A `SourceBusy` is a read of `readingAgain` that had its tries already.
+          if (ms === undefined || sourceBusy(error) !== null || !target.editor.transient?.(underStages(error))) throw error
+          await this.pause(project, ms, true, (until) => `${target.title} failed for now, the copy tries again at ${until}: ${errorText(error)}`)
         }
       }
+    }
+  }
+
+  /** The target with each read of a copied task asked again after a passing failure: the check reads every one. */
+  private readingAgain(project: string, target: OpenedExportTarget): OpenedExportTarget {
+    const { read } = target
+    const { transient } = target.editor
+    if (read === undefined || transient === undefined) return target
+    return {
+      ...target,
+      read: async (key) => {
+        for (let tried = 0; ; tried += 1) {
+          try {
+            return await read(key)
+          } catch (error) {
+            if (rateLimitOf(error) !== null || !transient(error)) throw error
+            const ms = PASSING_PAUSES_MS[tried]
+            if (ms === undefined) throw new SourceBusy(tried + 1, error)
+            await this.pause(project, ms, true, (until) => `${target.title} failed to give ${key}, the copy asks again at ${until}: ${errorText(error)}`)
+          }
+        }
+      },
+    }
+  }
+
+  /** Waits `ms`; meanwhile the state says until when, and whether it is before a retry or for the tracker's limit. */
+  private async pause(project: string, ms: number, retrying: boolean, line: (until: string) => string): Promise<void> {
+    const until = new Date(this.now().getTime() + ms).toISOString()
+    this.waiting.set(project, { until, retrying })
+    this.say(`export: ${project}: ${line(until)}`)
+    try {
+      await this.sleep(ms)
+    } finally {
+      this.waiting.delete(project)
     }
   }
 
