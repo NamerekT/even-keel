@@ -262,6 +262,8 @@ export interface ImportCheckOptions {
    * keeps them (BTN-1436). Without it a milestone counts by its tasks alone.
    */
   milestones?: () => Promise<readonly ImportedMilestone[]>
+  /** The way back: an empty date of the source, or `planned`, matches whatever is here (BTN-2842). */
+  returning?: boolean
 }
 
 /** A milestone the import wrote, as the built-in tracker keeps it. */
@@ -335,7 +337,10 @@ export async function checkImport(
     for (const milestone of await source.milestones()) {
       if (milestone.name.trim() === '') continue
       const there = built.find((each) => sameName(each.name, milestone.name))
-      const same = there !== undefined && (gaps.has('date') || there.date === milestone.date) && (gaps.has('status') || there.status === milestone.status)
+      const kept = options.returning === true
+      const date = gaps.has('date') || (kept && milestone.date === null) || there?.date === milestone.date
+      const status = gaps.has('status') || (kept && milestone.status === 'planned') || there?.status === milestone.status
+      const same = there !== undefined && date && status
       const key = milestone.name.trim().toLocaleLowerCase()
       const seen = names.get('milestones')!
       seen.set(key, (seen.get(key) ?? true) && same)

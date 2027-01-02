@@ -1,7 +1,7 @@
 import { inTransaction, type Db, type Tx } from '../storage/database.js'
 import type { ChangeAuthor } from '../tracker/history.js'
 import { sameName } from '../chain/rules.js'
-import { withBefore, type ImportComment, type ImportGone, type ImportImage, type ImportLink, type ImportMilestone, type ImportMilestoneField, type ImportSource, type ImportTask, type ReturnBase } from '../tracker/import.js'
+import { withBefore, type ImportComment, type ImportGone, type ImportImage, type ImportLink, type ImportMilestone, type ImportSource, type ImportTask, type ReturnBase } from '../tracker/import.js'
 import { importedAuthor, importOrder, statusGiven, type ImportAuthorChoice } from '../tracker/import-plan.js'
 import { isOpen } from '../tracker/model.js'
 import { errorText } from '../tracker/error-text.js'
@@ -132,7 +132,7 @@ export async function runImport(run: ImportRun, sync = false): Promise<number> {
     })
   }
   const milestones = await atStage({ stage: 'milestones', task: null }, () => source.milestones())
-  await importMilestones(db, project, milestones, tasks, sync || run.returning !== undefined, run.returning === undefined ? [] : (source.milestoneGaps ?? []))
+  await importMilestones(db, project, milestones, tasks, sync || run.returning !== undefined, run.returning !== undefined)
 
   if (run.returning !== undefined) {
     for (const task of tasks) {
@@ -332,22 +332,25 @@ export function commentBody(comment: ImportComment, files: Readonly<Record<strin
 
 /**
  * The source's milestones before the tasks, so a task finds its own (BTN-1436); the last pass sets an existing one's
- * fields again. A closed milestone the source gives no closing time of takes the last closing of its tasks. `keeps` — the
- * fields the source has none of: a milestone here before keeps its own (BTN-1294).
+ * fields again. A closed milestone the source gives no closing time of takes the last closing of its tasks. On the way
+ * back an empty field of the source, `planned` among them, leaves a milestone here its own: the copy filled none (BTN-2842).
  */
-async function importMilestones(db: Db, project: string, milestones: readonly ImportMilestone[], tasks: readonly ImportTask[], update: boolean, keeps: readonly ImportMilestoneField[]): Promise<void> {
+async function importMilestones(db: Db, project: string, milestones: readonly ImportMilestone[], tasks: readonly ImportTask[], update: boolean, returning: boolean): Promise<void> {
   const stamp = { at: new Date().toISOString(), writer: writerOf(SERVICE_AUTHOR) }
-  const here = keeps.length === 0 ? [] : await listMilestones(db, project)
+  const here = returning ? await listMilestones(db, project) : []
   for (const each of milestones) {
     if (each.name.trim() === '') continue
     const had = here.find((one) => sameName(one.name, each.name))
-    const milestone: ImportMilestone = {
-      ...each,
-      ...(had !== undefined && keeps.includes('date') && { date: had.date }),
-      ...(had !== undefined && keeps.includes('status') && { status: had.status }),
-      ...(had !== undefined && keeps.includes('description') && { description: had.description }),
-      ...(had?.closedAt != null && keeps.includes('closedAt') && { closedAt: Date.parse(had.closedAt) }),
-    }
+    const milestone: ImportMilestone =
+      had === undefined
+        ? each
+        : {
+            name: each.name,
+            date: each.date ?? had.date,
+            status: each.status === 'planned' ? had.status : each.status,
+            description: each.description || had.description,
+            closedAt: each.closedAt ?? (had.closedAt === null ? null : Date.parse(had.closedAt)),
+          }
     const closings = tasks.flatMap((task) => (task.closedAt !== null && task.milestone !== null && sameName(task.milestone, milestone.name) ? [task.closedAt] : []))
     const closedAt = milestone.closedAt ?? (closings.length === 0 ? null : Math.max(...closings))
     const { name, date, status, description } = milestone

@@ -11,8 +11,8 @@ There is one rule for any number of rounds: the correspondence of the project's 
 - **A task the copy made** comes under the number it had here. Its row is updated, never made again.
 - **A task filed there since** gets the next free number, in the order of its number there. The number is written to `tracker_import_tasks` before the task (stage `pending`), so a repeat after a stop gives the same one.
 - **A task the copy did not take** (closed before it) is not touched.
-- **A task gone from the tracker**, deleted or moved elsewhere: the switch closes the old one as Canceled with the journal line "Deleted in <tracker>." (`cancelGone`). One closed here already keeps its status and gets the line. The plan counts them (`back.gone`).
-- **A copy of an earlier round** still lying in the same place is passed over, and a link to it goes to the newest copy of the same task (`relinked`).
+- **A task gone from the tracker**, deleted or moved elsewhere: the import's run, and the last pass again, closes the old one as Canceled with the journal line "Deleted in <tracker>." (`cancelGone`). One closed here already keeps its status and gets the line. The plan counts them (`back.gone`).
+- **A copy of an earlier round** still lying in the same place is passed over, and a link to it goes to the newest copy of the same task (`relinked`); a change log entry that names it takes that task's number here.
 - **A copy whose old task was deleted here** is passed over too.
 
 Without a finished copy to that very place and tracker, old tasks cannot be matched, and the plan is refused with `import.hadBuiltin`. The tasks an unfinished ordinary import has written are not old ones: that import goes on as it began.
@@ -20,6 +20,7 @@ Without a finished copy to that very place and tracker, old tasks cannot be matc
 ## What a returned task takes
 
 - **Fields** as they stand in the tracker. A field the tracker has no place for, by the losses of the copy's plan, keeps the value it had here: priority, estimate, milestone, component, labels, a parent, links of a kind the copy could not carry.
+- **Milestones** (BTN-2842). The copy gives a task only its milestone's name, so the milestones of the tracker may be empty. An empty date or description there leaves the one here, and `planned` (an open milestone of GitHub) does not undo `active`, `completed` or `canceled`; a filled field is taken from there, so a milestone closed there closes here. The check counts such a milestone as matched.
 - **The status** stays the old one while the copy stands where the copy put it: "In Review" that became "In Progress" there is still in review. For a copy put into the tracker's default status that means open and not under way.
 - **The journal** without what the copy wrote there: an entry with the head of `journalEntry` (`copiedEntry`) is the project's own and is here already. The "Moved to" note goes at the switch.
 - **Files** the task has here by name and size are marked `here` and not taken again.
