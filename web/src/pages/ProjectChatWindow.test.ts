@@ -8,7 +8,7 @@ import type { Mail, SessionMail } from '../../../src/sessions/mail.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { notice, NoticeError } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
-import type { Draft } from './chatDraft.js'
+import { draftKey, type Draft } from './chatDraft.js'
 import { permissionAsk } from '../../../src/sessions/permission.js'
 import type { Ask } from '../../../src/sessions/ask.js'
 import { CHAT_CUT_OFF_REPLY } from '../../../src/sessions/cutoff.js'
@@ -26,7 +26,7 @@ const saved = new Map<string, Draft>()
 vi.mock('./chatDraft.js', async (original) => ({
   ...await original<typeof import('./chatDraft.js')>(),
   readDraft: async (key: string) => saved.get(key) ?? null,
-  writeDraft: async (key: string, _task: string, value: Draft) => { saved.set(key, value) },
+  writeDraft: async (key: string, _task: string, value: Draft) => { saved.set(key, value); return true },
 }))
 let changed: () => void
 let live: unknown = null
@@ -46,9 +46,9 @@ const card: ChatCard = {
 }
 const message = 'Where are the tests?'
 
-async function render(chat: ChatCard, onAct: (chat: ChatCard, action: string) => void = () => {}) {
+async function render(chat: ChatCard, onAct: (chat: ChatCard, action: string) => void = () => {}, onOpen: (chat: ChatCard) => void = () => {}) {
   const noop = () => {}
-  await act(async () => root.render(createElement(ProjectChatWindow, { chat, choice: null, onClose: noop, onContinue: noop, onChanged: noop, onOpen: noop, onAct })))
+  await act(async () => root.render(createElement(ProjectChatWindow, { chat, choice: null, onClose: noop, onContinue: noop, onChanged: noop, onOpen, onAct })))
 }
 
 async function type(box: HTMLTextAreaElement, value: string) {
@@ -85,8 +85,10 @@ afterEach(async () => {
   await act(async () => root.unmount())
   document.body.replaceChildren()
   saved.clear()
+  localStorage.clear()
   live = null
   vi.clearAllMocks()
+  query.mockReset()
 })
 
 const letter = (fields: Partial<Mail> = {}): Mail => ({
@@ -764,6 +766,31 @@ it('shows the first message going again on Continue of a turn cut off before the
   await vi.waitFor(() => expect(command).toHaveBeenCalledWith('chats/send', expect.objectContaining({ id: card.id, goOn: true })))
   await vi.waitFor(() => expect(bubbles(host)).toContain('Fix the header'))
   expect(bubbles(host)).not.toContain(CHAT_CUT_OFF_REPLY)
+})
+
+it('goes on in the chat that replaced it, the message in its field, when the new session fails to launch (BTN-2830)', async () => {
+  const account = { key: 'global', name: null, global: true, agent: 'claude', status: { loggedIn: true }, error: null, loginExpiresAt: null, needsLogin: false, sessions: [], projects: [], removing: false, configPending: false, apiKey: false, limits: null, usage: { state: 'ok', reason: null, since: null } }
+  live = { config: { projects: {} }, branchDrift: {}, sessions: [], account: { accounts: [account] }, mailbox: {} }
+  transcript.mockResolvedValue({ lines: [], turn: null })
+  const next: ChatCard = { ...card, id: 'chat-000000000002', previous: card.id }
+  const failure = notice('chats.noMachine', {})
+  query.mockImplementation(async (name: string, body: { id?: string }) => {
+    if (name === 'chats/renew') throw new NoticeError(failure)
+    if (name === 'chats/chat') return body.id === card.id ? { ...card, archivedAt: card.lastAt, successor: next.id } : next
+    return name === 'chats/machines' ? { machines: [], picked: null } : {}
+  })
+  const onOpen = vi.fn()
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await render({ ...card, sessionId: 'first-session', state: 'cold' }, () => {}, onOpen)
+  await type(host.querySelector<HTMLTextAreaElement>('.chat__box textarea')!, message)
+  await act(async () => host.querySelector<HTMLButtonElement>('.chat__send')!.click())
+  const go = () => host.querySelector<HTMLButtonElement>('.renew-chat__go button[type=submit]:not([disabled])')
+  await vi.waitFor(() => expect(go()).toBeTruthy())
+  await act(async () => go()!.click())
+  await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith(next))
+  expect(saved.get(draftKey('project', next.id))).toMatchObject({ text: message, failure })
+  expect(saved.get(draftKey('project', card.id))).toMatchObject({ text: '' })
 })
 
 it.each([

@@ -78,7 +78,8 @@ export async function setup(options: SetupOptions = {}) {
   /** `down` — the machines off the link besides all of them with `offline`. */
   /** `toHub` — a `send` with `hubMail` leaves the message to the hub's mailbox, as a turn at work whose hooks ask the hub. */
   /** `old` — a machine of a version with no `choose`. */
-  const switches = { old: false, offline: options.offline === true, down: new Set<string>(), launchFails: options.launchFails === true, stopFails: options.stopFails === true, ceiling: options.ceiling ?? 3, toHub: false }
+  /** `launchCut` — the machine restarts in the middle of a `launch`. */
+  const switches = { old: false, offline: options.offline === true, down: new Set<string>(), launchFails: options.launchFails === true, launchCut: false, stopFails: options.stopFails === true, ceiling: options.ceiling ?? 3, toHub: false }
   /** The chats with an open card: a secret request or a browser's consent. */
   const cardsAsked = new Set<string>()
   /** What the hub's mailbox took: the chat, the session and the prompt. */
@@ -104,6 +105,7 @@ export async function setup(options: SetupOptions = {}) {
       launch: async (project: string, folder: string, chat: string, start: ChatStart) => {
         calls.push(['launch', project, folder, chat, start])
         if (switches.launchFails) throw fail('chats.noMachine', {})
+        if (switches.launchCut) throw fail('machine.commandInterrupted', { command: 'chats.launch' })
         return `session-${chat}`
       },
       send: async (project, chat, start) => {

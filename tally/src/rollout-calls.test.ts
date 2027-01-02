@@ -1,8 +1,10 @@
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { RolloutBuilder } from './rollout.js'
 
 const SESSION = '01a14a11-16af-7a80-acdb-6fb33607c527'
-const CWD = '/work/demo/.claude/worktrees/demo-7'
+// As this machine records it: a drive letter on Windows, where a shell command's files are resolved to one.
+const CWD = resolve('/work/demo/.claude/worktrees/demo-7')
 
 // The shapes are of a real rollout of codex-cli 0.171.0: a response's calls come before its `token_usage_record`, what
 // they did in `item_completed` events, what the model read in the `*_output` items.

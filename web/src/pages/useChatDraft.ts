@@ -190,19 +190,20 @@ class ChatDraft {
 
   /**
    * Hands the text, the reply blocks and the files over to `next`, and only once `next` is written forgets them here. The files sent to
-   * the old session (`recovery`) stay with it; the refusal of its last send goes with the draft it was about.
+   * the old session (`recovery`) stay with it, and so does the refusal of its last send unless `refused` asks for it.
    */
-  moveTo = async (next: ChatDraft) => {
+  moveTo = async (next: ChatDraft, refused = false) => {
     for (const each of [this, next]) {
       open.set(each.key, each)
       each.moving = true
     }
     await Promise.all([this.load(), next.load()])
     const { text, blocks = NO_BLOCKS, files, recovery } = this.state.draft
-    if (!isBlank(this.state.draft)) {
+    const failure = refused ? this.state.draft.failure : undefined
+    if (!isBlank(this.state.draft) || failure !== undefined) {
       const own = next.state.draft
       // Not `edit`: it writes a change of the files itself, and the answer of that write decides here.
-      next.change({ ...own, text: [text, own.text].filter(Boolean).join('\n\n'), ...withBlocks([...blocks, ...(own.blocks ?? NO_BLOCKS)]), files: [...files, ...own.files] })
+      next.change({ ...own, text: [text, own.text].filter(Boolean).join('\n\n'), ...withBlocks([...blocks, ...(own.blocks ?? NO_BLOCKS)]), files: [...files, ...own.files], ...(failure !== undefined && { failure }) })
       if (await next.flush()) {
         this.change(recovery ? { ...empty, recovery } : empty)
         await this.flush()
@@ -304,8 +305,11 @@ const draftOf = ({ project, task }: DraftOwner, session: string): ChatDraft => {
   return open.get(key) ?? new ChatDraft(key, task, session)
 }
 
-/** The unsent draft of a chat that goes on in another one: call it before the new chat's window opens (EKR-235). */
-export const moveDraft = (from: DraftOwner, to: DraftOwner): Promise<void> => draftOf(from, from.task).moveTo(draftOf(to, to.task))
+/**
+ * The unsent draft of a chat that goes on in another one: call it before the new chat's window opens (EKR-235).
+ * `refused` takes the refusal over the field along, for a message that goes again there (BTN-2830).
+ */
+export const moveDraft = (from: DraftOwner, to: DraftOwner, refused = false): Promise<void> => draftOf(from, from.task).moveTo(draftOf(to, to.task), refused)
 
 export function useChatDraft({ project, task }: DraftOwner, session: string, mailbox?: SessionMail) {
   // The session only locates a legacy draft on first open. A handoff keeps the same owner.

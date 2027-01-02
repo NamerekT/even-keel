@@ -513,6 +513,7 @@ export class ProjectChats {
       const at = this.deps.now().toISOString()
       const { shown, full } = keptWordsOf(message, files)
       const record = this.newRecord(old.project, target.agent, choice, place.machine, at)
+      const handover = handoverOf(carried, language, where)
       const next: ChatRecord = {
         ...record,
         name: old.name,
@@ -520,7 +521,9 @@ export class ProjectChats {
         said: withSaid('', full),
         last: { from: 'user', text: cut(shown), at },
         previous: old.id,
-        pending: this.firstPrompt(record, handoverOf(carried, language, where), said, language),
+        // Kept beside the prompt until the session is launched: a failed launch drops the prompt only (BTN-2830).
+        handover,
+        pending: this.firstPrompt(record, handover, said, language),
       }
       this.passOn(old, next, choice)
       return await this.launchPending(next, services, place.folder)
@@ -800,8 +803,9 @@ export class ProjectChats {
   }
 
   /**
-   * Launches the chat's pending prompt, which stays until the session's transcript holds it (EKR-200); a failed launch
-   * drops it, so the user writes again in the chat.
+   * Launches the chat's pending prompt, which stays until the session's transcript holds it (EKR-200). A failed launch
+   * drops it and keeps the hand-over for the user's next message. One a restart of the machine cut short keeps the
+   * prompt instead: `relaunch` takes the session it started or launches it again (BTN-2830).
    */
   private async launchPending(chat: ChatRecord, services: Pick<MachineServices, 'chats'>, folder: string): Promise<ChatCard> {
     const prompt = chat.pending
@@ -815,13 +819,17 @@ export class ProjectChats {
       if (chat.machine !== null) this.refuseHeld(chat.machine, chat.account)
       sessionId = await services.chats.launch(chat.project, folder, chat.id, { account: chat.account, ...startOf(chat, prompt) })
     } catch (error) {
+      if (noticeOf(error).code === 'machine.commandInterrupted') {
+        this.deps.log(`chats: ${chat.id}: a restart of its machine cut the launch short, the next sweep goes on with it`)
+        return this.cardOf(chat)
+      }
       this.deps.store.put({ ...(this.deps.store.get(chat.id) ?? chat), pending: null })
       throw error
     } finally {
       this.starting.delete(chat.id)
       this.deps.changed()
     }
-    const next: ChatRecord = { ...(this.deps.store.get(chat.id) ?? chat), sessionId, machine: chat.machine }
+    const next: ChatRecord = { ...(this.deps.store.get(chat.id) ?? chat), sessionId, machine: chat.machine, handover: null }
     this.deps.store.put(next)
     this.deps.log(`chats: ${chat.id} of ${chat.project} started the session ${sessionId}`)
     return this.cardOf(next)
@@ -837,7 +845,7 @@ export class ProjectChats {
     if (services === undefined) return
     const known = await services.chats.past(chat.id)
     if (known !== null) {
-      this.deps.store.put({ ...chat, sessionId: known.sessionId })
+      this.deps.store.put({ ...chat, sessionId: known.sessionId, handover: null })
       this.deps.log(`chats: ${chat.id}: its pending session ${known.sessionId} had started before the restart`)
       this.deps.changed()
       return

@@ -252,6 +252,57 @@ describe('a project chat going on in a new session (BTN-1232)', { timeout: 120_0
     }
   })
 
+  it('sends the next message of the new chat with the old turns after a failed launch (BTN-2830)', async () => {
+    const fixture = await setup()
+    try {
+      const old = await started(fixture)
+      fixture.switches.launchFails = true
+      await expect(fixture.chats.renew(old, { text: 'Fix the header', files: [] }, { account: 'global', model: null, effort: null })).rejects.toThrow()
+      fixture.switches.launchFails = false
+      const [next] = fixture.chats.list(ABC)
+      await fixture.chats.send(next!.id, { text: 'Fix the footer', files: [] })
+      const prompt = (fixture.calls.at(-1)![4] as { prompt: string }).prompt
+      expect(prompt).toContain('- User: Why is the build slow?\n- You: The tests run twice.')
+      expect(prompt).toContain(`${USER_MESSAGE_HEAD.en}\n\nFix the footer`)
+      expect(fixture.store.get(next!.id)?.handover).toBeNull()
+    } finally {
+      await fixture.close()
+    }
+  })
+
+  it('launches again by itself what a restart of the machine cut short (BTN-2830)', async () => {
+    const fixture = await setup()
+    try {
+      const old = await started(fixture)
+      fixture.switches.launchCut = true
+      const next = await fixture.chats.renew(old, { text: 'Fix the header', files: [] }, { account: 'global', model: null, effort: null })
+      expect(next).toMatchObject({ state: 'starting', sessionId: null })
+      fixture.switches.launchCut = false
+      await fixture.chats.sweep()
+      const launches = fixture.calls.filter(([name]) => name === 'launch').map(([, , , , start]) => (start as { prompt: string }).prompt)
+      expect(launches).toEqual([launches[0], launches[0]])
+      expect(launches[0]).toContain('- You: The tests run twice.')
+      expect(fixture.store.get(next.id)).toMatchObject({ sessionId: `session-${next.id}`, handover: null })
+    } finally {
+      await fixture.close()
+    }
+  })
+
+  it('takes the session a cut launch had started, its hand-over sent (BTN-2830)', async () => {
+    const fixture = await setup()
+    try {
+      const old = await started(fixture)
+      fixture.switches.launchCut = true
+      const next = await fixture.chats.renew(old, { text: 'Fix the header', files: [] }, { account: 'global', model: null, effort: null })
+      fixture.pasts.set(next.id, { sessionId: 'session-cut', transcript: null, recent: [] })
+      await fixture.chats.sweep()
+      expect(fixture.calls.filter(([name]) => name === 'launch')).toHaveLength(1)
+      expect(fixture.store.get(next.id)).toMatchObject({ sessionId: 'session-cut', handover: null })
+    } finally {
+      await fixture.close()
+    }
+  })
+
   it('launches what a restart left pending with the same message, at the next sweep', async () => {
     const fixture = await setup()
     try {
