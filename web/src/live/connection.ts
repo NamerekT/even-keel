@@ -1,9 +1,9 @@
-import type { Notice } from '../../../src/notice/notice.js'
 import type { Patch } from '../../../src/patch.js'
 import type { CallIo, CallIoQuery } from '../../../src/sessions/callIo.js'
 import type { FeedCut } from '../../../src/sessions/feed-cut.js'
 import type { Feed } from '../../../src/sessions/transcript.js'
 import type { EvenKeelState, ProjectCheck, ProjectDraft, SessionRecord } from '../../../src/state.js'
+import type { BlockedNotice } from '../../../src/storage/move-model.js'
 import type { AccountSpend, AccountTokens, PeriodQuery, StatsAnswer, StatsFilter, StatsHistory, StatsPeriod, StatsTaskDetail } from '../../../src/stats/model.js'
 import type { CompareQuery, RuleDiffFile, RulesQuery, StatsCompare, StatsRules } from '../../../src/stats/rules.js'
 import type { CheckpointThreshold, SessionCheckpoint } from '../../../src/stats/checkpoint.js'
@@ -28,7 +28,7 @@ export interface LiveSnapshot {
   state: EvenKeelState | null
   link: Link
   /** Why the service started nothing: its storage is from a newer Even Keel or could not be migrated. */
-  blocked?: Notice
+  blocked?: BlockedNotice
 }
 
 export interface EventStream {
@@ -464,7 +464,7 @@ export class LiveConnection implements LiveSource {
     stream.addEventListener('blocked', (event) => {
       if (stream !== this.stream) return
       clearTimeout(this.silenceTimer)
-      this.update({ state: null, link: 'live', blocked: JSON.parse(event.data as string) as Notice })
+      this.update({ state: null, link: 'live', blocked: JSON.parse(event.data as string) as BlockedNotice })
     })
     stream.addEventListener('transcript', (event) => {
       if (stream !== this.stream) return

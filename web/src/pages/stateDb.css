@@ -50,10 +50,14 @@
   font-size: var(--text-13);
 }
 
-.state-db__saved {
+/* Under the blocked page's button: what became of the save. */
+.state-db__outcome {
   max-width: 560px;
-  background: var(--surface-muted);
   font-size: var(--text-13);
+}
+
+.state-db__saved {
+  background: var(--surface-muted);
 }
 
 /* Under the banner of the page blocked on its database: one card in the middle of the page. */

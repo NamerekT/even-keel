@@ -27,4 +27,7 @@ export const stateDbRu = {
   blockedBack: 'Вернуться на встроенную базу',
   blockedBackHint: 'Состояние из папки ещё не переносилось, так что Even Keel может вернуться к нему.',
   blockedSaved: 'Сохранено, Even Keel пробует снова.',
+  blockedRefused: (time: string) => `Сохранено, но в ${time} сервер не пустил Even Keel.`,
+  blockedUnreachable: (time: string) => `Сохранено, но в ${time} сервер не ответил.`,
+  blockedFailed: (time: string) => `Сохранено, но попытка в ${time} не удалась: причина вверху страницы.`,
 }

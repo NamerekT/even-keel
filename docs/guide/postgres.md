@@ -79,7 +79,7 @@ The `state/` folder is still needed: it keeps the files attached to the built-in
 
 ## When the server does not answer
 
-- **At the start** Even Keel waits: the page says what is wrong — no answer, a wrong password, another Even Keel on the same database — and it tries again every 3 seconds. Under the message the same database form lets you fix the address or the password; **Save and try again** writes `.env` and tries at once, no restart needed. While the state in the folder was never moved out, the form also offers **Back to the built-in database**.
+- **At the start** Even Keel waits: the page says what is wrong — no answer, a wrong password, another Even Keel on the same database — and it tries again every 3 seconds. Under the message the same database form lets you fix the address or the password; **Save and try again** writes `.env` and tries at once, no restart needed; if that try fails too, a line under the button says when and how. While the state in the folder was never moved out, the form also offers **Back to the built-in database**.
 - **While it runs** a red banner stays on every page until the connection is back. The chains go on, and the changes wait in memory. Start the server again and Even Keel reconnects by itself. Do not stop Even Keel before that: what waits would be lost.
 - A change that was on its way at the moment of the break may be lost; the log then has a line that it was not saved.
 

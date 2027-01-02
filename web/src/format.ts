@@ -101,6 +101,12 @@ export function formatElapsed(ms: number): string {
 const LINE_TIME = localized((language) => new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
 const SHORT_DATE = localized((language) => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' }))
 const FULL_TIME = localized((language) => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23' }))
+const SECOND_TIME = localized((language) => new Intl.DateTimeFormat(language, { timeStyle: 'medium', hourCycle: 'h23' }))
+
+/** "16:05:09": a moment of today that the seconds tell from the one just before it. */
+export function formatSecondTime(at: string): string {
+  return SECOND_TIME().format(new Date(at))
+}
 
 /** The time before a line of a feed: "16:05", no seconds and no AM/PM in any language; the full moment is the line's tip. */
 export function formatLineTime(at: string): string {

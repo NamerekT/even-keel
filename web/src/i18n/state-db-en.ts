@@ -28,4 +28,7 @@ export const stateDbEn: typeof stateDbRu = {
   blockedBack: 'Back to the built-in database',
   blockedBackHint: 'The state in the folder was never moved out, so Even Keel can go back to it.',
   blockedSaved: 'Saved; Even Keel tries again.',
+  blockedRefused: (time: string) => `Saved, but at ${time} the server did not let Even Keel in.`,
+  blockedUnreachable: (time: string) => `Saved, but at ${time} the server did not answer.`,
+  blockedFailed: (time: string) => `Saved, but the try at ${time} failed; the reason is at the top.`,
 }

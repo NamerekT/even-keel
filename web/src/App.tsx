@@ -96,7 +96,7 @@ export function App() {
           </div>
         </div>
         {/* The state database's Postgres refused or is unreachable (BTN-2163): its fields are fixed here. */}
-        {blocked.code.startsWith('storage.') && <BlockedStateDbForm key={JSON.stringify(blocked)} />}
+        {blocked.code.startsWith('storage.') && <BlockedStateDbForm reason={blocked} />}
       </div>
     )
   }
