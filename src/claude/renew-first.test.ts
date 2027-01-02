@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { AccountHome } from '../account/homes.js'
 import type { AgentEntry } from '../sessions/agents.js'
 import { FolderCalls, type CallOptions, type CallOutput } from './calls.js'
@@ -32,7 +32,7 @@ class Recorded extends FolderCalls {
   readonly ran: string[] = []
   readonly renewals: { args: string[]; cwd: string | undefined }[] = []
   private asked = 0
-  constructor(private readonly renewsFrom: number) {
+  constructor(private readonly renewsFrom: number, private readonly onAsked: () => void = () => {}) {
     super()
   }
   override async run(dir: string, _file: string, args: string[], { around, cwd }: CallOptions): Promise<CallOutput> {
@@ -42,6 +42,7 @@ class Recorded extends FolderCalls {
       if (command[0] !== '-p') return
       if (command[1] === '/context') this.renewals.push({ args: command, cwd: instead === undefined ? cwd : insteadCwd })
       if (++this.asked >= this.renewsFrom) await writeFile(join(dir, '.credentials.json'), credentials(Date.now() + 8 * HOUR))
+      this.onAsked()
     }
     if (around === undefined) await launch([])
     else await around(launch)
@@ -92,13 +93,15 @@ describe('a folder whose access token has expired', () => {
   })
 
   it('does not launch a session when the renewal never happens', async () => {
-    const calls = new Recorded(NEVER)
+    // The clock moves only with a try: how many fit into `forMs` does not depend on the machine's speed.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const calls = new Recorded(NEVER, () => vi.setSystemTime(Date.now() + 20))
     const home = await folder(Date.now() - HOUR)
     await expect(cliWith(calls, {}, { everyMs: 5, forMs: 30 }).launch(home, 'ABC-1', home.dir, 'go', null)).rejects.toMatchObject({
       notice: { code: 'claude.startFailed', detail: expect.stringContaining('due for renewal') },
     })
-    expect(calls.ran.length).toBeGreaterThan(1)
-    expect(new Set(calls.ran)).toEqual(new Set(['/context']))
+    expect(calls.ran).toEqual(['/context', '/context'])
   })
 
   it('launches once a later renewal goes through', async () => {
