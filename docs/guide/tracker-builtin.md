@@ -105,7 +105,7 @@ The switch keeps a report of the transfer: the plan with what did not move, the 
 
 **While it runs.** The copy runs in the service: close the window or the tab and come back to it. While it runs, the project's tasks cannot be edited.
 
-- When the tracker takes no more writes for now (its rate limit), the copy waits the time the tracker names, or a pause that grows while it keeps refusing, and goes on by itself; the window says until when it waits. To GitHub it writes no faster than 60 a minute, so a large project takes a while but is not refused.
+- When the tracker takes no more writes for now (its rate limit), the copy waits the time the tracker names, or a pause that grows while it keeps refusing, and goes on by itself; the window says until when it waits. To GitHub it writes no faster than 60 a minute and 400 an hour, so as not to be refused: a large project takes a while, and once the hour's share is spent the copy waits for the next one, the window saying until when.
 - A restart of the service breaks the copy off, and it goes on by itself once the service is back.
 - When a request fails for a moment (a timeout, a network cut, a failure on the tracker's side), the copy tries again by itself after a few seconds, then after longer pauses, some seven minutes in all.
 - A failure that lasts longer, or a refusal such as a wrong token or an archived repository, stops the copy; **Continue** goes on from where it stopped.

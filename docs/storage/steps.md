@@ -135,3 +135,7 @@ The machine database is outside the hub's backups: a backup restored elsewhere b
 ### The change mark of the built-in tracker
 
 - **Step 111** (BTN-2808, [`docs/trackers/builtin.md`](../trackers/builtin.md#the-status-poll)): the sequence `builtin_changes` and the triggers `builtin_changed` that move it on every write of `builtin_tasks`, `builtin_history`, `builtin_relations`, `builtin_task_labels`, `builtin_labels`, `builtin_milestones` and `builtin_components`. No table or column changes; a copy leaves the sequence where its own writes put it. Sample `database-v111/`. Test `database-change-mark.test.ts`.
+
+### The writes of a copy into another tracker
+
+- **Step 112** (BTN-2827, [`docs/trackers/copy.md`](../trackers/copy.md#the-trackers-rate-limit-btn-1190)): the new table `tracker_writes`, empty at the update: the writes a copy made into a tracker with a pace, so that a restart does not start their count anew. Sample `database-v112/`. Test `database-tracker-writes.test.ts`.

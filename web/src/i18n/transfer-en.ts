@@ -105,6 +105,7 @@ export const transferEn: Messages['transfer'] = {
   running: 'The copy runs in the service: the window and the tab may be closed, it goes on.',
   waiting: (tracker: string, until: string) => `${tracker} limits how fast it takes writes: the copy waits until ${until} and goes on by itself, from where it stopped.`,
   retrying: (tracker: string, until: string) => `A request to ${tracker} failed: the copy tries again at ${until} and goes on from where it stopped.`,
+  paced: (tracker: string, until: string) => `Even Keel paces its writes to stay under ${tracker}'s limit: the copy waits until ${until} and goes on by itself.`,
   stopped: 'The copy stopped before its end. Continue it — it goes on from where it stopped.',
   lost: 'No answer from the service, trying again.',
   resume: 'Continue',

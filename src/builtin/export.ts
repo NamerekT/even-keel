@@ -144,6 +144,11 @@ const LAST_PAUSE_MS = 30 * 60_000
 const AFTER_RESET_MS = 1_000
 /** The pauses before each new try after a passing failure in a row (BTN-2826): some seven minutes in all. */
 const PASSING_PAUSES_MS = [5_000, 30_000, 120_000, 300_000]
+/** A wait of the writes' pace longer than this is said as a refusal's is; a minute window holds no longer (BTN-2827). */
+const UNSAID_PACE_MS = 60_000
+
+/** Why a run waits: the tracker's rate limit, a new try after a passing failure, or Even Keel's own pace of writes. */
+type WaitKind = 'limit' | 'retry' | 'pace'
 
 /**
  * The copy of a built-in project's tasks into another tracker (BTN-1073): the plan, the start and the state. A copy runs
@@ -152,8 +157,10 @@ const PASSING_PAUSES_MS = [5_000, 30_000, 120_000, 300_000]
 export class BuiltinExports {
   private readonly records: ExportRecords
   private readonly runs = new Map<string, Promise<void>>()
-  /** Until when each project's run waits (ISO); `retrying` — after a passing failure, else for the rate limit. */
-  private readonly waiting = new Map<string, { until: string; retrying: boolean }>()
+  /** Until when each project's run waits (ISO) and why. */
+  private readonly waiting = new Map<string, { until: string; kind: WaitKind }>()
+  /** One pace per profile for the service's run: two copies on one token share its limit. */
+  private readonly paces = new Map<string, WritePace>()
   private readonly checkFailures = new Map<string, Notice>()
   private readonly reports: TransferReports
   private readonly say: (line: string) => void
@@ -242,7 +249,8 @@ export class BuiltinExports {
       total: await this.total(project, rows, header?.closed),
       failed: header?.failed ?? null,
       waiting: wait?.until ?? null,
-      ...(wait?.retrying === true ? { retrying: true } : {}),
+      ...(wait?.kind === 'retry' ? { retrying: true } : {}),
+      ...(wait?.kind === 'pace' ? { paced: true } : {}),
       check: header?.checked ?? null,
       checkFailed: this.checkFailures.get(project) ?? null,
     }
@@ -371,11 +379,9 @@ export class BuiltinExports {
 
   private async run(project: string, source: ExportSource, target: OpenedExportTarget, work: (run: ExportRun) => Promise<void>): Promise<void> {
     const place: EventPlace = { view: 'tracker', project }
-    const { writes } = target.editor
-    const clock = { now: () => this.now().getTime(), sleep: this.sleep }
     const reading = this.readingAgain(project, target)
-    const paced = writes === undefined ? reading : { ...reading, editor: pacedEditor(target.editor, new WritePace(writes, clock)) }
     try {
+      const paced = await this.paced(project, reading)
       await whileExporting(project, async () => {
         await this.throughRefusals(project, paced, (log) => work({ source, target: paced, log, say: this.say }))
         await this.records.finish(project)
@@ -394,6 +400,21 @@ export class BuiltinExports {
       await target.close().catch(() => {})
       await this.deps.refresh(project).catch(() => {})
     }
+  }
+
+  /** The target with its writes held to the pace of its profile, a long wait of it said in the state and the log. */
+  private async paced(project: string, target: OpenedExportTarget): Promise<OpenedExportTarget> {
+    const { writes } = target.editor
+    if (writes === undefined) return target
+    const { profile } = (await this.records.header(project))!
+    let pace = this.paces.get(profile)
+    if (pace === undefined) {
+      pace = new WritePace(writes, { now: () => this.now().getTime(), sleep: this.sleep }, this.records.writeLog(profile))
+      this.paces.set(profile, pace)
+    }
+    const sleep = (ms: number) =>
+      ms > UNSAID_PACE_MS ? this.pause(project, ms, 'pace', (until) => `the pace of writes to ${target.title} is spent, the copy waits until ${until}`) : this.sleep(ms)
+    return { ...target, editor: pacedEditor(target.editor, pace, sleep) }
   }
 
   /**
@@ -423,12 +444,12 @@ export class BuiltinExports {
         const limit = rateLimitOf(error)
         if (limit !== null) {
           const ms = limit.until === null ? Math.min(FIRST_PAUSE_MS * 2 ** limits++, LAST_PAUSE_MS) : Math.max(limit.until.getTime() - this.now().getTime(), 0) + AFTER_RESET_MS
-          await this.pause(project, ms, false, (until) => `${target.title} limits the writes, the copy waits until ${until}: ${errorText(error)}`)
+          await this.pause(project, ms, 'limit', (until) => `${target.title} limits the writes, the copy waits until ${until}: ${errorText(error)}`)
         } else {
           const ms = PASSING_PAUSES_MS[failures++]
           // A `SourceBusy` is a read of `readingAgain` that had its tries already.
           if (ms === undefined || sourceBusy(error) !== null || !target.editor.transient?.(underStages(error))) throw error
-          await this.pause(project, ms, true, (until) => `${target.title} failed for now, the copy tries again at ${until}: ${errorText(error)}`)
+          await this.pause(project, ms, 'retry', (until) => `${target.title} failed for now, the copy tries again at ${until}: ${errorText(error)}`)
         }
       }
     }
@@ -449,17 +470,17 @@ export class BuiltinExports {
             if (rateLimitOf(error) !== null || !transient(error)) throw error
             const ms = PASSING_PAUSES_MS[tried]
             if (ms === undefined) throw new SourceBusy(tried + 1, error)
-            await this.pause(project, ms, true, (until) => `${target.title} failed to give ${key}, the copy asks again at ${until}: ${errorText(error)}`)
+            await this.pause(project, ms, 'retry', (until) => `${target.title} failed to give ${key}, the copy asks again at ${until}: ${errorText(error)}`)
           }
         }
       },
     }
   }
 
-  /** Waits `ms`; meanwhile the state says until when, and whether it is before a retry or for the tracker's limit. */
-  private async pause(project: string, ms: number, retrying: boolean, line: (until: string) => string): Promise<void> {
+  /** Waits `ms`; meanwhile the state says until when and why. */
+  private async pause(project: string, ms: number, kind: WaitKind, line: (until: string) => string): Promise<void> {
     const until = new Date(this.now().getTime() + ms).toISOString()
-    this.waiting.set(project, { until, retrying })
+    this.waiting.set(project, { until, kind })
     this.say(`export: ${project}: ${line(until)}`)
     try {
       await this.sleep(ms)

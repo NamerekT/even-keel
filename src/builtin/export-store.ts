@@ -2,6 +2,7 @@ import type { Notice } from '../notice/notice.js'
 import { inTransaction, type Db, type Queryable } from '../storage/database.js'
 import type { TaskMoved, TaskRef } from '../tracker/card.js'
 import type { ExportLog, ExportPlan, ExportRow, ExportStage, ExportTargetFields } from '../tracker/export.js'
+import type { WriteLog } from '../tracker/pace.js'
 import type { TransferCheck } from '../tracker/transfer-check.js'
 import { parseTaskId } from '../tracker/model.js'
 import type { FoundTask } from '../tracker/search.js'
@@ -58,6 +59,19 @@ export class ExportRecords {
       plan: row.plan === null ? null : (JSON.parse(row.plan) as ExportPlan),
       checked: row.checked === null ? null : (JSON.parse(row.checked) as TransferCheck),
       failed: row.failed === null ? null : (JSON.parse(row.failed) as Notice),
+    }
+  }
+
+  /** The copies' writes into the tracker of a profile (step 112), whichever project made them: the limit is the token's. */
+  writeLog(profile: string): WriteLog {
+    return {
+      after: async (since) => {
+        const { rows } = await this.db.query<{ at: string | number }>('select at from tracker_writes where profile = $1 and at > $2 order by at', [profile, since])
+        return rows.map((row) => Number(row.at))
+      },
+      add: async (at, since) => {
+        await this.db.query('with gone as (delete from tracker_writes where profile = $1 and at <= $3) insert into tracker_writes (profile, at) values ($1, $2)', [profile, at, since])
+      },
     }
   }
 
