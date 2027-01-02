@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { msysArguments, msysFailures, MSYS_PRINT, MSYS_START, withMsys } from './msys-marks.js'
+import { msysArguments, msysFailures, msysPrint, MSYS_START, withMsys } from './msys-marks.js'
 import type { ProcessEnv } from './orphans.js'
 
 const run = promisify(execFile)
@@ -80,7 +80,7 @@ $list | ForEach-Object {
   $start = ''; try { $start = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } catch {}
   (@($_.ProcessId, $_.ParentProcessId, $start, $_.Name) + [Marks]::Of($_.ProcessId, $names)) -join "\`t"
 }
-${MSYS_PRINT}
+${msysPrint()}
 `
 
 /** Every process with those of the variables `names` its environment holds. */
