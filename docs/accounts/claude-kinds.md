@@ -26,7 +26,7 @@ An account on a key: Claude's or Codex's API key, OpenCode's provider key, Copil
 - A replacing key of another organization than the kept one is refused (`account.keyOtherOrganization`) and the old key stays. With none kept or an answer without the header, the key is taken and its organization kept.
 - OpenAI's `/v1/me` failing — a restricted key without the right, an error, the network — leaves the models list's verdict: the key works, its organization unknown.
 - A workspace inside the organization is not checked: it cannot be seen without an Admin key, and the same organization pays.
-- Anthropic's header, the refusal and a second key of the same organization were seen live, OpenAI's header on `/v1/me` too ([verified](../verified/accounts.md)); the refusal of another OpenAI organization's key and a restricted key's `/v1/me` were not ([unverified](../unverified/sessions.md#an-api-keys-organization-header)).
+- For Anthropic and OpenAI the header, the refusal and a second key of the same organization were seen live ([verified](../verified/accounts.md)); a restricted OpenAI key's `/v1/me` was not ([unverified](../unverified/sessions.md#an-api-keys-organization-header)).
 
 ### A key out of credit (BTN-165)
 
