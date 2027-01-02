@@ -420,7 +420,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const inexact = mirrored && live && page?.wall === undefined && page?.inexact !== undefined && page.inexact === bareAddress(page.url) && !toldOff.has(page.inexact) ? page.inexact : null
   const consent = useConsentShown(host.chat, tab.ref)
   const asks = useTabAsks(host.chat, tab.ref)
-  return (
+  const frame = (
     <TabFrame
       // The source has a frame of its own over the picture, which must stay as it is: a new one is blank until the page changes.
       status={source ? { is: 'ready' } : status}
@@ -558,7 +558,6 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
             )}
           </FoldPresence>
         </div>
-        {signIns !== null && createPortal(<SignIns source={signIns} project={project ?? null} onClose={() => setSignIns(null)} />, document.body)}
         {source && (
           <div className="file-view__over">
             <TabFrame status={fileStatus(file.read, file.again)} onClose={onClose} foot={file.read.is === 'read' && <CutLine start={file.read.start} raw />}>
@@ -569,6 +568,13 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         )}
       </div>
     </TabFrame>
+  )
+  return (
+    <>
+      {frame}
+      {/* Beside the frame, not inside: a closed or failed tab draws no content of its own (BTN-2864). */}
+      {signIns !== null && createPortal(<SignIns source={signIns} project={project ?? null} onClose={() => setSignIns(null)} />, document.body)}
+    </>
   )
 }
 
