@@ -31,8 +31,11 @@ import { readCatalogue, sessionWindow, type SessionWindow } from './window.js'
 
 const run = promisify(execFile)
 
-/** The first event comes with the model's first chunk, which a thinking model may take a while to send. */
-const APPEAR_TIMEOUT_MS = 120_000
+/**
+ * Before its session exists a turn may only be installing the plugins' dependencies, silent on one busy core: 127–136 s
+ * on a slow machine whose npm cache lacks them, on a new machine or after a CLI upgrade (1.19.6, BTN-2872).
+ */
+const APPEAR_TIMEOUT_MS = 300_000
 /**
  * A resume names its session, so it waits for no event: only this long for an early exit's diagnostic. OpenCode
  * retries a limit that is still on in silence (BTN-1678).
