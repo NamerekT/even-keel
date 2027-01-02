@@ -1,0 +1,62 @@
+/* The tasks table of `/stats` where its room is short of the twelve columns (BTN-2833): the block is 983 px in a window of
+   1600 px. With more room than the query's it looks as every other table does. */
+@container (max-width: 1260px) {
+  .tasks-table .data-table > thead > tr > th,
+  .tasks-table .data-table > tbody > tr:not(.data-table__detail) > td {
+    padding-inline: var(--space-6);
+  }
+
+  /* Room for the last head's sort arrow, as in `ui/dataTable.css`. */
+  .tasks-table .data-table > thead > tr > th.data-table__num:last-child,
+  .tasks-table .data-table > tbody > tr:not(.data-table__detail) > td.data-table__num:last-child {
+    padding-right: var(--space-12);
+  }
+
+  .tasks-table .data-table,
+  .tasks-table .data-table__room {
+    font-size: var(--text-13);
+  }
+
+  .tasks-table .data-table > thead > tr > th {
+    font-size: var(--text-11);
+    letter-spacing: 0;
+  }
+
+  .tasks-table .data-table > thead .data-table__arrow {
+    margin-left: 0;
+  }
+
+  .tasks-table .data-table > thead > tr > th:first-child,
+  .tasks-table .data-table > tbody > tr:not(.data-table__detail) > td:first-child {
+    min-width: 180px;
+  }
+
+  /* The limit's head is longer than its cells: it takes two lines. It stands clear of the money's sort arrow. */
+  .tasks-table .data-table > thead > tr > th.data-table__lead {
+    padding-left: var(--space-12);
+    white-space: normal;
+  }
+
+  .tasks-table .data-table > tbody > tr:not(.data-table__detail) > td.data-table__lead {
+    padding-left: var(--space-12);
+  }
+
+  .tasks-table .data-table > thead .data-table__lead .data-table__sort {
+    text-align: left;
+  }
+
+  /* The cells go under the figure; a row is two lines high by its name anyway. */
+  .tasks-table .limit-figure {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .tasks-table .limit-figure__number {
+    min-width: 0;
+  }
+
+  .tasks-table .limit-cells__cell {
+    width: 20px;
+  }
+}
