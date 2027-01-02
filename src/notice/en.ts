@@ -367,6 +367,7 @@ export const en = {
   'branch.machineFailed': (p: { project: string; name: string }) => `the folder of ${p.project} on machine ${p.name} did not move to the new branch; nothing was changed`,
 
   'sync.alias': (p: { exit: number }) => `git sync exited with ${p.exit}`,
+  'sync.merging': (p: { repo: string }) => `a merge is under way in ${p.repo}; finish or abort it there, nothing else is merged meanwhile`,
   'sync.notMain': (p: { repo: string; branch: string; main: string }) =>
     `sync: ${p.repo} is on ${p.branch || 'a detached HEAD'}, not ${p.main}; switch it to ${p.main}`,
   'sync.fetch': (p: { remote: string }) => `sync: could not fetch ${p.remote}`,
@@ -388,7 +389,7 @@ export const en = {
   'git.readOnly': (p: { profile: string; url: string }) =>
     `the token of the profile ${p.profile} may not push to ${p.url}: give the token write access to the repository's contents in Trackers and CI`,
 
-  'forward.busy': (p: { into: string }) => `the chain of ${p.into} is working; the release branch goes in once it is quiet`,
+  'forward.busy': (p: { into: string }) => `${p.into} is working, landing or cleaning up after a task; the release branch goes in once it is quiet`,
   'forward.notOnBranch': (p: { repo: string; branch: string; current: string }) =>
     `${p.repo} is on ${p.current || 'a detached HEAD'}, not ${p.branch}; the release branch waits`,
   'forward.dirty': (p: { repo: string }) => `${p.repo} has uncommitted changes; the release branch waits`,

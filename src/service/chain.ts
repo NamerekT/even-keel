@@ -372,7 +372,8 @@ export function wireForwards(ctx: ChainContext): ForwardMerger {
     branch: ctx.branchOf,
     label: (project) => projectLabel(ctx.configStore.current, project),
     quiet: (project) => {
-      if (!ctx.agentsRead) return false
+      // A landing goes on after its chain stopped, on another machine too, where the checkout's turn does not see it.
+      if (!ctx.agentsRead || ctx.dispatcher.landingUnderway(project)) return false
       const status = (task: string) => ctx.agentStatus(task)
       return chainQuiet(ctx.dispatcher.state.active.find((chain) => chain.project === project), (task) => status(task) === 'busy' || status(task) === 'waiting')
     },

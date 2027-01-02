@@ -13,6 +13,7 @@ const count = `rev-list --count refs/heads/dev..${ref}`
 const merge = `merge --no-edit -m Merge branch 'release/v0.1' of EKR (release) into dev ${ref}`
 const onDev = { 'symbolic-ref --quiet --short HEAD': { out: 'dev\n' } }
 const carried = 'rev-parse --verify --quiet refs/heads/dev^{commit}'
+const underWay = 'rev-parse --quiet --verify MERGE_HEAD'
 const pushedRef = 'refs/even-keel/forward-push/EKR'
 const fetchPush = (remote: string) => `fetch --no-tags --quiet ${remote} +refs/heads/dev:${pushedRef}`
 const containsCarry = `merge-base --is-ancestor carry-commit ${pushedRef}`
@@ -100,9 +101,18 @@ describe('ForwardMerger', () => {
   it('merges the release branch into the quiet dev branch and syncs it', async () => {
     const { merger, calls, state } = setup({ [count]: { out: '3\n' }, ...onDev })
     await merger.tick()
-    expect(calls).toEqual([fetch, count, 'symbolic-ref --quiet --short HEAD', 'status --porcelain --untracked-files=no', merge, carried])
+    expect(calls).toEqual([fetch, count, 'symbolic-ref --quiet --short HEAD', 'status --porcelain --untracked-files=no', underWay, merge, carried])
     expect(state.syncs).toBe(1)
     expect(merger.view()).toEqual({ EKR: { into: 'BTN', behind: 0, hold: null, held: false, last: { at: '2026-10-22T10:00:00.000Z', commits: 3, push: null } } })
+  })
+
+  it('waits while a merge is under way in the checkout and does not abort it, carry now too (EKR-277)', async () => {
+    const { merger, calls, state } = setup({ [count]: { out: '2\n' }, ...onDev, [underWay]: { out: 'd'.repeat(40) } })
+    await merger.carry('EKR')
+    expect(calls).not.toContain(merge)
+    expect(calls).not.toContain('merge --abort')
+    expect(state.syncs).toBe(0)
+    expect(merger.view().EKR).toMatchObject({ hold: notice('sync.merging', { repo: dev }), held: false })
   })
 
   it('does nothing when the dev branch has every commit of the release branch', async () => {
@@ -247,7 +257,7 @@ describe('ForwardMerger', () => {
     const { merger, calls, state } = setup({ [count]: { out: '4\n' }, ...onDev })
     state.remote = 'origin'
     await merger.tick()
-    expect(calls).toEqual([fromRemote, count, 'symbolic-ref --quiet --short HEAD', 'status --porcelain --untracked-files=no', merge, carried])
+    expect(calls).toEqual([fromRemote, count, 'symbolic-ref --quiet --short HEAD', 'status --porcelain --untracked-files=no', underWay, merge, carried])
     expect(merger.view().EKR?.last?.commits).toBe(4)
   })
 

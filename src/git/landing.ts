@@ -1,6 +1,7 @@
 import { notice, type Notice } from '../notice/notice.js'
+import { inCheckoutTurn } from './in-turn.js'
 import { firstCommits, inAll, mergedCommits, remoteMain, remotesOf } from './merged.js'
-import { diverged, readOnly, REJECTED, syncAlias, transientFailure, type MergeCheck, type TransientFailure } from './sync.js'
+import { diverged, mergeUnderWay, readOnly, REJECTED, syncAlias, transientFailure, type MergeCheck, type TransientFailure } from './sync.js'
 import type { Git } from './types.js'
 
 /** The red command of a landing's check, with its output. */
@@ -56,7 +57,12 @@ export async function landTask(git: Git, repo: string, request: LandRequest): Pr
   if (own.length === 0) return NONE
   const tracked = remotes.map((remote) => remoteMain(remote, main))
   if (await everyIn(git, repo, own, tracked)) return NONE
+  // Only a merge with something to land takes the checkout's turn (EKR-277).
+  return inCheckoutTurn(repo, () => landInTurn(git, repo, remotes, request, own, tracked))
+}
 
+async function landInTurn(git: Git, repo: string, remotes: string[], request: LandRequest, own: string[], tracked: string[]): Promise<LandOutcome> {
+  const { main } = request
   const branch = (await git(repo, ['branch', '--show-current'])).out.trim()
   if (branch !== main) return failed(notice('sync.notMain', { repo, branch, main }))
   const firsts = request.commit === undefined ? await firstCommits(git, repo, request.task, tracked) : []
@@ -119,6 +125,7 @@ async function landOnce(git: Git, repo: string, remotes: string[], request: Land
 }
 
 async function landByAlias(git: Git, repo: string, remotes: string[], main: string, rollback: Rollback): Promise<LandOutcome> {
+  if (await mergeUnderWay(git, repo)) return failed(notice('sync.merging', { repo }))
   const synced = await git(repo, ['sync'])
   if (synced.code === 0) return landed(git, repo, main)
   const left = await unmerged(git, repo)
@@ -138,6 +145,7 @@ async function landOwn(git: Git, repo: string, remotes: string[], { main, check 
     const theirs = remoteMain(remote, main)
     if ((await git(repo, ['rev-parse', '--verify', '--quiet', theirs])).code !== 0) continue
     if (mixed === null && (await diverged(git, repo, theirs))) mixed = remote
+    if (await mergeUnderWay(git, repo)) return failed(notice('sync.merging', { repo }))
     const merged = await git(repo, ['merge', '--no-edit', `${remote}/${main}`])
     if (merged.code === 0) continue
     const files = await unmerged(git, repo)

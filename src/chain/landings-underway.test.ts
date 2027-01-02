@@ -62,6 +62,20 @@ describe('The landing the page sees under way (BTN-1779)', () => {
     expect(made.dispatcher.landingFacts()).toEqual({})
   })
 
+  it('holds the carry also after its chain stopped, until it is over (EKR-277)', async () => {
+    const landing = held()
+    const made = context(landing.land, 0)
+    await step(made)
+    made.dispatcher.stop('ABC')
+    await made.dispatcher.idle()
+    expect(made.dispatcher.state.active).toEqual([])
+    expect(made.dispatcher.landingUnderway('ABC')).toBe(true)
+
+    landing.settle({ state: 'landed' })
+    await settled(made)
+    expect(made.dispatcher.landingUnderway('ABC')).toBe(false)
+  })
+
   it('is not under way once the landing went back to its session', async () => {
     const made = context(async () => ({ state: 'returned', remote: 'origin', files: ['docs/notes.md'] }))
     await step(made)

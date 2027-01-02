@@ -1,5 +1,6 @@
+import { AsyncResource } from 'node:async_hooks'
 import { describe, expect, it } from 'vitest'
-import { remoteCallsInTurn } from './in-turn.js'
+import { checkoutTaken, inCheckoutTurn, remoteCallsInTurn } from './in-turn.js'
 import type { Git, GitResult } from './types.js'
 
 interface Held {
@@ -55,5 +56,53 @@ describe('remoteCallsInTurn', () => {
     await tick()
 
     expect(started.map((call) => `${call.cwd} ${call.args[0]}`).sort()).toEqual(['/other sync', '/repo fetch', '/repo ls-remote', '/repo status'])
+  })
+})
+
+describe('inCheckoutTurn (EKR-277)', () => {
+  /** A run that ends when the test says. */
+  function gate() {
+    let end!: () => void
+    const ended = new Promise<void>((resolve) => (end = resolve))
+    return { run: () => ended, end }
+  }
+
+  it('starts a run in a checkout once the one there is over, a failed one too; other checkouts do not wait', async () => {
+    const first = gate()
+    const started: string[] = []
+    const failing = inCheckoutTurn('/turn', async () => {
+      await first.run()
+      throw new Error('git died')
+    })
+    const next = inCheckoutTurn('/turn/', async () => void started.push('next'))
+    await inCheckoutTurn('/elsewhere', async () => void started.push('elsewhere'))
+    await tick()
+    expect(started).toEqual(['elsewhere'])
+    expect(checkoutTaken('/turn')).toBe(true)
+
+    first.end()
+    await expect(failing).rejects.toThrow('git died')
+    await next
+    expect(started).toEqual(['elsewhere', 'next'])
+    expect(checkoutTaken('/turn')).toBe(false)
+  })
+
+  it('lets a run take its own turn again, not what it left to happen after it ended', async () => {
+    const second = gate()
+    const started: string[] = []
+    let later!: () => Promise<void>
+    await inCheckoutTurn('/turn', async () => {
+      await inCheckoutTurn('/turn', async () => void started.push('inner'))
+      // Bound to the run's async context, as a callback it scheduled would be.
+      later = AsyncResource.bind(() => inCheckoutTurn('/turn', async () => void started.push('later')))
+    })
+    const holder = inCheckoutTurn('/turn', second.run)
+    const left = later()
+    await tick()
+    expect(started).toEqual(['inner'])
+
+    second.end()
+    await Promise.all([holder, left])
+    expect(started).toEqual(['inner', 'later'])
   })
 })
