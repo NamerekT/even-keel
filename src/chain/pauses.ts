@@ -9,11 +9,11 @@ import type { ActiveChain, ChainState, DispatcherDeps } from './model.js'
 const SELF_CLEARING: readonly string[] = [
   'review.notReady', 'agent.copyMissing', 'machines.copyMissing', 'chain.noTrackerMcp', 'chain.packagesNotReady', 'chain.profileAgent', 'machines.profileAgent', 'chain.noAccount',
   'account.planLapsed', 'account.copilotOff', 'account.signedOut', 'account.loginExpired', 'machines.accountSignedOut', 'machines.accountAbsent',
-  'agent.opencodeMoving',
+  'agent.opencodeMoving', 'account.reading',
 ]
 
 /** Blocks whose text may promise that the chain goes on: true only of a paused one, not of a refusal shown elsewhere (BTN-2746). */
-const PROMISING: readonly string[] = ['account.planLapsed', 'account.copilotOff', 'account.signedOut', 'account.loginExpired', 'machines.accountSignedOut']
+const PROMISING: readonly string[] = ['account.reading', 'account.planLapsed', 'account.copilotOff', 'account.signedOut', 'account.loginExpired', 'machines.accountSignedOut']
 
 /** A block as the reason a chain is paused on. */
 export const pauseReason = (block: Notice): Notice => {

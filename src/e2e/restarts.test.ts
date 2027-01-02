@@ -19,6 +19,7 @@ describe('the chain through a restart end to end', { timeout: scaled(60_000) }, 
 
   const launches = () => run.agent.calls.filter((call) => call.kind === 'launch')
   const resumes = () => run.agent.calls.filter((call) => call.kind === 'resume')
+  const chainOf = (project: string) => run.service.dispatcher.state.active.find((each) => each.project === project)
   const stops = () => run.agent.calls.filter((call) => call.kind === 'stop').map((call) => call.sessionId)
   const lampOf = (sessionId: string) => run.service.sessions.find((view) => view.sessionId === sessionId)?.lamp
 
@@ -66,6 +67,40 @@ describe('the chain through a restart end to end', { timeout: scaled(60_000) }, 
     await run.until(() => run.board.status('ABC-2') === 'Done', 'ABC-2 done')
     expect(launches().map((call) => call.task)).toEqual(['ABC-1', 'ABC-2'])
     expect(resumes()).toEqual([])
+  })
+
+  it('takes a Start pressed before the accounts are read and goes on once they are', async () => {
+    run.board.add('ABC-1')
+    run.agent.script('ABC-1', commitAndMerge('ABC-1.txt'))
+    await run.start()
+    const accounts = new Gate()
+    await run.restart(() => (run.agent.signIns = accounts))
+
+    await run.post('chain/start', { project: PROJECT_ID })
+    await run.pass(10_000)
+    expect(chainOf(PROJECT_ID)).toMatchObject({ paused: true, error: { code: 'account.reading' } })
+    expect(launches()).toEqual([])
+
+    accounts.open()
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
+  })
+
+  it('does not pause a working chain while the accounts are still being read after a restart', async () => {
+    run.board.add('ABC-1')
+    const gate = new Gate()
+    run.agent.script('ABC-1', parked(gate, commitAndMerge('ABC-1.txt')))
+    await run.start()
+    await run.startChain(PROJECT_ID)
+    await run.until(() => launches().length === 1, 'ABC-1 launched')
+
+    const accounts = new Gate()
+    await run.restart(() => (run.agent.signIns = accounts))
+    await run.pass(60_000)
+    expect(chainOf(PROJECT_ID)).toMatchObject({ paused: false, error: null })
+
+    accounts.open()
+    gate.open()
+    await run.until(() => run.board.status('ABC-1') === 'Done', 'ABC-1 done')
   })
 
   it('stops the session of a task done before the first read of the sessions after a restart, then removes its folder', async () => {

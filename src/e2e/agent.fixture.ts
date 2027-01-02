@@ -23,6 +23,8 @@ export type LimitWindows = Pick<RateLimits, 'fiveHour' | 'sevenDay'> & Partial<P
 export class ScriptedAgent extends ScriptCore {
   /** Holds every listing of the sessions until it opens, as a long first read of the monitor after a restart does. */
   listing: Gate | null = null
+  /** Holds every sign-in check until it opens, as a slow first read of the accounts after a restart does. */
+  signIns: Gate | null = null
   /** How many stops to come the CLI refuses, the session left as it was: a resume, which stops first, fails with it. */
   refuse = 0
   /** The models every account lists, the list complete; `null` — the agent has no list, as Claude's. */
@@ -168,6 +170,7 @@ export class ScriptedAgent extends ScriptCore {
   }
 
   override async authStatus(home: AccountHome): Promise<AccountStatus> {
+    await this.signIns?.passed
     return { ...(await super.authStatus(home)), ...this.statuses.get(home.key) }
   }
 }

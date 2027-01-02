@@ -205,6 +205,7 @@ export class Harness {
 
   async stop(): Promise<void> {
     this.agent.listing?.open()
+    this.agent.signIns?.open()
     this.agent.usageGate?.open()
     await this.halt()
     vi.useRealTimers()
@@ -405,7 +406,8 @@ export class Harness {
     this.context = service
     const keys = this.spare ? [ACCOUNT, SPARE_ACCOUNT] : [ACCOUNT]
     const read = (key: string) => service.account.view.accounts.some((entry) => entry.key === key && entry.status?.loggedIn === true)
-    await this.until(() => keys.every(read), 'the accounts read')
+    // A scenario that holds the sign-in checks acts before the accounts are read.
+    if (this.agent.signIns === null) await this.until(() => keys.every(read), 'the accounts read')
     // The gateway listens in the background: a halt before it does closes nothing, and the next start finds its port held.
     await this.until(() => this.log.slice(booted).some((line) => line.startsWith('mcp gateway: ')), 'the MCP gateway up', { step: 100 })
     // The service reads the CIs and the remotes in the background; a test reads its main's CI right after a start (BTN-1551).

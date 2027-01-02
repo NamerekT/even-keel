@@ -646,6 +646,8 @@ export const en = {
   'account.homeGone': (p: { key: string }) => `the account folder ${p.key} is gone`,
   'account.activeGone': (p: { key: string }) => `claude: the active account folder ${p.key} is gone; switch to another account, then resume`,
   'account.signingIn': () => 'claude: sign-in is in progress; resume once it is done',
+  'account.reading': (p: { paused?: boolean }) =>
+    `the accounts are still being read after the start; ${p.paused ? 'the chain goes on by itself' : 'try again'} in a few seconds`,
   // `paused` — the text is a chain's pause: only there does anything go on by itself (BTN-2746).
   'account.signedOut': (p: { account?: string; agent?: string; folder?: string; paused?: boolean }) =>
     `${p.account === undefined ? 'claude: not signed in; sign in on the Accounts page' : `${p.account} is not signed in; sign in to it`}${p.paused ? ', and the chain goes on by itself' : ''}`,

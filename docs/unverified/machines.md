@@ -692,3 +692,11 @@ Assumed: what the entry above assumes, and that the reader of a remote's branche
 
 To check, on the benches: a new folder on a machine elsewhere with another machine ticked and an empty repository over SSH; the same from a folder of the hub; Cancel after the send and the wizard again with the same address. A row in `docs/verified/machines.md`.
 
+## A launch block before a machine has read its accounts (BTN-2822)
+
+Before a machine's first read of its accounts its port blocks a launch and an answer with `account.reading` instead of `account.homeGone` ([pauses that lift](../chain/launch.md#pauses-that-lift-by-themselves)). Covered on the own machine by the service (`src/e2e/restarts.test.ts`) and the port (`src/service/machine-session-block.test.ts`); never run on a real installation or with a machine elsewhere restarting.
+
+Assumed: a lane of a machine elsewhere stepped before that machine's read pauses on `account.reading` and goes on by itself with the machine's next facts. If not: the chain stays paused on "the accounts are still being read", and Resume starts it.
+
+To check, on the benches: Start within a few seconds of the hub's restart; restart a machine's process while its lane is between tasks. A row in `docs/verified/machines.md`.
+
