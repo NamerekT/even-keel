@@ -12,7 +12,10 @@ type ConfigFile = (typeof CONFIG_FILES)[number]
  */
 export const MACHINE_SETTINGS: readonly string[] = ['env', 'hooks', 'statusLine', 'extraKnownMarketplaces']
 
-/** What the last exchange left on both sides, by file: the hash of the global folder's file and of the copy's. */
+/**
+ * What the last exchange left on both sides, by file: the hash of the global folder's file and of the copy's. The
+ * `agent-bridge` plugin's `memory-conflicts.mjs` hook reads it by this path: change both together.
+ */
 const STATE_FILE = join('.git', 'even-keel-config-files.json')
 
 type Json = Record<string, unknown>

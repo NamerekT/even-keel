@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,6 +98,97 @@ describe("the memory conflicts hook", () => {
     writeFileSync(join(folder, "pace.md"), "Merged.\n");
     conflictsFor(touch("pace.md", "s-1", "PostToolUse", "MultiEdit"), marks);
     expect(JSON.parse(readFileSync(join(folder, SAVED_FILE), "utf8")).saved).toEqual([{ file: "tone.md", hash: hashOf(KEPT) }]);
+  });
+
+  describe("the global configuration outside its copy (BTN-2850)", () => {
+    let home;
+    let store;
+    let env;
+
+    const call = (tool, toolInput, session = "s-1") => conflictsFor({ session_id: session, cwd: root, hook_event_name: "PostToolUse", tool_name: tool, tool_input: toolInput }, marks, env);
+    const read = (path, session) => call("Read", { file_path: path }, session);
+    const write = (path) => call("Write", { file_path: path });
+    const put = (path, text) => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+      return path;
+    };
+    const saved = () => (existsSync(join(store, SAVED_FILE)) ? JSON.parse(readFileSync(join(store, SAVED_FILE), "utf8")).saved : []);
+    const exchanged = (state) => writeFileSync(join(store, ".git", "even-keel-config-files.json"), JSON.stringify(state));
+
+    beforeEach(() => {
+      home = join(root, "home");
+      store = join(home, ".claude-config");
+      env = { home, configDir: undefined };
+      folder = store;
+      mkdirSync(join(store, "skills", "review"), { recursive: true });
+    });
+
+    it("tells of a skill's conflict when the skill is loaded by name, and again at its next load", () => {
+      put(join(store, "skills", "review", "SKILL.md"), KEPT);
+      listConflicts(conflict("skills/review/SKILL.md"));
+      expect(call("Skill", { skill: "review" })).toBe("merge skills/review/SKILL.md");
+      expect(call("Skill", { skill: "review", args: "x" })).toBe("merge skills/review/SKILL.md");
+    });
+
+    it("says nothing of a skill the copy does not keep", () => {
+      listConflicts(conflict("CLAUDE.md"));
+      put(join(store, "secret", "SKILL.md"), KEPT);
+      expect(call("Skill", { skill: "unknown" })).toBeNull();
+      expect(call("Skill", { skill: "plugin:review" })).toBeNull();
+      expect(call("Skill", { skill: "../secret" })).toBeNull();
+      expect(call("Skill", {})).toBeNull();
+    });
+
+    it.each([
+      ["the global folder", [".claude"]],
+      ["an account folder", [".claude-accounts", "work"]],
+    ])("takes the CLAUDE.md of %s for the copy's one", (_, parts) => {
+      listConflicts(conflict("CLAUDE.md"));
+      exchanged({ "CLAUDE.md": {} });
+      const own = put(join(home, ...parts, "CLAUDE.md"), KEPT);
+      expect(read(own)).toContain("merge CLAUDE.md");
+      expect(read(own)).toContain("merge CLAUDE.md");
+      expect(write(own)).toBeNull();
+      expect(saved()).toEqual([{ file: "CLAUDE.md", hash: hashOf(KEPT) }]);
+      expect(read(own, "s-2")).toBeNull();
+    });
+
+    it("tells a session that an account folder's CLAUDE.md is not where to save, and not one of the global folder", () => {
+      listConflicts(conflict("CLAUDE.md"));
+      exchanged({ "CLAUDE.md": {} });
+      const global = join(home, ".claude", "CLAUDE.md");
+      expect(read(put(join(home, ".claude-accounts", "work", "CLAUDE.md"), KEPT))).toContain(global);
+      expect(read(put(global, KEPT))).toBe("merge CLAUDE.md");
+    });
+
+    it("knows the session's own account folder, wherever it lies", () => {
+      listConflicts(conflict("CLAUDE.md"));
+      exchanged({ "CLAUDE.md": {} });
+      env.configDir = join(root, "elsewhere");
+      expect(read(put(join(env.configDir, "CLAUDE.md"), KEPT))).toContain("merge CLAUDE.md");
+    });
+
+    it("does not end the conflict by a save of a CLAUDE.md whose text is not the conflict's", () => {
+      listConflicts(conflict("CLAUDE.md"));
+      exchanged({ "CLAUDE.md": {} });
+      write(put(join(home, ".claude-accounts", "work", "CLAUDE.md"), "Stale.\n"));
+      expect(saved()).toEqual([]);
+    });
+
+    it("counts a shell command's save of the global CLAUDE.md", () => {
+      listConflicts(conflict("CLAUDE.md"));
+      exchanged({ "CLAUDE.md": {} });
+      const own = put(join(home, ".claude", "CLAUDE.md"), KEPT);
+      call("Bash", { command: `echo Newer > "${own.replace(/\\/g, "/")}"` });
+      expect(saved()).toHaveLength(1);
+    });
+
+    it("leaves a machine's own CLAUDE.md alone while it is not exchanged with the copy", () => {
+      listConflicts(conflict("CLAUDE.md"));
+      exchanged({});
+      expect(read(put(join(home, ".claude", "CLAUDE.md"), KEPT))).toBeNull();
+    });
   });
 
   it("puts the notes into the context of Claude Code's tool call", async () => {

@@ -74,7 +74,7 @@
         ]
       },
       {
-        "matcher": "Read|Edit|Write|MultiEdit|Bash|PowerShell",
+        "matcher": "Read|Edit|Write|MultiEdit|Bash|PowerShell|Skill",
         "hooks": [
           {
             "type": "command",
