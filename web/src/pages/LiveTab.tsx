@@ -54,6 +54,8 @@ const COPIED_MS = 2_000
 const MOVED_MS = 5_000
 /** The pages whose line about an inexact mirror the person has closed: it does not come back to them. */
 const toldOff = new Set<string>()
+/** The tab is there no more: **Open again** brings it anew. */
+const isClosed = (why: Notice) => why.code === 'browser.noTab' || why.code === 'browser.tabClosed' || why.code === 'browser.tabCrashed'
 
 /** A page of the session's browser, live: a person sees it and drives it (BTN-2221, `docs/browser/live.md`). */
 export function LiveTab(props: TabViewProps) {
@@ -380,7 +382,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
         ),
       }
     }
-    if (why.code === 'browser.noTab' || why.code === 'browser.tabClosed' || why.code === 'browser.tabCrashed') {
+    if (isClosed(why)) {
       const text = why.code === 'browser.tabCrashed' ? words.crashed : words.closed
       if (againOf(tab, address) === null) return { is: 'gone', text, detail: words.askSession }
       return {
@@ -414,6 +416,13 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
   const [, closedLine] = useState(0)
   const tabInApp = app !== null || away
   const onHere = home !== null && live && !blank ? () => void openHere() : undefined
+  /** The app's sites on its tab, and on a closed one that **Open again** would bring into it; else the machine's. */
+  const onSignIns = () => {
+    const again = againOf(tab, address)
+    // A file of the chat opens on the machine, even when pressed in the app.
+    const comesHere = over !== null && isClosed(over) && (again === null || !('show' in again)) && project !== undefined && agentTabs() !== null
+    setSignIns(app !== null || comesHere ? appSignIns(session, project ?? '', appSites()) : machineSignIns(session))
+  }
   /** A captcha or a refusal of the browser (BTN-2705). */
   const wall = live && !source ? wallShown(page, mirrored, tabInApp) : null
   /** The mirror of this page differs from it even drawn anew (BTN-2483); behind a wall that is no news. */
@@ -444,7 +453,7 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
           onHub={host.onHub}
           {...(onHere !== undefined && { onHere })}
           inApp={app !== null}
-          onSignIns={() => setSignIns(app === null ? machineSignIns(session) : appSignIns(session, project ?? '', appSites()))}
+          onSignIns={onSignIns}
           onInput={input}
           onGo={go}
           onKeyboard={() => {

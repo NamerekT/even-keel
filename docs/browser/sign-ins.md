@@ -1,6 +1,6 @@
 # The sites a browser is signed in to (BTN-2704)
 
-**Site sign-ins…** in a tab's ⋯ menu opens a window of the sites the browser keeps something of: sign out of one, or of all but the kept ones. One window for two browsers: a machine's ([the profile](../browser.md#the-profile)) and the desktop app's own ([its stores](../desktop/tabs.md#what-a-site-may-do)). A tab watched in a browser asks for the machine's, a tab in the app for the app's.
+**Site sign-ins…** in a tab's ⋯ menu opens a window of the sites the browser keeps something of: sign out of one, or of all but the kept ones. One window for two browsers: a machine's ([the profile](../browser.md#the-profile)) and the desktop app's own ([its stores](../desktop/tabs.md#what-a-site-may-do)). A tab watched in a browser asks for the machine's, a tab in the app for the app's. So does a closed tab seen in the app that **Open again** would bring into it (BTN-2866); a closed file of the chat opens on the machine and asks for the machine's.
 
 ## What is listed
 

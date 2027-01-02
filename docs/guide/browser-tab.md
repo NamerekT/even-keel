@@ -94,7 +94,7 @@ While the tab is yours, the session does nothing in it, it does not close for be
 
 ## Signing out of sites
 
-**Site sign-ins…** in the **⋯** menu opens the list of the sites this browser keeps something of. The line over the list says whose browser it is: each project has its own on each machine, and the [desktop app](desktop.md#the-sessions-tabs-in-the-app) has its own too. You and the sessions of the project share it, so signing out signs the sessions out as well.
+**Site sign-ins…** in the **⋯** menu opens the list of the sites this browser keeps something of. The line over the list says whose browser it is: each project has its own on each machine, and the [desktop app](desktop.md#the-sessions-tabs-in-the-app) has its own too. In the app, a closed tab lists the app's sites, since **Open again** opens it there; a file from the chat still lists the machine's. You and the sessions of the project share it, so signing out signs the sessions out as well.
 
 - **A row is a whole site**: `mail.example.com` and `docs.example.com` are one row, `example.com`, and all of `localhost` is one. Point at a name to see the addresses inside it. Even Keel cannot tell whether you signed in there, only that the site saved something.
 - **Sign out** acts at once. The row stays, marked "Signed out", and the site's open tabs load again. Two accounts on one site are both signed out.
