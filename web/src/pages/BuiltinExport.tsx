@@ -227,7 +227,7 @@ function BuiltinExportDialog({ state, project, onClose }: { state: EvenKeelState
             {phase === 'finished' && <p className="transfer__state">{t.transfer.done(exported!.total, tracker)}</p>}
             {phase === 'running' && (
               <p className="transfer__state">
-                {exported!.waiting === null ? t.transfer.running : (exported!.retrying ? t.transfer.retrying : t.transfer.waiting)(tracker, localMoment(exported!.waiting, new Date(), language))}
+                {exported!.waiting === null ? t.transfer.running : waitText(exported!)(tracker, localMoment(exported!.waiting, new Date(), language))}
               </p>
             )}
             {check !== null && <TransferCheckTable check={check} direction="export" tracker={tracker} />}
@@ -283,7 +283,13 @@ function fieldsOfTarget(state: EvenKeelState, target: NonNullable<ExportState['t
   return { ...EMPTY_FIELDS, profile: target.profile, tracker: kind, key: target.key, ...placeFields(shape, target.key, target.place) }
 }
 
-/** The finished copy's word under the window: why its check is missing or did not match; `null` — it matched. */
+/** The words for why the running copy waits. */
+function waitText({ retrying, paced }: ExportState) {
+  if (paced === true) return t.transfer.paced
+  return retrying === true ? t.transfer.retrying : t.transfer.waiting
+}
+
+/** The finished copy's word under the window:why its check is missing or did not match; `null` — it matched. */
 function checkNoticeOf(exported: ExportState): { tone: 'warn' | 'error'; text: string } | null {
   if (exported.checkFailed !== null) return { tone: 'error', text: say(exported.checkFailed) }
   if (exported.check === null) return { tone: 'warn', text: t.transfer.checkNone }

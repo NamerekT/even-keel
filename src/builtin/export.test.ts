@@ -37,7 +37,7 @@ beforeAll(async () => {
 afterAll(() => db.close())
 beforeEach(async () => {
   await db.exec(`truncate builtin_history, builtin_tasks, builtin_counters, builtin_labels, builtin_milestones, builtin_components, builtin_task_labels, builtin_relations, builtin_comments,
-    builtin_files, tracker_exports, tracker_export_tasks, tracker_transfers`)
+    builtin_files, tracker_exports, tracker_export_tasks, tracker_transfers, tracker_writes`)
   store = new BuiltinStore(db, ({ number }) => `ABC-${number}`)
   dir = mkdtempSync(join(tmpdir(), 'export-'))
 })
@@ -370,15 +370,16 @@ function waitingExports(tracker: ReturnType<typeof fakeTarget>) {
   let at = NOW
   const waits: number[] = []
   const during: { state: ExportState; locked: boolean }[] = []
+  const lines: string[] = []
   const exports: BuiltinExports = new BuiltinExports({
-    db, places: () => PLACES, filesDir: dir, connect: async () => tracker.target(), refresh: async () => true, say: () => {}, now: () => new Date(at),
+    db, places: () => PLACES, filesDir: dir, connect: async () => tracker.target(), refresh: async () => true, say: (line) => lines.push(line), now: () => new Date(at),
     sleep: async (ms) => {
       waits.push(ms)
       during.push({ state: await exports.state(ABC), locked: isExporting(ABC) })
       at += ms
     },
   })
-  return { exports, waits, during }
+  return { exports, waits, during, lines }
 }
 
 describe('a passing failure of the target (BTN-2826)', () => {
@@ -507,6 +508,49 @@ describe("the tracker's rate limit and a restart (BTN-1190)", () => {
     expect(await restarted.state(ABC)).toMatchObject({ failed: null, finishedAt: expect.any(String), progress: { marked: 2 } })
     expect(tracker.created).toHaveLength(2)
     expect(tracker.comments).toHaveLength(2)
+  })
+})
+
+describe('the pace of the writes (BTN-2827)', () => {
+  const HOUR = 3_600_000
+  const run = async (writes: TaskEditor['writes']) => {
+    await seed()
+    const waiting = waitingExports(fakeTarget({ writes }))
+    await waiting.exports.start(ABC, TARGET)
+    await waiting.exports.settled(ABC)
+    return waiting
+  }
+
+  it('says a long wait in the state and the log, as a refusal of the tracker', async () => {
+    const { exports, waits, during, lines } = await run([{ count: 3, ms: HOUR }])
+    expect(waits).toEqual([HOUR])
+    expect(during).toMatchObject([{ state: { running: true, paced: true, waiting: '2026-11-21T13:00:00.000Z' }, locked: true }])
+    expect(lines).toContainEqual(expect.stringContaining('pace of writes to GitHub is spent, the copy waits until 2026-11-21T13:00:00.000Z'))
+    const state = await exports.state(ABC)
+    expect(state).toMatchObject({ waiting: null, progress: { marked: 2 } })
+    expect(state.paced).toBeUndefined()
+  })
+
+  it('says nothing of a wait a minute long', async () => {
+    const { waits, during, lines } = await run([{ count: 2, ms: 60_000 }])
+    expect(waits).toEqual([60_000, 60_000])
+    expect(during.map(({ state }) => state.waiting)).toEqual([null, null])
+    expect(lines.filter((line) => line.includes('pace'))).toEqual([])
+  })
+
+  it('counts the writes of the run before, over a restart of the service too', async () => {
+    await seed()
+    // Five writes, the last one refused; the two comments are left.
+    const tracker = fakeTarget({ failComment: true, writes: [{ count: 6, ms: HOUR }] })
+    const first = waitingExports(tracker)
+    await first.exports.start(ABC, TARGET)
+    await first.exports.settled(ABC)
+    expect(first.waits).toEqual([])
+    const restarted = waitingExports(tracker)
+    await restarted.exports.start(ABC, TARGET)
+    await restarted.exports.settled(ABC)
+    expect(restarted.waits).toEqual([HOUR])
+    expect(await restarted.exports.state(ABC)).toMatchObject({ failed: null, progress: { marked: 2 } })
   })
 })
 

@@ -718,4 +718,13 @@ export const STEPS: readonly string[] = [
   create trigger builtin_changed after insert or update or delete or truncate on builtin_milestones for each statement execute function builtin_changed();
   create trigger builtin_changed after insert or update or delete or truncate on builtin_components for each statement execute function builtin_changed();
   `,
+  // The writes a copy made into another tracker, kept while the tracker's limit counts them (BTN-2827,
+  // `docs/trackers/copy.md`, "The tracker's rate limit").
+  `
+  create table tracker_writes (
+    profile text not null,
+    at      bigint not null
+  );
+  create index tracker_writes_at on tracker_writes (profile, at);
+  `,
 ]

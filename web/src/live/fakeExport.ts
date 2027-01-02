@@ -16,8 +16,8 @@ import { GITHUB_PROFILE } from './fakeProfiles.js'
  * task and has two released ones, each id a link to its card (BTN-1459);
  * `mismatch`: through, its check short of two attachments until "Repeat"; `reports`: the Tracker tab lists two transfers;
  * `waiting`: it runs at the comments step and stops a task later to wait out the tracker's limit (BTN-1190); `retrying`:
- * the same before a new try after a failed request (BTN-2826); `again`: the place still has the tasks of an earlier move
- * (BTN-1294).
+ * the same before a new try after a failed request (BTN-2826); `paced`: the same for Even Keel's own pace of the writes
+ * (BTN-2827); `again`: the place still has the tasks of an earlier move (BTN-1294).
  */
 const STEP_MS = 300
 const STEPS = 5
@@ -34,9 +34,11 @@ interface Run {
   failAt: number | null
   /** Its check misses two attachments (`?export=mismatch`) until a repeat. */
   short: boolean
-  /** At this many ticks it waits and goes no further (`?export=waiting`, `?export=retrying`). */
+  /** At this many ticks it waits and goes no further (`?export=waiting`, `?export=retrying`, `?export=paced`). */
   waitAt?: number
+  /** Why it waits there; neither — the tracker's limit. */
   retrying?: true
+  paced?: true
 }
 
 /** How long `?export=waiting` waits, from the run's start. */
@@ -131,8 +133,9 @@ function seed(mode: string | null, total: number): void {
   const now = Date.now()
   if (mode === 'running') run = { target, startedAt: now, from: 0, failAt: null, short: false }
   if (mode === 'comments') run = { target, startedAt: now, from: tickOf(COMMENTS_AT, total), failAt: null, short: false }
-  if (mode === 'waiting' || mode === 'retrying') {
-    run = { target, startedAt: now, from: tickOf(COMMENTS_AT, total), failAt: null, short: false, waitAt: tickOf(COMMENTS_AT, total) + 1, ...(mode === 'retrying' ? { retrying: true } : {}) }
+  if (mode === 'waiting' || mode === 'retrying' || mode === 'paced') {
+    const why = mode === 'retrying' ? { retrying: true as const } : mode === 'paced' ? { paced: true as const } : {}
+    run = { target, startedAt: now, from: tickOf(COMMENTS_AT, total), failAt: null, short: false, waitAt: tickOf(COMMENTS_AT, total) + 1, ...why }
   }
   if (mode === 'failed') run = { target, startedAt: now, from: tickOf(FAIL_AT, total), failAt: tickOf(FAIL_AT, total), short: false }
   if (mode === 'done' || mode === 'held' || mode === 'mismatch') run = { target, startedAt: now, from: STEPS * total, failAt: null, short: mode === 'mismatch' }
@@ -171,6 +174,7 @@ function stateOf(total: number, ids: string[]): ExportState {
       : null,
     waiting: waiting ? new Date(run.startedAt + WAIT_MS).toISOString() : null,
     ...(waiting && run.retrying ? { retrying: true } : {}),
+    ...(waiting && run.paced ? { paced: true } : {}),
     check: finished ? checkOf(total, ids, run.short) : null,
     checkFailed: null,
   }

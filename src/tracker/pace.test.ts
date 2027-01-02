@@ -38,6 +38,22 @@ describe('WritePace', () => {
     expect(time.at).toBe(60_000)
   })
 
+  it('counts the writes logged before it and logs each new one with the time the older ones leave (BTN-2827)', async () => {
+    const time = clock()
+    time.at = 100_000
+    const asked: number[] = []
+    const added: [number, number][] = []
+    const pace = new WritePace([{ count: 2, ms: 60_000 }], time, {
+      after: async (since) => (asked.push(since), [50_000]),
+      add: async (at, since) => void added.push([at, since]),
+    })
+    await pace.next()
+    await pace.next()
+    expect(asked).toEqual([40_000])
+    expect(time.slept).toEqual([10_000])
+    expect(added).toEqual([[100_000, 40_000], [110_000, 50_000]])
+  })
+
   it('never waits without windows', async () => {
     const time = clock()
     const pace = new WritePace([], time)

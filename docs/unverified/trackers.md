@@ -130,6 +130,15 @@ A copy into another tracker waits out a timeout, the network, a 5xx and GitHub's
 
 If one is wrong, the copy stops with `export.failed` at the first such failure, or a task is copied twice. **Workaround:** press **Continue**; delete a doubled task in the tracker. To check: on a bench, copy several hundred tasks into GitHub and cut the network for a few seconds mid-way; see the window name the next try, the copy end by itself and nothing twice, and the log name each failure it waited out.
 
+## A copy says it holds a pace, and counts it over restarts (BTN-2827)
+
+A copy into GitHub that has spent the hour's 400 writes says in its window that Even Keel paces them and until when, and counts the writes of the run before, over a restart too (`docs/trackers/copy.md`, "The tracker's rate limit"). Checked by tests with a fake clock on a fake editor (`src/builtin/export.test.ts`) and on the fake page (`?tracker=builtin&export=paced`). Assumed:
+
+- the real copy reaches the wait as the test does, and goes on by itself after some fifty minutes of it;
+- after a restart in the middle of the wait the copy waits only for what is left of it.
+
+If one is wrong, the copy stands with no word again, or writes past 400 an hour. **Workaround:** press **Continue** if the copy stopped; otherwise let it go on, GitHub's own refusal is waited out. To check: on a bench, copy a project of some 250 tasks with comments into GitHub; after the window names the pace, restart the service and see it name the same time and go on by itself then.
+
 ## Outsiders' comments hidden from `task_read` (BTN-1122)
 
 On GitHub, GitLab and Forgejo the task card marks a comment whose author the adapter does not trust (the rule of answers to questions), and `task_read` gives its head and a line `(comment by @<login> hidden: its author is not a member of the repository)` instead of its text, leaving out a file only such comments carry (`docs/trackers/github.md`, "GitHub Issues"). Checked by tests against fake APIs, and live on Forgejo (2026-11-14, [verified](../verified/trackers.md)): an outsider's comment with a file came hidden and without the file, a collaborator's whole. Live on GitHub (2026-11-15, [verified](../verified/trackers.md)): a comment with an image by an account with no access (`authorAssociation: CONTRIBUTOR`, from an old commit) came hidden, the owner's whole, and the page's card showed all three as they are. Not seen: GitLab. Assumed: a GitLab or Forgejo card with many outsiders' comments still opens in time (each author is asked once per card); the page still shows every comment as it is.

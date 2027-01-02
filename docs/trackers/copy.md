@@ -75,6 +75,9 @@ A rate limit is no failure.
 - The run (`throughRefusals` in `src/builtin/export.ts`, for the start and "Repeat" alike) waits until that time and a second, or, without one, a minute, doubled at each refusal in a row that moved nothing on, up to 30 minutes, and runs again. The stages are saved, so it goes on from the same place, a `pending` task found by its marker.
 - Meanwhile the copy counts as running, the lock holds and `ExportState.waiting` is the time it waits until (in memory; the window says "waits until HH:MM").
 - **The pace.** An editor with `writes` (`WriteWindow[]`, `src/tracker/pace.ts`) gets each of the copy's writes held by `WritePace` so that no window gets more than its count. GitHub's `GITHUB_WRITES` are 60 a minute and 400 an hour, under the 80 and 500 of its secondary limits, so a large copy runs hours without a refusal. The other trackers have no pace and only wait out a refusal.
+- **The count of the pace** is the profile's, since the limit is the token's: one `WritePace` per profile, its writes of the last hour kept in `tracker_writes` (step 112), so "Continue", "Repeat", a restart and another project's copy count them too (BTN-2827).
+- **A wait of the pace** longer than a minute is said like a refusal: `ExportState.waiting` with `paced`, the window's words, a line in the log. A shorter one — all the minute window makes — is not.
+- **Why the hour's window stays** (BTN-2827). The live copy of 2027-01-02 made some 750 writes in 21 minutes, its count then starting anew at each restart, and GitHub refused none. That is one run, not a promise: GitHub documents 500 an hour, and the token is the person's own, whose other writes count there too. The price is time, which the window now explains. Without the window the copy would still wait out a refusal, so dropping it is one line of `GITHUB_WRITES`.
 
 ### A passing failure (BTN-2826)
 

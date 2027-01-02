@@ -26,29 +26,56 @@ export const GITHUB_WRITES: readonly WriteWindow[] = [
   { count: 400, ms: 3_600_000 },
 ]
 
-/** The writes of one run, held so that none of the windows gets more than its count (BTN-1190). */
+/** Where the writes are kept past the service's run, so that a restart counts them too (BTN-2827). */
+export interface WriteLog {
+  /** The times (ms) of the writes after `since`, oldest first. */
+  after(since: number): Promise<number[]>
+  /** Keeps a write at `at` and forgets those up to `since`, which no window holds any more. */
+  add(at: number, since: number): Promise<void>
+}
+
+/** The writes of one token, held so that none of the windows gets more than its count (BTN-1190). */
 export class WritePace {
   private readonly stamps: number[] = []
   private readonly keep: number
+  private readonly longest: number
+  private loaded: Promise<void> | undefined
 
   constructor(
     private readonly windows: readonly WriteWindow[],
     private readonly clock: PaceClock = realClock,
+    private readonly log?: WriteLog,
   ) {
     this.keep = Math.max(0, ...windows.map((each) => each.count))
+    this.longest = Math.max(0, ...windows.map((each) => each.ms))
   }
 
-  /** Waits until one more write fits every window and counts it. */
-  async next(): Promise<void> {
+  /** Waits until one more write fits every window and counts it; `sleep` is the caller's wait, to tell of a long one. */
+  async next(sleep: (ms: number) => Promise<void> = (ms) => this.clock.sleep(ms)): Promise<void> {
+    if (this.keep === 0) return
+    await this.load()
     for (;;) {
       const now = this.clock.now()
       const wait = Math.max(0, ...this.windows.map((window) => this.waitFor(window, now)))
       if (wait <= 0) break
-      await this.clock.sleep(wait)
+      await sleep(wait)
     }
-    if (this.keep === 0) return
-    this.stamps.push(this.clock.now())
+    const at = this.clock.now()
+    this.stamps.push(at)
     if (this.stamps.length > this.keep) this.stamps.splice(0, this.stamps.length - this.keep)
+    await this.log?.add(at, at - this.longest)
+  }
+
+  /** The log's writes, read once; a read that failed is tried again at the next write. */
+  private load(): Promise<void> {
+    this.loaded ??= (async () => {
+      const past = await this.log?.after(this.clock.now() - this.longest)
+      if (past !== undefined) this.stamps.unshift(...past.slice(-this.keep))
+    })().catch((error: unknown) => {
+      this.loaded = undefined
+      throw error
+    })
+    return this.loaded
   }
 
   private waitFor({ count, ms }: WriteWindow, now: number): number {
@@ -57,12 +84,12 @@ export class WritePace {
   }
 }
 
-/** The editor whose every write waits for `pace` first; the reads go as they are. */
-export function pacedEditor(editor: TaskEditor, pace: WritePace): TaskEditor {
+/** The editor whose every write waits for `pace` first, through `sleep` if given; the reads go as they are. */
+export function pacedEditor(editor: TaskEditor, pace: WritePace, sleep?: (ms: number) => Promise<void>): TaskEditor {
   const held =
     <A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
     async (...args: A): Promise<R> => {
-      await pace.next()
+      await pace.next(sleep)
       return write(...args)
     }
   const { files, estimate, noteRun, describeLabels } = editor

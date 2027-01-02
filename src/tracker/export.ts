@@ -447,8 +447,10 @@ export interface ExportState {
   failed: Notice | null
   /** The run waits until then (ISO) and goes on by itself; `null` — it does not wait. */
   waiting: string | null
-  /** The wait is before a new try after a passing failure (BTN-2826); absent — for the tracker's rate limit (BTN-1190). */
+  /** The wait is before a new try after a passing failure (BTN-2826); absent, as `paced` — for the tracker's rate limit (BTN-1190). */
   retrying?: boolean
+  /** The wait is Even Keel's own pace of the writes, longer than a minute (BTN-2827). */
+  paced?: boolean
   /** The check after the last run or repeat (BTN-1291); `null` — none yet since the copy began. */
   check: TransferCheck | null
   /** Why the last check could not count; `null` — it did, or none ran since the start of the service. */
