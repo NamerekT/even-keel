@@ -303,8 +303,16 @@ describe('the way back to the built-in tracker', () => {
     await copied({ 1: 5 })
     await imports(sourceOf([there(5), there(42)])).back()
     await copied({ 1: 50, 2: 51 }, [], AFTER)
-    await imports(sourceOf([there(5), there(42), there(50), there(51, { title: 'Newer' }), there(60, { parent: link(42) })])).back()
+    const changes: Record<string, ImportChange[]> = {
+      r60: [
+        { at: AFTER, author: null, field: 'parent', from: 'GH-5', to: 'GH-42' },
+        { at: AFTER, author: null, field: 'blockedBy', from: null, to: 'GH-5' },
+      ],
+    }
+    await imports(sourceOf([there(5), there(42), there(50), there(51, { title: 'Newer' }), there(60, { parent: link(42) })], {}, changes)).back()
     expect((await store.list([ABC])).map((task) => [task.number, task.title, task.parent]).sort()).toEqual([[1, 'There 50', null], [2, 'Newer', null], [3, 'There 60', 2]])
+    const named = (await store.history(key(3))).filter((each) => each.field === 'parent' || each.field === 'blockedBy')
+    expect(named.map((each) => [each.field, each.from, each.to])).toEqual([['parent', 'ABC-1', 'ABC-2'], ['blockedBy', null, 'ABC-1']])
   })
 })
 

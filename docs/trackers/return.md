@@ -12,7 +12,7 @@ There is one rule for any number of rounds: the correspondence of the project's 
 - **A task filed there since** gets the next free number, in the order of its number there. The number is written to `tracker_import_tasks` before the task (stage `pending`), so a repeat after a stop gives the same one.
 - **A task the copy did not take** (closed before it) is not touched.
 - **A task gone from the tracker**, deleted or moved elsewhere: the import's run, and the last pass again, closes the old one as Canceled with the journal line "Deleted in <tracker>." (`cancelGone`). One closed here already keeps its status and gets the line. The plan counts them (`back.gone`).
-- **A copy of an earlier round** still lying in the same place is passed over, and a link to it goes to the newest copy of the same task (`relinked`).
+- **A copy of an earlier round** still lying in the same place is passed over, and a link to it goes to the newest copy of the same task (`relinked`); a change log entry that names it takes that task's number here.
 - **A copy whose old task was deleted here** is passed over too.
 
 Without a finished copy to that very place and tracker, old tasks cannot be matched, and the plan is refused with `import.hadBuiltin`. The tasks an unfinished ordinary import has written are not old ones: that import goes on as it began.

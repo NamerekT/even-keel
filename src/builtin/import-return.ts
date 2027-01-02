@@ -94,6 +94,8 @@ export function returningSource(source: ImportSource, { db, project, facts, rows
   let read: Promise<Map<string, ImportTask>> | undefined
   const seen = async (): Promise<Map<string, ImportTask>> => read ?? (await tasks(), read!)
   const returned = async (ref: string) => (await seen()).get(ref)?.returned
+  /** The id of each old copy of an earlier move with the ref of the newest one: the change log names old copies too. */
+  let replaced: [string, string][] = []
 
   async function settled(): Promise<ImportTask[]> {
     const given = new Map((await rows()).map((row) => [row.ref, row]))
@@ -103,6 +105,10 @@ export function returningSource(source: ImportSource, { db, project, facts, rows
     let last = Math.max(0, counters[0]?.last ?? 0, ...old.keys(), ...[...given.values()].map((row) => row.number))
     const out: ImportTask[] = []
     const passed = facts.stale.size === 0 ? null : newerCopies(list, facts)
+    replaced = list.flatMap((task) => {
+      const now = passed?.get(task.ref)
+      return now === undefined ? [] : [[task.id, now.ref]]
+    })
     for (const task of [...list].sort((a, b) => a.number - b.number)) {
       const row = given.get(task.ref)
       const copy = facts.copies.get(task.number)
@@ -147,6 +153,10 @@ export function returningSource(source: ImportSource, { db, project, facts, rows
           changes: async (ref: string) => {
             const [changes, all] = await Promise.all([source.changes!(ref), seen()])
             const names = new Map([...all.values()].map((task) => [task.id, `${facts.key}-${task.number}`]))
+            for (const [old, ref] of replaced) {
+              const now = all.get(ref)
+              if (now !== undefined) names.set(old, `${facts.key}-${now.number}`)
+            }
             const named = (value: string | null) => (value === null ? null : (names.get(value) ?? value))
             const own = all.get(ref)?.returned === undefined ? changes : withBefore(changes).filter((change) => change.at > facts.copiedAt)
             return own.map((change) => (NAMING.has(change.field) ? { ...change, from: named(change.from), to: named(change.to) } : change))
