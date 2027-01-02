@@ -28,7 +28,7 @@ import { keptResume } from './kept-job.js'
 import { FolderListings } from './listing.js'
 import { openLoginBrowser } from './login-browser.js'
 import { daemonVersionOf, noDaemonIn } from './release.js'
-import { RENEW_ARGS, RenewFirst, usesOtherCredentials } from './renew-first.js'
+import { RENEW_ARGS, RenewFirst, usesOtherCredentials, type RenewalRetry } from './renew-first.js'
 import { watchRenewal } from './renewal.js'
 import { descendantsOf, killLeftovers, leftoversAfterStop, sessionProcessAlive } from './tree.js'
 
@@ -93,7 +93,9 @@ export async function addMarketplace(env: NodeJS.ProcessEnv, dir: string, timeou
 
 export class ClaudeCli {
   private readonly listings = new FolderListings()
-  private readonly renewFirst = new RenewFirst(process.platform === 'darwin' ? new KeychainCredentials() : null)
+  private readonly renewFirst: RenewFirst
+  /** Where the renewing call runs, as the other `-p` calls do; not set — where the command it goes before would. */
+  private readonly renewCwd: string | undefined
 
   constructor(
     private readonly bin: () => string,
@@ -102,7 +104,11 @@ export class ClaudeCli {
     private readonly calls = new FolderCalls(),
     private readonly log: (line: string) => void = () => {},
     private readonly settle?: (hurried: boolean) => Promise<boolean>,
-  ) {}
+    renewal: { renewCwd?: string; retry?: RenewalRetry } = {},
+  ) {
+    this.renewFirst = new RenewFirst(process.platform === 'darwin' ? new KeychainCredentials() : null, renewal.retry)
+    this.renewCwd = renewal.renewCwd
+  }
 
   /** `priority` — a listing the chain waits on (a launch, a resume, a stop) goes ahead of the folder's waiting calls. */
   async agents(home: AccountHome, priority = false): Promise<AgentEntry[]> {
@@ -116,7 +122,7 @@ export class ClaudeCli {
 
   /** The chain's own listing within `wait`: ahead of the waiting calls, and tried again after a timeout in the queue. */
   private listIn(home: AccountHome, wait: QueueWait): Promise<AgentEntry[]> {
-    return wait.call(() => this.agents(home, true))
+    return wait.call(() => this.renewFirst.patiently(() => this.agents(home, true)))
   }
 
   /** `claude --version`: `2.1.303 (Claude Code)`. */
@@ -164,7 +170,7 @@ export class ClaudeCli {
     }
     const around = async (launch: Launch) => {
       // Inside the folder's turn: the token may have become due while the listing waited for it.
-      if (args[0] === 'agents') await this.renewFirst.before(home.dir, env, () => watch(RENEW_ARGS, (extra) => launch(extra, RENEW_ARGS)))
+      if (args[0] === 'agents') await this.renewFirst.before(home.dir, env, () => watch(RENEW_ARGS, (extra) => launch(extra, RENEW_ARGS, this.renewCwd)))
       await watch(args, launch)
     }
     return this.calls.run(home.dir, this.bin(), args, { cwd, env, timeoutMs, maxBuffer, priority, around })
@@ -315,7 +321,8 @@ export class ClaudeCli {
     const recovery = { binary, configDir: override ? (isAbsolute(override) ? override : resolve(cwd, override)) : null }
     try {
       // A launch goes around the folder's queue, its renewal through it.
-      await this.renewFirst.before(home.dir, env, () => this.call(home, RENEW_ARGS, undefined, undefined, this.timeoutMs, true).catch(() => {}))
+      const renew = () => this.call(home, RENEW_ARGS, this.renewCwd, undefined, this.timeoutMs, true).catch(() => {})
+      await this.renewFirst.patiently(() => this.renewFirst.before(home.dir, env, renew))
       return (await run(binary, await fittedArgs(binary, args, saved, cwd), { cwd, env, timeout: this.timeoutMs, windowsHide: true })).stdout
     } catch (error) {
       if (failure.code === 'claude.startFailed' || failure.code === 'claude.resumeFailed') {

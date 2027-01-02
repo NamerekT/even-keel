@@ -108,6 +108,7 @@ export function wireMonitor(ctx: MachineContext, sessionWindows: [string, number
       ctx.writes.add('the session monitor tick', ctx.tell.record('sessions.read', null))
     },
     onError: (error) => console.error(`sessions: ${error instanceof Error ? error.message : String(error)}`),
+    log: (line) => console.log(line),
   })
 }
 

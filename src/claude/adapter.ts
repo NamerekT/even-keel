@@ -61,7 +61,7 @@ export const claude: AgentAdapter = {
     const bin = () => resolveClaudeBinary(env(), pinned())
     const system = () => resolveClaudeBinary(env())
     const onMachine = () => findBinary(system(), env())
-    const cli = new ClaudeCli(bin, timeoutMs, envOf, new FolderCalls(), log, settle)
+    const cli = new ClaudeCli(bin, timeoutMs, envOf, new FolderCalls(), log, settle, { renewCwd: workDir })
     const oauthShapes = new Map<string, OAuthShape>()
     const observeOAuth = async (home: AccountHome) => {
       const current = await readOAuthShape(home.dir)

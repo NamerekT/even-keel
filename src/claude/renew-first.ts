@@ -10,10 +10,26 @@ const CLI_RENEWS_MS = 5 * 60_000
 /** For a command's own start: it reads the token a little after it was looked at here. */
 const START_MARGIN_MS = 15_000
 
-/** The call a sign-in is renewed with: it waits for the renewal's answer, and may be repeated as often as needed. */
-export const RENEW_ARGS = ['auth', 'status', '--json']
+/**
+ * The call a sign-in is renewed with: a local command that takes no turn and asks for no usage, waits for the
+ * renewal's answer and may be repeated. `auth status` and `agents` send nothing in a folder that has been used
+ * (EKR-278).
+ */
+export const RENEW_ARGS = ['-p', '/context', '--output-format', 'json', '--no-session-persistence', '--strict-mcp-config']
 
-export const NOT_RENEWED = 'the sign-in is due for renewal and was not renewed'
+export class NotRenewed extends Error {
+  constructor() {
+    super('the sign-in is due for renewal and was not renewed')
+  }
+}
+
+/** How a command somebody waits for tries a renewal again before it is refused. */
+export interface RenewalRetry {
+  everyMs: number
+  forMs: number
+}
+
+const RETRY: RenewalRetry = { everyMs: 15_000, forMs: 2 * 60_000 }
 
 /** Variables under which the CLI does not use the folder's own sign-in, so it has nothing to renew. */
 const OTHER_CREDENTIALS = [OAUTH_TOKEN_VARIABLE, API_KEY_VARIABLE, 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']
@@ -24,7 +40,23 @@ const OTHER_CREDENTIALS = [OAUTH_TOKEN_VARIABLE, API_KEY_VARIABLE, 'ANTHROPIC_AU
  * by then, the new one is never written, and the next call clears the sign-in.
  */
 export class RenewFirst {
-  constructor(private readonly keychain: KeychainCredentials | null) {}
+  constructor(
+    private readonly keychain: KeychainCredentials | null,
+    private readonly retry: RenewalRetry = RETRY,
+  ) {}
+
+  /** Runs `command` again while it is refused for a sign-in not renewed: a launch is not given up for one bad moment. */
+  async patiently<T>(command: () => Promise<T>): Promise<T> {
+    const until = Date.now() + this.retry.forMs
+    for (;;) {
+      try {
+        return await command()
+      } catch (error) {
+        if (!(error instanceof NotRenewed) || Date.now() >= until) throw error
+        await delay(this.retry.everyMs)
+      }
+    }
+  }
 
   /** How long the access token of a sign-in the CLI would renew has left (negative — expired); null — not to be renewed. */
   async due(dir: string, env: NodeJS.ProcessEnv): Promise<number | null> {
@@ -46,7 +78,7 @@ export class RenewFirst {
     if (left > CLI_RENEWS_MS) await delay(left - CLI_RENEWS_MS)
     await renew()
     this.keychain?.forget()
-    if ((await this.due(dir, env)) !== null) throw new Error(NOT_RENEWED)
+    if ((await this.due(dir, env)) !== null) throw new NotRenewed()
   }
 }
 

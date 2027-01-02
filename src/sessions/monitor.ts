@@ -38,6 +38,8 @@ export interface SessionMonitorOptions {
   onAgents: (agents: AgentEntry[]) => void
   onChange: (views: SessionView[]) => void
   onError: (error: unknown) => void
+  /** Optional. Takes the line about a folder listed again. */
+  log?: (line: string) => void
 }
 
 interface Tracked {
@@ -58,6 +60,8 @@ export class SessionMonitor {
   private readonly reading = new WeakMap<SessionTail, Promise<void>>()
   private readonly jobIds: JobIds = new Map()
   private readonly activity = new TurnActivity()
+  /** By account folder, why its listing fails now and since when. */
+  private readonly unlisted = new Map<string, { message: string; since: number }>()
   /** The sessions the chain is resuming: shown working, not finished, while the daemon respawns them. */
   readonly holds = new ResumeHolds()
   /** By account; `null` when its agent has no Remote Control. */
@@ -208,7 +212,10 @@ export class SessionMonitor {
     try {
       const homes = this.options.homes()
       const homeOf = new Map(homes.map((home) => [home.key, home]))
-      const agents = steadyJobs((await Promise.all(homes.map((home) => this.agentsOf(home)))).flat(), this.jobIds)
+      for (const key of this.unlisted.keys()) if (!homeOf.has(key)) this.unlisted.delete(key)
+      const listed = await Promise.all(homes.map((home) => this.agentsOf(home)))
+      if (!listed.every((entries) => entries !== null)) return
+      const agents = steadyJobs(listed.flat(), this.jobIds)
       this.holds.sweep(
         (sessionId) => agents.some((agent) => agent.sessionId === sessionId && isLive(agent)),
         (sessionId) => agents.some((agent) => agent.sessionId === sessionId && isLive(agent) && agent.status === 'busy'),
@@ -285,12 +292,24 @@ export class SessionMonitor {
     }
   }
 
-  private async agentsOf(home: AccountHome): Promise<AgentEntry[]> {
+  /** `null` — the folder refused its listing, logged when the refusal starts and when it ends, not at every poll. */
+  private async agentsOf(home: AccountHome): Promise<AgentEntry[] | null> {
+    const failed = this.unlisted.get(home.key)
+    const sessions = `${home.agent} sessions in ${home.key}`
     try {
-      return await this.options.agentOf(home).sessions(home)
+      const entries = await this.options.agentOf(home).sessions(home)
+      if (failed !== undefined) {
+        this.unlisted.delete(home.key)
+        this.options.log?.(`sessions: ${sessions} are listed again after ${Math.round((Date.now() - failed.since) / 1000)} s`)
+      }
+      return entries
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`${home.agent} sessions in ${home.key}: ${message}`, { cause: error })
+      if (failed?.message !== message) {
+        this.unlisted.set(home.key, { message, since: failed?.since ?? Date.now() })
+        this.options.onError(new Error(`${sessions}: ${message}`, { cause: error }))
+      }
+      return null
     }
   }
 }
