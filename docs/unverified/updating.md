@@ -28,7 +28,7 @@ If it is wrong: a Huly project's chain waits on a tracker that stays `down`, or 
 
 ## Restoring a hub after a failed rebuild (BTN-1276)
 
-The automated scenario uses a temporary checkout, real git and npm, and a simulated service answer. On the BTN-1277 bench, let a systemd hub rebuild at a green commit that cannot answer. Check that it returns to its actual previous commit, the page names both SHAs, the machine gets the restored SHA on a version refusal and a later green commit succeeds. The systemd, launchd and Windows rebuild scripts still need a live rollback. If the hub stays down, inspect the failed step in `logs/update.log`, restore the last working commit, install its locked dependencies, build and start the service.
+The automated scenario uses a temporary checkout, real git and npm, and a simulated service answer. Under systemd the rollback is [checked live](../verified/updating.md) (BTN-1277, 2027-01-02). Still to check: the same through `service/rebuild.sh` under launchd and through `service/rebuild.ps1` on Windows, as a service and under the tray. Let the hub rebuild at a commit that builds and cannot answer: it returns to its actual previous commit, the page names both commits, a machine gets the restored one at a version refusal and a later good commit succeeds. If the hub stays down, inspect the failed step in `logs/update.log`, restore the last working commit, install its locked dependencies, build and start the service.
 
 ## A rebuild catching up with a chain's merge (BTN-1426)
 
