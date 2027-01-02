@@ -476,6 +476,12 @@ export const ru = {
     next: 'Следующая страница',
     last: 'Последняя страница',
   },
+  /** The block under a long list that is no table (`ui/ListFoot.tsx`). */
+  listFoot: {
+    collapse: 'Свернуть',
+    more: (next: number | null) => (next === null ? 'Показать ещё' : `Показать ещё ${next}`),
+    hidden: (left: number) => `Не показано: ${left}`,
+  },
   /** The shared table (`ui/DataTable.tsx`). */
   table: {
     find: 'Поиск',

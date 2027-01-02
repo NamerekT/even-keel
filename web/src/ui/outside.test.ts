@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { OutsideTask } from '../../../src/state.js'
 import type { Task, TaskMilestone, TaskStatus } from '../../../src/tracker/model.js'
 import { compareTasks } from '../pages/backlogOrder.js'
-import { CHAIN_MORE, CHAIN_PAGE } from './chainPage.js'
-import { chainHolders, freshArchive, heldInChain, outsideGroups, outsidePage, outsideShown, parseOpen, openText, type OutsideSection } from './outside.js'
+import { chainHolders, freshArchive, heldInChain, outsideArchiveWindow, outsideGroups, outsidePage, outsideShown, parseOpen, openText, type OutsideSection } from './outside.js'
 
 const milestone = (label: string, targetDate: number | null = null): TaskMilestone => ({ label, targetDate })
 const task = (id: string, at: TaskMilestone | null = null): Task => ({
@@ -98,25 +97,50 @@ describe('outsidePage', () => {
   const many = (count: number, label: string) => Array.from({ length: count }, (_, index) => out(`A-${label}${index + 1}`, 'milestone', milestone(label)))
   const shape = (page: ReturnType<typeof outsidePage>) => page.sections.map((section) => [section.milestone?.label, section.count, section.statuses[0]!.tasks.length])
 
-  it('shows a group whole while it fits the page', () => {
+  it('shows a group whole while it fits one portion', () => {
     const [group] = outsideGroups(many(3, 'v1'), new Set(), newest)
-    const page = outsidePage(group!, 0)
+    const page = outsidePage(group!, 0, 16)
     expect(shape(page)).toEqual([['v1', 3, 3]])
-    expect(page.hidden).toBe(0)
+    expect([page.hidden, page.collapsible]).toEqual([0, false])
   })
 
-  it('cuts the group at the page across its milestones, the rest under the same milestone heading after a press', () => {
-    const [group] = outsideGroups([...many(30, 'v1'), ...many(40, 'v2')], new Set(), newest)
-    const first = outsidePage(group!, 0)
+  it('cuts the group at the portion across its milestones, the rest under the same milestone heading after a press', () => {
+    const [group] = outsideGroups([...many(10, 'v1'), ...many(40, 'v2')], new Set(), newest)
+    const first = outsidePage(group!, 0, 16)
     expect(shape(first)).toEqual([
-      ['v1', 30, 30],
-      ['v2', 40, CHAIN_PAGE - 30],
+      ['v1', 10, 10],
+      ['v2', 40, 6],
     ])
     expect(first.sections[1]!.statuses[0]!.count).toBe(40)
-    expect([first.hidden, first.next]).toEqual([70 - CHAIN_PAGE, CHAIN_MORE])
-    const second = outsidePage(group!, 1)
-    expect(second.sections.map((section) => section.statuses[0]!.tasks.length)).toEqual([30, CHAIN_PAGE + CHAIN_MORE - 30])
-    expect(second.hidden).toBe(70 - CHAIN_PAGE - CHAIN_MORE)
+    expect([first.hidden, first.next, first.collapsible]).toEqual([34, 16, false])
+    const second = outsidePage(group!, 1, 16)
+    expect(second.sections.map((section) => section.statuses[0]!.tasks.length)).toEqual([10, 22])
+    expect([second.hidden, second.collapsible]).toEqual([18, true])
+  })
+})
+
+describe('outsideArchiveWindow', () => {
+  const window = (loaded: number, pending: number, more: boolean, size = 16) => outsideArchiveWindow(loaded, more, pending, size)
+
+  it('shows one portion of what is read, and reads on until it holds a whole one', () => {
+    expect(window(16, 0, true, 32)).toEqual({ shown: 16, next: null, collapsible: false, short: true })
+    expect(window(32, 0, true, 32)).toEqual({ shown: 32, next: null, collapsible: false, short: false })
+  })
+
+  it('has nothing under a list of one portion with no older pages', () => {
+    expect(window(12, 0, false)).toEqual({ shown: 12, next: 0, collapsible: false, short: false })
+  })
+
+  it('keeps the portions shown until the next one is read whole', () => {
+    expect(window(16, 1, true)).toEqual({ shown: 16, next: null, collapsible: false, short: true })
+    expect(window(32, 1, true)).toEqual({ shown: 32, next: null, collapsible: true, short: false })
+    // The trackers ran out: what there is shows.
+    expect(window(20, 1, false)).toEqual({ shown: 20, next: 0, collapsible: true, short: false })
+  })
+
+  it('counts what is left where the number is known', () => {
+    expect(window(40, 0, false)).toEqual({ shown: 16, next: 16, collapsible: false, short: false })
+    expect(window(40, 1, false)).toEqual({ shown: 32, next: 8, collapsible: true, short: false })
   })
 })
 

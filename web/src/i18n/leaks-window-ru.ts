@@ -19,8 +19,6 @@ export const leaksWindowRu = {
   whyShort: 'Что сделать',
   copy: 'Скопировать промпт и перейти в проект',
   back: 'Назад к списку',
-  more: (count: number) => `Показать ещё ${count}`,
-  smaller: (count: number) => `Показать ещё ${count} поменьше`,
   beyond: (count: number) => `Ещё ${count} сюда не вошли.`,
   empty: 'Ни одна машина не рассказала подробностей.',
   task: 'Задача',

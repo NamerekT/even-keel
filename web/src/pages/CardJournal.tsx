@@ -7,6 +7,8 @@ import { say, t } from '../i18n/index.js'
 import { useCoarsePointer } from '../layout/useCoarsePointer.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { EvenKeelIcon, SendIcon, TrashIcon } from '../ui/icons.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { still } from '../ui/still.js'
 import { HelpTip } from './settingsParts.js'
@@ -35,12 +37,13 @@ interface Props {
  * session questions with the answers given in the page's chat, and the person's notes with a field above the entries.
  */
 export function CardJournal({ task, comments, history, editor, render, plain, answer = null }: Props) {
-  const [all, setAll] = useState(false)
+  const [steps, setSteps] = useState(0)
+  const portion = usePageSize()
   const [filter, setFilter] = useState<JournalFilter>('all')
   const [removing, setRemoving] = useState<string | null>(null)
   const isNew = useNewcomers(task, comments.flatMap((comment) => comment.journal?.id ?? []))
   const items = journalItems(comments, history ?? [], filter)
-  const { shown, hidden } = journalWindow(items, all)
+  const { shown, next, collapsible } = journalWindow(items, steps, portion)
   const journal = history !== undefined || editor !== null || comments.some((comment) => comment.journal !== undefined)
   if (comments.length === 0 && editor === null && history === undefined && answer === null) return null
   const count = journal ? items.length : comments.length
@@ -54,7 +57,7 @@ export function CardJournal({ task, comments, history, editor, render, plain, an
           {journal && editor !== null && answer === null && <HelpTip text={t.card.journal.hint} align="start" />}
         </h3>
         {history !== undefined && <div className="segmented task-card__journal-filter" role="group" aria-label={t.card.journal.filter}>
-          {(['all', 'comments', 'changes'] as const).map((value) => <button key={value} type="button" className={`segmented__item${filter === value ? ' segmented__item--on' : ''}`} aria-pressed={filter === value} onClick={() => { setFilter(value); setAll(false) }}>{t.card.journal.filters[value]}</button>)}
+          {(['all', 'comments', 'changes'] as const).map((value) => <button key={value} type="button" className={`segmented__item${filter === value ? ' segmented__item--on' : ''}`} aria-pressed={filter === value} onClick={() => { setFilter(value); setSteps(0) }}>{t.card.journal.filters[value]}</button>)}
         </div>}
       </div>
       {answer ?? (editor !== null && <NoteField task={task} editor={editor} />)}
@@ -74,11 +77,7 @@ export function CardJournal({ task, comments, history, editor, render, plain, an
           ))}
         </ol>
       )}
-      {hidden > 0 && (
-        <button type="button" className="task-card__ghost task-card__journal-more" onClick={() => setAll(true)}>
-          {t.card.journal.more(hidden)}
-        </button>
-      )}
+      <ListFoot className="task-card__journal-foot" shown={shown.length} next={next} collapsible={collapsible} tip={t.listFoot.hidden(items.length - shown.length)} onMore={() => setSteps(steps + 1)} onCollapse={() => setSteps(0)} />
       {removing !== null && editor !== null && <RemoveNote task={task} comment={removing} editor={editor} onClose={() => setRemoving(null)} />}
     </section>
   )

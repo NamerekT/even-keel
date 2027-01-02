@@ -316,9 +316,6 @@ export const chainEN: Messages['chain'] = {
     archive: 'Archive',
     fixes,
     archiveShown: (shown: number, total: number) => `${shown} of ${total}`,
-    archiveMore: (next: number) => `${next} more`,
-    loadMore: (next: number, hidden: number) => `Show ${next} older of the ${hidden} folded`,
-    pageMore: (next: number, hidden: number) => (next < hidden ? `Show ${next} more of ${hidden}` : `Show the remaining ${tasks(next)}`),
     openArchive: 'Show the latest closed tasks',
     foldArchive: 'Fold the archive',
     nextMilestone: 'Show the milestone',
@@ -481,8 +478,6 @@ export const chainEN: Messages['chain'] = {
       order: 'Order the tasks of each status',
       /** The closed tasks read so far; `more` — the tracker has older ones not read yet. */
       archiveCount: (count: number, more: boolean) => (more ? `${count}+ tasks` : tasks(count)),
-      archiveOlder: 'older',
-      archiveOlderTip: 'Read the older closed tasks',
       /** A waiting blocker's mark (BTN-1768): the chain's tasks it holds. */
       holds: (tasks: readonly string[]) => `Holds ${tasks.join(', ')} in the chain`,
     },

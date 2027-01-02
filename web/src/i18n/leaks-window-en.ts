@@ -15,8 +15,6 @@ export const leaksWindowEn: typeof leaksWindowRu = {
   whyShort: 'What to do',
   copy: 'Copy the prompt and go to the project',
   back: 'Back to the list',
-  more: (count) => `Show ${count} more`,
-  smaller: (count) => `Show ${count} smaller`,
   beyond: (count) => `${count} more are not listed.`,
   empty: 'No machine told the details.',
   task: 'Task',

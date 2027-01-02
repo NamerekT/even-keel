@@ -1,7 +1,6 @@
 import type { HeavyInside, LeakInside, LeakInsideOf, RampInside, RampPart, ReadLines, RereadInside } from '../../../src/stats/leaks.js'
 import { formatMoment, formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
-import { LIST_PAGE } from '../ui/listPage.js'
 import { approx } from './findings.js'
 import { piecesOf, type Block, type Item, type ItemFact, type Piece } from './items.js'
 import type { ChatOf } from './TaskLink.js'
@@ -11,7 +10,7 @@ import type { ChatOf } from './TaskLink.js'
 /** The read of what is inside a row: `failed` — its facts are dashes and its blocks give way to the error. */
 export type InsideRead = { state: 'waiting' } | { state: 'failed' } | { state: 'ok'; data: LeakInside }
 
-/** How many of a list open: digests of the biggest, the rest comes by `LIST_PAGE`. */
+/** How many of a list open: digests of the biggest, the rest comes a portion a press. */
 const FIRST_PARTS = 6
 const FIRST_CALLS = 5
 
@@ -21,7 +20,7 @@ const linesText = (lines: ReadLines): string | undefined => {
 }
 
 /** A list that came empty is words, not a title over nothing. */
-const listOf = (title: string, first: number, pieces: Piece[], hold = false): Block =>
+const listOf = (title: string, first: number | undefined, pieces: Piece[], hold = false): Block =>
   pieces.length === 0 ? { kind: 'note', title, text: t.leaks.window.inside.nothing } : { kind: 'pieces', title, first, pieces, ...(hold && { hold }) }
 
 function partPiece(part: RampPart, of: ChatOf | undefined, compacted: boolean): Omit<Piece, 'share'> {
@@ -56,7 +55,7 @@ const callPiece = ({ sessionId, task, title, callId }: { sessionId: string; task
 const rereadBlocks = ({ rows }: RereadInside): Block[] => [
   listOf(
     t.leaks.window.parts.rereads,
-    LIST_PAGE,
+    undefined,
     piecesOf(rows, (row) => row.times, (row) => {
       const note = linesText(row.lines)
       return { ...callPiece(row), value: t.leaks.window.times(row.times), ...(note !== undefined && { note }) }

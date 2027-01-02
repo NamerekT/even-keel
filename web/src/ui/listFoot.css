@@ -1,0 +1,19 @@
+/* The block under a long list (BTN-2795): each button keeps its side, whatever the other says. */
+.list-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.list-foot--blank {
+  visibility: hidden;
+}
+
+/* A finger's target. */
+@media (pointer: coarse) {
+  .list-foot > .button {
+    min-height: 44px;
+  }
+}

@@ -4,7 +4,9 @@ import { t } from '../i18n/index.js'
 import { ReadFailure } from '../pages/ReadFailure.js'
 import { Fact, FactList } from '../ui/blocks.js'
 import { NextIcon, PrevIcon } from '../ui/icons.js'
-import { LIST_PAGE } from '../ui/listPage.js'
+import { ListFoot } from '../ui/ListFoot.js'
+import { usePageSize } from '../ui/pageSize.js'
+import { portionOf } from '../ui/portion.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { AnswerStart, LoopTexts } from './CallTexts.js'
 import { FileInside, readValue } from './FileInside.js'
@@ -194,27 +196,33 @@ function BlockView({ block, onChat, onUnused, onOpen }: { block: Block; onChat: 
 }
 
 function Pieces({ block, onChat, onOpen }: { block: Extract<Block, { kind: 'pieces' }>; onChat: (of: ChatOf) => void; onOpen: (item: Item) => void }) {
-  const [shown, setShown] = useState(block.first)
+  const size = usePageSize()
+  const [steps, setSteps] = useState(0)
   const { pieces } = block
-  const rest = pieces === null ? 0 : pieces.length - shown
+  const first = block.first ?? size
+  const page = portionOf(pieces?.length ?? 0, steps, size, first)
   // In a list some rows of which open a chat or a file, the others keep the arrow's room: the bars stand in one column.
   const goes = pieces?.some((piece) => piece.chat !== undefined || piece.opens !== undefined) === true
   return (
     <section className="finding__part">
       <h3 className="finding__label">{block.title}</h3>
-      <div className="finding__pieces" style={block.hold === true ? ({ '--held': block.first } as CSSProperties) : undefined}>
+      <div className="finding__pieces" style={block.hold === true ? ({ '--held': first } as CSSProperties) : undefined}>
         {pieces === null ? (
-          <Bones count={block.first} />
+          <Bones count={first} />
         ) : (
-          pieces.slice(0, shown).map((piece, index) => <PieceRow key={index} piece={piece} tone={block.tone} goes={goes} onChat={onChat} onOpen={onOpen} />)
+          pieces.slice(0, page.shown).map((piece, index) => <PieceRow key={index} piece={piece} tone={block.tone} goes={goes} onChat={onChat} onOpen={onOpen} />)
         )}
       </div>
-      {rest > 0 && (
-        <button type="button" className="button button--small finding__smaller" onClick={() => setShown(shown + LIST_PAGE)}>
-          {t.leaks.window.smaller(Math.min(rest, LIST_PAGE))}
-        </button>
-      )}
-      {rest <= 0 && block.hold === true && <span className="button button--small finding__no-more" aria-hidden="true">&nbsp;</span>}
+      <ListFoot
+        className="finding__pieces-foot"
+        shown={page.shown}
+        next={page.next}
+        collapsible={page.collapsible}
+        keepRoom={block.hold}
+        tip={t.listFoot.hidden((pieces?.length ?? 0) - page.shown)}
+        onMore={() => setSteps(steps + 1)}
+        onCollapse={() => setSteps(0)}
+      />
     </section>
   )
 }

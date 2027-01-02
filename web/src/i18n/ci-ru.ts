@@ -70,7 +70,6 @@ export const ciRu = {
   noJobs: 'Задач прогона пока нет',
   stepsOnPage: 'Шаги — на странице прогона',
   history: 'История',
-  showAll: (count: number) => `Показать все ${count}`,
   noRuns: 'Прогонов ещё не было',
   status: {
     queued: 'в очереди',

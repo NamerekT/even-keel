@@ -200,8 +200,7 @@
 
 /* The newest entries first (BTN-1451): the note field above them, "N more" under the oldest shown. */
 
-.task-card__journal-more {
-  align-self: flex-start;
+.task-card__journal-foot {
   margin-top: var(--space-12);
 }
 

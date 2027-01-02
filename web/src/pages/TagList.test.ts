@@ -212,35 +212,40 @@ describe('a list Even Keel came with', () => {
   })
 })
 
-describe('a list that shows its first tags', () => {
-  const words = ['a1', 'b1', 'c1', 'd1', 'e1']
-  const more = () => {
-    const item = host.querySelector<HTMLElement>('.tag-list__rest')!
-    return item.hidden ? null : item.querySelector('button')!
-  }
+describe('a list longer than a portion', () => {
+  const words = Array.from({ length: 20 }, (_, at) => `word-${String(at + 1).padStart(2, '0')}`)
+  const foot = () => host.querySelector('.list-foot')
+  const more = () => host.querySelector<HTMLButtonElement>('.list-foot__more')!
+  const collapse = () => host.querySelector<HTMLButtonElement>('.list-foot__collapse')!
 
-  it('says how many more there are, and shows them all on a press and the first again on the next', async () => {
-    await show(words, { first: 3 })
-    expect(seen()).toEqual(['a1', 'b1', 'c1'])
-    expect(more()!.textContent).toBe('2 more')
-    await act(async () => more()!.click())
+  it('shows one portion, the rest on "Show more", and the portion again on "Collapse"', async () => {
+    await show(words)
+    expect(seen()).toEqual(words.slice(0, 16))
+    expect(more().textContent).toBe('Show 4 more')
+    await act(async () => more().click())
     expect(seen()).toEqual(words)
-    expect(more()!.textContent).toBe('Show less')
-    await act(async () => more()!.click())
-    expect(seen()).toEqual(['a1', 'b1', 'c1'])
+    await act(async () => collapse().click())
+    expect(seen()).toEqual(words.slice(0, 16))
   })
 
-  it('has no button when all of them are the first', async () => {
-    await show(words, { first: 5 })
-    expect(seen()).toEqual(words)
-    expect(more()).toBeNull()
+  it('has nothing under it when it is one portion', async () => {
+    await show(words.slice(0, 16))
+    expect(foot()).toBeNull()
   })
 
-  it('finds a tag past the first ones', async () => {
-    await show(words, { first: 3 })
-    await type(field(), 'e1')
-    expect(seen()).toEqual(['e1'])
-    expect(more()).toBeNull()
+  it('finds a tag past the first portion', async () => {
+    await show(words)
+    await type(field(), 'word-20')
+    expect(seen()).toEqual(['word-20'])
+    expect(foot()).toBeNull()
+  })
+
+  it('keeps what was opened once a search is over', async () => {
+    await show(words)
+    await act(async () => more().click())
+    await type(field(), 'word-20')
+    await press(field(), 'Escape')
+    expect(seen()).toEqual(words)
   })
 })
 

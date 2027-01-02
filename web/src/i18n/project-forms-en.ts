@@ -163,8 +163,6 @@ export const projectEN: Messages['project'] = {
     backlogSearchClear: 'Clear the search (Esc)',
     backlogFound: (found: number, total: number) => `found ${found} of ${total}`,
     backlogNothing: 'Nothing found',
-    backlogMore: (count: number) => `${count} more`,
-    backlogMoreTip: (left: number) => `${left} left below; each press shows up to 50 more`,
     ...projectNoticesEn,
     pullAddRemote: 'Add a remote or turn PR mode off',
     trackerPackageOn: (name: string) => `Turn on ${name}`,

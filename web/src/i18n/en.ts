@@ -455,6 +455,7 @@ export const en: Messages = {
   dictation: dictationEn,
   signIn: signInEn,
   pager: { newer: 'Newer', older: 'Older', range: (from, to, total) => `${from}–${to} of ${total}`, first: 'First page', previous: 'Previous page', next: 'Next page', last: 'Last page' },
+  listFoot: { collapse: 'Collapse', more: (next) => (next === null ? 'Show more' : `Show ${next} more`), hidden: (left) => `${left} not shown` },
   table: {
     find: 'Search',
     none: 'Nothing found',

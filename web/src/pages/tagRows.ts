@@ -33,26 +33,3 @@ export const sameTag = (a: string, b: string): boolean => plain(a) === plain(b)
 /** A tag is found by a part of it, or by what `finds` says of it, such as the text of a button it catches. */
 export const foundTag = (name: string, query: string, finds?: (name: string, query: string) => boolean): boolean =>
   plain(name).includes(plain(query)) || finds?.(name, query.trim()) === true
-
-/** A width measured on the page is rounded: this much over the room still stands in it. */
-const SLACK = 0.1
-
-/** How many rows boxes of these widths wrap into. */
-export function rowsTaken(widths: readonly number[], room: number, gap: number): number {
-  let rows = 0
-  let used = Infinity
-  for (const width of widths) {
-    if (used + gap + width > room + SLACK) {
-      rows += 1
-      used = width
-    } else used += gap + width
-  }
-  return rows
-}
-
-/** How many of the first tags stand in `rows` rows with the button of `more` px after the last of them. */
-export function fits(widths: readonly number[], more: number, room: number, gap: number, rows: number): number {
-  let count = widths.length
-  while (count > 0 && rowsTaken([...widths.slice(0, count), more], room, gap) > rows) count -= 1
-  return count
-}

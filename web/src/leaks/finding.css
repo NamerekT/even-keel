@@ -156,10 +156,8 @@
   white-space: nowrap;
 }
 
-.finding__more {
-  display: block;
-  width: calc(100% - 20px);
-  margin: var(--space-8) 10px;
+.finding__paging {
+  padding: var(--space-8) 10px;
 }
 
 .finding__beyond {
@@ -362,8 +360,9 @@
   font-size: var(--text-13);
 }
 
-.finding__no-more {
-  visibility: hidden;
+.finding__pieces-foot {
+  align-self: stretch;
+  margin-top: var(--space-4);
 }
 
 /* A line still being read: as high as the text that comes. */

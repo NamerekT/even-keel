@@ -161,8 +161,6 @@ export const projectRU = {
     backlogSearchClear: 'Очистить поиск (Esc)',
     backlogFound: (found: number, total: number) => `найдено ${found} из ${total}`,
     backlogNothing: 'Ничего не найдено',
-    backlogMore: (count: number) => `Ещё ${count}`,
-    backlogMoreTip: (left: number) => `Ниже ещё ${left}; каждое нажатие показывает до 50`,
     ...projectNoticesRu,
     pullAddRemote: 'Добавьте remote или выключите PR-режим',
     trackerPackageOn: (name: string) => `Включить ${name}`,

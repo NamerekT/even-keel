@@ -7,6 +7,7 @@ import type { ArchiveView } from '../ui/archive.js'
 import { ResetsBadge } from '../ui/BlockMetrics.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { Lamp } from '../ui/Lamp.js'
+import { ListFoot } from '../ui/ListFoot.js'
 import { still } from '../ui/still.js'
 import { ArchiveCounts, Divider, SubtasksChip } from './ChainDivider.js'
 import { Forge } from './Forge.js'
@@ -26,10 +27,14 @@ interface Props {
   onOpen: () => void
   onMore: () => void
   onFold: () => void
+  /** The rows of one portion (BTN-2795). */
+  portion: number
+  /** "Collapse" under the rows: back to the first portion. */
+  onCollapse: () => void
 }
 
 /** The archive above the chain: its line, folded or with its unfolded pages under it. */
-export function ChainArchive({ archive, switcher, bump, focus, rowSearch, busy, onOpen, onMore, onFold }: Props) {
+export function ChainArchive({ archive, switcher, bump, focus, rowSearch, busy, onOpen, onMore, onFold, portion, onCollapse }: Props) {
   const fold = useArchiveFold({ shown: archive.shown, last: archive.archived.at(-1)?.id, bump, onOpen, onMore, onFold })
   const total = archive.shown + archive.hidden
   if (total === 0 && switcher === undefined) return null
@@ -50,20 +55,6 @@ export function ChainArchive({ archive, switcher, bump, focus, rowSearch, busy, 
                 ? { expanded: true, title: t.chain.foldArchive, run: fold.fold }
                 : { expanded: false, title: t.chain.openArchive, run: fold.open, busy: busy === 'open' }
             }
-            action={
-              open &&
-              archive.hidden > 0 && (
-                <button
-                  type="button"
-                  className="chain__more"
-                  title={t.chain.loadMore(archive.next, archive.hidden)}
-                  aria-busy={busy === 'more' ? 'true' : undefined}
-                  onClick={fold.more}
-                >
-                  {t.chain.archiveMore(archive.next)}
-                </button>
-              )
-            }
           />
         )}
       </TopRow>
@@ -79,6 +70,17 @@ export function ChainArchive({ archive, switcher, bump, focus, rowSearch, busy, 
             />
           ))}
         </ol>
+      )}
+      {open && (
+        <ListFoot
+          shown={archive.shown}
+          next={archive.next}
+          collapsible={archive.shown > portion}
+          busy={busy === 'more'}
+          tip={t.listFoot.hidden(archive.hidden)}
+          onMore={fold.more}
+          onCollapse={onCollapse}
+        />
       )}
     </section>
   )
