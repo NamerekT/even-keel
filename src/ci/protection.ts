@@ -62,6 +62,9 @@ export async function branchProtection(target: CiTarget, branch: string, token: 
       // Older Forgejo APIs have no force-push switch: a branch rule always forbids it.
       return !Object.hasOwn(rule, 'enable_force_push') && typeof rule.enable_push === 'boolean' ? 'protected' : 'unknown'
     }))
-    return { ...base, status: verdicts.size === 1 ? [...verdicts][0]! : 'unknown', bypass: matching.some(rule => rule.apply_to_admins !== true || rule.enable_force_push_allowlist === true) }
+    // Gitea 1.23+ has no `apply_to_admins`: its force-push switch, which Forgejo has not, binds administrators too.
+    const bypass = matching.some(rule => rule.enable_force_push_allowlist === true
+      || (Object.hasOwn(rule, 'apply_to_admins') ? rule.apply_to_admins !== true : typeof rule.enable_force_push !== 'boolean'))
+    return { ...base, status: verdicts.size === 1 ? [...verdicts][0]! : 'unknown', bypass }
   } catch { return base }
 }
