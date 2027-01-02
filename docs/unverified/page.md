@@ -654,3 +654,9 @@ A table is exactly as high as its rows, and what was pressed or typed into stays
 "Show more" leaves the screen where it is, also when the rows come from the server later, and "Collapse" leaves the button where it was pressed ([lists.md](../design/lists.md)). Checked only on `dev:fake` with emulated phones. Not seen: Safari on an iPhone, with its moving address bar and a press while the page still glides by momentum.
 
 **What to check:** on an iPhone open a chain with more tasks than one portion, its archive and the backlog; press "Show more" to the last row, then scroll far down and press "Collapse", also while the page still glides. The rows before the press do not move, and "Collapse" stays under the finger. **If it is wrong:** the page jumps at a press; scroll back to the list.
+
+## A stop of the hub with a desktop app connected (BTN-2853)
+
+A stopping hub ends the line of an app that comes back without a `hello`, and a failed check of the tabs an app names is logged ([app.md](../browser/app.md#when-the-app-goes-away)). Unit tests only; before the fix a systemd hub crashed this way four times in 13 days. Not seen: the running desktop app over such a stop.
+
+**What to check:** with the desktop app open on a tab of yours, restart the hub a few times and read its log. Each stop ends without `stopping: unhandledRejection`, and after the start the app is connected again and the tab is still its chat's. **If it is wrong:** the service shows as failed and starts again by itself; restart the app if its line does not come back.

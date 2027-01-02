@@ -31,7 +31,10 @@ describe('Apps', () => {
       rulesOf: () => ({ rules: { own: [], allowed: ['example.com'] }, askForeign, risky: ['Pay'], unattended: true, closed: [] }),
       may: async (device, project) => device !== 'guest' || project === 'p2',
       same: (device, viewer) => (viewer ?? 'a').startsWith(device ?? 'a'),
-      works: async (machine) => machine !== 'stranger',
+      works: async (machine) => {
+        if (machine === 'unread') throw new Error('the database is closed')
+        return machine !== 'stranger'
+      },
       secret: secret as never,
       changed,
       log: (line) => log.push(line),
@@ -305,6 +308,25 @@ describe('Apps', () => {
       apps.take('a', 'a', { kind: 'tabs', tabs: [{ machine: 'm1', scope: SCOPE, names: ['tab', 'tab-2'] }] })
       await vi.advanceTimersByTimeAsync(0)
       expect([apps.holdsBeside('a', 'm1', { ...CALLER, name: 'tab' }), apps.holdsBeside('a', 'm1', { ...CALLER, name: 'tab-2' })]).toEqual([true, false])
+    })
+  })
+
+  describe('a hub that fails or stops (BTN-2853)', () => {
+    const SCOPE = { project: 'p1', task: 'ABC-1' }
+
+    it('logs the tabs it could not take, instead of an unhandled rejection', async () => {
+      appOf('a')
+      apps.take('a', 'a', { kind: 'tabs', tabs: [{ machine: 'unread', scope: SCOPE, names: ['tab'] }] })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(log.at(-1)).toBe('browser: the tabs of a desktop app were not taken: the database is closed')
+    })
+
+    it('lets no app in once closed: its line ends unanswered, and it comes again later', () => {
+      apps.close()
+      const { said, line } = appOf('a')
+      expect(line.close).toHaveBeenCalled()
+      expect(said).toEqual([])
+      expect(apps.take('a', 'a', { kind: 'tabs', tabs: [] })).toBe(false)
     })
   })
 
