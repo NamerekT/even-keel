@@ -129,7 +129,7 @@ class WatchedPage implements PageChannel {
   private casting: Promise<void> = Promise.resolve()
   /** From the start of a picture until the stream begun anew after it: a frame may be that picture, blown up to the size of the page. */
   private shot = false
-  /** When the stream that goes now was asked for: Chromium encodes a frame aside, and one of the stream before may come after. */
+  /** When the stream before the one that goes now was stopped: Chromium encodes a frame aside, and one of it may come after. */
   private since = 0
   private readonly noShots: () => void
   /** How far the page moved what is pressed from where the mirror shows it; `null` — the press went to nothing. */
@@ -401,6 +401,8 @@ class WatchedPage implements PageChannel {
     const each = this.wanted
     if (each === this.each && !again) return
     if (this.each !== 0) await this.cdp.send('Page.stopScreencast')
+    // Here, not at the next start: the page is given its size between the two, and a late frame comes meanwhile.
+    this.since = Date.now()
     this.each = each
     // Before the start: its frame may come ahead of the answer.
     this.shot = isShot(this.page)
@@ -419,7 +421,6 @@ class WatchedPage implements PageChannel {
    */
   private async stream(asked: { format: 'jpeg'; quality: number; everyNthFrame: number; maxWidth?: number; maxHeight?: number }): Promise<void> {
     for (let left = SWAP_TRIES; ; left--) {
-      this.since = Date.now()
       try {
         return void (await this.cdp.send('Page.startScreencast', asked))
       } catch (error) {
