@@ -55,6 +55,13 @@ describe('turnArgs', () => {
     expect(config).toEqual({ mcpServers: { plugin_huly_huly: { type: 'http', url: server.url, tools: ['*'] } } })
   })
 
+  it("carries a server's own timeout, or Copilot cuts a held call at 3 minutes", () => {
+    const server = { name: 'secrets', plugin: 'secrets', url: 'http://127.0.0.1:4748/mcp/secrets', timeout: 720_000 }
+    const args = turnArgs({ name: 'DEMO-1', model: null, mcp: [server] }, place, { id: 'abc', resume: false })
+    const config = JSON.parse(args[args.indexOf('--additional-mcp-config') + 1]!)
+    expect(config.mcpServers.plugin_secrets_secrets.timeout).toBe(720_000)
+  })
+
   it("leaves the agent's own servers alone when the project has no packages, and passes plugins as folders", () => {
     const plugin = { dir: 'C:\\cache\\agent-bridge', name: 'agent-bridge', marketplace: 'ek-1', marketplaceFile: 'x', servers: [] }
     const args = turnArgs({ name: 'DEMO-1', model: null, plugins: [plugin] }, place, { id: 'abc', resume: false })

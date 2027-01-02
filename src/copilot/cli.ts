@@ -147,7 +147,9 @@ export function withInstructions(env: NodeJS.ProcessEnv, plugins: SessionStart['
 /** The gateway's servers as `--additional-mcp-config` takes them. */
 function gatewayArgs(mcp: NonNullable<SessionStart['mcp']>): string[] {
   if (mcp.length === 0) return []
-  const servers = Object.fromEntries(mcp.map((server) => [gatewayName(server), { type: 'http', url: server.url, tools: ['*'] }]))
+  const servers = Object.fromEntries(mcp.map((server) =>
+    // Without its own `timeout` a held call is cut at 3 minutes; `undefined` stays out of the JSON.
+    [gatewayName(server), { type: 'http', url: server.url, tools: ['*'], timeout: server.timeout }]))
   return ['--additional-mcp-config', JSON.stringify({ mcpServers: servers })]
 }
 
