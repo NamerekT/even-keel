@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { errorReason } from '../error-reason.js'
 import { fail } from '../notice/notice.js'
 import { sameService } from './kept.js'
 import { secretNames, type SecretOutcome, type SecretResult } from './outcome.js'
@@ -8,6 +9,8 @@ import type { KeptSecretView, SecretScope } from './store.js'
 export const SECRET_WAIT_MS = 10 * 60_000
 /** A request nobody answered, or an answer no call took, is dropped after this. */
 const FORGET_MS = 24 * 3600_000
+/** How long the answer about a package's key waits for the session's machine to learn of it (`reach`). */
+const REACH_WAIT_MS = 15_000
 
 /** Who asks: a chain session by its task, a project chat's by its chat (`?task=` / `?chat=` of its address). */
 export interface SecretCaller {
@@ -76,10 +79,13 @@ export interface SecretRequestsDeps {
   available: (caller: SecretCaller) => KeptSecretView[]
   /** `card` — the request given: its caller and package, if any; `field` — the secret kept, with its package key. */
   keep: (card: SecretRequestCard, field: SecretField, value: string, scope: SecretScope) => Promise<void>
+  /** Resolves once the gateway the card's session calls takes the package's key just kept (BTN-2860). */
+  reach?: (card: SecretRequestCard) => Promise<void>
   changed: () => void
   log: (line: string) => void
   now?: () => number
   waitMs?: number
+  reachMs?: number
 }
 
 interface Request {
@@ -88,6 +94,8 @@ interface Request {
   names: string[]
   /** The rows of the names kept already, which the card leaves out. */
   kept: SecretResult[]
+  /** The person gave a package's key, and its answer waits for `reach`. */
+  given?: true
   /** The answer: each field of the card given or declined. */
   outcomes?: Map<string, SecretResult>
   at: number
@@ -176,7 +184,7 @@ export class SecretRequests {
 
   /** The requests not answered yet, oldest first. */
   cards(): SecretRequestCard[] {
-    return [...this.requests.values()].filter((each) => each.outcomes === undefined).map((each) => each.card)
+    return [...this.requests.values()].filter((each) => each.outcomes === undefined && !each.given).map((each) => each.card)
   }
 
   /**
@@ -190,7 +198,32 @@ export class SecretRequests {
     if (given.length === 0) throw fail('request.required', { field: 'value' })
     const scope: SecretScope = forProject ? 'project' : card.chat !== null ? 'chat' : 'task'
     for (const field of given) await this.deps.keep(card, field, values[field.name]!, scope)
-    this.answer(request, card.fields.map(({ name }, index) => (given.includes(card.fields[index]!) ? { name, outcome: 'given', scope } : { name, outcome: 'declined' })))
+    const results: SecretResult[] = card.fields.map((field) => (given.includes(field) ? { name: field.name, outcome: 'given', scope } : { name: field.name, outcome: 'declined' }))
+    if (card.package === undefined || this.deps.reach === undefined) return this.answer(request, results)
+    // The card goes now: the page does not wait for the machine, only the session does.
+    request.given = true
+    this.deps.changed()
+    void this.reached(card, this.deps.reach).then(() => {
+      if (this.requests.get(card.id) === request) this.answer(request, results)
+    })
+  }
+
+  /** `reach`, at most its limit: a machine that does not take the key must not leave the session unanswered. */
+  private reached(card: SecretRequestCard, reach: NonNullable<SecretRequestsDeps['reach']>): Promise<void> {
+    return new Promise((resolve) => {
+      const late = (why: string) => this.deps.log(`secrets: the machine of ${whoOf(card)} has not taken the key of ${card.package}: ${why}; answered all the same`)
+      const ms = this.deps.reachMs ?? REACH_WAIT_MS
+      const timer = setTimeout(() => {
+        late(`${ms / 1000} s passed`)
+        resolve()
+      }, ms)
+      void reach(card)
+        .catch((error: unknown) => late(errorReason(error)))
+        .finally(() => {
+          clearTimeout(timer)
+          resolve()
+        })
+    })
   }
 
   decline(id: string): void {
@@ -212,7 +245,7 @@ export class SecretRequests {
 
   private open(id: string): Request {
     const request = this.requests.get(id)
-    if (request === undefined || request.outcomes !== undefined) throw fail('askedSecret.requestGone', {})
+    if (request === undefined || request.outcomes !== undefined || request.given) throw fail('askedSecret.requestGone', {})
     return request
   }
 

@@ -12,7 +12,7 @@ import { projectLabel } from '../config.js'
 export const secretUsed = (ctx: Pick<ServiceContext, 'configStore'>, log: (line: string) => void): SecretUseDeps['used'] => (owner, name, origin) =>
   log(`secrets: ${name} of ${projectLabel(ctx.configStore.current, owner.project)} used by ${owner.task === null ? `chat ${owner.chat}` : owner.task}${origin === undefined ? '' : ` in a tab on ${origin}`}`)
 
-type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'packages' | 'stateChanged'>
+type SecretsContext = Pick<ServiceContext, 'configStore' | 'keptSecrets' | 'machineLink' | 'packages' | 'projectChats' | 'stateChanged'>
 
 /**
  * The hub's open secret requests (BTN-2075, `docs/sessions/secrets.md`): a given value goes into the kept secrets, a
@@ -30,6 +30,16 @@ export function wireSecretRequests(ctx: SecretsContext): SecretRequests {
       if (bound === undefined) return
       console.log(`secrets: ${name} is the key ${bound.key} of the package ${bound.package} in ${projectLabel(ctx.configStore.current, card.project)}`)
       ctx.packages.retryProbes()
+    },
+    // A machine elsewhere learns only from the hub's brief that the server is the hub's now (BTN-2860); the hub's own
+    // has the key at once, and one off the link is not waited for.
+    reach: async (card) => {
+      const { assignments, network, own } = ctx.machineLink
+      const machine = card.chat !== null
+        ? ctx.projectChats.placed().find((chat) => chat.id === card.chat)?.machine
+        : assignments.machineOf(card.project, card.task!)
+      if (machine == null || machine === own() || !network.connected(machine)) return
+      await network.brief(machine)
     },
     changed: () => ctx.stateChanged(),
     log: (line) => console.log(line),

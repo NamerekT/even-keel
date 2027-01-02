@@ -252,6 +252,72 @@ describe('onAnswer (BTN-2401)', () => {
   })
 })
 
+describe("a package's key reaches the session's machine before the answer (BTN-2860)", () => {
+  const key = { ...ask, package: 'photos', fields: [{ name: 'photos-api-key', mask: true, key: 'PHOTOS_API_KEY' }] }
+  const given = [{ name: 'photos-api-key', outcome: 'given', scope: 'chat' }]
+
+  /** A request of the key, given: the call for it, the told answers and the end of the machine's take. */
+  async function givenKey(over: Partial<SecretRequestsDeps> = {}) {
+    let taken = () => {}
+    const reach = vi.fn(() => new Promise<void>((resolve) => (taken = resolve)))
+    const { requests: r, deps } = requests({ waitMs: 10_000, reach, ...over })
+    const told = vi.fn()
+    r.onAnswer = told
+    const answers: unknown[] = []
+    const call = r.ask(chat, key).then((results) => answers.push(results))
+    await tick()
+    const id = r.cards()[0]!.id
+    await r.give(id, { 'photos-api-key': 'v' }, false)
+    await tick()
+    return { r, deps, id, call, answers, told, reach, taken: () => taken() }
+  }
+
+  it('holds the answer and the late one until the machine took it; the card goes at once and takes no second answer', async () => {
+    const { r, id, call, answers, told, reach, taken } = await givenKey()
+    expect(reach).toHaveBeenCalledWith(expect.objectContaining({ chat: 'chat-1', package: 'photos' }))
+    expect([answers, told.mock.calls]).toEqual([[], []])
+    expect(r.cards()).toEqual([])
+    const gone = expect.objectContaining({ notice: expect.objectContaining({ code: 'askedSecret.requestGone' }) })
+    await expect(r.give(id, { 'photos-api-key': 'w' }, false)).rejects.toEqual(gone)
+    expect(() => r.decline(id)).toThrow('no longer waits')
+    taken()
+    await call
+    expect(answers).toEqual([given])
+    expect(told).toHaveBeenCalledWith(expect.objectContaining({ results: given }))
+  })
+
+  it('answers after its limit a machine that does not take it, and says so in the log', async () => {
+    const { deps, call, answers } = await givenKey({ reachMs: 20 })
+    await call
+    expect(answers).toEqual([given])
+    expect(deps.log).toHaveBeenCalledWith(expect.stringContaining('has not taken'))
+  })
+
+  it('answers all the same when telling the machine fails', async () => {
+    const { call, answers } = await givenKey({ reach: () => Promise.reject(new Error('offline')) })
+    await call
+    expect(answers).toEqual([given])
+  })
+
+  it('tells no answer of a request dropped while the machine was taking the key', async () => {
+    const { r, call, told, taken } = await givenKey()
+    r.drop('chat', 'chat-1')
+    await call
+    taken()
+    await tick()
+    expect(told).not.toHaveBeenCalled()
+  })
+
+  it('answers any other secret at once', async () => {
+    const reach = vi.fn(async () => {})
+    const { requests: r } = requests({ reach })
+    await r.ask(chat, ask)
+    await r.give(r.cards()[0]!.id, { 'photos-api-key': 'v' }, false)
+    expect(await r.ask(chat, ask)).toEqual(given)
+    expect(reach).not.toHaveBeenCalled()
+  })
+})
+
 describe('the wait of a secret request (BTN-2154)', () => {
   it("is 10 minutes, and the agent's call, the hub's relay and the link each outlast it", () => {
     expect(SECRET_WAIT_MS).toBe(10 * 60_000)

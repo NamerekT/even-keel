@@ -462,6 +462,11 @@ export class MachineNetwork {
     return briefing.catchUp(this.host)
   }
 
+  /** One machine's brief now; resolves once the machine took it, or the failure is in the log. */
+  brief(machine: string) {
+    return briefing.brief(this.host, machine)
+  }
+
   launched(machine: string, entry: LaunchEntry) {
     briefing.launched(this.host, machine, entry)
   }
