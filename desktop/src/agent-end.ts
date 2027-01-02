@@ -24,6 +24,7 @@ export interface AgentEndDeps {
   sizeOf: AgentTabsDeps['sizeOf']
   paints: AgentTabsDeps['paints']
   leaves: NonNullable<AgentTabsDeps['leaves']>
+  bare: NonNullable<AgentTabsDeps['bare']>
   captures: NonNullable<AgentTabsDeps['captures']>
   /** Sends a page the sessions' tabs that are here. */
   list(to: WebContents): void
@@ -62,6 +63,7 @@ export class AgentEnd {
       sizeOf: (tab) => deps.sizeOf(tab),
       paints: (tab) => deps.paints(tab),
       leaves: (tab, hooks) => deps.leaves(tab, hooks),
+      bare: (context, tab, hooks) => deps.bare(context, tab, hooks),
       captures: () => deps.captures(),
       carry: async (channel, watch) => {
         const { hub, cookie } = await this.signedIn()

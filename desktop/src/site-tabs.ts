@@ -55,10 +55,10 @@ interface Live {
   aside: Aside | null
 }
 
-/** A tab left to the person with no debugger, or a window its page has opened since (BTN-2714). */
+/** A tab that stands with the person with no debugger: left to them or opened by them, or a window its page has opened since. */
 interface Aside {
   hooks: AsideHooks
-  closed(): void
+  closed(byPerson?: boolean): void
   /** Of a window: its `OpenTab.id` and name, and the tab whose page opened it. */
   window?: { id: string; name: string; from: Live }
 }
@@ -89,6 +89,8 @@ function personsFile(item: DownloadItem, tab: SiteTab): AsideDownload {
 export class SiteTabs {
   private readonly live = new Set<Live>()
   private readonly sessions: SiteSessions
+  /** What each browser of the sessions' code makes its pages of, for a tab that is no page of it yet. */
+  private readonly made = new WeakMap<BrowserContext, AgentBrowser>()
 
   constructor(private readonly deps: SiteTabsDeps) {
     const atContents = (id: number | undefined) => (id === undefined ? undefined : [...this.live].find(({ tab }) => tab.contents.id === id))
@@ -116,7 +118,7 @@ export class SiteTabs {
     if (ask.do === 'draw') live.tab.draw(marksOf(ask.marks), ask.under === null ? null : boxOf(ask.under))
     if (ask.do === 'keys') live.tab.keys(pickKeysOf(ask.keys))
     if (ask.do === 'close') {
-      if (live.named === null) this.close(live)
+      if (live.named === null) this.close(live, true)
       else live.named.close()
     }
   }
@@ -160,8 +162,8 @@ export class SiteTabs {
   }
 
   /** The pages of a project on a machine as a browser for its sessions. */
-  context(place: AgentPlace, downloads: string) {
-    return agentContext(
+  async context(place: AgentPlace, downloads: string): Promise<BrowserContext> {
+    const { context, pages } = await agentContext(
       {
         agent: () => this.deps.agent(),
         ready: (project) => this.sessions.ready(project),
@@ -170,6 +172,23 @@ export class SiteTabs {
       place,
       downloads,
     )
+    this.made.set(context, pages)
+    return context
+  }
+
+  /** `BrowsersDeps.bare`: a tab the person opens is a page of Electron's own until its session calls it (BTN-2862). */
+  async bare(context: BrowserContext, { id, url }: { id: string; url: string | null }, hooks: AsideHooks): Promise<AsideView> {
+    const browser = this.made.get(context)
+    if (browser === undefined) throw new Error('the app has no such browser')
+    const live = this.make({ webPreferences: this.preferences(browser.place.project) }, browser, true)
+    const view = this.viewAside(live, hooks)
+    live.tab.id = id
+    await begin(live.tab.contents)
+    // Not waited for: whoever looks at the tab sees how it goes, and why it did not open.
+    if (url !== null) live.tab.input({ kind: 'url', url })
+    this.tellList()
+    this.forget(live)
+    return view
   }
 
   /** The page that captures the sessions' tabs for those who watch them elsewhere. */
@@ -239,7 +258,7 @@ export class SiteTabs {
 
   /** Makes room among the tabs the person opened. */
   private forget(newest: Live): void {
-    const lasting = [...this.live].filter(({ named }) => named?.tab.lasts === true)
+    const lasting = [...this.live].filter(({ named, aside }) => named?.tab.lasts === true || aside?.hooks.lasts === true)
     for (const old of toForget(lasting.map(({ tab }) => ({ id: tab.id, hidden: tab.hiddenSince })), MAX_TABS)) {
       const live = this.byId(old)
       if (live === undefined || live === newest) continue
@@ -355,7 +374,7 @@ export class SiteTabs {
     stage.put(live.tab, box)
   }
 
-  private close(live: Live): void {
+  private close(live: Live, byPerson = false): void {
     if (!this.live.delete(live)) return
     // Its page is told by the site's own end of it (`gone`), or here.
     if (!live.tab.isClosed) this.tell(live, { kind: 'gone', why: 'closed' })
@@ -364,7 +383,7 @@ export class SiteTabs {
     live.stage = null
     live.browser.bridge.gone(live.tab.agent.target)
     if (live.named !== null || live.aside !== null) this.tellList()
-    live.aside?.closed()
+    live.aside?.closed(byPerson)
     live.aside?.window?.from.tab.changed()
   }
 

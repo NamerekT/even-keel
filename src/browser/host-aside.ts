@@ -11,8 +11,9 @@ import { TABS_EACH, type AsideDownload, type AsideHooks, type AsideView, type Br
 import type { Tab } from './tab.js'
 
 /**
- * The tabs left to the person in the desktop app without the debugger, so that a sign-in meets no captcha (BTN-2714,
- * `docs/browser/app.md`, "Left to the person"): each keeps its name and place, and the next call of it takes it back.
+ * The tabs that stand with the person in the desktop app without the debugger, so that a sign-in meets no captcha
+ * (`docs/browser/app.md`, "Left to the person"): those the session left to them (BTN-2714) and those they opened
+ * themselves (BTN-2862). Each keeps its name and place, and the next call of it connects the session to it.
  */
 
 const ONLY_APP =
@@ -21,6 +22,7 @@ const WATCHED =
   'the user watches this tab from a phone or a browser, which shows it through the debugger, so it was not left. Ask them to sign in where they watch it, or to close it there and use their desktop app'
 const HELD = "a request of this tab waits for the user's yes: it was not left. Call again once they have answered"
 const TAKEN_BACK = 'the tab is yours again: the user had it, so look at what the page is now before you go on'
+const CONNECTED = 'the user opened this tab themselves and you are connected to it only now: look at what the page is before you go on'
 
 export interface Aside {
   project: string
@@ -31,10 +33,12 @@ export interface Aside {
   openedBy: Tab['openedBy']
   lasts: boolean
   view: AsideView
-  /** The tab it was; none for a window its page opened while left. */
+  /** The tab it was; none for one the person opened and for a window of a page with them. */
   was?: Tab
-  /** The name of the left tab whose page opened this window: it comes back with it. */
+  /** The name of the tab whose page opened this window: it comes back with it. */
   from?: string
+  /** The person opened it and the session has neither had it nor left it to them: watching it from elsewhere connects it. */
+  untouched?: boolean
 }
 
 export class AsideTabs {
@@ -60,9 +64,10 @@ export class AsideTabs {
 }
 
 /** A line of `tab_list`. */
-export const asideLine = ({ name, view }: Aside, shown: (url: string) => string): string => {
+export const asideLine = ({ name, view, untouched }: Aside, shown: (url: string) => string): string => {
   const [label, title] = [view.label(), view.title()]
-  return `${name}${label === null ? '' : ` (the person calls it ${JSON.stringify(label)})`}: ${shown(view.url())}${title === '' ? '' : ` ${JSON.stringify(title)}`} (left to the user; a call of it takes it back)`
+  const whose = untouched === true ? 'the user opened it; your first call of it connects you to it' : 'left to the user; a call of it takes it back'
+  return `${name}${label === null ? '' : ` (the person calls it ${JSON.stringify(label)})`}: ${shown(view.url())}${title === '' ? '' : ` ${JSON.stringify(title)}`} (${whose})`
 }
 
 /** What of `Browsers` a tab left to the person needs. */
@@ -70,6 +75,8 @@ export interface AsideHost {
   deps: BrowsersDeps
   records: DownloadRecords
   aside: AsideTabs
+  /** `Browsers.shutByPerson`. */
+  shutByPerson: Set<string>
   known(project: string): Promise<Running | undefined>
   say(caller: Caller, name: string, event: string): void
   keep(browser: Running, caller: Caller, name: string, page: Awaited<ReturnType<AsideView['back']>>, more: { opener?: GateTab; lasts: boolean; id: string; openedBy: Tab['openedBy'] }): Tab
@@ -82,17 +89,23 @@ export async function handOver(host: AsideHost, caller: Caller, owner: string, n
   const { leaves } = host.deps
   if (leaves === undefined) throw new BrowserRefused(ONLY_APP)
   const key = shutKey(caller.project, owner, name)
-  if (host.aside.get(key) !== undefined) return
-  const tabs = (await host.known(caller.project))?.tabs.get(owner)
+  const already = host.aside.get(key)
+  if (already !== undefined) {
+    // One the person opened is left to them from now on: nothing is to be taken off it.
+    for (const each of [already, ...host.aside.of(caller.project, owner).filter(({ from }) => from === name)]) each.untouched = false
+    return
+  }
+  const browser = await host.known(caller.project)
+  const tabs = browser?.tabs.get(owner)
   const tab = tabs?.get(name)
-  if (tabs === undefined || tab === undefined || tab.closed) throw missing(name, tabs, false)
+  if (browser === undefined || tabs === undefined || tab === undefined || tab.closed) throw missing(name, tabs, false)
   if (tab.channels > 0) throw new BrowserRefused(WATCHED)
   if (tab.guard.held) throw new BrowserRefused(HELD)
   // Before the page goes: its end is no closing of the tab.
   tabs.delete(name)
   let view: AsideView
   try {
-    view = leaves(tab, hooksOf(host, caller, owner, name, tab.lasts, tabs))
+    view = leaves(tab, hooksOf(host, browser, caller, owner, name, tab.lasts))
   } catch (error) {
     tabs.set(name, tab)
     throw error
@@ -102,7 +115,22 @@ export async function handOver(host: AsideHost, caller: Caller, owner: string, n
   host.say(caller, name, 'left to the person: the debugger is off and the page loads again')
 }
 
-/** Takes a left tab back, with the windows its page has opened; nothing for a tab that was not left. */
+/** A tab the person opens in the app, which its session is not connected to until it calls it (BTN-2862). */
+export async function openBare(host: AsideHost, bare: NonNullable<BrowsersDeps['bare']>, browser: Running, caller: Caller, owner: string, name: string, url: string | null): Promise<void> {
+  const view = await bare(browser.context, { id: appIdOf(caller, name), url }, hooksOf(host, browser, caller, owner, name, true))
+  put(host, caller, { project: caller.project, owner, name, id: randomUUID(), openedBy: null, lasts: true, view, untouched: true })
+}
+
+const appIdOf = (caller: Caller, name: string): string => agentTabId(chatKey(caller.project, caller.task ?? caller.chat ?? ''), name)
+
+/** For who watches the tab from elsewhere, which takes the debugger: one left to the person stays without it. */
+export async function connectUntouched(host: AsideHost, caller: Caller, owner: string, name: string): Promise<void> {
+  if (host.aside.get(shutKey(caller.project, owner, name))?.untouched !== true) return
+  // `back` has logged why.
+  await takeBack(host, caller, owner, name).catch(() => {})
+}
+
+/** Takes a tab back from the person, with the windows its page has opened; nothing for a tab that is not with them. */
 export async function takeBack(host: AsideHost, caller: Caller, owner: string, name: string): Promise<void> {
   const aside = host.aside.get(shutKey(caller.project, owner, name))
   if (aside === undefined) return
@@ -130,25 +158,27 @@ async function back(host: AsideHost, browser: Running, caller: Caller, aside: As
   if (label !== null) await tab.person.does({ kind: 'name', name: label })
   // What the page does right now comes of what the person did there.
   tab.guard.person()
-  tab.note(TAKEN_BACK)
-  host.say(caller, name, 'taken back by the session: the debugger is on again')
+  tab.note(aside.untouched === true ? CONNECTED : TAKEN_BACK)
+  host.say(caller, name, aside.untouched === true ? 'connected to the session: the debugger is on' : 'taken back by the session: the debugger is on again')
 }
 
 function put(host: AsideHost, caller: Caller, aside: Aside): void {
   host.aside.put(aside)
-  aside.view.onClosed(() => {
+  aside.view.onClosed((byPerson) => {
     const key = shutKey(aside.project, aside.owner, aside.name)
     if (host.aside.get(key)?.view !== aside.view) return
     host.aside.delete(key)
-    host.say(caller, aside.name, 'closed: by the person or its site, while left to them')
+    if (byPerson === true) host.shutByPerson.add(key)
+    host.say(caller, aside.name, 'closed: by the person or its site, while with them')
   })
 }
 
-/** `open` — the owner's tabs that are not left. */
-function hooksOf(host: AsideHost, caller: Caller, owner: string, from: string, lasts: boolean, open: ReadonlyMap<string, Tab>): AsideHooks {
+function hooksOf(host: AsideHost, browser: Running, caller: Caller, owner: string, from: string, lasts: boolean): AsideHooks {
   const { deps } = host
-  const names = () => new Set([...host.aside.of(caller.project, owner).map(({ name }) => name), ...open.keys()])
+  // Read anew: an idle sweep drops the map of an owner with no tab of the code's.
+  const names = () => new Set([...host.aside.of(caller.project, owner).map(({ name }) => name), ...(browser.tabs.get(owner)?.keys() ?? [])])
   return {
+    lasts,
     room: () => names().size < TABS_EACH,
     window: (view) => {
       const taken = names()
@@ -156,9 +186,10 @@ function hooksOf(host: AsideHost, caller: Caller, owner: string, from: string, l
       while (taken.has(`popup-${number}`)) number++
       const name = `popup-${number}`
       const id = randomUUID()
-      put(host, caller, { project: caller.project, owner, name, id, openedBy: 'person', lasts, view, from })
-      host.say(caller, name, `opened in the app by the page, from tab ${from}, which is left to the person`)
-      return { id, name, tabId: agentTabId(chatKey(caller.project, caller.task ?? caller.chat ?? ''), name) }
+      const untouched = host.aside.get(shutKey(caller.project, owner, from))?.untouched === true
+      put(host, caller, { project: caller.project, owner, name, id, openedBy: 'person', lasts, view, from, untouched })
+      host.say(caller, name, `opened in the app by the page, from tab ${from}, which is with the person`)
+      return { id, name, tabId: appIdOf(caller, name) }
     },
     barred: async (url) => (await deps.addresses.placeOf(url, deps.rules(caller.project))) === 'closed',
     download: (file) => takeFile(host, caller, file),

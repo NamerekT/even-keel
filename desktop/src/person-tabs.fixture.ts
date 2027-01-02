@@ -99,6 +99,7 @@ async function look(results: Record<string, unknown>): Promise<void> {
     sizeOf: (tab) => siteTabs.sizeOf(tab),
     paints: (tab) => siteTabs.paints(tab),
     leaves: (tab, hooks) => siteTabs.leave(tab, hooks),
+    bare: (context, tab, hooks) => siteTabs.bare(context, tab, hooks),
     log: () => {},
   })
   const answered = (id: string) => until(id, () => heard.find((each): each is Extract<AppUp, { kind: 'answer' }> => each.kind === 'answer' && each.id === id))
@@ -131,8 +132,25 @@ async function look(results: Record<string, unknown>): Promise<void> {
   results.stores = [contents.session === main, readdirSync(join(app.getPath('userData'), 'Partitions')).includes(OLD), existsSync(join(app.getPath('userData'), 'Partitions', OLD, 'brought'))]
 
   await inPage("window.mine = 'kept'")
+  results.listed = await call('tab_list', {})
+  const untouched = contents.debugger.isAttached()
   results.acted = await call('tab_act', { tab: 'tab', steps: [{ do: 'click', on: '#press' }] })
   results.same = await inPage('[window.mine, document.title].join()')
+  results.attached = [untouched, contents.debugger.isAttached()]
+
+  // An empty tab, as the `+` gives one: the person writes the address, and its site opens a window.
+  agents.take({ kind: 'move', id: 'empty', machine: 'machine', scope: SCOPE, name: 'tab-2', left: { url: '', cookies: [], storage: {} }, lasts: true, here: { hosts: ['127.0.0.1'], ports: [] }, ...RULES })
+  await answered('empty')
+  siteTabs.handle(page.webContents, { do: 'input', id: `${TAB}-2`, input: { kind: 'url', url: `${site}/blank` } })
+  const blank = await until('the typed address', () => tabsAt(`${site}/blank`)[0])
+  await until('the page of it', () => !blank.isLoading())
+  await blank.executeJavaScript("void window.open('/window')")
+  const opened = await until('the window of the site', () => tabsAt(`${site}/window`)[0])
+  const alone = [blank.debugger.isAttached(), opened.debugger.isAttached()]
+  results.blankLook = await call('tab_look', { tab: 'tab-2' })
+  results.blank = [...alone, blank.debugger.isAttached(), opened.debugger.isAttached()]
+  for (const id of [`${TAB}-2`, 'agent:project/ABC-1/popup-1']) siteTabs.handle(page.webContents, { do: 'close', id })
+  await until('both closed', () => blank.isDestroyed() && opened.isDestroyed())
 
   // The person points at places. The library's picture of a part shrinks the view to it, so none is asked of the site.
   const commands: string[] = []

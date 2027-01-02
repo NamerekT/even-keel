@@ -70,10 +70,10 @@ export class AgentSide {
   private staying: PromiseWithResolvers<boolean> | undefined
   private ends: Array<() => void> = []
   private over = false
-  /** The tab is in the person's hands with no debugger, for a sign-in or a captcha (BTN-2714). */
+  /** The tab is in the person's hands with no debugger, so that a sign-in meets no captcha. */
   private alone: boolean
 
-  /** `bare` — a window the site opened from such a tab: it has no debugger from its birth. */
+  /** `bare` — it has no debugger from its birth: one the person opened (BTN-2862), or a window of a tab with them. */
   constructor(
     private readonly deps: AgentSideDeps,
     bare = false,

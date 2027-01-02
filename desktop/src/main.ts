@@ -165,6 +165,7 @@ function start(): void {
     sizeOf: (tab) => siteTabs.sizeOf(tab),
     paints: (tab) => siteTabs.paints(tab),
     leaves: (tab, hooks) => siteTabs.leave(tab, hooks),
+    bare: (context, tab, hooks) => siteTabs.bare(context, tab, hooks),
     captures: () => siteTabs.captures(),
     list: (page) => sendList(page, siteTabs.agents()),
   })

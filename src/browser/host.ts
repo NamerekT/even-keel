@@ -8,7 +8,7 @@ import { BrowserEngine, BrowserRefused } from './engine.js'
 import { withFiles } from './folder.js'
 import { gridOf, type Grid, type GridAsk } from './grid.js'
 import { freeName, gateOwner, missing, ownerOf, PROJECT, shutKey, TAB_NAME } from './host-helpers.js'
-import { asideLine, AsideTabs, handOver, takeBack, type AsideHost } from './host-aside.js'
+import { asideLine, AsideTabs, connectUntouched, handOver, takeBack, type AsideHost } from './host-aside.js'
 import { actOnDownload, savedDownload } from './host-downloads.js'
 import { closedUnder, CUT_SHORT, lostLine, reopened } from './host-kept.js'
 import { BrowserLife } from './host-life.js'
@@ -175,6 +175,7 @@ export class Browsers {
       deps: this.deps,
       records: this.records,
       aside: this.aside,
+      shutByPerson: this.shutByPerson,
       known: (project) => this.life.known(project),
       say: (caller, name, event) => this.say(caller, name, event),
       keep: (browser, caller, name, page, more) => this.keep(browser, caller, name, page, more),
@@ -385,8 +386,12 @@ export class Browsers {
    */
   async watch(caller: Caller, name: string, sink: TabSink, cast?: Cast): Promise<TabChannel> {
     if (this.restarting) throw fail('browser.restarting', { name })
-    // Watching it takes the debugger, which it was left without: it stands in the app, and stays so.
-    if (this.aside.get(shutKey(caller.project, ownerOf(caller), name)) !== undefined) throw fail('browser.inApp', { name })
+    // Watching takes the debugger: a tab the person only opened gets it now; one left to them stands in the app, and stays so.
+    const key = shutKey(caller.project, ownerOf(caller), name)
+    if (this.aside.get(key) !== undefined) {
+      await this.inTurn(caller, name, (owner) => connectUntouched(this.asideHost, caller, owner, name))
+      if (this.aside.get(key) !== undefined) throw fail('browser.inApp', { name })
+    }
     await restoreTab(this.openHost, caller, name)
     const host: WatchHost = {
       deps: this.deps,

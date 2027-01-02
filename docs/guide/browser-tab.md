@@ -92,6 +92,8 @@ When a page needs your sign-in or a captcha, a session whose tab is in the [desk
 
 While the tab is yours, the session does nothing in it, it does not close for being idle, and it cannot be watched from a phone or a browser. A tab that somebody already watches that way is not left to you.
 
+A tab you opened yourself in the app, with **+**, is yours in the same way until the session first works in it, and a window its site opens too: sign in there right away. One thing differs: you can watch it from a phone or a browser, and that joins Even Keel to the page as the session's first step would.
+
 ## Signing out of sites
 
 **Site sign-ins…** in the **⋯** menu opens the list of the sites this browser keeps something of. The line over the list says whose browser it is: each project has its own on each machine, and the [desktop app](desktop.md#the-sessions-tabs-in-the-app) has its own too. You and the sessions of the project share it, so signing out signs the sessions out as well.

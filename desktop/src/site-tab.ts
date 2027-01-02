@@ -106,7 +106,7 @@ export class SiteTab {
   /** Who waits for the person to look at it (`inSight`). */
   private waiting: ((seen: boolean) => void)[] = []
 
-  /** `bare` — a window a page opened while left to the person: it has no debugger from its birth (BTN-2714). */
+  /** `bare` — it has no debugger from its birth: one the person opened, or a window of a page with them. */
   constructor(
     private readonly deps: SiteTabDeps,
     options: WebContentsViewConstructorOptions,

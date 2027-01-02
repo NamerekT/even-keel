@@ -71,6 +71,8 @@ export interface AgentTabsDeps {
   paints(tab: Tab): boolean
   /** `BrowsersDeps.leaves`. */
   leaves?: NonNullable<BrowsersDeps['leaves']>
+  /** `BrowsersDeps.bare`. */
+  bare?: NonNullable<BrowsersDeps['bare']>
   /** `BrowsersDeps.captures`. */
   captures?: () => Promise<CaptureRoom>
   /** A tab has its name. */
@@ -364,6 +366,7 @@ export class AgentTabs {
       sizeOf: (tab) => this.deps.sizeOf(tab),
       paints: (tab) => this.deps.paints(tab),
       ...(this.deps.leaves !== undefined && { leaves: this.deps.leaves }),
+      ...(this.deps.bare !== undefined && { bare: this.deps.bare }),
       ...(this.deps.captures !== undefined && { captures: this.deps.captures }),
       onTab: (caller, tab, tabs) => {
         const machine = this.machines.get(id)
