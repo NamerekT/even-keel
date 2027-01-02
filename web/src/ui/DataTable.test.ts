@@ -167,6 +167,15 @@ describe('useDataTable (BTN-2790)', () => {
     expect(first!.hasAttribute('tabindex')).toBe(false)
   })
 
+  it('gives a column of row actions no head to sort by (BTN-2794)', async () => {
+    const acts: DataColumn<Row> = { key: 'acts', label: 'Actions', actions: true, value: () => null, cell: (row) => createElement('button', { type: 'button' }, `menu ${row.id}`) }
+    await act(async () => root.render(createElement(Harness, { rows: rowsOf(2), shown: [...columns, acts] })))
+    const last = host.querySelector('thead th:last-child')!
+    expect(last.querySelector('button.data-table__sort')).toBeNull()
+    expect(last.getAttribute('aria-sort')).toBeNull()
+    expect(host.querySelectorAll('tbody tr td:last-child button')).toHaveLength(2)
+  })
+
   it('measures a column by every row, not by the shown ones', async () => {
     await show(rowsOf(43))
     const room = host.querySelector('thead th:nth-child(2) .data-table__room')!

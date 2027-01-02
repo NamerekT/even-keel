@@ -5,7 +5,7 @@ import { writerOf } from '../server-app.js'
 import type { ServerDeps } from '../server.js'
 import { numberOf, projectOf, textOf } from '../server-request.js'
 import type { ChatMessageIn, ProjectChats } from './chats.js'
-import type { ChatChoice } from './model.js'
+import { ARCHIVE_PAGE_MAX, type ChatChoice } from './model.js'
 
 type Query = (deps: ServerDeps, body: Record<string, unknown>, request: IncomingMessage, visitor: Pick<Visitor, 'device'>) => Promise<unknown>
 
@@ -16,7 +16,7 @@ export const CHATS_BODY_LIMITS: Record<string, number> = { '/api/chats/send': ME
 /** The page's calls on the project chats (BTN-1230, `docs/sessions/project-chats.md`); each answers with its result. */
 export const CHATS_QUERIES: Record<string, Query> = {
   'chats/list': async (deps, body) => ({ chats: chats(deps).list(projectOf(body)), choice: chats(deps).choice(projectOf(body)) }),
-  'chats/archive': (deps, body) => chats(deps).archived(projectOf(body), textOf(body.words ?? '', 'words'), pageOf(body)),
+  'chats/archive': (deps, body) => chats(deps).archived(projectOf(body), textOf(body.words ?? '', 'words'), pageOf(body), sizeOf(body)),
   'chats/chat': (deps, body) => chats(deps).card(idOf(body)),
   'chats/continuations': (deps, body) => chats(deps).continuations(idOf(body)),
   'chats/machines': (deps, body) => chats(deps).machines(projectOf(body)),
@@ -73,6 +73,12 @@ function pageOf(body: Record<string, unknown>): number {
   const page = body.page === undefined ? 0 : numberOf(body.page, 'page')
   if (!Number.isInteger(page) || page < 0) throw fail('request.required', { field: 'page' })
   return page
+}
+
+function sizeOf(body: Record<string, unknown>): number {
+  const size = numberOf(body.size, 'size')
+  if (!Number.isInteger(size) || size < 1 || size > ARCHIVE_PAGE_MAX) throw fail('request.required', { field: 'size' })
+  return size
 }
 
 const optionalText = (raw: unknown, field: string): string | null => (raw === null || raw === undefined || raw === '' ? null : textOf(raw, field))

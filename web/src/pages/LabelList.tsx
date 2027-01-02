@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { BuiltinLabel } from '../../../src/builtin/labels.js'
 import type { ChainRules } from '../../../src/chain/rules.js'
 import { say, t } from '../i18n/index.js'
-import { PencilIcon } from '../ui/icons.js'
+import { useDataTable, type DataColumn } from '../ui/DataTable.js'
+import { pressKey } from '../ui/press.js'
 import { LabelEditor, LabelMerge, LabelRemoval, meaningOf } from './LabelDialogs.js'
 import { useKeptRows } from './keptRows.js'
+import { NameCounts } from './NameCounts.js'
 import type { PanelFields } from './projectSettingsFields.js'
 import { Section, SwitchField } from './settingsParts.js'
 import './componentList.css'
@@ -29,21 +31,59 @@ export function LabelList({ project, rules, fields }: { project: string; rules: 
     void load()
   }
   const count = (value: number) => (value === 0 ? <span className="component-list__none">{t.labels.none}</span> : value)
-  const cells = (row: BuiltinLabel) => {
-    const meaning = meaningOf(row)
-    return (
-      <>
-        <span className="component-list__name">
-          <span className="component-list__label">{row.name}</span>
-          {row.builtin && <span className="tag" title={t.labels.builtinTip}>{t.labels.builtin}</span>}
-          {row.fresh && <span className="chip label-list__fresh" title={t.labels.freshTip}>{t.labels.fresh}</span>}
-        </span>
-        <span className="label-list__meaning">{meaning === '' ? <span className="chip label-list__missing">{t.labels.noMeaning}</span> : meaning}</span>
-        <span className="component-list__count component-list__count--open">{count(row.open)}</span>
-        <span className="component-list__count">{count(row.total)}</span>
-      </>
-    )
-  }
+  const named = (row: BuiltinLabel, label: ReactNode) => (
+    <span className="component-list__name">
+      {label}
+      {row.builtin && <span className="tag" title={t.labels.builtinTip}>{t.labels.builtin}</span>}
+      {row.fresh && <span className="chip label-list__fresh" title={t.labels.freshTip}>{t.labels.fresh}</span>}
+    </span>
+  )
+  const plain = (row: BuiltinLabel) => <span className="component-list__label">{row.name}</span>
+  const columns: DataColumn<BuiltinLabel>[] = [
+    {
+      key: 'name',
+      label: t.labels.name,
+      // Even Keel's own stand first in the order of names.
+      value: (row) => `${row.builtin ? 0 : 1} ${row.name}`,
+      cell: (row) =>
+        named(
+          row,
+          row.builtin ? (
+            plain(row)
+          ) : (
+            <button {...pressKey} type="button" className="component-list__label" aria-label={t.labels.edit(row.name)} onClick={() => setOpen({ kind: 'edit', row })}>
+              {row.name}
+            </button>
+          ),
+        ),
+      width: (row) => named(row, plain(row)),
+    },
+    {
+      key: 'meaning',
+      label: t.labels.meaning,
+      name: true,
+      value: (row) => meaningOf(row) || null,
+      cell: (row) => {
+        const meaning = meaningOf(row)
+        return meaning === '' ? <span className="chip label-list__missing">{t.labels.noMeaning}</span> : <div className="label-list__meaning">{meaning}</div>
+      },
+    },
+    { key: 'open', label: t.labels.open, numeric: true, value: (row) => row.open, cell: (row) => count(row.open) },
+    { key: 'total', label: t.labels.total, numeric: true, value: (row) => row.total, cell: (row) => count(row.total) },
+  ]
+  const { search, table } = useDataTable({
+    rows: rows ?? [],
+    columns,
+    rowKey: (row) => row.name,
+    initial: { column: 'name', down: false },
+    searchText: (row) => `${row.name}\n${meaningOf(row)}`,
+    opens: (row) => !row.builtin,
+    line: (row) => (
+      <NameCounts name={columns[0]!.cell(row)} open={{ label: t.labels.open, value: count(row.open) }} total={{ label: t.labels.total, value: count(row.total) }}>
+        <div>{columns[1]!.cell(row)}</div>
+      </NameCounts>
+    ),
+  })
 
   return (
     <Section
@@ -68,34 +108,10 @@ export function LabelList({ project, rules, fields }: { project: string; rules: 
       </SwitchField>
       {rows === null && failure === null && <p className="placeholder">{t.labels.loading}</p>}
       {rows !== null && (
-        <div className="component-list__table">
-          <div className="component-list__head" aria-hidden="true">
-            <span>{t.labels.name}</span>
-            <span className="label-list__meaning">{t.labels.meaning}</span>
-            <span className="component-list__count">{t.labels.open}</span>
-            <span className="component-list__count">{t.labels.total}</span>
-            <span />
-          </div>
-          <ul className="component-list__rows">
-            {rows.map((row) => (
-              <li key={row.name}>
-                {row.builtin ? (
-                  <div className="component-list__row component-list__row--fixed">
-                    {cells(row)}
-                    <span className="component-list__pencil" aria-hidden="true" />
-                  </div>
-                ) : (
-                  <button type="button" className="component-list__row" aria-label={t.labels.edit(row.name)} onClick={() => setOpen({ kind: 'edit', row })}>
-                    {cells(row)}
-                    <span className="component-list__pencil" aria-hidden="true">
-                      <PencilIcon />
-                    </span>
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <>
+          {search}
+          {table}
+        </>
       )}
       {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
       {open?.kind === 'edit' && (

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DevicesView, DeviceView } from '../../../src/access/view.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
@@ -12,9 +12,11 @@ import { ConfirmDialog } from '../ui/ConfirmDialog.js'
 import { FoldRows, FoldSlot } from '../ui/Fold.js'
 import { PlusIcon } from '../ui/icons.js'
 import { Loading } from '../ui/Loader.js'
-import { Pager } from '../ui/Pager.js'
+import { PageSizePick, Pager } from '../ui/Pager.js'
+import { PAGE_SIZES, setPageSize, usePageSize } from '../ui/pageSize.js'
 import { Tipped } from '../ui/Tipped.js'
 import { useHeldHeight } from '../ui/useHeldHeight.js'
+import { useSteady } from '../ui/useSteady.js'
 import { devicePage } from './devicePage.js'
 import { liveInvites } from './inviteStage.js'
 import { useInvitation } from './useInvitation.js'
@@ -42,9 +44,13 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Notice | null>(null)
   const [turningOff, setTurningOff] = useState(false)
-  const [page, setPage] = useState(0)
-  const shown = devicePage(view?.devices ?? [], view?.current ?? null, page)
+  const size = usePageSize()
+  // The place of the first row shown, not the page's number: another number of rows keeps that row in sight.
+  const [start, setStart] = useState(0)
+  const shown = devicePage(view?.devices ?? [], view?.current ?? null, Math.floor(start / size), size)
   const deviceList = useHeldHeight<HTMLDivElement>()
+  const steady = useSteady()
+  const deviceFoot = useRef<HTMLDivElement>(null)
   const now = useNow(view?.invites.length ? 1000 : 30_000)
   // The service sends no event when a link expires: the page drops its row by its own clock.
   const invites = liveInvites(view?.invites ?? [], now.getTime())
@@ -158,7 +164,8 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
             </Section>
             <Section title={t.signIn.devices} hint={t.signIn.devicesHint}>
               <FoldSlot>{view.devices.length === 0 && <p className="sign-ins__empty">{t.signIn.devicesEmpty}</p>}</FoldSlot>
-              <div ref={deviceList.ref} className={shown.pages > 1 ? undefined : 'sign-ins__whole'}>
+              {/* A new box for another number of rows: the height held for the old one would stay as an empty room. */}
+              <div key={size} ref={deviceList.ref} className={shown.total > PAGE_SIZES[0] ? undefined : 'sign-ins__whole'}>
                 {/* Another page of the list is another list: its rows change at once, not one by one. */}
                 <FoldRows
                   key={shown.page}
@@ -199,17 +206,30 @@ export function SignInSettings({ state, addresses }: { state: EvenKeelState; add
                   })}
                 />
               </div>
-              {shown.pages > 1 && (
-                <Pager
-                  label={t.signIn.devices}
-                  text={t.signIn.devicesPage(shown.page + 1, shown.pages)}
-                  page={shown.page}
-                  last={shown.page === shown.pages - 1}
-                  onPage={(next) => {
-                    deviceList.hold()
-                    setPage(next)
-                  }}
-                />
+              {shown.total > PAGE_SIZES[0] && (
+                <div ref={deviceFoot}>
+                  <Pager
+                    label={t.signIn.devices}
+                    text={t.pager.range(shown.from, shown.to, shown.total)}
+                    page={shown.page}
+                    last={shown.page === shown.pages - 1}
+                    end={shown.pages - 1}
+                    touch
+                    onPage={(next) => {
+                      deviceList.hold()
+                      setStart(next * size)
+                    }}
+                  >
+                    <PageSizePick
+                      size={size}
+                      onPick={(next) => {
+                        steady(deviceFoot.current)
+                        setStart(shown.page * size)
+                        setPageSize(next)
+                      }}
+                    />
+                  </Pager>
+                </div>
               )}
               <FoldRows
                 className="sign-ins"

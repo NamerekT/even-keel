@@ -154,16 +154,18 @@ export interface ChatMachines {
   picked: string | null
 }
 
-/** A page of the archive: `more` — an older page follows. No total count (BTN-1230). */
+/** A page of the archive: `total` — the archived chats that match, `page` — the one given, the last when the one asked is past the end. */
 export interface ChatPage {
   chats: ChatCard[]
-  more: boolean
+  total: number
+  page: number
 }
 
 export const CHAT_PREFIX = 'chat-'
 /** A chat with no message nor action for this long goes to the archive, in any state (BTN-1230). */
 export const ARCHIVE_AFTER_MS = 24 * 60 * 60 * 1000
-export const ARCHIVE_PAGE = 20
+/** The most chats one page of the archive may ask for. */
+export const ARCHIVE_PAGE_MAX = 100
 /** The longest `said` kept: the archive's search reads the newest words. */
 export const SAID_CHARS = 20_000
 /** The longest message text a card keeps. */

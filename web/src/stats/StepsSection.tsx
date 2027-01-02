@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { factsLine, useDataTable, type DataColumn } from '../ui/DataTable.js'
 import { Fold } from '../ui/Fold.js'
 import type { StatsStep, StatsSteps, StatsStepWeek, StatsUnknownStep } from '../../../src/stats/steps.js'
 import { t } from '../i18n/index.js'
@@ -8,6 +10,8 @@ function buckets(): string[] {
   const { second, minute } = t.units
   return [`< 3 ${second}`, `3–10 ${second}`, `10–30 ${second}`, `30–60 ${second}`, `1–2 ${minute}`, `2–5 ${minute}`, `5–10 ${minute}`, `10+ ${minute}`]
 }
+
+const WEEKS_SHOWN = 8
 
 const percent = (part: number, whole: number): string => formatShare(whole > 0 ? (part / whole) * 100 : null)
 const shortDay = (day: string): string => `${day.slice(8, 10)}.${day.slice(5, 7)}`
@@ -47,82 +51,76 @@ export function StepsSection({ loaded, busy, fold }: { loaded: Loaded<StatsSteps
           ))}
         </ul>
       )}
-      {steps.steps.length > 0 && (
-        <div className="estimates__scroll">
-          <table className="data-table steps">
-            <thead>
-              <tr>
-                <th scope="col">{t.stats.steps.step}</th>
-                <th scope="col" className="data-table__num">{t.stats.steps.runs}</th>
-                <th scope="col" className="data-table__num">p50</th>
-                <th scope="col" className="data-table__num">p90</th>
-                <th scope="col" className="data-table__num">{t.common.max}</th>
-                <th scope="col" className="data-table__num" title={t.stats.steps.slow(formatSeconds(steps.settings.slowSeconds))}>
-                  &gt; {formatSeconds(steps.settings.slowSeconds)}
-                </th>
-                <th scope="col" title={buckets().join('\n')}>
-                  {t.stats.steps.spread}
-                </th>
-                <th scope="col" className="data-table__num" title={t.stats.steps.coldTitle}>
-                  {t.stats.steps.cold}
-                </th>
-                <th scope="col" className="data-table__num" title={t.stats.steps.warmTitle}>
-                  {t.stats.steps.warm}
-                </th>
-                <th scope="col" className="data-table__num" title={t.stats.steps.failedTitle}>
-                  {t.stats.steps.failed}
-                </th>
-                <th scope="col" className="data-table__num" title={t.stats.steps.shareTitle}>
-                  {t.stats.steps.share}
-                </th>
-                <th scope="col" title={t.stats.steps.weeklyTitle}>
-                  {t.stats.steps.weekly}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {steps.steps.map((step) => (
-                <StepRow key={step.step} step={step} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {steps.steps.length > 0 && <StepsTable steps={steps.steps} slowSeconds={steps.settings.slowSeconds} />}
       {steps.unknown.length > 0 && <UnknownSteps unknown={steps.unknown} />}
     </Section>
   )
 }
 
-function StepRow({ step }: { step: StatsStep }) {
-  const failed = step.outcomes.fail + step.outcomes.timeout
-  const { fail, timeout, killed, unknown } = step.outcomes
+function StepsTable({ steps, slowSeconds }: { steps: StatsStep[]; slowSeconds: number }) {
+  const words = t.stats.steps
+  const figure = (key: string, label: string, value: (step: StatsStep) => number | null, cell: (step: StatsStep) => ReactNode, tip?: string): DataColumn<StatsStep> => ({
+    key,
+    label,
+    tip,
+    numeric: true,
+    value,
+    cell,
+  })
+  const failed = ({ outcomes, n }: StatsStep) => (n > 0 ? (outcomes.fail + outcomes.timeout) / n : null)
+  const columns: DataColumn<StatsStep>[] = [
+    { key: 'step', label: words.step, name: true, value: (step) => step.step, cell: (step) => <code>{step.step}</code> },
+    figure('runs', words.runs, (step) => step.n, (step) => step.n),
+    figure('p50', 'p50', (step) => step.p50, (step) => formatSeconds(step.p50)),
+    figure('p90', 'p90', (step) => step.p90, (step) => formatSeconds(step.p90)),
+    figure('max', t.common.max, (step) => step.max, (step) => formatSeconds(step.max)),
+    figure('slow', `> ${formatSeconds(slowSeconds)}`, (step) => step.slow, (step) => formatShare(step.slow * 100), words.slow(formatSeconds(slowSeconds))),
+    {
+      ...figure('spread', words.spread, meanBucket, (step) => <Buckets counts={step.buckets} />, buckets().join('\n')),
+      lead: true,
+      widthKey: () => 'buckets',
+    },
+    figure('cold', words.cold, (step) => step.cold.p50, (step) => <Starts spread={step.cold} />, words.coldTitle),
+    figure('warm', words.warm, (step) => step.warm.p50, (step) => <Starts spread={step.warm} />, words.warmTitle),
+    {
+      ...figure('failed', words.failed, failed, (step) => percent(step.outcomes.fail + step.outcomes.timeout, step.n), words.failedTitle),
+      cellTitle: ({ outcomes }) => words.outcomes(outcomes.fail, outcomes.timeout, outcomes.killed, outcomes.unknown),
+    },
+    figure('share', words.share, (step) => step.share, (step) => (step.share === null ? '—' : formatShare(step.share * 100)), words.shareTitle),
+    {
+      ...figure('weekly', words.weekly, (step) => step.weeks.at(-1)?.p90 ?? null, (step) => <Weeks weeks={step.weeks} />, words.weeklyTitle),
+      lead: true,
+      widthKey: (step) => String(Math.min(step.weeks.length, WEEKS_SHOWN)),
+    },
+  ]
+  const { search, table } = useDataTable({
+    rows: steps,
+    columns,
+    rowKey: (step) => step.step,
+    initial: { column: 'runs', down: true },
+    searchText: (step) => step.step,
+    line: factsLine(columns),
+  })
   return (
-    <tr>
-      <th scope="row">
-        <code>{step.step}</code>
-      </th>
-      <td className="data-table__num">{step.n}</td>
-      <td className="data-table__num">{formatSeconds(step.p50)}</td>
-      <td className="data-table__num">{formatSeconds(step.p90)}</td>
-      <td className="data-table__num">{formatSeconds(step.max)}</td>
-      <td className="data-table__num">{formatShare(step.slow * 100)}</td>
-      <td>
-        <Buckets counts={step.buckets} />
-      </td>
-      <td className="data-table__num" title={`${t.stats.steps.launches(step.cold.n)}, p90 ${formatSeconds(step.cold.p90)}`}>
-        {formatSeconds(step.cold.p50)} <span className="steps__count">{step.cold.n}</span>
-      </td>
-      <td className="data-table__num" title={`${t.stats.steps.launches(step.warm.n)}, p90 ${formatSeconds(step.warm.p90)}`}>
-        {formatSeconds(step.warm.p50)} <span className="steps__count">{step.warm.n}</span>
-      </td>
-      <td className="data-table__num" title={t.stats.steps.outcomes(fail, timeout, killed, unknown)}>
-        {percent(failed, step.n)}
-      </td>
-      <td className="data-table__num">{step.share === null ? '—' : formatShare(step.share * 100)}</td>
-      <td>
-        <Weeks weeks={step.weeks} />
-      </td>
-    </tr>
+    <div className="steps">
+      {search}
+      {table}
+    </div>
+  )
+}
+
+/** Where a step's runs sit on the scale of lengths, as one figure to sort by: the mean of the bars' places. */
+function meanBucket({ buckets: counts }: StatsStep): number | null {
+  const total = counts.reduce((sum, count) => sum + count, 0)
+  return total === 0 ? null : counts.reduce((sum, count, index) => sum + count * index, 0) / total
+}
+
+/** The median of the cold or warm starts and how many they were. */
+function Starts({ spread }: { spread: StatsStep['cold'] }) {
+  return (
+    <span title={`${t.stats.steps.launches(spread.n)}, p90 ${formatSeconds(spread.p90)}`}>
+      {formatSeconds(spread.p50)} <span className="steps__count">{spread.n}</span>
+    </span>
   )
 }
 
@@ -141,7 +139,7 @@ function Buckets({ counts }: { counts: number[] }) {
 }
 
 function Weeks({ weeks }: { weeks: StatsStepWeek[] }) {
-  const shown = weeks.slice(-8)
+  const shown = weeks.slice(-WEEKS_SHOWN)
   const top = Math.max(1, ...shown.map((week) => week.p90))
   return (
     <span className="steps-buckets steps-weeks">
@@ -161,34 +159,35 @@ function Weeks({ weeks }: { weeks: StatsStepWeek[] }) {
 function UnknownSteps({ unknown }: { unknown: StatsUnknownStep[] }) {
   return (
     <Fold className="steps-unknown" summary={<>{t.stats.steps.unruled}</>}>
-      {() => (
-        <>
-          <div className="estimates__scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t.stats.steps.command}</th>
-                  <th scope="col" className="data-table__num">{t.stats.steps.runs}</th>
-                  <th scope="col" className="data-table__num">{t.common.total}</th>
-                  <th scope="col" className="data-table__num">{t.common.max}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {unknown.map((each) => (
-                  <tr key={each.signature}>
-                    <td title={each.command}>
-                      <code>{each.signature}</code>
-                    </td>
-                    <td className="data-table__num">{each.n}</td>
-                    <td className="data-table__num">{formatSeconds(each.seconds)}</td>
-                    <td className="data-table__num">{formatSeconds(each.max)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+      {() => <UnknownTable unknown={unknown} />}
     </Fold>
+  )
+}
+
+function UnknownTable({ unknown }: { unknown: StatsUnknownStep[] }) {
+  const figure = (key: string, label: string, value: (each: StatsUnknownStep) => number, format: (value: number) => ReactNode): DataColumn<StatsUnknownStep> => ({
+    key,
+    label,
+    numeric: true,
+    value,
+    cell: (each) => format(value(each)),
+  })
+  const { search, table } = useDataTable({
+    rows: unknown,
+    columns: [
+      { key: 'command', label: t.stats.steps.command, name: true, value: (each) => each.signature, cell: (each) => <code>{each.signature}</code>, cellTitle: (each) => each.command },
+      figure('runs', t.stats.steps.runs, (each) => each.n, (value) => value),
+      figure('total', t.common.total, (each) => each.seconds, formatSeconds),
+      figure('max', t.common.max, (each) => each.max, formatSeconds),
+    ],
+    rowKey: (each) => each.signature,
+    initial: { column: 'total', down: true },
+    searchText: (each) => `${each.signature} ${each.command}`,
+  })
+  return (
+    <div className="steps">
+      {search}
+      {table}
+    </div>
   )
 }

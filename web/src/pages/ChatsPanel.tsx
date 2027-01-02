@@ -14,8 +14,10 @@ import { EmptyState } from '../ui/blocks.js'
 import { chunkOf } from '../ui/chunk.js'
 import { ChatIcon, CloseIcon, PlusIcon, SearchIcon, SentIcon, ServerIcon } from '../ui/icons.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
-import { Pager } from '../ui/Pager.js'
+import { PageSizePick, Pager } from '../ui/Pager.js'
+import { PAGE_SIZES, setPageSize, usePageSize } from '../ui/pageSize.js'
 import { useHeldHeight } from '../ui/useHeldHeight.js'
+import { useSteady } from '../ui/useSteady.js'
 import { EffortBars } from '../ui/RunLabelTag.js'
 import { SEG_CLASS, type ChipLook } from './chipLook.js'
 import { NewChatDialog } from './NewChatDialog.js'
@@ -387,31 +389,41 @@ function ContinuedLine({ chat, titleOf }: { chat: ChatCard; titleOf: (id: string
 function ArchiveList({ project, active, onOpen }: { project: string; active: ChatCard[]; onOpen: (chat: ChatCard) => void }) {
   const { read } = useLive()
   const now = useNow(60_000)
+  const size = usePageSize()
   const [words, setWords] = useState('')
   const [asked, setAsked] = useState('')
-  const [page, setPage] = useState(0)
-  const [found, setFound] = useState<(ChatPage & { page: number }) | null>(null)
+  // The place of the first chat shown, not the page's number: another number of rows keeps that chat in sight.
+  const [start, setStart] = useState(0)
+  const [found, setFound] = useState<(ChatPage & { size: number }) | null>(null)
   const [failed, setFailed] = useState(false)
   const list = useHeldHeight<HTMLDivElement>()
-  // The answer's page too: the pager stays while the page asked for is on its way.
-  const paged = found !== null && (page > 0 || found.page > 0 || found.more)
+  const steady = useSteady()
+  const foot = useRef<HTMLDivElement>(null)
+  const answered = useRef(size)
+  const page = Math.floor(start / size)
+  const total = found?.total ?? 0
+  const pages = Math.max(1, Math.ceil(total / size))
   const reader = useRef(read)
   reader.current = read
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setAsked(words.trim())
-      setPage(0)
+      setStart(0)
     }, SEARCH_MS)
     return () => clearTimeout(timer)
   }, [words])
 
   useEffect(() => {
     let alive = true
-    reader.current<ChatPage>('chats/archive', { project, words: asked, page }).then(
+    reader.current<ChatPage>('chats/archive', { project, words: asked, page, size }).then(
       (answer) => {
         if (!alive) return
-        setFound({ ...answer, page })
+        // Another number of rows moves the foot, whose field was just used.
+        if (answered.current !== size) steady(foot.current)
+        answered.current = size
+        setFound({ ...answer, size })
+        if (answer.page !== page) setStart(answer.page * size)
         setFailed(false)
       },
       () => alive && setFailed(true),
@@ -419,7 +431,7 @@ function ArchiveList({ project, active, onOpen }: { project: string; active: Cha
     return () => {
       alive = false
     }
-  }, [project, asked, page])
+  }, [project, asked, page, size])
 
   const titleOf = (id: string) => [...active, ...(found?.chats ?? [])].find((chat) => chat.id === id)?.title ?? null
   return (
@@ -431,7 +443,8 @@ function ArchiveList({ project, active, onOpen }: { project: string; active: Cha
       {failed && <p className="notice notice--error">{t.chats.failed}</p>}
       {found !== null && found.chats.length === 0 && <p className="placeholder">{asked === '' ? t.chats.archiveEmpty : t.chats.nothing}</p>}
       {found !== null && found.chats.length > 0 && (
-        <div ref={list.ref} className={paged ? undefined : 'chats__whole'}>
+        // A new box for another number of rows: the height held for the old one would stay as an empty room.
+        <div key={found.size} ref={list.ref} className={total > PAGE_SIZES[0] ? undefined : 'chats__whole'}>
           <ul className="chats__list chats__list--archive">
             {found.chats.map((chat) => (
               <li key={chat.id}>
@@ -454,17 +467,29 @@ function ArchiveList({ project, active, onOpen }: { project: string; active: Cha
           </ul>
         </div>
       )}
-      {paged && (
-        <Pager
-          label={t.chats.archive}
-          text={t.chats.page(page + 1)}
-          page={page}
-          last={!found.more}
-          onPage={(next) => {
-            list.hold()
-            setPage(next)
-          }}
-        />
+      {total > PAGE_SIZES[0] && (
+        <div ref={foot}>
+          <Pager
+            label={t.chats.archive}
+            text={t.pager.range(page * size + 1, Math.min(total, (page + 1) * size), total)}
+            page={page}
+            last={page >= pages - 1}
+            end={pages - 1}
+            touch
+            onPage={(next) => {
+              list.hold()
+              setStart(next * size)
+            }}
+          >
+            <PageSizePick
+              size={size}
+              onPick={(next) => {
+                setStart(page * size)
+                setPageSize(next)
+              }}
+            />
+          </Pager>
+        </div>
       )}
     </>
   )

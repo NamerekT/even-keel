@@ -65,8 +65,8 @@ describe('step 63: the project chats (BTN-1230)', { timeout: 120_000 }, () => {
         readAt: '2026-11-19T10:03:20.000Z',
       })
       expect(store.choice(ABC)).toEqual({ account: 'global', model: 'opus', effort: 'high' })
-      const archive = await store.archived(ABC, '', 0)
-      expect(archive).toEqual({ chats: [expect.objectContaining({ id: 'chat-cccccccccccc', successor: 'chat-aaaaaaaaaaaa' })], more: false })
+      const archive = await store.archived(ABC, '', 0, 16)
+      expect(archive).toEqual({ chats: [expect.objectContaining({ id: 'chat-cccccccccccc', successor: 'chat-aaaaaaaaaaaa' })], total: 1, page: 0 })
     } finally {
       await Promise.all([frozen.close(), made.close()])
     }
@@ -320,18 +320,22 @@ describe('the chat store', { timeout: 120_000 }, () => {
         const at = new Date(Date.parse('2026-11-18T00:00:00.000Z') + index * 60_000).toISOString()
         store.put(chat(`chat-${String(index).padStart(12, '0')}`, { archivedAt: at, said: index === 3 ? 'Mind the 100% case' : 'plain', title: index === 5 ? 'Header fix' : null, name: index === 7 ? 'Footer work' : null }))
       }
-      const first = await store.archived(ABC, '', 0)
-      expect(first.chats).toHaveLength(20)
+      const first = await store.archived(ABC, '', 0, 16)
+      expect(first.chats).toHaveLength(16)
       expect(first.chats[0]?.id).toBe('chat-000000000022')
-      expect(first.more).toBe(true)
-      const second = await store.archived(ABC, '', 1)
+      expect(first).toMatchObject({ total: 23, page: 0 })
+      const second = await store.archived(ABC, '', 1, 20)
       expect(second.chats.map((each) => each.id)).toEqual(['chat-000000000002', 'chat-000000000001', 'chat-000000000000'])
-      expect(second.more).toBe(false)
-      expect((await store.archived(ABC, '100%', 0)).chats.map((each) => each.id)).toEqual(['chat-000000000003'])
-      expect((await store.archived(ABC, 'header', 0)).chats.map((each) => each.id)).toEqual(['chat-000000000005'])
-      expect((await store.archived(ABC, 'footer', 0)).chats.map((each) => each.id)).toEqual(['chat-000000000007'])
-      expect((await store.archived(ABC, '_', 0)).chats).toEqual([])
-      expect((await store.archived('other', '', 0)).chats).toEqual([])
+      expect(second).toMatchObject({ total: 23, page: 1 })
+      // A page past the end is the last one: chats deleted since the page was asked leave no empty screen.
+      const past = await store.archived(ABC, '', 5, 16)
+      expect(past.page).toBe(1)
+      expect(past.chats).toHaveLength(7)
+      expect(await store.archived(ABC, '100%', 0, 16)).toMatchObject({ total: 1, chats: [{ id: 'chat-000000000003' }] })
+      expect((await store.archived(ABC, 'header', 0, 16)).chats.map((each) => each.id)).toEqual(['chat-000000000005'])
+      expect((await store.archived(ABC, 'footer', 0, 16)).chats.map((each) => each.id)).toEqual(['chat-000000000007'])
+      expect(await store.archived(ABC, '_', 0, 16)).toMatchObject({ chats: [], total: 0, page: 0 })
+      expect((await store.archived('other', '', 0, 16)).chats).toEqual([])
     } finally {
       await db.close()
     }

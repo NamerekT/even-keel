@@ -199,68 +199,9 @@
   margin-bottom: 6px;
 }
 
-.tools__scroll {
-  overflow-x: auto;
-}
-
-/* The table scrolls only once its project columns no longer fit: one project fits a phone (BTN-1162). */
-.tools__matrix {
-  width: 100%;
-  min-width: calc(130px + var(--columns, 2) * 150px);
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: var(--text-13);
-}
-
-.tools__matrix thead th:first-child {
-  width: 40%;
-}
-
-.tools__matrix th,
-.tools__matrix td {
-  padding: 7px 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  text-align: left;
-  vertical-align: top;
-}
-
-.tools__matrix thead th {
-  border-bottom: 0;
-  background: var(--surface-muted);
-  color: var(--fg-muted);
-  font-family: var(--mono);
+.tools__setting {
   font-size: var(--text-12);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.tools__matrix thead th:first-child {
-  border-radius: var(--radius-control) 0 0 var(--radius-control);
-}
-
-.tools__matrix thead th:last-child {
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
-}
-
-.tools__matrix tbody th {
-  font-weight: 400;
   overflow-wrap: anywhere;
-}
-
-.tools__matrix tbody th code {
-  font-size: var(--text-12);
-}
-
-.tools__matrix tbody tr:last-child > * {
-  border-bottom: 0;
-}
-
-.tools__matrix tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
-}
-
-.tools__matrix tbody tr:hover {
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
 .tools__cell {
@@ -268,6 +209,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+}
+
+/* A project's column takes its cell's width: only the equal columns of a narrow screen put the scopes under the value. */
+.data-table:not(.data-table--cards) .tools__cell {
+  flex-wrap: nowrap;
 }
 
 .tools__value {
@@ -483,7 +429,7 @@
   cursor: default;
 }
 
-.tools-loading .tools__matrix tbody tr:hover {
+.tools-loading .data-table tbody tr:not(.data-table__detail):hover {
   background: none;
 }
 
@@ -514,7 +460,7 @@
 }
 
 .tools-loading__bar--chip {
-  width: min(100%, 72px);
+  width: 72px;
   height: 16px;
   margin: 0;
   border-radius: var(--radius-control);

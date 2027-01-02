@@ -30,7 +30,6 @@ export const chatsRu = {
   search: 'Заголовок или сообщение',
   nothing: 'Ничего не найдено',
   archiveEmpty: 'Архив пуст',
-  page: (page: number) => `Страница ${page}`,
   successor: 'Продолжен в новой сессии',
   moreContinued: (count: number) => `Ещё ${count} ${plural('ru', count, { one: 'продолжение', few: 'продолжения', many: 'продолжений', other: 'продолжения' })}`,
   menu: {

@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { fits, systemOfEntry, type MachineChoice } from '../../../src/machine/choice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { say, t } from '../i18n/index.js'
 import { useLive } from '../live/context.js'
 import { anyForAll, entryName, listedMachines, systemsOf } from '../machineChoice.js'
-import { PencilIcon } from '../ui/icons.js'
+import { useDataTable, type DataColumn } from '../ui/DataTable.js'
 import { MachineMark, SystemMark } from '../ui/MachineIcon.js'
+import { pressKey } from '../ui/press.js'
 import { Tipped } from '../ui/Tipped.js'
 import { ComponentEditor, ComponentRemoval, type ComponentRow } from './ComponentDialogs.js'
 import { keepRows, useKeptRows } from './keptRows.js'
 import { LABELS_ROUTE } from './LabelList.js'
+import { NameCounts } from './NameCounts.js'
 import type { PanelFields } from './projectSettingsFields.js'
 import { Section, SwitchField } from './settingsParts.js'
 import './componentList.css'
@@ -56,7 +58,7 @@ export function ComponentRequiredSwitch({ fields }: { fields: PanelFields }) {
 }
 
 /**
- * "Components" of the built-in tracker's window (BTN-1288): the project's components by name with their task counts. A
+ * "Components" of the built-in tracker's window (BTN-1288): the project's components in a table with their task counts. A
  * row opens its editor. The chain reads only their machines (BTN-2512), a column of a project with several. The switches
  * above the list are settings saved with the window (BTN-2514, BTN-2615).
  */
@@ -72,6 +74,68 @@ export function ComponentList({ project, fields }: { project: string; fields: Pa
     void load()
   }
   const count = (value: number) => (value === 0 ? <span className="component-list__none">{t.components.none}</span> : value)
+  const named = (row: ComponentRow, label: ReactNode) => (
+    <span className="component-list__name">
+      {label}
+      {row.fresh && <span className="chip label-list__fresh" title={t.components.freshTip}>{t.components.fresh}</span>}
+    </span>
+  )
+  const missing = (
+    <span className="chip component-list__missing" title={t.components.noDescriptionTip}>{t.components.noDescription}</span>
+  )
+  const columns: DataColumn<ComponentRow>[] = [
+    {
+      key: 'name',
+      label: t.components.name,
+      value: (row) => row.name,
+      cell: (row) =>
+        named(
+          row,
+          <button {...pressKey} type="button" className="component-list__label" aria-label={t.components.edit(row.name)} onClick={() => setOpen({ kind: 'edit', row })}>
+            {row.name}
+          </button>,
+        ),
+      width: (row) => named(row, <span className="component-list__label">{row.name}</span>),
+    },
+    {
+      key: 'description',
+      label: t.components.description,
+      name: true,
+      value: (row) => firstLine(row.description) || null,
+      cell: (row) => {
+        const line = firstLine(row.description)
+        return line === '' ? missing : <div className="component-list__description">{line}</div>
+      },
+    },
+    ...(placed
+      ? [
+          {
+            key: 'machines',
+            label: t.components.machines,
+            lead: true,
+            value: (row: ComponentRow) => (row.machines.length === 0 ? null : anyForAll(row.machines).map((entry) => entryName(state, entry)).join(', ') || null),
+            cell: (row: ComponentRow) => <Machines state={state} project={project} choice={row.machines} />,
+          },
+        ]
+      : []),
+    { key: 'open', label: t.components.open, numeric: true, value: (row) => row.open, cell: (row) => count(row.open) },
+    { key: 'total', label: t.components.total, numeric: true, value: (row) => row.total, cell: (row) => count(row.total) },
+  ]
+  const { search, table } = useDataTable({
+    rows: rows ?? [],
+    columns,
+    rowKey: (row) => row.id,
+    initial: { column: 'name', down: false },
+    searchText: (row) => `${row.name}\n${row.description}`,
+    opens: () => true,
+    // A phone leaves the description out, only its absence is said.
+    line: (row) => (
+      <NameCounts name={columns[0]!.cell(row)} open={{ label: t.components.open, value: count(row.open) }} total={{ label: t.components.total, value: count(row.total) }}>
+        {firstLine(row.description) === '' && <div>{missing}</div>}
+        {placed && <Machines state={state} project={project} choice={row.machines} />}
+      </NameCounts>
+    ),
+  })
 
   return (
     <Section
@@ -98,44 +162,10 @@ export function ComponentList({ project, fields }: { project: string; fields: Pa
       {rows === null && failure === null && <p className="placeholder">{t.components.loading}</p>}
       {rows !== null && rows.length === 0 && <p className="placeholder">{on('sessionComponents') ? t.components.emptySessions : t.components.empty}</p>}
       {rows !== null && rows.length > 0 && (
-        <div className={placed ? 'component-list__table component-list__table--placed' : 'component-list__table'}>
-          <div className="component-list__head" aria-hidden="true">
-            <span>{t.components.name}</span>
-            <span className="component-list__description">{t.components.description}</span>
-            {placed && <span className="component-list__machines">{t.components.machines}</span>}
-            <span className="component-list__count">{t.components.open}</span>
-            <span className="component-list__count">{t.components.total}</span>
-            <span />
-          </div>
-          <ul className="component-list__rows">
-            {rows.map((row) => {
-              const line = firstLine(row.description)
-              return (
-                <li key={row.id}>
-                  <button type="button" className="component-list__row" aria-label={t.components.edit(row.name)} onClick={() => setOpen({ kind: 'edit', row })}>
-                    <span className="component-list__name">
-                      <span className="component-list__label">{row.name}</span>
-                      {row.fresh && <span className="chip label-list__fresh" title={t.components.freshTip}>{t.components.fresh}</span>}
-                    </span>
-                    {line === '' ? (
-                      <span className="component-list__description component-list__description--missing">
-                        <span className="chip component-list__missing" title={t.components.noDescriptionTip}>{t.components.noDescription}</span>
-                      </span>
-                    ) : (
-                      <span className="component-list__description">{line}</span>
-                    )}
-                    {placed && <Machines state={state} project={project} choice={row.machines} />}
-                    <span className="component-list__count component-list__count--open">{count(row.open)}</span>
-                    <span className="component-list__count">{count(row.total)}</span>
-                    <span className="component-list__pencil" aria-hidden="true">
-                      <PencilIcon />
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+        <>
+          {search}
+          {table}
+        </>
       )}
       {failure !== null && <p className="notice notice--error">{say(failure)}</p>}
       {open?.kind === 'edit' && (

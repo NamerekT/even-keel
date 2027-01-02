@@ -83,7 +83,7 @@ A chat may have packages of its own over the project's set (BTN-1696), a third l
 **The calls** are `POST /api/chats/<name>` (`src/chats/routes.ts`):
 
 - `list`: the project's active chats and its last choice;
-- `archive`: a page of 20, newest first, `words` searched in the user's name, the title, the first and last message and what the user wrote; `more` says an older page follows, no total;
+- `archive`: page `page` of `size` chats (`ARCHIVE_PAGE_MAX` 100 at most), newest first, `words` searched in the user's name, the title, the first and last message and what the user wrote; `total` counts all that match, and the answer's `page` is the last one when the one asked is past the end;
 - `chat`: one chat, an archived one too;
 - `machines`: the window's machines and `picked`, the one a chat without a machine goes to; each with its account panel — a machine elsewhere's from its mirror with the hub's limits, `null` for the own one, whose the page has live;
 - `create` (an optional `machine`); `remember`: the same choice kept as the next offer, no chat made, `{}`;

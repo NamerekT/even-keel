@@ -447,6 +447,11 @@
   display: contents;
 }
 
+/* The panel is too narrow for the words beside the number of rows: the pager would break into two lines. */
+.chats .pager__size-label {
+  display: none;
+}
+
 .chat-row {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;

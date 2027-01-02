@@ -169,7 +169,7 @@ describe("the machines of a chain's row", () => {
 })
 
 describe('the machines of a component', () => {
-  const column = (host: HTMLElement) => [...host.querySelectorAll('.component-list__row .component-list__machines')].map((each) => each.textContent)
+  const column = (host: HTMLElement) => [...host.querySelectorAll('.component-list tbody .component-list__machines')].map((each) => each.textContent)
 
   it('stand in the list, and saving others says what follows and sends them', async () => {
     const { list, host, press, pass, query, state } = await bench('systems')
@@ -203,7 +203,7 @@ describe('the machines of a component', () => {
     const { list, press, on, host, state } = await bench('systems')
     fakeComponentMachines(state(), 'ABC', { Server: { machines: ['os:windows', 'os:linux', 'os:macos'] } })
     await list()
-    const row = [...host.querySelectorAll<HTMLElement>('.component-list__row')].find((each) => each.getAttribute('aria-label') === t.components.edit('Server'))!
+    const row = [...host.querySelectorAll<HTMLElement>('.component-list tbody tr')].find((each) => each.querySelector('button')?.getAttribute('aria-label') === t.components.edit('Server'))!
     expect(row.querySelector('.component-list__machines')!.textContent).toBe(words.any)
     await press(t.components.edit('Server'))
     expect(on()).toEqual([words.any])
@@ -212,7 +212,7 @@ describe('the machines of a component', () => {
   it('has no column in a project with one machine', async () => {
     const { list, host } = await bench('systemsOne')
     await list()
-    expect(host.querySelectorAll('.component-list__row').length).toBeGreaterThan(0)
+    expect(host.querySelectorAll('.component-list tbody tr').length).toBeGreaterThan(0)
     expect(column(host)).toEqual([])
   })
 })

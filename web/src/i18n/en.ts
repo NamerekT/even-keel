@@ -463,6 +463,7 @@ export const en: Messages = {
     sortBy: 'Sort by',
     descending: 'Descending',
     ascending: 'Ascending',
+    actions: 'Actions',
   },
   secrets: {
     variable: (name) => `In .env: ${name}.`,

@@ -275,15 +275,40 @@
   margin-top: 16px;
 }
 
-.estimates__scroll {
+/* One table of a section: its search over it at the right. */
+.estimates__one,
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
   min-width: 0;
-  overflow-x: auto;
 }
 
-.data-table.estimates__table th:first-child,
-.data-table.estimates__table td:first-child,
-.data-table.steps th:first-child {
-  min-width: 0;
+:is(.estimates__one, .steps) .data-table-find {
+  height: auto;
+}
+
+/* Named by its first head; a narrow screen's list has no heads, so there the name stands over it. */
+.estimates__title {
+  display: none;
+  color: var(--fg);
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .estimates__title {
+    display: block;
+  }
+}
+
+/* Three tables side by side have no room for the block's wide first column. */
+.estimates__one .data-table :is(th, td):first-child {
+  min-width: 96px;
+}
+
+.steps .data-table :is(th, td):first-child {
+  min-width: 140px;
 }
 
 /* Steps */
@@ -301,24 +326,9 @@
   font-size: 0.85em;
 }
 
-.data-table.steps th,
-.data-table.steps td {
-  padding-left: 8px;
-  padding-right: 8px;
-}
-
-.data-table.steps tbody th[scope='row'] {
-  padding-top: 7px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid var(--rule);
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  font-size: inherit;
-  font-weight: normal;
-  text-align: left;
-  text-transform: none;
-  letter-spacing: 0;
+.steps .data-table :is(th, td) {
+  padding-left: var(--space-8);
+  padding-right: var(--space-8);
 }
 
 .steps__count {
@@ -373,10 +383,6 @@
 }
 
 /* Tasks */
-
-.data-table.steps tbody tr:last-child > th[scope='row'] {
-  border-bottom: 0;
-}
 
 /* A table's search stands at the end of its section's head, after the count and the joke. */
 .stats-section__head > .data-table-find {

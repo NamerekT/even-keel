@@ -9,8 +9,6 @@ import { FAKE_PERMISSION } from './fakeChat.js'
 import { session } from './fakeSessions.js'
 import { FakeTurns, TURN_MS } from './fakeTurn.js'
 
-/** The archive's page, as the server's (BTN-1231). */
-const PAGE = 20
 /** How long a fake chat works on a message before it answers. */
 const ANSWER_MS = 3_000
 
@@ -440,14 +438,15 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
       }
       if (name === 'chats/archive') {
         const words = String(body.words ?? '').trim().toLowerCase()
-        const page = Number(body.page ?? 0)
+        const size = Number(body.size)
         const list = listOf(state, project)
         const matching = list.archived.filter((each) => words === '' || `${each.title ?? ''} ${each.last?.text ?? ''}`.toLowerCase().includes(words))
-        const shown = matching.slice(page * PAGE, (page + 1) * PAGE).map((each) => {
+        const page = Math.min(Number(body.page ?? 0), Math.max(0, Math.ceil(matching.length / size) - 1))
+        const shown = matching.slice(page * size, (page + 1) * size).map((each) => {
           const continued = continuedOf(list, each.id)
           return continued === undefined ? each : { ...each, continued }
         })
-        return { chats: shown, more: matching.length > (page + 1) * PAGE } satisfies ChatPage
+        return { chats: shown, total: matching.length, page } satisfies ChatPage
       }
       if (name === 'chats/machines') return machinesOf(state, project, mode !== 'unmarked')
       if (name === 'chats/remember') {

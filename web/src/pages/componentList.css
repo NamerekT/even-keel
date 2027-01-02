@@ -1,56 +1,5 @@
 /* The built-in tracker's components (BTN-1288): the list of the tracker window's tab, its editor and its deletion. */
 
-.component-list__table {
-  --component-columns: minmax(140px, 1fr) minmax(0, 2fr) 72px 72px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.component-list__head,
-.component-list__row {
-  display: grid;
-  grid-template-columns: var(--component-columns);
-  align-items: center;
-  gap: var(--space-12);
-  padding: 0 var(--space-12);
-}
-
-.component-list__head {
-  color: var(--fg-muted);
-  font-size: var(--text-11);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.component-list__rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.component-list__row {
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-muted);
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--text-14);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--motion-fast);
-}
-
-.component-list__row:hover,
-.component-list__row:focus-visible {
-  border-color: var(--accent);
-}
-
 .component-list__name {
   display: flex;
   align-items: center;
@@ -58,11 +7,21 @@
   min-width: 0;
 }
 
+/* The row's key: the name, as a press on the row opens its editor. */
 .component-list__label {
-  overflow: hidden;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
   font-weight: 600;
-  text-overflow: ellipsis;
+  text-align: left;
   white-space: nowrap;
+}
+
+button.component-list__label {
+  cursor: pointer;
 }
 
 .component-list__description {
@@ -73,27 +32,17 @@
   white-space: nowrap;
 }
 
-.component-list__head .component-list__description {
-  font-size: var(--text-11);
-}
-
 /* Where the tasks run (BTN-2512): a column of a project with several machines. */
-.component-list__table--placed {
-  --component-columns: minmax(130px, 1fr) minmax(0, 1.4fr) minmax(200px, 1.1fr) 56px 56px 24px;
-}
-
 .component-list__machines {
   display: flex;
   align-items: center;
   gap: var(--space-6);
   min-width: 0;
-}
-
-.component-list__row .component-list__machines {
   font-size: var(--text-13);
 }
 
 .component-list__machine {
+  max-width: 16em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -108,57 +57,52 @@
   color: var(--warn-fg);
 }
 
-.component-list__count {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
 .component-list__none {
   color: var(--fg-muted);
 }
 
-.component-list__pencil {
-  display: inline-grid;
-  place-items: center;
-  color: var(--fg-muted);
-  opacity: 0.6;
-  transition: opacity var(--motion-fast), color var(--motion-fast);
+/* A narrow screen's row (`NameCounts`): the name and the counts, what else is said under them. */
+.component-list__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
 }
 
-.component-list__row:hover .component-list__pencil,
-.component-list__row:focus-visible .component-list__pencil {
-  color: var(--fg);
-  opacity: 1;
+.component-list__line > :not(.component-list__name, .component-list__counts) {
+  grid-column: 1 / -1;
 }
 
-/* The labels (BTN-2279): the list's look with the meaning whole, since it is what the label is read for. */
-.component-list__row--fixed,
-.component-list__row--fixed:hover {
-  border-color: var(--border);
-  cursor: default;
-}
-
-.label-list .component-list__row {
-  padding-block: var(--space-8);
-}
-
-/* A narrow row puts the tag under the name rather than cut the name. */
-.label-list .component-list__name {
+.component-list__line .component-list__name {
   flex-wrap: wrap;
-  row-gap: var(--space-4);
 }
 
-.label-list .component-list__label {
+.component-list__line .component-list__label {
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
+.component-list__counts {
+  display: grid;
+  grid-template-columns: repeat(2, 48px);
+  margin: 0;
+  text-align: right;
+}
+
+.component-list__counts dt {
+  color: var(--fg-muted);
+  font-size: var(--text-11);
+}
+
+.component-list__counts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The labels (BTN-2279): the meaning whole, since it is what the label is read for. */
 .label-list__meaning {
   color: var(--fg-muted);
   font-size: var(--text-13);
-}
-
-.component-list__head .label-list__meaning {
-  font-size: var(--text-11);
 }
 
 .chip.label-list__missing {
@@ -174,89 +118,6 @@
 .label-dialog__text {
   margin: 0;
   font-size: var(--text-14);
-}
-
-/* The phone: the name and the counts, rows flush in one frame, a tap opens the editor. */
-@media (max-width: 760px) {
-  .component-list__table {
-    --component-columns: minmax(0, 1fr) 64px 56px;
-  }
-
-  .component-list__table--placed {
-    --component-columns: minmax(0, 1fr) 64px 56px;
-  }
-
-  .component-list__head,
-  .component-list__row {
-    padding: 0 14px 0 var(--space-12);
-  }
-
-  /* A missing description is said under the name on the phone too. */
-  .component-list__row .component-list__description--missing {
-    display: block;
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-
-  .component-list__table--placed .component-list__row:has(.component-list__description--missing) .component-list__machines {
-    grid-row: 3;
-  }
-
-  .component-list__row:has(.component-list__description--missing) {
-    row-gap: var(--space-4);
-    padding-block: var(--space-8);
-  }
-
-  .component-list__description,
-  .component-list__pencil,
-  .component-list__head > :last-child {
-    display: none;
-  }
-
-  .component-list__rows {
-    gap: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    overflow: hidden;
-  }
-
-  .component-list__row {
-    border: 0;
-    border-radius: 0;
-  }
-
-  .component-list__rows > li + li .component-list__row {
-    border-top: 1px solid var(--border);
-  }
-
-  /* The machines go under the name, across the row. */
-  .component-list__head .component-list__machines {
-    display: none;
-  }
-
-  .component-list__table--placed .component-list__row {
-    row-gap: var(--space-4);
-    padding-block: var(--space-8);
-  }
-
-  .component-list__row .component-list__machines {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-
-  /* A label's meaning goes under its name, across the row. */
-  .component-list__row .label-list__meaning {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-
-  .label-list .component-list__row {
-    row-gap: var(--space-4);
-  }
-
-  .component-list__head .label-list__meaning {
-    display: none;
-  }
 }
 
 /* The windows. */

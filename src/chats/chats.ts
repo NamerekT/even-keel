@@ -194,17 +194,18 @@ export class ProjectChats {
     return this.deps.store.active().map(chatRefOf)
   }
 
-  /** Page `page` of the project's archive, newest first, only the chats with `words` when given; each with its continuations. */
-  async archived(project: string, words: string, page: number): Promise<ChatPage> {
-    const { chats, more } = await this.deps.store.archived(project, words, page)
-    const continuations = await this.deps.store.continuations(chats.map((chat) => chat.id))
+  /** Page `page` of `size` of the project's archive, newest first, only the chats with `words` when given; each with its continuations. */
+  async archived(project: string, words: string, page: number, size: number): Promise<ChatPage> {
+    const found = await this.deps.store.archived(project, words, page, size)
+    const continuations = await this.deps.store.continuations(found.chats.map((chat) => chat.id))
     return {
-      chats: chats.map((chat) => {
+      chats: found.chats.map((chat) => {
         const next = continuations.get(chat.id) ?? []
         const last = next.at(-1)
         return { ...this.cardOf(chat), ...(last !== undefined && { continued: { id: last.id, title: chatTitleOf(last), count: next.length } }) }
       }),
-      more,
+      total: found.total,
+      page: found.page,
     }
   }
 

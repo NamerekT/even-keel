@@ -6,7 +6,7 @@ import { NewestFirstIcon, OldestFirstIcon } from './icons.js'
 import { OrderGlide } from './OrderGlide.js'
 import { pageOf } from './pageOf.js'
 import { PAGE_SIZES, setPageSize, usePageSize } from './pageSize.js'
-import { Pager } from './Pager.js'
+import { PageSizePick, Pager } from './Pager.js'
 import { pressBlock } from './press.js'
 import { Select } from './Select.js'
 import { matchesSearch, sortRows, type TableSort } from './tableRows.js'
@@ -27,6 +27,8 @@ export interface DataColumn<Row> {
   lead?: boolean
   /** The name of the row: it takes the width the other columns leave. */
   name?: boolean
+  /** The row's own buttons: no head to sort by; `label` names the column for a screen reader. */
+  actions?: boolean
   /** What the column sorts by; `null` — the cell is empty, and the row stands last in either direction. */
   value: (row: Row) => string | number | null
   cell: (row: Row) => ReactNode
@@ -149,21 +151,24 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
                 key={each.key}
                 scope="col"
                 className={classes(figureClass(each), each.name && 'data-table__name')}
-                aria-sort={column.key === each.key ? (sort.down ? 'descending' : 'ascending') : 'none'}
+                aria-label={each.actions ? each.label : undefined}
+                aria-sort={each.actions ? undefined : column.key === each.key ? (sort.down ? 'descending' : 'ascending') : 'none'}
               >
-                <button
-                  type="button"
-                  className="data-table__sort"
-                  title={each.tip}
-                  onClick={() => sortBy(column.key === each.key ? { column: each.key, down: !sort.down } : { column: each.key, down: each.numeric === true })}
-                >
-                  {each.label}
-                  {column.key === each.key && (
-                    <span className="data-table__arrow" aria-hidden="true">
-                      {sort.down ? '↓' : '↑'}
-                    </span>
-                  )}
-                </button>
+                {!each.actions && (
+                  <button
+                    type="button"
+                    className="data-table__sort"
+                    title={each.tip}
+                    onClick={() => sortBy(column.key === each.key ? { column: each.key, down: !sort.down } : { column: each.key, down: each.numeric === true })}
+                  >
+                    {each.label}
+                    {column.key === each.key && (
+                      <span className="data-table__arrow" aria-hidden="true">
+                        {sort.down ? '↓' : '↑'}
+                      </span>
+                    )}
+                  </button>
+                )}
                 {!each.name && room(each)}
               </th>
             ))}
@@ -229,7 +234,7 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
             {t.table.sortBy}
             <Select
               value={column.key}
-              options={columns.map((each) => ({ value: each.key, label: each.pick ?? each.label }))}
+              options={columns.filter((each) => !each.actions).map((each) => ({ value: each.key, label: each.pick ?? each.label }))}
               onChange={(key) => {
                 const picked = columns.find((each) => each.key === key)
                 if (picked !== undefined && picked.key !== column.key) sortBy({ column: picked.key, down: picked.numeric === true })
@@ -304,22 +309,14 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
                 setStart(page * size)
               }}
             >
-              <span className="data-table__size">
-                <span className="data-table__size-label" aria-hidden="true">
-                  {t.table.size}
-                </span>
-                <Select
-                  className="settings__text"
-                  label={t.table.size}
-                  value={String(size)}
-                  options={PAGE_SIZES.map((each) => ({ value: String(each), label: String(each) }))}
-                  onChange={(next) => {
-                    hold(foot.current)
-                    setStart(view.from - 1)
-                    setPageSize(Number(next))
-                  }}
-                />
-              </span>
+              <PageSizePick
+                size={size}
+                onPick={(next) => {
+                  hold(foot.current)
+                  setStart(view.from - 1)
+                  setPageSize(next)
+                }}
+              />
             </Pager>
           </div>
         )}
@@ -327,6 +324,29 @@ export function useDataTable<Row>({ rows, columns, rowKey, initial, searchText, 
     ),
   }
 }
+
+/**
+ * A `line` for a table with nothing of its own to show on a narrow screen: the first column's cell over the others,
+ * each captioned by its head; a text takes a line of its own, figures stand three in a row.
+ */
+export const factsLine =
+  <Row,>(columns: readonly DataColumn<Row>[]) =>
+  (row: Row): ReactNode => {
+    const [first, ...rest] = columns
+    return (
+      <>
+        <div className={first!.cellClass?.(row)}>{first!.cell(row)}</div>
+        <dl className="data-table-facts">
+          {rest.map((column) => (
+            <div key={column.key} className={column.numeric ? undefined : 'data-table-facts__wide'}>
+              <dt>{column.actions ? null : column.label}</dt>
+              <dd className={column.cellClass?.(row)}>{column.cell(row)}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    )
+  }
 
 const figureClass = <Row,>(column: DataColumn<Row>) => (column.lead ? 'data-table__lead' : column.numeric && 'data-table__num')
 
