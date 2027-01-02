@@ -7,6 +7,7 @@ import { Tile, TileGrid } from '../ui/blocks.js'
 import type { ImportBack } from '../../../src/tracker/import-plan.js'
 import { TipFacts } from '../ui/TipFacts.js'
 import { Tipped } from '../ui/Tipped.js'
+import { useDataTable } from '../ui/DataTable.js'
 import { HelpTip } from './settingsParts.js'
 import { StatusDot } from './StatusDot.js'
 
@@ -249,44 +250,35 @@ export function TransferCheckTable({ check, direction, tracker }: { check: Trans
  * statuses, so the table reads "In <tracker> | Tasks | Becomes".
  */
 export function TransferStatuses({ rows, tracker, direction = 'export' }: { rows: readonly ExportStatusRow[]; tracker: string; direction?: TransferDirection }) {
-  if (rows.length === 0) return null
   const [from, to] = direction === 'export' ? [t.transfer.statusHere, t.transfer.statusThere(tracker)] : [t.transfer.statusThere(tracker), t.transfer.imports.statusBecomes]
+  const status = (row: { category: ExportStatusRow['category']; name: string }) => (
+    <span className="transfer__status">
+      <StatusDot status={row} />
+      {row.name}
+    </span>
+  )
+  const { search, table } = useDataTable({
+    rows,
+    columns: [
+      { key: 'from', label: from, name: true, value: (row) => row.name, cell: status },
+      { key: 'tasks', label: t.transfer.statusTasks, numeric: true, value: (row) => row.tasks, cell: (row) => count(row.tasks) },
+      {
+        key: 'to',
+        label: to,
+        lead: true,
+        value: (row) => row.target?.name ?? null,
+        cell: (row) => (row.target === null ? <span className="transfer__muted">{t.transfer.statusDefault}</span> : status(row.target)),
+      },
+    ],
+    rowKey: (row) => `${row.category} ${row.name}`,
+    initial: { column: 'tasks', down: true },
+    searchText: (row) => `${row.name} ${row.target?.name ?? ''}`,
+  })
+  if (rows.length === 0) return null
   return (
     <TransferBlock title={t.transfer.statuses} help={t.transfer.statusesTip}>
-      <table className="transfer__table">
-        <thead>
-          <tr>
-            <th scope="col">{from}</th>
-            <th scope="col" className="transfer__num">
-              {t.transfer.statusTasks}
-            </th>
-            <th scope="col">{to}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={`${row.category} ${row.name}`}>
-              <td>
-                <span className="transfer__status">
-                  <StatusDot status={row} />
-                  {row.name}
-                </span>
-              </td>
-              <td className="transfer__num">{count(row.tasks)}</td>
-              <td>
-                {row.target === null ? (
-                  <span className="transfer__muted">{t.transfer.statusDefault}</span>
-                ) : (
-                  <span className="transfer__status">
-                    <StatusDot status={row.target} />
-                    {row.target.name}
-                  </span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {search}
+      {table}
     </TransferBlock>
   )
 }

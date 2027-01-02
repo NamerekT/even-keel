@@ -1,5 +1,5 @@
 import type { Db, Queryable, Writes } from '../storage/database.js'
-import { ARCHIVE_PAGE, chatTitleOf, cut, type ChatChoice, type ChatMessage, type ChatRecord } from './model.js'
+import { chatTitleOf, cut, type ChatChoice, type ChatMessage, type ChatRecord } from './model.js'
 
 export interface ChatStoreDeps {
   db: Db
@@ -183,19 +183,22 @@ export class ChatStore {
   }
 
   /**
-   * Page `page` (from 0) of the project's archive, newest first; `words` — only the chats whose title or messages have
-   * them. One row past the page tells whether an older page follows.
+   * Page `page` (from 0) of `size` chats of the project's archive, newest first; `words` — only the chats whose title or
+   * messages have them. A page past the end is the last one.
    */
-  async archived(project: string, words: string, page: number): Promise<{ chats: ChatRecord[]; more: boolean }> {
+  async archived(project: string, words: string, page: number, size: number): Promise<{ chats: ChatRecord[]; total: number; page: number }> {
     await this.deps.writes.settled()
     const search = words.trim()
-    const filter = search === '' ? '' : `and (coalesce(name, '') ilike $4 or coalesce(title, '') ilike $4 or coalesce(first, '') ilike $4 or said ilike $4 or coalesce(last, '') ilike $4)`
-    const params: unknown[] = [project, ARCHIVE_PAGE + 1, page * ARCHIVE_PAGE, ...(search === '' ? [] : [likeOf(search)])]
+    const filter = search === '' ? '' : `and (coalesce(name, '') ilike $2 or coalesce(title, '') ilike $2 or coalesce(first, '') ilike $2 or said ilike $2 or coalesce(last, '') ilike $2)`
+    const where = `from chats where project_id = $1 and archived_at is not null ${filter}`
+    const params: unknown[] = [project, ...(search === '' ? [] : [likeOf(search)])]
+    const total = (await this.deps.db.query<{ total: number }>(`select count(*)::int as total ${where}`, params)).rows[0]!.total
+    const shown = Math.min(page, Math.max(0, Math.ceil(total / size) - 1))
     const { rows } = await this.deps.db.query<ChatRow>(
-      `select ${COLUMNS} from chats where project_id = $1 and archived_at is not null ${filter} order by archived_at desc, id limit $2 offset $3`,
-      params,
+      `select ${COLUMNS} ${where} order by archived_at desc, id limit $${params.length + 1} offset $${params.length + 2}`,
+      [...params, size, shown * size],
     )
-    return { chats: rows.slice(0, ARCHIVE_PAGE).map(recordOf), more: rows.length > ARCHIVE_PAGE }
+    return { chats: rows.map(recordOf), total, page: shown }
   }
 
   /** The chats that go on from each of `ids` (their `previous`, BTN-2072), oldest first; an active one as memory has it. */

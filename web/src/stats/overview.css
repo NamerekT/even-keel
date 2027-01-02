@@ -194,32 +194,16 @@ a.stats__key:hover {
 /* Weekly windows in Limits by account */
 
 .limit-accounts {
-  display: grid;
-  grid-template-columns: minmax(5ch, 1fr) auto auto;
-  gap: 3px 12px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--fg-muted);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
   font-size: var(--text-12);
   font-variant-numeric: tabular-nums;
 }
 
-.limit-accounts li {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: baseline;
-}
-
-.limit-accounts__head {
-  font-size: var(--text-11);
-  white-space: nowrap;
-}
-
-.limit-accounts__head span + span,
-.limit-accounts__peaks {
-  justify-self: end;
+.limit-accounts .data-table-find {
+  height: auto;
 }
 
 .limit-accounts__name {
@@ -228,10 +212,12 @@ a.stats__key:hover {
 
 .limit-accounts__peaks {
   display: flex;
+  gap: var(--space-4) var(--space-8);
+}
+
+/* A narrow screen's equal columns: the windows of one account go on the next line. */
+.limit-accounts .data-table--cards .limit-accounts__peaks {
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 3px 8px;
-  color: var(--fg);
 }
 
 .limit-accounts__peak {

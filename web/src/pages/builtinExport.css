@@ -110,10 +110,6 @@
   background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
 }
 
-.transfer__table th:nth-child(2) {
-  width: 72px;
-}
-
 .transfer__table .transfer__num {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -327,37 +323,18 @@
   font-weight: 600;
 }
 
-/* The import's authors (BTN-1416): the name takes what is left, a long one wraps; the pick keeps a width its words fit. */
-/* The counts take their head's width, so the name keeps room for its words. */
-.transfer__table--authors th.transfer__author-count {
-  width: 1%;
-}
-
-.transfer__table--authors th:last-child {
-  width: 200px;
-}
-
-.transfer__table--authors th {
-  white-space: nowrap;
-}
-
-.transfer__table--authors td {
+/* The import's authors (BTN-1416): a long name wraps, the pick keeps a width its words fit. */
+.transfer__author {
   overflow-wrap: anywhere;
 }
 
-.transfer__table--authors .transfer__becomes {
-  padding-block: var(--space-4);
+.transfer__becomes {
+  min-width: 180px;
 }
 
-.transfer__author-counts {
-  display: none;
-  color: var(--fg-muted);
-  font-size: var(--text-12);
-  font-variant-numeric: tabular-nums;
-}
-
-.transfer__author-counts > span {
-  white-space: nowrap;
+/* The window is narrower than a page: the shared table's wide first column would push the pick out of it. */
+.transfer .data-table :is(th, td):first-child {
+  min-width: 140px;
 }
 
 .transfer__ok {
@@ -454,22 +431,5 @@
   .transfer__names {
     grid-column: 1 / -1;
     grid-row: 2;
-  }
-
-  .transfer__table--authors .transfer__author-count {
-    display: none;
-  }
-
-  .transfer__author-counts {
-    display: block;
-  }
-
-  .transfer__table--authors th,
-  .transfer__table--authors td {
-    padding-inline: var(--space-8);
-  }
-
-  .transfer__table--authors th:last-child {
-    width: 156px;
   }
 }

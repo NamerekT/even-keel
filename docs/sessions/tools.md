@@ -15,7 +15,7 @@ Not to be confused with the "What the session gets" card on a project's settings
 
 - **Address and choice.** `/tools?projects=A,B&diff=1` (`web/src/tools/`); without `projects` the first two chain projects are selected, so the matrix is not squeezed. The project choice is the same list as on `/stats` (`web/src/ui/ProjectList.tsx`). The project page has a chip in its head with the number of problems, leading there (`docs/web.md`). Packages are not here (BTN-802): the catalog is on `/settings`, a project's set over its page (`docs/packages.md`).
 - **Problems**, at the top, merged across projects: a deny or an ask only in `settings.local.json`, the rest that won't reach the session, the main checkout's `.claude/settings.json` the sessions do not get, claude.ai skills, MCP servers the last session failed to connect, accounts.
-- **The matrix**, below: "setting × project" by section, with the result for the session and level marks; `diff=1` ("Only differences") shows only the rows where projects differ. The logic is `web/src/tools/matrix.ts`.
+- **The matrix**, below: "setting × project", a [table](../design/table.md) by section, with the result for the session and level marks; `diff=1` ("Only differences") shows only the rows where projects differ. The logic is `web/src/tools/matrix.ts`.
 - **The data** is `GET /api/projects/<id>/tools` (`readToolsView`), per project:
   - a table of settings by level (user, project, local, Even Keel) with the result for the session;
   - the difference between the accounts' `settings.json` and the global one (key names only — `env` holds secrets);

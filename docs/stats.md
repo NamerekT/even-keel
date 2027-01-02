@@ -93,7 +93,7 @@ The `/stats` page, its server and rule changes. The collector and the database t
     line: the remark is cut with an ellipsis and hidden where less than 120 px is left for it; open, a phone gives it a
     line of its own. The highlight fills the head to the card's edges, only where there is hover.
 - Model shares below 1% are grouped into "others" with a breakdown tip (each one's name and sum) and disclosure.
-  Components in "Time and estimates" show the top 10 by task count, with the rest behind "Show all".
+  The cuts of "Time and estimates" are [tables](design/table.md), the most tasks first.
 - **No facts glued with `·`** (BTN-1384, the rule in `docs/design.md`). For example, "Spent stuck" shows its share as
   a muted second figure in the value's row; the legends of "Where the spend goes" are columns — name, sum, share — of
   fixed widths, so the folded tail lines up under the major keys; in a task's timeline a session's model is a tag

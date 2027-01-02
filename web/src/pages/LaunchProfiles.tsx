@@ -3,7 +3,10 @@ import { NO_PROFILE, overProfile, type RunProfile } from '../../../src/sessions/
 import type { EvenKeelState } from '../../../src/state.js'
 import { t } from '../i18n/index.js'
 import { projectLabel } from '../state.js'
+import { useDataTable, type DataColumn } from '../ui/DataTable.js'
 import { MoreMenu } from '../ui/MoreMenu.js'
+import { pressKey, pressOwn } from '../ui/press.js'
+import { runText } from '../ui/runLabel.js'
 import { RunLabelTag } from '../ui/RunLabelTag.js'
 import { Select } from '../ui/Select.js'
 import { Tipped } from '../ui/Tipped.js'
@@ -22,6 +25,78 @@ export function LaunchProfiles({ state }: { state: EvenKeelState }) {
   const [target, setTarget] = useState<ProfileTarget | null>(null)
   const [removing, setRemoving] = useState<RunProfile | null>(null)
   const text = t.launch.table
+  const runOf = (profile: RunProfile) => (profile.provider === null && profile.effort === null ? null : overProfile(profile, NO_PROFILE))
+  const columns: DataColumn<RunProfile>[] = [
+    {
+      key: 'name',
+      label: text.name,
+      name: true,
+      value: (profile) => profile.name,
+      cell: (profile) => (
+        <button {...pressKey} type="button" className="launch-profiles__name" title={profile.name} onClick={() => setTarget({ kind: 'edit', profile })}>
+          {profile.name}
+        </button>
+      ),
+    },
+    {
+      key: 'model',
+      label: text.model,
+      lead: true,
+      value: (profile) => {
+        const run = runOf(profile)
+        return run === null ? null : runText(run)
+      },
+      cell: (profile) => {
+        const run = runOf(profile)
+        return run === null ? <span className="launch-profiles__none">{text.asAbove}</span> : <RunLabelTag run={run} />
+      },
+    },
+    {
+      key: 'used',
+      label: text.used,
+      lead: true,
+      value: (profile) => placesOf(profilePlaces(profile.id, state)),
+      cell: (profile) => <Used places={profilePlaces(profile.id, state)} state={state} />,
+    },
+    {
+      key: 'actions',
+      label: t.table.actions,
+      actions: true,
+      lead: true,
+      value: () => null,
+      cell: (profile) => (
+        <MoreMenu
+          quiet
+          label={text.menu(profile.name)}
+          items={[
+            { label: text.edit, pick: () => setTarget({ kind: 'edit', profile }) },
+            { label: text.copy, pick: () => setTarget({ kind: 'new', ...copyOf(profile, profiles) }) },
+            { label: text.remove, danger: true, pick: () => setRemoving(profile) },
+          ]}
+        />
+      ),
+    },
+  ]
+  const { search, table } = useDataTable({
+    rows: profiles,
+    columns,
+    rowKey: (profile) => profile.id,
+    initial: { column: 'name', down: false },
+    searchText: (profile) => [profile.name, runOf(profile) === null ? '' : runText(runOf(profile)!)].join('\n'),
+    opens: () => true,
+    // A model's tag is too wide for a third of a phone: it takes a line of its own under the name.
+    line: (profile) => {
+      const [name, model, used, actions] = columns.map((column) => column.cell(profile))
+      return (
+        <div className="launch-profiles__line">
+          {name}
+          {used}
+          {actions}
+          <div className="launch-profiles__model">{model}</div>
+        </div>
+      )
+    },
+  })
   return (
     <Section
       title={t.launch.profiles}
@@ -35,40 +110,10 @@ export function LaunchProfiles({ state }: { state: EvenKeelState }) {
       {profiles.length === 0 ? (
         <p className="placeholder">{text.empty}</p>
       ) : (
-        <div className="launch-profiles__table" role="table" aria-label={t.launch.profiles}>
-          <div className="launch-profiles__row launch-profiles__row--head" role="row">
-            <span role="columnheader">{text.name}</span>
-            <span role="columnheader">{text.model}</span>
-            <span role="columnheader">{text.used}</span>
-            <span />
-          </div>
-          {profiles.map((profile) => (
-            <div key={profile.id} className="launch-profiles__row" role="row">
-              <span role="cell" className="launch-profiles__cell">
-                <button type="button" className="launch-profiles__name" title={profile.name} onClick={() => setTarget({ kind: 'edit', profile })}>
-                  {profile.name}
-                </button>
-              </span>
-              <span role="cell" className="launch-profiles__cell">
-                {profile.provider === null && profile.effort === null ? <span className="launch-profiles__none">{text.asAbove}</span> : <RunLabelTag run={overProfile(profile, NO_PROFILE)} />}
-              </span>
-              <span role="cell" className="launch-profiles__cell">
-                <Used places={profilePlaces(profile.id, state)} state={state} />
-              </span>
-              <span role="cell" className="launch-profiles__more">
-                <MoreMenu
-                  quiet
-                  label={text.menu(profile.name)}
-                  items={[
-                    { label: text.edit, pick: () => setTarget({ kind: 'edit', profile }) },
-                    { label: text.copy, pick: () => setTarget({ kind: 'new', ...copyOf(profile, profiles) }) },
-                    { label: text.remove, danger: true, pick: () => setRemoving(profile) },
-                  ]}
-                />
-              </span>
-            </div>
-          ))}
-        </div>
+        <>
+          {search}
+          {table}
+        </>
       )}
       {target !== null && <ProfileEditor target={target} onSaved={() => setTarget(null)} onClose={() => setTarget(null)} />}
       {removing !== null && <ProfileRemoval profile={removing} state={state} onClose={() => setRemoving(null)} />}
@@ -108,7 +153,7 @@ function Used({ places, state }: { places: ProfilePlaces; state: EvenKeelState }
         </>
       }
     >
-      <span className="launch-profiles__used" tabIndex={0}>
+      <span {...pressOwn} className="launch-profiles__used" tabIndex={0}>
         {onlyTasks ? text.tasks(count) : text.places(count)}
       </span>
     </Tipped>

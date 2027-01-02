@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ChatCard } from '../../../src/chats/model.js'
 import { fail } from '../../../src/notice/notice.js'
 import { say, t } from '../i18n/index.js'
+import { setPageSize } from '../ui/pageSize.js'
 import { CHATS_HASH, useChatAddress } from './chatAddress.js'
 import { ChatsPanel } from './ChatsPanel.js'
 
@@ -16,7 +17,7 @@ Object.defineProperties(HTMLElement.prototype, {
 })
 const command = vi.fn()
 const query = vi.fn()
-const read = vi.hoisted(() => vi.fn(async (_name: string, _body: { page?: number }): Promise<unknown> => ({ chats: [], more: false })))
+const read = vi.hoisted(() => vi.fn(async (_name: string, _body: { page?: number }): Promise<unknown> => ({ chats: [], total: 0, page: 0 })))
 vi.mock('../live/context.js', () => ({
   useLive: () => ({ state: null, command, query, read }),
 }))
@@ -113,14 +114,37 @@ afterEach(async () => {
 
 it('keeps the pager under the pointer while the first page of the archive is on its way back from the last (BTN-2639)', async () => {
   vi.useFakeTimers()
-  read.mockImplementation(async (_name, body) => (body.page === 1 ? { chats: [chat('last')], more: false } : { chats: [chat('first')], more: true }))
+  read.mockImplementation(async (_name, body) => ({ chats: [chat(body.page === 1 ? 'last' : 'first')], total: 40, page: body.page ?? 0 }))
   await render([])
   await press('.chats__head [role=tab]:not([aria-selected="true"])')
   await act(async () => vi.advanceTimersByTimeAsync(1000))
-  await press(`.pager button[aria-label="${t.pager.older}"]`)
+  await press(`.pager button[aria-label="${t.pager.next}"]`)
   read.mockImplementation(() => new Promise(() => {}))
-  await press(`.pager button[aria-label="${t.pager.newer}"]`)
+  await press(`.pager button[aria-label="${t.pager.previous}"]`)
   expect(document.querySelector('.pager')).not.toBeNull()
+})
+
+it('pages the archive by the number of rows the tables take, with the arrows of a table (BTN-2794)', async () => {
+  vi.useFakeTimers()
+  read.mockImplementation(async (_name, body) => ({ chats: [chat('first')], total: 40, page: body.page ?? 0 }))
+  await render([])
+  await press('.chats__head [role=tab]:not([aria-selected="true"])')
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+  expect(document.querySelector('.pager')!.textContent).toContain(t.pager.range(1, 16, 40))
+  await press(`.pager button[aria-label="${t.pager.last}"]`)
+  expect(read).toHaveBeenLastCalledWith('chats/archive', { project: 'project', words: '', page: 2, size: 16 })
+  await act(async () => setPageSize(50))
+  expect(read).toHaveBeenLastCalledWith('chats/archive', { project: 'project', words: '', page: 0, size: 50 })
+  await act(async () => setPageSize(16))
+})
+
+it('has no pager under an archive that fits one page (BTN-2794)', async () => {
+  vi.useFakeTimers()
+  read.mockImplementation(async () => ({ chats: [chat('first')], total: 16, page: 0 }))
+  await render([])
+  await press('.chats__head [role=tab]:not([aria-selected="true"])')
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+  expect(document.querySelector('.pager')).toBeNull()
 })
 
 it("archives a chat from its card's ⋯ without opening it: the card leaves, the list is read again (BTN-1775)", async () => {

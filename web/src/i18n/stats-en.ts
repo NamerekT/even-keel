@@ -117,10 +117,10 @@ export const statsEN: Messages['stats'] = {
       sources: 'Where the spend goes',
       model: 'Model',
       entrypoint: 'Entry point',
-      windows: 'windows',
+      account: 'Account',
       limitsByAccount: 'Limits by account',
-      closed: 'closed',
-      open: 'ongoing',
+      closed: 'Closed weeks',
+      open: 'Ongoing',
     },
     labels: {
       reasons: {
@@ -207,7 +207,6 @@ export const statsEN: Messages['stats'] = {
       title: 'Tasks',
       cost: 'Cost',
       empty: 'No tasks with spend in the period.',
-      all: (count: number) => `Show all (${count})`,
       ofEstimate: (ratio: string) => `, ${ratio} of the estimate`,
       total: (duration: string) => `total time: ${duration}`,
       open: ', task not closed',

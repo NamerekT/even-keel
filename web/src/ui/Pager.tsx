@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n/index.js'
 import { FirstIcon, LastIcon, NextIcon, PrevIcon } from './icons.js'
+import { PAGE_SIZES } from './pageSize.js'
+import { Select } from './Select.js'
+import '../pages/settings.css'
 import './pager.css'
 
 interface Props {
@@ -21,6 +24,18 @@ interface Props {
   /** A control between the place and the arrows. */
   children?: ReactNode
   onPage: (page: number) => void
+}
+
+/** The number of rows on a page, a child of the `Pager` of a table or of a list that takes the same number (BTN-2790). */
+export function PageSizePick({ size, onPick }: { size: number; onPick: (size: number) => void }) {
+  return (
+    <span className="pager__size">
+      <span className="pager__size-label" aria-hidden="true">
+        {t.table.size}
+      </span>
+      <Select className="settings__text" label={t.table.size} value={String(size)} options={PAGE_SIZES.map((each) => ({ value: String(each), label: String(each) }))} onChange={(next) => onPick(Number(next))} />
+    </span>
+  )
 }
 
 /** The line under a list cut into pages: the place at the left, the arrows at the right (BTN-2510). Its owner leaves it out of a list of one page. */

@@ -6,6 +6,7 @@ import { formatTokens } from '../format.js'
 import { useLive } from '../live/context.js'
 import { language, t } from '../i18n/index.js'
 import { Tile, TileGrid } from '../ui/blocks.js'
+import { useDataTable, type DataColumn } from '../ui/DataTable.js'
 import { Fold, FoldSlot } from '../ui/Fold.js'
 import { Tipped } from '../ui/Tipped.js'
 import { TONES, toneStyle } from '../ui/series.js'
@@ -121,35 +122,56 @@ function LimitAccounts({ rows }: { rows: AccountWindows[] }) {
   const { summary } = t.stats
   const closed = rows.some((each) => each.closed.length > 0)
   const open = rows.some((each) => each.open.length > 0)
-  const peaks = (list: number[], label?: string) =>
-    list.map((peak, index) => (
-      <span
-        key={index}
-        className="limit-accounts__peak"
-        style={{ '--peak': `${Math.min(100, peak)}%` } as CSSProperties}
-        aria-label={label && `${formatShare(peak)} ${label}`}
-      >
-        {formatShare(peak)}
+  const nameOf = ({ account }: AccountWindows) => {
+    const place = tallyPlace(state, account)
+    return place === undefined ? folderLabel(state?.account, account) : `${folderAccount(state, place).name} ${state!.machineNames![place.machine]}`
+  }
+  const name = ({ account }: AccountWindows) => {
+    const place = tallyPlace(state, account)
+    return (
+      <span className="limit-accounts__name" title={place?.account ?? account}>
+        {place === undefined ? folderLabel(state?.account, account) : <>{folderAccount(state, place).name} <span className="tag">{state!.machineNames![place.machine]}</span></>}
       </span>
-    ))
-  return (
-    <ul className="limit-accounts">
-      <li className="limit-accounts__head" aria-hidden="true">
-        <span>{summary.windows}</span>
-        {closed && <span>{summary.closed}</span>}
-        {open && <span>{summary.open}</span>}
-      </li>
-      {rows.map((row) => {
-        const place = tallyPlace(state, row.account)
-        return <li key={row.account}>
-          <span className="limit-accounts__name" title={place?.account ?? row.account}>
-            {place === undefined ? folderLabel(state?.account, row.account) : <>{folderAccount(state, place).name} <span className="tag">{state!.machineNames![place.machine]}</span></>}
+    )
+  }
+  // A column of windows sorts by its fullest one.
+  const peaks = (key: 'closed' | 'open', label: string, said?: string): DataColumn<AccountWindows> => ({
+    key,
+    label,
+    lead: true,
+    numeric: true,
+    value: (row) => (row[key].length === 0 ? null : Math.max(...row[key])),
+    cell: (row) => (
+      <span className={key === 'open' ? 'limit-accounts__peaks limit-accounts__peaks--open' : 'limit-accounts__peaks'}>
+        {row[key].map((peak, index) => (
+          <span
+            key={index}
+            className="limit-accounts__peak"
+            style={{ '--peak': `${Math.min(100, peak)}%` } as CSSProperties}
+            aria-label={said && `${formatShare(peak)} ${said}`}
+          >
+            {formatShare(peak)}
           </span>
-          {closed && <span className="limit-accounts__peaks">{peaks(row.closed)}</span>}
-          {open && <span className="limit-accounts__peaks limit-accounts__peaks--open">{peaks(row.open, summary.open)}</span>}
-        </li>
-      })}
-    </ul>
+        ))}
+      </span>
+    ),
+  })
+  const { search, table } = useDataTable({
+    rows,
+    columns: [
+      { key: 'account', label: summary.account, name: true, value: nameOf, cell: name },
+      ...(closed ? [peaks('closed', summary.closed)] : []),
+      ...(open ? [peaks('open', summary.open, summary.open)] : []),
+    ],
+    rowKey: (row) => row.account,
+    initial: { column: 'closed', down: true },
+    searchText: nameOf,
+  })
+  return (
+    <div className="limit-accounts">
+      {search}
+      {table}
+    </div>
   )
 }
 

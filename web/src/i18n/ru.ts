@@ -485,6 +485,7 @@ export const ru = {
     sortBy: 'Сортировать по',
     descending: 'По убыванию',
     ascending: 'По возрастанию',
+    actions: 'Действия',
   },
   secrets: {
     variable: (name: string) => `В .env: ${name}.`,

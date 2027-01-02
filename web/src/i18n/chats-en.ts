@@ -31,7 +31,6 @@ export const chatsEn: typeof chatsRu = {
   search: 'Title or message',
   nothing: 'Nothing found',
   archiveEmpty: 'The archive is empty',
-  page: (page: number) => `Page ${page}`,
   successor: 'Continued in a new session',
   moreContinued: (count: number) => `${count} more ${plural('en', count, { one: 'continuation', other: 'continuations' })}`,
   menu: {

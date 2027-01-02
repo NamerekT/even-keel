@@ -55,6 +55,7 @@ export const toolsRU = {
     find: 'Найти настройку',
     onlyDiff: 'Только различия',
     section: { claude: 'claude.ai и режим', plugin: 'Плагины', skill: 'Навыки', permission: 'Разрешения', codex: 'Правила Codex' },
+    settingName: 'Настройка',
     codexNote:
       'Собственные файлы .rules Codex: П — rules/ папки аккаунта Codex этого проекта, Пр — .codex/rules/, закоммиченный на ветке. «Защиты» здесь нет: Even Keel кладёт её сверху, а запрет сильнее разрешения.',
     shown: (shown: number, total: number) => (shown === total ? String(total) : `${shown} из ${total}`),

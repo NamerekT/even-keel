@@ -116,10 +116,10 @@ export const statsRU = {
       sources: 'Откуда расход',
       model: 'Модель',
       entrypoint: 'Точка входа',
-      windows: 'окна',
+      account: 'Аккаунт',
       limitsByAccount: 'Лимиты по аккаунтам',
-      closed: 'закрытые',
-      open: 'идёт',
+      closed: 'Закрытые недели',
+      open: 'Идёт',
     },
     labels: {
       reasons: {
@@ -206,7 +206,6 @@ export const statsRU = {
       title: 'Задачи',
       cost: 'Стоимость',
       empty: 'Задач с расходом за период нет.',
-      all: (count: number) => `Показать все (${count})`,
       ofEstimate: (ratio: string) => `, ${ratio} от оценки`,
       total: (duration: string) => `общее время: ${duration}`,
       open: ', задача не закрыта',

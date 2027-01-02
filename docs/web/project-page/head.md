@@ -96,7 +96,7 @@ BTN-1231; `ChatsPanel.tsx`, `ProjectChatWindow.tsx`, `NewChatDialog.tsx`, the pu
   - **Its motion** is `usePlaceGlide` with `raise`: one time for all cards by the longest way, `min(400, 180 + 0.3 px)` ms (`raiseMs`). At the hook's own 150 ms a card six places down passes more than its own height a frame, which the eye takes for a jump. The cards that overtook another (`overtakers`) fly over the rest with `--shadow-raised`, of two the one that ends higher on top. Not `lifted` of `placeShifts`: of two chats that pass a third it names the third, the one that sank. A cold chat that came to life goes up opaque at once (`showWhole`), and a new order mid-glide goes on from where the card is.
   - **It waits while a press may be coming** (`useHeldOrder`): for 600 ms after the mouse moved over the list, and while a finger or a button is down on it or it scrolls, for 300 ms after. The cards' content goes on, only the order stands. A mouse at rest holds nothing. A finger is followed by touch events: a scroll cancels its pointer events while it is still down.
 - **"New session"** sticks to the card's bottom right in the Active tab, with chats or without: the empty state is only its line, no button of its own (BTN-1349).
-- **The archive** is compact rows searched by title and messages (300 ms after typing), pages of 20 with ‹ › and no total; a chat that went on in a new session shows "→" and its successor's title instead of its message.
+- **The archive** is compact rows searched by title and messages (300 ms after typing), past 16 chats the pages, arrows and rows per page of [the table block](../../design/table.md); a chat that went on in a new session shows "→" and its successor's title instead of its message.
 
 ### A chat's card
 

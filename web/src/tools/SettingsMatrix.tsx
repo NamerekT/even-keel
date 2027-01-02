@@ -3,7 +3,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { SettingKind, SettingRow, ToolScope, ToolsView } from '../../../src/tools/model.js'
 import { t } from '../i18n/index.js'
 import { useProjectLabel } from '../ui/ProjectLabel.js'
-import { HIDDEN, filterRows, localDeny, scopeMarks, settingMatrix, tone, usedScopes, type Tone } from './matrix.js'
+import { factsLine, useDataTable, type DataColumn } from '../ui/DataTable.js'
+import { HIDDEN, filterRows, localDeny, scopeMarks, settingMatrix, tone, usedScopes, type MatrixRow, type Tone } from './matrix.js'
 
 type Section = 'claude' | 'plugin' | 'skill' | 'permission' | 'codex'
 
@@ -16,7 +17,10 @@ const SECTIONS: [Section, SettingKind[]][] = [
 ]
 
 export function SettingsMatrix({ views, query, onlyDiff }: { views: ToolsView[]; query: string; onlyDiff: boolean }) {
-  const projects = views.map((view) => view.project)
+  // Of every section: a project's column is then as wide in each table.
+  const every = settingMatrix(views, SECTIONS.flatMap(([, kinds]) => kinds))
+  const scopes = usedScopes(every)
+  const chip = Math.max(0, ...every.flatMap((row) => row.cells.map((cell) => (cell === null ? 0 : cellText(cell).length))))
 
   return (
     <>
@@ -25,33 +29,57 @@ export function SettingsMatrix({ views, query, onlyDiff }: { views: ToolsView[];
         const all = settingMatrix(views, kinds)
         if (all.length === 0) return null
         const rows = filterRows(all, { query, onlyDiff })
-        const scopes = usedScopes(all)
-        const chip = Math.max(...all.flatMap((row) => row.cells.map((cell) => (cell === null ? 0 : cellText(cell).length))))
         return (
-          <MatrixSection
-            key={section}
-            title={t.tools.section[section]}
-            note={section === 'codex' ? t.tools.codexNote : undefined}
-            shown={rows.length}
-            total={all.length}
-            projects={projects}
-            chip={chip}
-          >
-            {rows.map((row) => (
-              <tr key={row.key}>
-                <th scope="row">
-                  <code>{row.name}</code>
-                </th>
-                {row.cells.map((cell, index) => (
-                  <td key={projects[index]}>{cell === null ? <Missing /> : <SettingCell row={cell} scopes={scopes} readsLocal={views[index]!.plain === true} />}</td>
-                ))}
-              </tr>
-            ))}
+          <MatrixSection key={section} title={t.tools.section[section]} note={section === 'codex' ? t.tools.codexNote : undefined} shown={rows.length} total={all.length}>
+            <MatrixTable rows={rows} views={views} scopes={scopes} chip={chip} />
           </MatrixSection>
         )
       })}
     </>
   )
+}
+
+interface TableProps {
+  rows: MatrixRow<SettingRow>[]
+  views: ToolsView[]
+  scopes: ToolScope[]
+  /** The longest value of the section in characters: every row keeps that much room for its chip. */
+  chip: number
+}
+
+/** A section's settings by the projects, a column each; the search is the page's filter above. */
+function MatrixTable({ rows, views, scopes, chip }: TableProps) {
+  const label = useProjectLabel()
+  const columns: DataColumn<MatrixRow<SettingRow>>[] = [
+    {
+      key: 'setting',
+      label: t.tools.settingName,
+      name: true,
+      value: (row) => row.name,
+      cell: (row) => <code className="tools__setting">{row.name}</code>,
+    },
+    ...views.map((view, index): DataColumn<MatrixRow<SettingRow>> => ({
+      key: view.project,
+      label: label(view.project),
+      lead: true,
+      value: (row) => {
+        const cell = row.cells[index]
+        return cell ? cellText(cell) : null
+      },
+      cell: (row) => {
+        const cell = row.cells[index]
+        return cell ? <SettingCell row={cell} scopes={scopes} readsLocal={view.plain === true} /> : <Missing />
+      },
+    })),
+  ]
+  const { table } = useDataTable({
+    rows,
+    columns,
+    rowKey: (row) => row.key,
+    initial: { column: 'setting', down: false },
+    line: columns.length > 4 ? factsLine(columns) : undefined,
+  })
+  return <div style={{ '--chip': chip } as CSSProperties}>{table}</div>
 }
 
 interface SectionProps {
@@ -60,39 +88,18 @@ interface SectionProps {
   note?: string
   shown: number
   total: number
-  projects: string[]
-  /** The longest value of the section in characters: every row keeps that much room for its chip. */
-  chip?: number
   children: ReactNode
 }
 
-function MatrixSection({ title, note, shown, total, projects, chip, children }: SectionProps) {
-  const label = useProjectLabel()
+function MatrixSection({ title, note, shown, total, children }: SectionProps) {
   return (
     <Fold className="tools__section" defaultOpen summaryClassName="tools__summary" summary={<>
       {title} <span className="tools__count">{t.tools.shown(shown, total)}</span>
     </>}>
       {() => (
         <>
-          {note !== undefined && <p className="tools__muted">{note}</p>}{shown === 0 ? (
-            <p className="tools__muted">{t.tools.nothingShown}</p>
-          ) : (
-            <div className="tools__scroll">
-              <table className="tools__matrix" style={{ '--columns': projects.length, ...(chip !== undefined && { '--chip': chip }) } as CSSProperties}>
-                <thead>
-                  <tr>
-                    <th />
-                    {projects.map((project) => (
-                      <th key={project} scope="col">
-                        {label(project)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>{children}</tbody>
-              </table>
-            </div>
-          )}
+          {note !== undefined && <p className="tools__muted">{note}</p>}
+          {shown === 0 ? <p className="tools__muted">{t.tools.nothingShown}</p> : children}
         </>
       )}
     </Fold>

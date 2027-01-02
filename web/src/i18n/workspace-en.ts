@@ -55,6 +55,7 @@ export const toolsEN: Messages['tools'] = {
     find: 'Find a setting',
     onlyDiff: 'Only differences',
     section: { claude: 'claude.ai and mode', plugin: 'Plugins', skill: 'Skills', permission: 'Permissions', codex: 'Codex rules' },
+    settingName: 'Setting',
     codexNote:
       'Codex’s own .rules files: U — rules/ of the project’s Codex account folder, P — .codex/rules/ committed on the branch. Protection is not listed: Even Keel lays it on top, and a deny outweighs an allow.',
     shown: (shown: number, total: number) => (shown === total ? String(total) : `${shown} of ${total}`),

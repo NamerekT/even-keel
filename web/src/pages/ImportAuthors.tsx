@@ -1,7 +1,7 @@
-import { Fragment } from 'react'
 import type { ImportAuthor, ImportAuthorKind } from '../../../src/tracker/import.js'
 import type { ImportPlanAuthor } from '../../../src/tracker/import-plan.js'
 import { language, t } from '../i18n/index.js'
+import { factsLine, useDataTable, type DataColumn } from '../ui/DataTable.js'
 import { Select } from '../ui/Select.js'
 import { authorKinds } from './authorPicks.js'
 import { TransferBlock } from './TransferPlan.js'
@@ -13,66 +13,53 @@ const count = (value: number) => value.toLocaleString(language)
  * it becomes — the agent, the user or a person under their name. `onPick` — `null` once the import began: the pick is fixed.
  */
 export function ImportAuthors({ authors, onPick }: { authors: readonly ImportPlanAuthor[]; onPick: ((author: ImportAuthor, as: ImportAuthorKind) => void) | null }) {
-  if (authors.length === 0) return null
   const words = t.transfer.imports.authors
+  const nameOf = (author: ImportPlanAuthor) => author.name ?? words.unnamed(author.kind)
   // The tasks an author created are a column of their own: the plan's "Changes" has no creations (BTN-1429).
-  const columns = [
-    ['tasks', t.transfer.counts.tasks],
-    ['comments', t.transfer.counts.comments],
-    ['changes', t.transfer.imports.counts.changes],
-  ] as const
+  const figure = (key: 'tasks' | 'comments' | 'changes', label: string): DataColumn<ImportPlanAuthor> => ({
+    key,
+    label,
+    numeric: true,
+    value: (author) => author[key],
+    cell: (author) => count(author[key]),
+  })
+  const columns: DataColumn<ImportPlanAuthor>[] = [
+    { key: 'author', label: words.author, name: true, value: nameOf, cell: (author) => <span className={author.name === null ? 'transfer__muted' : 'transfer__author'}>{nameOf(author)}</span> },
+    figure('tasks', t.transfer.counts.tasks),
+    figure('comments', t.transfer.counts.comments),
+    figure('changes', t.transfer.imports.counts.changes),
+    {
+      key: 'as',
+      label: t.transfer.imports.statusBecomes,
+      lead: true,
+      value: (author) => words.kinds[author.as],
+      width: () => '',
+      cellClass: () => 'transfer__becomes',
+      cell: (author) => (
+        <Select
+          className="add-package__input"
+          label={words.pick(nameOf(author))}
+          value={author.as}
+          disabled={onPick === null}
+          options={authorKinds(author).map((kind) => ({ value: kind, label: words.kinds[kind] }))}
+          onChange={(as) => onPick?.(author, as as ImportAuthorKind)}
+        />
+      ),
+    },
+  ]
+  const { search, table } = useDataTable({
+    rows: authors,
+    columns,
+    rowKey: (author) => `${author.kind} ${author.name ?? '\u0000'}`,
+    initial: { column: 'tasks', down: true },
+    searchText: nameOf,
+    line: factsLine(columns),
+  })
+  if (authors.length === 0) return null
   return (
     <TransferBlock title={words.title} help={words.tip}>
-      <table className="transfer__table transfer__table--authors">
-        <thead>
-          <tr>
-            <th scope="col">{words.author}</th>
-            {columns.map(([key, label]) => (
-              <th key={key} scope="col" className="transfer__num transfer__author-count">
-                {label}
-              </th>
-            ))}
-            <th scope="col">{t.transfer.imports.statusBecomes}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {authors.map((author) => {
-            const name = author.name ?? words.unnamed(author.kind)
-            return (
-              <tr key={`${author.kind} ${author.name ?? '\u0000'}`}>
-                <td>
-                  <span className={author.name === null ? 'transfer__muted' : undefined}>{name}</span>
-                  {/* A narrow screen has no room for the count columns: the counts go under the name. */}
-                  <span className="transfer__author-counts">
-                    {columns.map(([key, label]) => (
-                      <Fragment key={key}>
-                        <span>
-                          {label} {count(author[key])}
-                        </span>{' '}
-                      </Fragment>
-                    ))}
-                  </span>
-                </td>
-                {columns.map(([key]) => (
-                  <td key={key} className="transfer__num transfer__author-count">
-                    {count(author[key])}
-                  </td>
-                ))}
-                <td className="transfer__becomes">
-                  <Select
-                    className="add-package__input"
-                    label={words.pick(name)}
-                    value={author.as}
-                    disabled={onPick === null}
-                    options={authorKinds(author).map((kind) => ({ value: kind, label: words.kinds[kind] }))}
-                    onChange={(as) => onPick?.(author, as as ImportAuthorKind)}
-                  />
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      {search}
+      {table}
     </TransferBlock>
   )
 }

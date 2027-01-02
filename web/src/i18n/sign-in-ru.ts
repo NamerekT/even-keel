@@ -32,7 +32,6 @@ export const signInRu = {
   idleTag: 'не заходили 90 дней',
   idleSignedOut: (when: string) => `отключено ${when}`,
   idleSeen: (when: string) => `последний заход: ${when}`,
-  devicesPage: (page: number, pages: number) => `Страница ${page} из ${pages}`,
   byKey: 'ключом',
   byPasskey: 'passkey',
   byPasskeyAt: (host: string) => `passkey на ${host}`,

@@ -29,6 +29,23 @@
   margin: 0;
 }
 
+.pager__size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* As high as the arrows beside it. */
+.pager__size .select.settings__text {
+  width: 72px;
+  min-width: 0;
+  height: calc(1.5em + 6px);
+  min-height: 0;
+  margin: 0;
+  padding-block: 0;
+  font-size: inherit;
+}
+
 /* A short page of a list whose top is scrolled away (`useHeldHeight`). `align-content` keeps the box a block: another
    `display` made WebKit let go of the held height. No scroll anchoring: the list moves down the box, and the anchor on it
    dragged the scroll after it. */
@@ -43,7 +60,12 @@
     min-height: 44px;
   }
 
-  .pager__arrows .pager__outer {
+  .pager__arrows .pager__outer,
+  .pager__size-label {
     display: none;
+  }
+
+  .pager__size .select.settings__text {
+    height: 44px;
   }
 }

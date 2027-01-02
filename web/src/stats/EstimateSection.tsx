@@ -6,7 +6,7 @@ import { accuracy, type AccuracyGroup } from './accuracy.js'
 import { Section, type FoldControl } from './common.js'
 import { formatDuration, formatRatio, formatShare, modelLabel } from './format.js'
 import { Tile, TileGrid } from '../ui/blocks.js'
-import { Fold } from '../ui/Fold.js'
+import { factsLine, useDataTable, type DataColumn } from '../ui/DataTable.js'
 import { estimateRemark, type EstimateRemark } from './remarks.js'
 
 type BreakdownKey = 'project' | 'component' | 'model'
@@ -70,7 +70,7 @@ export function EstimateSection({ tasks, fold }: { tasks: StatsTaskRow[]; fold: 
       {result.compared > 0 && (
         <div className="estimates">
           {BREAKDOWNS.map((breakdown) => (
-            <Breakdown key={breakdown.key} title={t.stats.estimate[breakdown.key]} groups={result.groups[breakdown.key]} label={breakdown.label} limit={breakdown.key === 'component' ? 10 : undefined} />
+            <Breakdown key={breakdown.key} title={t.stats.estimate[breakdown.key]} groups={result.groups[breakdown.key]} label={breakdown.label} />
           ))}
         </div>
       )}
@@ -107,48 +107,39 @@ function ratioNote(ratio: number | null): string {
   return ratio > 1 ? t.stats.estimate.slower : t.stats.estimate.exact
 }
 
-function Breakdown({ title, groups, label, limit }: { title: string; groups: AccuracyGroup[]; label: (key: string | null) => string; limit?: number }) {
-  const ordered = limit === undefined ? groups : [...groups].sort((a, b) => b.tasks - a.tasks)
-  const rows = (list: AccuracyGroup[]) => list.map((group) => (
-    <tr key={group.key ?? ''}>
-      <td>{label(group.key)}</td>
-      <td className="data-table__num">{group.tasks}</td>
-      <td className="data-table__num">{formatShare(group.within)}</td>
-      <td className="data-table__num">{formatShare(group.within2)}</td>
-      <td className="data-table__num">{formatShare(group.baseline.within)}</td>
-      <td className="data-table__num">{formatRatio(group.ratio)}</td>
-    </tr>
-  ))
+function Breakdown({ title, groups, label }: { title: string; groups: AccuracyGroup[]; label: (key: string | null) => string }) {
+  const words = t.stats.estimate
+  const figure = (key: string, head: string, tip: string, value: (group: AccuracyGroup) => number, format: (value: number) => string): DataColumn<AccuracyGroup> => ({
+    key,
+    label: head,
+    tip,
+    numeric: true,
+    value,
+    cell: (group) => format(value(group)),
+  })
+  const columns: DataColumn<AccuracyGroup>[] = [
+    { key: 'name', label: title, name: true, value: (group) => label(group.key), cell: (group) => label(group.key) },
+    figure('tasks', words.tasks, words.comparedTitle, (group) => group.tasks, String),
+    figure('within', '×1.5', words.withinTitle, (group) => group.within, formatShare),
+    figure('within2', '×2', words.within2Title, (group) => group.within2, formatShare),
+    figure('baseline', words.baselineColumn, words.baselineTitle, (group) => group.baseline.within, formatShare),
+    figure('ratio', words.medianColumn, words.medianTitle, (group) => group.ratio, formatRatio),
+  ]
+  const { search, table } = useDataTable({
+    rows: groups,
+    columns,
+    rowKey: (group) => group.key ?? '',
+    initial: { column: 'tasks', down: true },
+    searchText: (group) => label(group.key),
+    line: factsLine(columns),
+  })
   return (
-    <div className="estimates__scroll">
-      <table className="data-table estimates__table">
-        <thead>
-          <tr>
-            <th scope="col">{title}</th>
-            <th scope="col" className="data-table__num" title={t.stats.estimate.comparedTitle}>
-              {t.stats.estimate.tasks}
-            </th>
-            <th scope="col" className="data-table__num" title={t.stats.estimate.withinTitle}>
-              ×1.5
-            </th>
-            <th scope="col" className="data-table__num" title={t.stats.estimate.within2Title}>
-              ×2
-            </th>
-            <th scope="col" className="data-table__num" title={t.stats.estimate.baselineTitle}>
-              {t.stats.estimate.baselineColumn}
-            </th>
-            <th scope="col" className="data-table__num" title={t.stats.estimate.medianTitle}>
-              {t.stats.estimate.medianColumn}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows(ordered.slice(0, limit))}
-        </tbody>
-      </table>
-      {limit !== undefined && ordered.length > limit && <Fold summary={t.stats.tasks.all(ordered.length)}>
-        <table className="data-table estimates__table"><tbody>{rows(ordered.slice(limit))}</tbody></table>
-      </Fold>}
+    <div className="estimates__one">
+      <span className="estimates__title" aria-hidden="true">
+        {title}
+      </span>
+      {search}
+      {table}
     </div>
   )
 }

@@ -104,11 +104,11 @@ describe('an archived chat continued in a new session: a fork, any number of tim
       fixture.tick(1000)
       const fork = await fixture.chats.continueEarly(old, plain)
       await fixture.chats.rename(fork.id, 'Header fix')
-      const { chats } = await fixture.chats.archived(ABC, '', 0)
+      const { chats } = await fixture.chats.archived(ABC, '', 0, 16)
       expect(chats.find((each) => each.id === old)?.continued).toEqual({ id: fork.id, title: 'Header fix', count: 2 })
       await fixture.chats.archive(fork.id)
       await fixture.chats.archive(successor)
-      const again = await fixture.chats.archived(ABC, '', 0)
+      const again = await fixture.chats.archived(ABC, '', 0, 16)
       expect(again.chats.find((each) => each.id === old)?.continued).toEqual({ id: fork.id, title: 'Header fix', count: 2 })
       expect(again.chats.find((each) => each.id === fork.id)?.continued).toBeUndefined()
     } finally {

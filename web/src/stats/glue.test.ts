@@ -9,6 +9,7 @@ import { formatShare, formatUsd } from './format.js'
 import { Sources, Tiles } from './Summary.js'
 
 vi.mock('../live/context.js', () => ({ useLive: () => ({ state: null }) }))
+vi.mock(import('../layout/useNarrow.js'), async (importOriginal) => ({ ...(await importOriginal()), useNarrow: () => false }))
 
 const range = { from: '2026-11-01', to: '2026-11-18' }
 
