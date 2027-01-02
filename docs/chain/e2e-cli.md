@@ -41,6 +41,6 @@ The scripted agent sees no process, no package hook, no MCP gateway and no real 
 
 The same two files run the project's protection (BTN-2181): the model asks for a forced push that the deny rules in the session's settings refuse, the service restarts, and the same push is refused again in the same session, which then commits and merges. After all scenarios the file fails if the Agent SDK warned of a deprecated option (a `CLAUDE_SDK_*` process warning): set the option in `sessionOptions`.
 
-Not covered yet: Copilot, whose provider is GitHub's own; a real CLI's handoff after the nudge, the session's `CHECKPOINT:` handed to a new one. Linux has run only in the nightly workflow, which GitHub starts once it is on the default branch.
+Not covered yet: Copilot, though its CLI takes a provider of one's own — a one-off chain ran on the scripted model with `COPILOT_OFFLINE=true`, `COPILOT_PROVIDER_TYPE=openai`, `COPILOT_PROVIDER_BASE_URL`, `COPILOT_PROVIDER_API_KEY` and `COPILOT_MODEL`, `api.github.com` stubbed for the sign-in (BTN-2762, CLI 1.0.128); a real CLI's handoff after the nudge, the session's `CHECKPOINT:` handed to a new one. Linux has run only in the nightly workflow, which GitHub starts once it is on the default branch.
 
 A failed run is read as for any vitest run: [e2e.md](e2e.md), "Reading a failed run".

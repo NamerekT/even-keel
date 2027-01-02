@@ -128,13 +128,11 @@ What Codex's rules hold and miss, Copilot's rules as Even Keel writes them (they
 BTN-463) and from a chain launch of the service (a project's rule saved on the running service, the real remote's
 rules, the Huly deletion rule through the gateway), the remote audit's verdicts for tokens without access, the page's
 warnings, and Claude's deny rules from a `--bg` chain session's `--settings` (a shared rule and a project's rule saved
-on the running service, both refused by the harness) are in [`verified.md`](../verified.md). Not checked live: Claude
-deny rules in an SDK session (the same `--settings` through the Agent SDK), Huly deletion rules on Claude and on
-Copilot's standalone `huly` server, Copilot's `rm -rf` rules on a real call (held only in their shape with `echo`: the
-model refused to run `rm -rf` itself), Codex under Windows session 0 and slot reuse, classic GitHub protection, a
-server actually rejecting a destructive push, the page's band for a remote after a real launch, and a project's own
-Protection rules over the shared ones reaching a new Codex session without a restart. The adapter
-arguments, settings inheritance and API verdicts are covered by tests.
+on the running service, both refused by the harness) are in [`verified.md`](../verified.md). So are, since BTN-2762, the
+native rules of Codex, Copilot and Claude (`--bg` and the Agent SDK) in chain sessions on Windows, a reused slot, a
+project's own rules reaching the next session without a restart, a Gitea server refusing a destructive push, and the
+page's band for a remote after a launch. Not checked live: the service in Windows session 0 and classic GitHub
+protection. The adapter arguments, settings inheritance and API verdicts are covered by tests.
 If an agent ignores a native rule, equivalent destructive actions can still run. Inspect server rules directly,
 enforce protection there, and use a sandbox when available. A rule is not a security boundary. Check denial with
 harmless commands against a local bare remote; do not test destructive pushes or deletions on a real repository.

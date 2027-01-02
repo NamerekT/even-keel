@@ -106,10 +106,9 @@ The runs so far are in [verified](../verified/opencode.md) and [verified session
 
 Not run:
 
-- a live Codex denial of a main-branch +refspec: per EKR-66, keep the non-main +refspec as an allowed control and check `+HEAD:refs/heads/<main branch>` on a disposable remote;
-- Copilot's main-branch force-refspec rules (EKR-74) in a service-chain launch and on other platforms, and BTN-642's push spellings on Copilot outside Linux;
-- BTN-1173's colon-refspec and `rm -rf C:` rules on Claude in a chain session of the service outside Linux (refused in Docker on Linux on 2026-11-29, [verified](../verified/opencode.md)), and on Claude the spellings that go past the same patterns on OpenCode;
-- Codex on other platforms, OpenCode and the `rm -rf` groups on macOS, subagents of agents other than OpenCode.
+- Protection on macOS: OpenCode, the `rm -rf` groups and the native rules of the other agents (BTN-2605);
+- subagents of agents other than OpenCode;
+- the native rules under the service in Windows session 0. In a session of the signed-in user they held on Windows for [Codex](../verified/codex.md), [Copilot](../verified/copilot.md) and [Claude](../verified/sessions.md) (BTN-2762), each row naming the spellings that go past them and are left to the `agent-bridge` hook.
 
 **Workaround:** retain server-side branch protection and use disposable targets when checking native rules.
 
