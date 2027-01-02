@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { runGit } from '../../git/run.js'
+import { pushRefusal } from '../../git/sync.js'
 import type { Git } from '../../git/types.js'
 import { notice, type Notice } from '../../notice/notice.js'
 import { MEMORY_BRANCH } from './sync.js'
@@ -88,7 +89,7 @@ export class RemoteMirror {
     else this.behind.delete(project)
     const line = rejected
       ? `memory: the mirror's branch ${project} has commits the hub's repository lacks: it is left as it is`
-      : `memory: ${project} cannot push to the mirror, tried again at its next push: ${pushed.out.split('\n')[0]}`
+      : `memory: ${project} cannot push to the mirror, tried again at its next push: ${pushRefusal(pushed.out)}`
     if (this.failing.get(project) === line) return
     this.failing.set(project, line)
     this.deps.log(line)
