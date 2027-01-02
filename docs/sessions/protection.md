@@ -136,4 +136,4 @@ Codex (0.169.0) and OpenCode (1.19.5) read no rules file; Copilot (CLI 1.0.128) 
 - **Copilot's compaction.** The CLI loads a rule with masks once a session and does not bring it back. `PreCompact` turns the marks of `<session>.rules.txt` into `dropped` lines, and the hook gives the text of a dropped rule only: one the CLI loads for the first time does not come twice.
 - Copilot's shell reads bring nothing; the rule comes with the edit.
 
-Run on a bench with a stand-in model on Windows ([Codex](../verified/codex.md), [OpenCode](../verified/opencode.md), [Copilot](../verified/copilot.md)), not in a chain ([unverified](../unverified/codex.md#rules-files-on-the-other-agents-btn-2185)).
+Run on a bench with a stand-in model on Windows, and live on Linux in chats and chain tasks with every switch ([Codex and OpenCode](../verified/codex.md), [Copilot](../verified/copilot.md)); macOS is [unverified](../unverified/codex.md#rules-files-on-the-other-agents-btn-2185).
