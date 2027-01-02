@@ -511,7 +511,8 @@ export function wireServer(ctx: HostingContext): import("http").Server<typeof im
             git: runGit,
             raw: () => ctx.configStore.raw(),
             adapters: ADAPTERS,
-            env: ctx.profiles.valuesFor(draft.profile, draft.tracker),
+            env: ctx.profiles.draftProfile(draft.profile, draft.tracker)?.values ?? {},
+            profileRules: ctx.profiles.draftProfile(draft.profile, draft.tracker)?.rules,
             // A new project has no accounts of its own: its chain runs on the shared Claude account.
             claudeConfigs: () => ctx.claudeConfigs().map(readJson),
             timeoutMs: ctx.TRACKER_CHECK_MS,

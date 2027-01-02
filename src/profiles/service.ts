@@ -341,10 +341,10 @@ export class Profiles {
     this.replace(feed ? { ...this.set, feeds: links } : { ...this.set, links }, null)
   }
 
-  /** The values a new project of `kind` would run on: the profile chosen while it is of that tracker, else the kind's default. */
-  valuesFor(profileId: string | null, kind: string): Record<string, string> {
+  /** The profile a new project of `kind` would run on: the one chosen while it is of that tracker, else the kind's default. */
+  draftProfile(profileId: string | null, kind: string): TrackerProfile | undefined {
     const chosen = profileId === null ? undefined : this.profile(profileId)
-    return (chosen?.kind === kind ? chosen : defaultProfile(this.set, kind))?.values ?? {}
+    return chosen?.kind === kind ? chosen : defaultProfile(this.set, kind)
   }
 
   /** The tracker's projects the profile sees whose key or name has `query` in it. */

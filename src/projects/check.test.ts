@@ -421,6 +421,45 @@ describe('checkDraft', () => {
     expect((await checkDraft(plain, own)).tracker?.templateHits).toBeUndefined()
   })
 
+  it("judges the tracker by the rules of the draft's profile too, a shared rule giving way to them (BTN-2847)", async () => {
+    const answers = {
+      'D:\\new config --get-regexp ^remote\\..*\\.url$': { code: 0, out: 'remote.origin.url git@github.com:example/app.git\n' },
+      'D:\\new ls-tree -r --name-only trunk': { code: 0, out: '.github/ISSUE_TEMPLATE/bug.yml\n' },
+      'D:\\new show trunk:.github/ISSUE_TEMPLATE/bug.yml': { code: 0, out: 'name: Bug\nlabels: [bug]\n' },
+    }
+    const raw = () => ({ chain: { requiredLabels: ['ready'] }, projects: [] })
+    const labelled = deps({ adapters: { fake: fakeAdapter({ public: true }) }, raw, profileRules: { requiredLabels: ['bug'] } }, answers)
+    const check = await checkDraft(labelled, { ...draft, trackerProject: 'example/app' })
+    expect(check.tracker).toMatchObject({ openToAll: false, templateHits: [{ label: 'bug', template: '.github/ISSUE_TEMPLATE/bug.yml' }] })
+    // No shared label: the profile's alone keeps anyone from putting a task into the chain.
+    const alone = deps({ adapters: { fake: fakeAdapter({ public: true }) }, profileRules: { requiredLabels: ['bug'] } })
+    expect((await checkDraft(alone, draft)).tracker?.openToAll).toBe(false)
+  })
+
+  it("reads the tracker's tasks by the closed statuses of the draft's profile (BTN-2847)", async () => {
+    const adapter = fakeAdapter()
+    const open: boolean[] = []
+    const setup = adapter.setup
+    adapter.setup = (env, projects) => {
+      const made = setup(env, projects)!
+      return {
+        ...made,
+        connect: async (timeoutMs) => {
+          const source = (await made.connect(timeoutMs)) as TaskSource
+          return {
+            ...source,
+            chainTasks: async (project, isOpenStatus) => {
+              open.push(isOpenStatus({ name: 'Shipped', category: 'ToDo' }))
+              return source.chainTasks(project, isOpenStatus)
+            },
+          }
+        },
+      }
+    }
+    await checkDraft(deps({ adapters: { fake: adapter }, profileRules: { terminal: ['Shipped'] } }), draft)
+    expect(open).toEqual([false])
+  })
+
   it('gives the tracker the project it names the project by', async () => {
     const adapter = fakeAdapter()
     adapter.projectKey = { key: 'fake', pattern: /^\w+\/\w+$/, example: 'org/name' }

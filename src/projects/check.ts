@@ -10,6 +10,8 @@ import { remoteUrls } from '../git/remote-urls.js'
 import type { Git } from '../git/types.js'
 import { fail, notice, NoticeError, noticeOf, type Notice } from '../notice/notice.js'
 import { pathsOf, samePath, sameSpelling, workingFolder } from '../paths.js'
+import type { ProfileRules } from '../profiles/model.js'
+import { rulesWith } from '../profiles/rules.js'
 import type { FolderRead } from '../machine/services.js'
 import type { ProjectCheck, ProjectDraft } from '../state.js'
 import { expandFolder, isFullPath, REAL_FOLDERS, type Folders } from './folder.js'
@@ -28,6 +30,8 @@ export interface CheckDeps {
   adapters: Readonly<Record<string, TrackerAdapter>>
   /** The values of the tracker profile the draft would run on. */
   env: Record<string, string | undefined>
+  /** The chain rules that profile sets; none — it sets none. */
+  profileRules?: ProfileRules | undefined
   /**
    * The `.claude.json` files whose trust the draft's sessions get: the global one and that of the account folder its
    * chain runs on, where `claude` started with that folder records the dialog (BTN-300); `undefined` — a file that is none.
@@ -81,7 +85,7 @@ export async function checkDraft(deps: CheckDeps, draft: ProjectDraft, options: 
   try {
     const placed = { ...draft, repo: (away === null ? repo.root : away.hub) ?? draft.repo, branch }
     const config = parseConfig(withNewProject(raw, placed, ENTRY_ID, deps.adapters), deps.adapters)
-    rules = config.rules[ENTRY_ID]!
+    rules = rulesWith(config.rules[ENTRY_ID]!, config.ownRules[ENTRY_ID] ?? {}, deps.profileRules)
     const names = projectLabels(config)
     yields = Object.keys(yieldedMilestones(raw, placed, ENTRY_ID, deps.adapters)).map((project) => names[project]!)
   } catch (error) {
