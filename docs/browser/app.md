@@ -1,6 +1,6 @@
 # A session's tab in the desktop app
 
-A tab of a session may stand in the person's desktop app instead of the headless browser of the session's machine (BTN-2365): the agent and the person then work in one real tab, on the person's computer, whatever machine the session runs on. The agent has the same nine tools with the same answers ([browser.md](../browser.md)). A tab the person opened there with `+` is such a tab too, from its first moment (BTN-2473). The view itself, whose tab it is and what a site may do are in [`desktop/tabs.md`](../desktop/tabs.md).
+A tab of a session may stand in the person's desktop app instead of the headless browser of the session's machine (BTN-2365): the agent and the person then work in one real tab, on the person's computer, whatever machine the session runs on. The agent has the same nine tools with the same answers ([browser.md](../browser.md)). A tab the person opened there with `+` is such a tab too, from its first moment (BTN-2473), with [no debugger](#left-to-the-person) until the agent's first call of it. The view itself, whose tab it is and what a site may do are in [`desktop/tabs.md`](../desktop/tabs.md).
 
 - [Where a tab opens](#where-a-tab-opens)
 - [The way of a call](#the-way-of-a-call)
@@ -93,16 +93,22 @@ Who drives the tab is decided as on the machine ([live.md](live.md#who-drives-th
 
 ## Left to the person
 
-A sign-in with the debugger on a page meets a captcha every time (hCaptcha at Claude's sign-in), and the same page without it does not. So when a page needs the person's sign-in or a captcha, the agent leaves them the tab with `tab_leave` (BTN-2714, `src/browser/host-aside.ts`): the app takes the debugger off and loads the page again, asking nobody whether to leave it. The answer tells the agent to ask the person and to make no call to the tab until they answer in the chat. There is no button for "done", no setting and no detection of sign-in pages: the agent decides.
+A sign-in with the debugger on a page meets a captcha every time (hCaptcha at Claude's sign-in), and the same page without it does not. Two kinds of tab therefore stand with the person without it (`src/browser/host-aside.ts`):
+
+- **One the person opened with `+`**, until the agent's first call of it (BTN-2862, `BrowsersDeps.bare`, `SiteTabs.bare`). The same goes for one the page opens again by its address, after a restart of the app or a close. It begins with a blank document, as every page here, and gets its address as if the person had typed it. The agent's own tabs are born with the debugger.
+- **One the agent left them** with `tab_leave`, when a page needs their sign-in or a captcha (BTN-2714): the app takes the debugger off and loads the page again, asking nobody whether to leave it. The answer tells the agent to ask the person and to make no call to the tab until they answer in the chat. There is no button for "done", no setting and no detection of sign-in pages: the agent decides.
+
+What holds for them:
 
 - **Only a tab of the app.** A tab of a machine answers that it cannot be left and names `where: app`; an app from before BTN-2714 gets an answer that it must be updated (`road.ts`). The captcha line of an answer is written by the host that has the tab, so an app's advice is as new as the app.
-- **Refused, with the reason**, while somebody watches the tab from a browser or a phone (that view is made through the debugger) and while a request of the tab waits for a consent.
-- **The tab stays** under its name, at its place in the strip and among the 8. `tab_list` says it is left to the person, and the 15 minutes of idleness do not close it.
+- **`tab_leave` is refused, with the reason**, while somebody watches the tab from a browser or a phone (that view is made through the debugger) and while a request of the tab waits for a consent.
+- **The tab stays** under its name, at its place in the strip and among the 8. `tab_list` says whether the person opened it or it was left to them, and the 15 minutes of idleness do not close it. One the person opened is among their [20](../desktop/tabs.md#whose-tab-it-is) too.
 - **The person has what a browser has**, taken from Electron, not from the library: the address, the title, back, forward, reload, their name for the tab, the file dialog, the site's `alert` and `confirm` (no `prompt`: the system has none), the question about leaving a page, **Element** and **Area**. A file they take goes to their own folder and is in the chat's list of downloads.
 - **A window the site opens** (a sign-in of another provider) is born with no debugger, keeps its `window.opener` and stands beside the tab as `popup-<n>`.
 - **Closed addresses stay closed.** No gate stands over the page, so `webRequest` asks what the gate would (`AsideHooks.barred`). Other sites open without a question: the person is the one who drives.
-- **The next call of the tab takes it back**: the debugger is on again, the page is not loaded anew, and the windows still open become the agent's tabs with it. The answer says the person had the tab.
-- **Watched from elsewhere** while left, it answers "stands in the app" and stays without the debugger. The person closes it as any tab, and nothing is put back on it for that.
+- **The next call of the tab connects the agent**: the debugger is on, the page is not loaded anew, and the windows still open become the agent's tabs with it. The answer says the person had the tab, or that they opened it.
+- **Watched from elsewhere**, which takes the debugger, a tab the person only opened gets it then (`connectUntouched`). One left with `tab_leave`, also one the person had opened, answers "stands in the app" and stays without it.
+- **The person closes it** as any tab, and nothing is put back on it for that. The agent's next call of the name is told that the person closed it.
 
 ## Out of sight
 
@@ -143,7 +149,7 @@ In a browser or on a phone the person of that app sees the tab live and works in
 - **An HTTP/2 stream may be answered once.** A dev server that broke off its connection made the machine answer twice, and the error ended the whole service: every answer in `local-door.ts` asks first whether there was one.
 - **An empty last piece in a batch of writes to an HTTP/2 stream spoils the text before it.** Node (24.22 and 26.13) takes it for the end of the whole write and frees that memory before it is sent. `http.request` ends every body so, and a site on Linux answered a POST with 400; `local-proxy.ts` drops the empty pieces.
 - **The app loads code the installer has to pack.** `src/browser/` brings packages of the root, which `desktop/package.json` has to name too, and its files stand in `files` of `electron-builder.yml`; `desktop/src/package.test.ts` fails on one that is missing.
-- **Requests of a service worker** pass the closed addresses (`webRequest.onBeforeRequest`) but not the gate, so a site's worker is not asked about. In a tab left to the person they come with no `webContentsId`, so only the hub's own addresses are checked there.
+- **Requests of a service worker** pass the closed addresses (`webRequest.onBeforeRequest`) but not the gate, so a site's worker is not asked about. In a tab with no debugger they come with no `webContentsId`, so only the hub's own addresses are checked there.
 - **`debugger.detach` leaves the listeners of `message`**, and the next attach would hear every event twice (`AgentSide.release`).
 - **`HubLine.id` is of one run of the app**: another run has none of the tabs.
 

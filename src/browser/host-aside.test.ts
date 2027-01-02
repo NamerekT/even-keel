@@ -32,11 +32,11 @@ describe.skipIf(engine === undefined)('a tab left to the person in the desktop a
   let tabs: Map<string, Tab>
   let targets: Map<Tab, string>
   /** What `leaves` was given, by the name of the tab. */
-  let left: Map<string, { hooks: AsideHooks; closed: boolean; gone(): void }>
+  let left: Map<string, { hooks: AsideHooks; closed: boolean; gone(byPerson?: boolean): void }>
   let owned: string[]
 
   /** A left view of the fixture's browser, as the app gives one. */
-  const viewOf = (target: string, released: Promise<unknown>, state: { closed: boolean; gone(): void }): AsideView => ({
+  const viewOf = (target: string, released: Promise<unknown>, state: { closed: boolean; gone(byPerson?: boolean): void }): AsideView => ({
     url: () => `${local.origin}/`,
     title: () => 'Start',
     label: () => null,
@@ -76,6 +76,12 @@ describe.skipIf(engine === undefined)('a tab left to the person in the desktop a
         const state = { hooks, closed: false, gone: () => {} }
         left.set(tab.name, state)
         return viewOf(target, real.release(target), state)
+      },
+      bare: async (_context, { id, url }, hooks) => {
+        const target = await real.stranger(url ?? 'about:blank')
+        const state = { hooks, closed: false, gone: () => {} }
+        left.set(id.split('/').at(-1)!, state)
+        return viewOf(target, Promise.resolve(), state)
       },
       ...more,
     })
@@ -191,6 +197,48 @@ describe.skipIf(engine === undefined)('a tab left to the person in the desktop a
     await app.handOver(ONE, 'main')
     await expect(app.watch(ONE, 'main', {} as never)).rejects.toMatchObject({ notice: { code: 'browser.inApp' } })
     expect(app.asideOf(ONE)).toHaveLength(1)
+  })
+
+  /** As the `+` of the panel opens one. */
+  const plus = () => app.openFor({ ...ONE, name: '' }, `${local.origin}/`, { lasts: true })
+  const watched = () => app.watch(ONE, 'tab', { frame: async () => {}, page: () => {}, files: () => {}, place: () => {}, ended: () => {} })
+
+  it('opens for the person without the debugger, which the first call of it brings (BTN-2862)', async () => {
+    expect(await plus()).toBe('tab')
+    expect(tabs.size).toBe(0)
+    expect(app.asideOf(ONE)).toEqual([{ name: 'tab', lasts: true }])
+    await vi.waitFor(async () => expect(await app.list(ONE)).toEqual([`tab: ${local.origin}/ "Start" (the user opened it; your first call of it connects you to it)`]))
+
+    const said = await app.look(ONE, 'tab', {})
+    expect(said).toContain('the user opened this tab')
+    expect(said).toContain('"Start"')
+    expect(tabs.get('tab')!.lasts).toBe(true)
+    expect(app.asideOf(ONE)).toEqual([])
+  })
+
+  it('brings the debugger to such a tab, and to its window, once the person watches it from elsewhere', async () => {
+    await plus()
+    const target = await real.stranger(`${local.origin}/`)
+    left.get('tab')!.hooks.window(viewOf(target, Promise.resolve(), { closed: false, gone: () => {} }))
+
+    ;(await watched()).close()
+    expect(app.asideOf(ONE)).toEqual([])
+    expect([...tabs.keys()]).toEqual(['tab', 'popup-1'])
+    // It is still news to the session.
+    expect(await app.look(ONE, 'tab', {})).toContain('the user opened this tab')
+  })
+
+  it('is watched nowhere else once the session has left it to the person itself', async () => {
+    await plus()
+    await app.handOver(ONE, 'tab')
+    await expect(watched()).rejects.toMatchObject({ notice: { code: 'browser.inApp' } })
+    expect(app.asideOf(ONE)).toEqual([{ name: 'tab', lasts: true }])
+  })
+
+  it('tells the session that the person closed such a tab', async () => {
+    await plus()
+    left.get('tab')!.gone(true)
+    await expect(app.look(ONE, 'tab', {})).rejects.toThrow('the person closed tab tab')
   })
 
   it('is what the agent is told to do with a captcha', async () => {

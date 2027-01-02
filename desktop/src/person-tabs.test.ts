@@ -11,6 +11,8 @@ describe.skipIf(electron === undefined)('a tab the person opened in the app, in 
   beforeAll(async () => {
     pages = await site({
       '/': PAGE,
+      '/blank': '<title>Blank</title><h1>Blank</h1>',
+      '/window': '<title>Window</title><h1>Window</h1>',
       '/away': (_req, res) => void res.writeHead(302, { location: 'http://away.example.com/seen' }).end(),
       '/seen': (req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end(Object.keys(req.headers).filter((name) => name.includes('keel')).join() || 'nothing of ours'),
       '/report.txt': (_req, res) => void res.writeHead(200, { 'content-disposition': 'attachment; filename="report.txt"' }).end('the report'),
@@ -22,6 +24,16 @@ describe.skipIf(electron === undefined)('a tab the person opened in the app, in 
 
   it('is driven by the agent in the very page the person has', () => {
     expect([seen.opened, seen.same]).toEqual([['tab'], 'kept,Pressed'])
+  })
+
+  it("has no debugger until the session's first call of it (BTN-2862)", () => {
+    expect(seen.attached).toEqual([false, true])
+    expect(seen.listed).toContain('the user opened it')
+  })
+
+  it('has none in an empty tab the person writes an address into, nor in the window its site opens', () => {
+    expect(seen.blank).toEqual([false, false, true, true])
+    expect(seen.blankLook).toContain('Blank')
   })
 
   it('pictures a place the person points at without drawing the site anew (BTN-2643)', () => {

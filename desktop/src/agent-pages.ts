@@ -31,7 +31,7 @@ export interface AgentPagesDeps {
 }
 
 /** Makes a browser of `BrowserBridge` out of the app's tabs. */
-export async function agentContext(deps: AgentPagesDeps, place: AgentPlace, downloads: string): Promise<BrowserContext> {
+export async function agentContext(deps: AgentPagesDeps, place: AgentPlace, downloads: string): Promise<{ context: BrowserContext; pages: AgentBrowser }> {
   await deps.ready(place.project)
   const items = new Map<string, DownloadItem>()
   const bridge: BrowserBridge = new BrowserBridge({
@@ -39,14 +39,15 @@ export async function agentContext(deps: AgentPagesDeps, place: AgentPlace, down
     userAgent: deps.agent(),
     create: async (scratch) => {
       if (scratch) return addScratch(bridge)
-      const tab = deps.make({ place, bridge, downloads, items })
+      const tab = deps.make(pages)
       await begin(tab.contents)
       return addTab(bridge, tab)
     },
     cancelDownload: (guid) => items.get(guid)?.cancel(),
   })
+  const pages: AgentBrowser = { place, bridge, downloads, items }
   const browser = await chromium.connectOverCDP(bridge, { noDefaults: true, isLocal: true, artifactsDir: downloads })
-  return browser.contexts()[0]!
+  return { context: browser.contexts()[0]!, pages }
 }
 
 /** A page that has loaded nothing has no process, and the debugger waits for one without an end. */

@@ -342,3 +342,15 @@ The machine's end of the tunnel to its `localhost` takes any number of stream re
 **Check**: once the machine's Even Keel has this change, run `npm run dev:fake` on it, open `/stats` with `tab_open` and `where: app`, and reload twice. The page is whole each time and no request fails.
 
 If it is wrong: something else ends the tunnel too; open the page with `where: machine` and read the service's log.
+
+## A person's tab of the installed app with no debugger (BTN-2862)
+
+A tab opened with the `+` has [no debugger](../browser/app.md#left-to-the-person) until the agent's first call. Checked on Windows in the real Electron with made-up pages: an address typed into an empty tab, the window its site opens, and the first call connecting without a reload. No site with a captcha has been opened so, nor has such a tab been watched from a phone.
+
+**Check**, in the installed app with this change:
+
+- `+`, then `claude.ai/login`: no captcha, and "Continue with Google" opens its window and signs in;
+- write "look at the tab" in the chat: the agent joins it, the page does not load anew and the sign-in stays;
+- `+` once more, then watch that tab from a phone: its picture comes and takes presses.
+
+If it is wrong: something other than the debugger gives the app away, or the connection fails; open the address with `tab_open` and leave it with `tab_leave`.

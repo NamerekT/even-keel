@@ -33,8 +33,8 @@ export interface AsideView {
   /** Gives the page back to the code, as it stands. */
   back(context: BrowserContext): Promise<Page>
   close(): void
-  /** Tells once that the view has closed, by the person or its site. */
-  onClosed(listener: () => void): void
+  /** Tells once that the view has closed, by the person or its site; `byPerson` — surely by the person. */
+  onClosed(listener: (byPerson?: boolean) => void): void
 }
 
 /** A file the person takes in a left view. */
@@ -52,6 +52,8 @@ export interface AsideDownload {
 
 /** What a left view asks of the code that left it. */
 export interface AsideHooks {
+  /** The tab is the person's for as long as they want it (`Tab.lasts`). */
+  lasts: boolean
   /** One more window of a left page may be left with it. */
   room(): boolean
   /** Takes a window that a left page opened: its `OpenTab.id`, its name and its `agentTabId`. */
@@ -64,6 +66,8 @@ export interface AsideHooks {
 export interface BrowsersDeps {
   /** A tab of `context` goes to the person without the debugger. None — a machine's browser, which has no such way. */
   leaves?: (tab: Tab, hooks: AsideHooks) => AsideView
+  /** A new tab of `context` for the person, `id` its `agentTabId`, with no debugger from its birth. None — it is born with one. */
+  bare?: (context: BrowserContext, tab: { id: string; url: string | null }, hooks: AsideHooks) => Promise<AsideView>
   /** `state/browser`: the engine, a profile a project, the files of running browsers. */
   dir: string
   /** The environment of the browser and of the engine's download: the service's, without the credentials. */

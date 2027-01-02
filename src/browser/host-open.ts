@@ -2,7 +2,7 @@
 import type { Page } from 'playwright-core'
 import { fail, NoticeError } from '../notice/notice.js'
 import { BrowserRefused } from './engine.js'
-import { takeBack, type AsideHost, type AsideTabs } from './host-aside.js'
+import { openBare, takeBack, type AsideHost, type AsideTabs } from './host-aside.js'
 import { freeName, ownerOf, shutKey, TAB_NAME, tabsOf } from './host-helpers.js'
 import { fileNameOf } from './host-kept.js'
 import type { TabMade } from './host-tab.js'
@@ -92,10 +92,18 @@ export async function openForPerson(host: OpenHost, { name, ...caller }: TabTarg
       if (tab !== undefined && (lasts || kept !== undefined)) return tab.name
       if (tab === undefined) {
         if (host.full(caller.project, owner, tabs)) throw fail('browser.tabsFull', { limit: TABS_EACH })
-        tab = host.keep(browser, caller, name === '' ? freeName('tab', host.taken(caller.project, owner, tabs)) : name, await browser.context.newPage(), { lasts })
-        await tab.guard.ready
+        const given = name === '' ? freeName('tab', host.taken(caller.project, owner, tabs)) : name
         const what = url === null ? 'empty' : browser.hidden.scrub(shownAddress(url))
         const how = kept !== undefined ? 'for the person, after a restart' : `by the person${again ? ' again' : ''}${left !== undefined && !lasts ? ', moved from the machine' : ''}`
+        const { bare } = host.deps
+        // The person's own tab of the app meets its sites with no debugger (BTN-2862).
+        if (lasts && bare !== undefined) {
+          await openBare(host.asideHost, bare, browser, caller, owner, given, url)
+          host.say(caller, given, `opened ${where} ${how}, without the debugger: ${what}`)
+          return given
+        }
+        tab = host.keep(browser, caller, given, await browser.context.newPage(), { lasts })
+        await tab.guard.ready
         host.say(caller, tab.name, `opened ${where} ${how}: ${what}`)
         if (kept !== undefined) await restoreSelf(host, caller, tab, kept)
       }
