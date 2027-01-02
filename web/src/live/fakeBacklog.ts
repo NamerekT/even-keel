@@ -51,6 +51,26 @@ export function withLongChain(state: EvenKeelState): EvenKeelState {
   return { ...state, tasks: [...state.tasks, ...made], chain: { ...state.chain, projects: { ...state.chain.projects, ABC: chain } } }
 }
 
+/**
+ * `?chain=huge` (BTN-1191): a project of a thousand more tasks — 500 in ABC's chain over five milestones, every tenth
+ * waiting for the one before it, and 500 in the backlog, a third of them in no milestone.
+ */
+export function withHugeProject(state: EvenKeelState): EvenKeelState {
+  const title = (index: number) => `${TOPICS[index % TOPICS.length]} №${index + 1}`
+  const chained = Array.from({ length: 500 }, (_, index) =>
+    task(`ABC-${1000 + index}`, title(index), 'Todo', 'ToDo', index % 10 === 9 ? [`ABC-${999 + index}`] : [], `v1.${Math.floor(index / 100)} — этап`),
+  )
+  const waiting = Array.from({ length: 500 }, (_, index) =>
+    task(`ABC-${1500 + index}`, title(500 + index), 'Backlog', 'UnStarted', [], MILESTONES[index % MILESTONES.length]!, { priority: PRIORITIES[index % PRIORITIES.length]! }),
+  )
+  const ids = (tasks: typeof chained) => tasks.map((each) => each.id)
+  const order = state.chain.projects['ABC']!
+  const staged = new Set(ids(state.tasks.filter((each) => each.milestone !== null)))
+  const at = order.order.findLastIndex((id) => staged.has(id)) + 1
+  const ABC = { ...order, order: order.order.toSpliced(at, 0, ...ids(chained)), backlog: [...order.backlog, ...ids(waiting)] }
+  return { ...state, tasks: [...state.tasks, ...chained, ...waiting], chain: { ...state.chain, projects: { ...state.chain.projects, ABC } } }
+}
+
 /** `?backlog=many` (BTN-982): 64 more backlog tasks in ABC, every fifth with a run, so the panel shows "More" and the search has something to find. */
 export function withLongBacklog(state: EvenKeelState): EvenKeelState {
   const made = Array.from({ length: 64 }, (_, index) => {

@@ -36,7 +36,7 @@ import { withFix } from './fakeFix.js'
 import { withLiveMilestones, withMilestonePreview, withSavedMilestoneOrder } from './fakeMilestones.js'
 import { withDragPreview } from './fakeDrag.js'
 import { isGroupFamilies, withFamilies, withGroupFamilies } from './fakeFamilies.js'
-import { withBacklogLinks, withChangedText, withLongBacklog, withLongChain } from './fakeBacklog.js'
+import { withBacklogLinks, withChangedText, withHugeProject, withLongBacklog, withLongChain } from './fakeBacklog.js'
 import { fakeCompare, fakeRuleDiff, fakeRules } from './fakeRules.js'
 import { fakeSteps } from './fakeSteps.js'
 import { fakeLeakInside } from './fakeLeakInside.js'
@@ -420,6 +420,7 @@ export function createFakeSource(search: string): LiveSource {
   }
   if (params.get('backlog') === 'many' && current.state !== null) current.state = withLongBacklog(current.state)
   if (params.get('chain') === 'long' && current.state !== null) current.state = withLongChain(current.state)
+  if (params.get('chain') === 'huge' && current.state !== null) current.state = withHugeProject(current.state)
   if (params.get('backlog') === 'changed' && current.state !== null) current.state = withChangedText(current.state)
   if (params.get('backlog') === 'links' && current.state !== null) current.state = withBacklogLinks(current.state)
   if (current.state !== null) current.state = withBlockers(current.state, params)
