@@ -34,7 +34,7 @@ export function activeMilestone(tasks: Task[], current: string | undefined): Tas
   )
 }
 
-function builds(tasks: Task[]): boolean {
+export function builds(tasks: Task[]): boolean {
   try {
     chainOrder(tasks)
     return true
@@ -43,11 +43,14 @@ function builds(tasks: Task[]): boolean {
   }
 }
 
-/** The task with the donor's milestone, only when the chain and its blockers allow filling it. */
-export function milestoneCandidate(task: Task, donor: Task | undefined, planned: Task[]): Task {
-  if (task.milestone !== null || donor?.milestone == null || !builds(planned)) return task
+/**
+ * The task with the donor's milestone, only when the chain and its blockers allow filling it: `allows` — whether their
+ * order builds with the task as given.
+ */
+export function milestoneCandidate(task: Task, donor: Task | undefined, allows: (task: Task) => boolean): Task {
+  if (task.milestone !== null || donor?.milestone == null || !allows(task)) return task
   const candidate = { ...task, milestone: donor.milestone }
-  return builds(planned.map((each) => (each.id === task.id ? candidate : each))) ? candidate : task
+  return allows(candidate) ? candidate : task
 }
 
 /**
@@ -77,7 +80,7 @@ export class MilestoneFiller {
 
     const filled: MilestoneFill[] = []
     for (const task of bare) {
-      const candidate = milestoneCandidate(task, donor, planned)
+      const candidate = milestoneCandidate(task, donor, (as) => builds(planned.map((each) => (each.id === task.id ? as : each))))
       try {
         if (candidate !== task && (await this.options.assign(task.id, donor.id))) {
           planned = planned.map((each) => (each.id === task.id ? candidate : each))

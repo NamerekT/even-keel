@@ -7,50 +7,247 @@ export const byNumber = (a: string, b: string) => numeric.compare(a, b)
 type Graph = Map<string, Set<string>>
 
 export function chainOrder(tasks: Task[], preferred: string[] = []): string[] {
-  const plan = planOf(tasks)
-  const rank = new Map(preferred.map((id, index) => [id, index]))
-  const priority = priorityOf(tasks)
-  const compare = (a: string, b: string) =>
-    (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) ||
-    (plan.ranks.get(a) ?? Infinity) - (plan.ranks.get(b) ?? Infinity) ||
-    priority(a) - priority(b) ||
-    byNumber(a, b)
+  const graph = new OrderGraph(tasks)
+  const order = graph.run(preferred)
+  if (order.length < graph.size) throw deadlock(tasks, new Set(order))
+  return order
+}
 
-  const pending: Graph = new Map([...plan.blockers].map(([id, deps]) => [id, new Set([...deps, ...plan.earlier.get(id)!])]))
-  const waiting = new Map<string, string[]>()
-  const ready: string[] = []
-  for (const [id, deps] of pending) {
-    if (deps.size === 0) ready.push(id)
-    for (const dep of deps) {
-      const list = waiting.get(dep)
-      if (list === undefined) waiting.set(dep, [id])
-      else list.push(id)
+/**
+ * What each task of a set waits for, prepared once. `run` orders them, and with `added` — them with that task too, which
+ * only adds to what each waits for, so nothing is built anew (BTN-2825). An `added` already of the set only takes its
+ * milestone.
+ */
+export class OrderGraph {
+  private readonly ids: string[]
+  private readonly index: Map<string, number>
+  /** The tasks that wait for each one. */
+  private readonly next: number[][]
+  private readonly waits: Int32Array
+  /** The tasks under each parent, and those each id blocks, whether it is of the set or not. */
+  private readonly under = new Map<string, number[]>()
+  private readonly blocks = new Map<string, number[]>()
+  private readonly ranks = new Map<TaskMilestone, number>()
+  private readonly rankCount: number
+  private readonly rank: Int32Array
+  private readonly priority: Int32Array
+  private readonly numbers: Map<string, number>
+
+  /** `extras` — the tasks `run` may be given as `added`; `mode` — the `milestoneMode` of the set with any of them. */
+  constructor(tasks: readonly Task[], extras: readonly Task[] = [], mode = milestoneMode(milestonesOf(tasks))) {
+    const own = [...new Map(tasks.map((task) => [task.id, task])).values()]
+    this.ids = own.map((task) => task.id)
+    this.index = new Map(this.ids.map((id, at) => [id, at]))
+    this.numbers = new Map([...new Set([...this.ids, ...extras.map((task) => task.id)])].sort(byNumber).map((id, at) => [id, at]))
+
+    // An extra whose milestone would change the comparator is never given to this graph.
+    const milestones = milestonesOf([...tasks, ...extras]).filter((each) => mode === null || milestoneMode([each]) === mode)
+    const compare = comparatorOf(mode)
+    milestones.sort(compare)
+    let last = 0
+    for (const [at, milestone] of milestones.entries()) {
+      if (at > 0 && compare(milestones[at - 1]!, milestone) !== 0) last++
+      this.ranks.set(milestone, last)
     }
-  }
-  ready.sort(compare)
-  const order: string[] = []
-  while (pending.size > 0) {
-    const next = ready.shift()
-    if (next === undefined) throw deadlock(pending, plan, tasks)
-    order.push(next)
-    pending.delete(next)
-    for (const id of waiting.get(next) ?? []) {
-      const deps = pending.get(id)
-      if (deps === undefined) continue
-      deps.delete(next)
-      if (deps.size === 0) {
-        let low = 0
-        let high = ready.length
-        while (low < high) {
-          const mid = (low + high) >>> 1
-          if (compare(ready[mid]!, id) < 0) low = mid + 1
-          else high = mid
-        }
-        ready.splice(low, 0, id)
+    this.rankCount = milestones.length === 0 ? 0 : last + 1
+
+    this.rank = new Int32Array(own.map((task) => this.rankOf(task)))
+    this.priority = new Int32Array(own.map((task) => PRIORITIES.indexOf(task.priority)))
+    for (const [at, task] of own.entries()) {
+      for (const parent of ancestorsOf(task)) addTo(this.under, parent, at)
+      for (const blocker of task.blockedBy) addTo(this.blocks, blocker, at)
+    }
+    this.next = this.ids.map(() => [])
+    this.waits = new Int32Array(own.length)
+    const wait = (first: number, then: number) => {
+      this.next[first]!.push(then)
+      this.waits[then]!++
+    }
+    for (const [at, task] of own.entries()) {
+      for (const blocker of task.blockedBy) {
+        const first = this.index.get(blocker)
+        // A parent closes only with its subtasks (BTN-1235): one outside the set that blocks a task stands for them.
+        if (first !== undefined) wait(first, at)
+        else for (const subtask of this.under.get(blocker) ?? []) wait(subtask, at)
+      }
+      for (const parent of ancestorsOf(task)) {
+        const then = this.index.get(parent)
+        if (then !== undefined) wait(at, then)
       }
     }
   }
-  return order
+
+  get size(): number {
+    return this.ids.length
+  }
+
+  /**
+   * The ids in the order; fewer than the tasks when what is left waits for itself. `preferred` goes before everything
+   * else, as far as the blockers and milestones allow. With `after` the order ends at the task that follows it.
+   */
+  run(preferred: readonly string[] = [], added?: Task, after?: string): string[] {
+    return this.walk(preferred, added, after)
+  }
+
+  /** Whether the order of the tasks, `added` among them, has them all: asked without putting them in order. */
+  builds(added: Task): boolean {
+    return this.walk(undefined, added).length === this.ids.length + (this.index.has(added.id) ? 0 : 1)
+  }
+
+  /** What `chainOrder` of `tasks` throws, these being the graph's with `added` and not building. */
+  refusal(tasks: Task[], added: Task): Error {
+    return deadlock(tasks, new Set(this.walk(undefined, added)))
+  }
+
+  /** `preferred` left out — the tasks are taken in any order that keeps the blockers and milestones. */
+  private walk(preferred: readonly string[] | undefined, added?: Task, after?: string): string[] {
+    const own = this.ids.length
+    const known = added === undefined ? undefined : this.index.get(added.id)
+    const fresh = added !== undefined && known === undefined ? added : undefined
+    const size = fresh === undefined ? own : own + 1
+    const waits = new Int32Array(size)
+    waits.set(this.waits)
+    const rank = new Int32Array(size)
+    rank.set(this.rank)
+    const priority = new Int32Array(size)
+    priority.set(this.priority)
+    if (known !== undefined) rank[known] = this.rankOf(added!)
+
+    // The edges of the added task: `into` — how many of each task's finishing it waits for, `out` — who waits for it.
+    const into = new Int32Array(fresh === undefined ? 0 : size)
+    const out: number[] = []
+    if (fresh !== undefined) {
+      rank[own] = this.rankOf(fresh)
+      priority[own] = PRIORITIES.indexOf(fresh.priority)
+      const parents = ancestorsOf(fresh)
+      const waitFor = (first: number) => {
+        into[first]!++
+        waits[own]!++
+      }
+      const holds = (then: number) => {
+        out.push(then)
+        waits[then]!++
+      }
+      for (const blocker of fresh.blockedBy) {
+        const first = blocker === fresh.id ? own : this.index.get(blocker)
+        if (first !== undefined) waitFor(first)
+        else {
+          for (const subtask of this.under.get(blocker) ?? []) waitFor(subtask)
+          if (parents.includes(blocker)) waitFor(own)
+        }
+      }
+      for (const subtask of this.under.get(fresh.id) ?? []) waitFor(subtask)
+      for (const then of this.blocks.get(fresh.id) ?? []) holds(then)
+      for (const parent of parents) {
+        const then = this.index.get(parent)
+        if (parent === fresh.id) waitFor(own)
+        else if (then !== undefined) holds(then)
+        else for (const blocked of this.blocks.get(parent) ?? []) holds(blocked)
+      }
+    }
+
+    const idAt = (at: number) => (at === own ? fresh!.id : this.ids[at]!)
+    // A milestone starts only when the earlier ones have no task left: its ready tasks stay aside till then.
+    const left = new Int32Array(this.rankCount)
+    for (let at = 0; at < size; at++) if (rank[at]! >= 0) left[rank[at]!]!++
+    let open = 0
+    while (open < this.rankCount && left[open] === 0) open++
+    const aside: number[][] = []
+    const ready: Queue = preferred === undefined ? [] : new Heap(this.keys(preferred, rank, priority, idAt))
+    const release = (task: number) => {
+      const milestone = rank[task]!
+      if (milestone > open) (aside[milestone] ??= []).push(task)
+      else ready.push(task)
+    }
+    for (let at = 0; at < size; at++) if (waits[at] === 0) release(at)
+
+    const order: string[] = []
+    let last = false
+    const done = (then: number) => {
+      if (--waits[then]! === 0) release(then)
+    }
+    for (let task = ready.pop(); task !== undefined; task = ready.pop()) {
+      const id = idAt(task)
+      order.push(id)
+      if (last) break
+      last = id === after
+      const milestone = rank[task]!
+      if (milestone >= 0 && --left[milestone]! === 0 && milestone === open) {
+        do open++
+        while (open < this.rankCount && left[open] === 0)
+        for (const held of aside[open] ?? []) ready.push(held)
+      }
+      if (task === own) for (const then of out) done(then)
+      else {
+        for (const then of this.next[task]!) done(then)
+        for (let edges = into[task] ?? 0; edges > 0; edges--) done(own)
+      }
+    }
+    return order
+  }
+
+  /** One number a task to compare by: the preferred place, then the milestone (none — after all), the priority, the id. */
+  private keys(preferred: readonly string[], rank: Int32Array, priority: Int32Array, idAt: (at: number) => string): Float64Array {
+    const place = new Map(preferred.map((id, at) => [id, at]))
+    const keys = new Float64Array(rank.length)
+    for (let at = 0; at < keys.length; at++) {
+      const id = idAt(at)
+      const milestone = rank[at]! < 0 ? this.rankCount : rank[at]!
+      keys[at] = (((place.get(id) ?? preferred.length) * (this.rankCount + 1) + milestone) * PRIORITIES.length + priority[at]!) * this.numbers.size + this.numbers.get(id)!
+    }
+    return keys
+  }
+
+  private rankOf(task: Task): number {
+    return task.milestone === null ? -1 : this.ranks.get(task.milestone)!
+  }
+}
+
+/** The tasks ready to be taken; a plain array takes the last one put. */
+interface Queue {
+  push(task: number): unknown
+  pop(): number | undefined
+}
+
+function addTo(lists: Map<string, number[]>, key: string, value: number): void {
+  const list = lists.get(key)
+  if (list === undefined) lists.set(key, [value])
+  else list.push(value)
+}
+
+/** A binary heap of the indices of `keys`, the least key on top. */
+class Heap {
+  private readonly items: number[] = []
+
+  constructor(private readonly keys: Float64Array) {}
+
+  push(item: number): void {
+    const { items, keys } = this
+    let at = items.length
+    while (at > 0) {
+      const up = (at - 1) >> 1
+      if (keys[items[up]!]! <= keys[item]!) break
+      items[at] = items[up]!
+      at = up
+    }
+    items[at] = item
+  }
+
+  pop(): number | undefined {
+    const { items, keys } = this
+    const top = items[0]
+    const item = items.pop()
+    if (item === undefined || items.length === 0) return top
+    let at = 0
+    for (let child = 1; child < items.length; child = at * 2 + 1) {
+      if (child + 1 < items.length && keys[items[child + 1]!]! < keys[items[child]!]!) child++
+      if (keys[item]! <= keys[items[child]!]!) break
+      items[at] = items[child]!
+      at = child
+    }
+    items[at] = item
+    return top
+  }
 }
 
 export function withFresh(tasks: Task[], order: string[], fresh: string[], pinned: number): string[] {
@@ -77,7 +274,7 @@ export function checkOrder(tasks: Task[], order: string[]): void {
   for (const [id, index] of position) {
     const blocker = plan.blockers.get(id)!.find((other) => later(other, index))
     if (blocker !== undefined) throw fail('order.blocked', { task: id, blocker })
-    const earlier = plan.earlier.get(id)!.find((other) => later(other, index))
+    const earlier = plan.earlier(id).find((other) => later(other, index))
     if (earlier !== undefined) {
       throw fail('order.milestone', { task: id, milestone: String(milestones.get(id)), earlier, earlierMilestone: String(milestones.get(earlier)) })
     }
@@ -183,7 +380,7 @@ function blockersFirst(group: string[], blockers: ReadonlyMap<string, readonly s
 
 export function precedence(tasks: Task[]): Map<string, string[]> {
   const plan = planOf(tasks)
-  return new Map([...plan.blockers].map(([id, deps]) => [id, [...deps, ...plan.earlier.get(id)!]]))
+  return new Map([...plan.blockers].map(([id, deps]) => [id, [...deps, ...plan.earlier(id)]]))
 }
 
 /** The `trackerOrder` source of a project's saved milestone order (`withMilestoneOrder`): one rank per label, no fallback. */
@@ -191,11 +388,24 @@ export const MANUAL_ORDER = 'even-keel:manual'
 
 /** Choose one ordering policy for the complete set, so missing or foreign positions cannot introduce cycles. */
 export function milestoneComparator(milestones: readonly TaskMilestone[]): typeof compareMilestones {
+  return comparatorOf(milestoneMode(milestones))
+}
+
+/** The tracker whose own positions order the milestones; `null` — not all have one of its, and the fallback order does. */
+export function milestoneMode(milestones: readonly TaskMilestone[]): string | null {
   const source = milestones[0]?.trackerOrder?.source
   const native = source !== undefined && milestones.every((each) => each.trackerOrder?.source === source && Number.isFinite(each.trackerOrder.value))
-  if (!native) return compareMilestones
-  if (source === MANUAL_ORDER) return (a, b) => a.trackerOrder!.value - b.trackerOrder!.value
+  return native ? source : null
+}
+
+function comparatorOf(mode: string | null): typeof compareMilestones {
+  if (mode === null) return compareMilestones
+  if (mode === MANUAL_ORDER) return (a, b) => a.trackerOrder!.value - b.trackerOrder!.value
   return (a, b) => a.trackerOrder!.value - b.trackerOrder!.value || compareMilestones(a, b)
+}
+
+export function milestonesOf(tasks: readonly Task[]): TaskMilestone[] {
+  return tasks.flatMap((task) => (task.milestone === null ? [] : [task.milestone]))
 }
 
 /** The total fallback order, also used when native positions tie. */
@@ -217,7 +427,8 @@ interface Plan {
   blockers: Map<string, string[]>
   /** `task → blocker → parent`: the blocker stands for the parent of the task's `blockedBy`, which is outside the list. */
   via: Map<string, Map<string, string>>
-  earlier: Map<string, string[]>
+  /** The tasks of the earlier milestones; asked per task, as all at once they are a square of the set. */
+  earlier: (id: string) => string[]
   ranks: Map<string, number>
 }
 
@@ -248,12 +459,10 @@ function planOf(tasks: Task[]): Plan {
     }),
   )
   const ranks = milestoneRanks(tasks)
-  const earlier = new Map(
-    tasks.map((task) => {
-      const own = ranks.get(task.id)
-      return [task.id, own === undefined ? [] : tasks.filter((other) => (ranks.get(other.id) ?? Infinity) < own).map((other) => other.id)]
-    }),
-  )
+  const earlier = (id: string) => {
+    const own = ranks.get(id)
+    return own === undefined ? [] : tasks.filter((other) => (ranks.get(other.id) ?? Infinity) < own).map((other) => other.id)
+  }
   return { blockers, via, earlier, ranks }
 }
 
@@ -292,8 +501,11 @@ function compareVersions(a: number[], b: number[]): number {
   return 0
 }
 
-function deadlock(pending: Graph, plan: Plan, tasks: Task[]): Error {
-  const blockerKnot = knot(new Map([...pending.keys()].map((id) => [id, new Set(plan.blockers.get(id)!.filter((other) => pending.has(other)))])))
+/** Why no order builds: `ordered` — the tasks one reached, what is left waits for itself. */
+function deadlock(tasks: Task[], ordered: ReadonlySet<string>): Error {
+  const plan = planOf(tasks)
+  const pending = new Set(tasks.map((task) => task.id).filter((id) => !ordered.has(id)))
+  const blockerKnot = knot(new Map([...pending].map((id) => [id, new Set(plan.blockers.get(id)!.filter((other) => pending.has(other)))])))
   if (blockerKnot.size > 0) return fail('order.cycle', { path: pathOf(findCycle(blockerKnot), plan) })
 
   const milestones = milestonesById(tasks)
@@ -305,7 +517,8 @@ function deadlock(pending: Graph, plan: Plan, tasks: Task[]): Error {
       return fail('order.later', { task: id, milestone: String(milestones.get(id)), blocker, blockerMilestone: String(milestones.get(blocker)) })
     }
   }
-  return fail('order.against', { path: pathOf(findCycle(pending), plan) })
+  const waits = new Map([...pending].map((id) => [id, new Set([...plan.blockers.get(id)!, ...plan.earlier(id)].filter((other) => pending.has(other)))]))
+  return fail('order.against', { path: pathOf(findCycle(waits), plan) })
 }
 
 /** The cycle as the tracker's links make it: a parent outside the list stands between a task and its subtask. */
