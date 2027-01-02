@@ -347,14 +347,6 @@ If it is wrong: Google says "Couldn't sign you in", or a site calls the browser 
 
 If it is wrong: the list is empty or a site stays signed in. The sites' own sign-out button still works.
 
-## The panel's tabs reordered in the desktop app (BTN-2720)
-
-The tabs of the panel beside a chat are dragged into any order ([how it works](../web/session-panel/side-panel.md#tabs)). On `dev:fake` in Chromium the shown tab's content was neither drawn anew nor moved through reorders, so by the code the app is asked nothing about its view of the site. Never seen in the installed app, where the site is a view of its own.
-
-**Check**: open two sites in tabs of a chat in the app, type into a form on one, drag the tabs both ways, the pointer straying down over the site too. The site keeps the text and does not blink, and the tab drops where it was let go.
-
-If it is wrong: the site loads again or flashes at a move, or a tab let go over the site goes back; drag along the strip, or move it by Ctrl+Shift and an arrow.
-
 ## A dev server's page in a tab of the installed app (BTN-2779)
 
 The machine's end of the tunnel to its `localhost` takes any number of stream resets ([how it works](../browser/app.md#traps)). Checked with the real proxy, the machine's end and a Vite server's 1552 modules on one computer; before the change the installed app answered 502 there. Not seen in the app since.
