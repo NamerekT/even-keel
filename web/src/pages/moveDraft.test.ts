@@ -97,6 +97,14 @@ it('takes no refusal of the last send along, and leaves the files sent to the ol
   expect(kept(from)).toEqual({ ...only(''), uploads: 1 })
 })
 
+it.each([['Unsent words'], ['']])('takes the refusal along when asked, with the text %j (BTN-2830)', async (text) => {
+  const failure = { code: 'chats.noMachine', params: {} } as Draft['failure']
+  keep({ text, files: [], failure })
+  await module.moveDraft(from, to, true)
+  expect(kept(to)).toEqual({ ...only(text), failure })
+  expect(kept(from)).toBeUndefined()
+})
+
 it('writes nothing for a chat without a draft', async () => {
   await module.moveDraft(from, to)
   expect(database.drafts.size).toBe(0)

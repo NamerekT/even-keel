@@ -240,6 +240,10 @@ function toolsChat(state: EvenKeelState, project: string): ChatCard {
   })
 }
 
+/** One time a load: a returned letter dated anew on each read of the mailbox goes back into the field again. */
+const LOADED = Date.now()
+const posted = (minutes: number) => new Date(LOADED - minutes * 60_000).toISOString()
+
 /**
  * A letter of a fake chat's mailbox: the working chat's is waiting with a picture (BTN-1431), the cold Codex one's came
  * back (BTN-1346).
@@ -248,10 +252,10 @@ function fakeMail(card: ChatCard): Mail[] {
   const letter = { id: 0, task: card.id, sessionId: card.sessionId ?? '', files: [], event: null, reason: null, settledAt: null }
   if (card.id === fakeChatId(card.project, 3)) {
     const files = ['C:\\repos\\example-project\\.temp\\inbox\\paste-20261121-160801.png']
-    return [{ ...letter, id: 1, text: 'Only the runs on the Windows runner, please.', files, postedAt: ago(0.5), fate: 'waiting' }]
+    return [{ ...letter, id: 1, text: 'Only the runs on the Windows runner, please.', files, postedAt: posted(0.5), fate: 'waiting' }]
   }
   if (card.id === fakeChatId(card.project, 4))
-    return [{ ...letter, id: 2, text: 'Add the attachments to the format too.', postedAt: ago(142), fate: 'returned', reason: 'gone', settledAt: ago(141) }]
+    return [{ ...letter, id: 2, text: 'Add the attachments to the format too.', postedAt: posted(142), fate: 'returned', reason: 'gone', settledAt: posted(141) }]
   return []
 }
 
@@ -267,7 +271,8 @@ function ownPackagesAfter(body: Record<string, unknown>, old: ChatCard): Pick<Ch
  * whose session works with packages of its own (with `?packages=chat`), `?chats=empty`
  * an untitled chat with no session too, `?chats=cutOff` the Codex one's turn broken off by a restart, `?chats=live` — a message runs a whole turn (`fakeTurn.ts`), `?chats=busy` — two sessions
  * work, end their turns and are written to by themselves (`fakeBusyChats.ts`); by default four active (waiting, answered unread, working, cold on
- * Codex) and 25 archived; `?chats=away` with `?chain=pins` — the last choice's machine is off the link. Kept per page load, so a new chat, a message and a read stay until a reload.
+ * Codex) and 25 archived; `?chats=away` with `?chain=pins` — the last choice's machine is off the link, `?chats=launchFails` — "New session with this message"
+ * archives the chat and its new session does not start (BTN-2830). Kept per page load, so a new chat, a message and a read stay until a reload.
  * `changed` — a chat's session changed by itself, not on a query or a command of the page.
  */
 export function fakeChats(mode: string | null, changed: () => void = () => {}) {
@@ -483,13 +488,15 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
         // The new session may go to another machine (BTN-1711).
         const machine = typeof body.machine === 'string' ? body.machine : hit.found.machine
         made += 1
+        const failed = mode === 'launchFails'
         const next = card(state, hit.found.project, {
           id: fakeChatId(hit.found.project, NEW + made),
           agent,
           ...choice,
           ...(machine !== undefined && { machine }),
           title: hit.found.title,
-          state: 'starting',
+          state: failed ? 'new' : 'starting',
+          sessionId: null,
           context: null,
           last: { from: 'user', text, at },
           lastAt: at,
@@ -499,6 +506,7 @@ export function fakeChats(mode: string | null, changed: () => void = () => {}) {
         hit.list.active = [next, ...hit.list.active.filter((each) => each.id !== hit.found.id)]
         hit.list.archived = [{ ...hit.found, state: 'archived', archivedAt: at, successor: next.id, unread: false }, ...hit.list.archived]
         if (automatic.has(hit.found.id)) automatic.set(next.id, automatic.get(hit.found.id)!)
+        if (failed) throw fail('chats.noMachine', {})
         setTimeout(() => replace(next.id, { state: 'working', sessionId: `${next.id}-session` }), ANSWER_MS / 2)
         setTimeout(() => replace(next.id, { state: 'answered', unread: true, last: { from: 'agent', text: 'Picked up where the last chat stopped: the step waits on a port another run holds.', at: new Date().toISOString() } }), ANSWER_MS * 2)
         return next

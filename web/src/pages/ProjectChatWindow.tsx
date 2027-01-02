@@ -36,7 +36,7 @@ import { ChatRenewDialog } from './ChatRenewDialog.js'
 import { shownAsk } from './composerHold.js'
 import { openTabNote, useTabOnView } from './openTabNote.js'
 import { useChatAccounts } from './useChatAccounts.js'
-import { useChatDraft } from './useChatDraft.js'
+import { moveDraft, useChatDraft } from './useChatDraft.js'
 import { ComposerBanner } from './ComposerBanner.js'
 import { ComposerBox, ReadOnlyComposer } from './ComposerBox.js'
 import type { Selected } from './SelectionReply.js'
@@ -285,9 +285,22 @@ function ChatField({ chat, choice, session, parts, onChanged, onRenewed }: Field
       onChanged()
       onRenewed(next)
     }, false, asking, note.line)
-    if (!ok) return
+    // A refusal before the old chat was archived leaves the window as it is; so does a read that fails.
+    if (!ok) return followFailed().catch(() => {})
     if (!asking) command.current?.sent()
     setRenewal(null)
+  }
+
+  // A new session that failed to launch has left this chat in the archive: the message goes on, in the field of the chat
+  // that replaced it (BTN-2830). One that is starting or has a session got the message already.
+  const followFailed = async () => {
+    const old = await query<ChatCard | null>('chats/chat', { id: chat.id })
+    if (old?.successor == null) return
+    const next = await query<ChatCard | null>('chats/chat', { id: old.successor })
+    if (next?.state !== 'new') return
+    await moveDraft({ project: chat.project, task: chat.id }, { project: chat.project, task: next.id }, true)
+    onChanged()
+    onRenewed(next)
   }
 
   // The chat's machine's accounts tell its limit and the account offered first; the window may move the session (BTN-1711).

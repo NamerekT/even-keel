@@ -81,6 +81,13 @@ describe('noticesEn', () => {
     expect(noticeParts(notice('chain.noSession', { task: 'ABC-1' }), noticesEn, ADVICE)).toEqual({ head: 'no session of ABC-1 is known' })
   })
 
+  it('sends a chat command a restart cut off to no task and no chain (BTN-2830)', () => {
+    const chat = notice('machine.commandInterrupted', { command: 'chats.send' })
+    expect(page(chat)).toBe('machine: the machine stopped in the middle of chats.send and does not run it again; try it again')
+    expect(russian(chat)).not.toContain('цепочк')
+    expect(page(notice('machine.commandInterrupted', { command: 'port.launch' }))).toContain('resume the chain')
+  })
+
   it('has the advice of the same codes in both languages', () => {
     expect(Object.keys(adviceRu).sort()).toEqual(Object.keys(ADVICE).sort())
   })
