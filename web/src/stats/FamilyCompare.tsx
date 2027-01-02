@@ -52,7 +52,7 @@ export function FamilyCompare({ compare, beside = false }: { compare: StatsCompa
   return (
     <>
       <div className="rule-card__head family-compare__head"><h4 className="family-compare__title cap-text">{words.title}</h4><HelpTip text={words.note} /></div>
-      <div className="tasks__scroll"><table className="tasks family-compare">
+      <div className="data-table__scroll"><table className="data-table family-compare">
         <thead>
           <tr>
             <th>{words.model}</th>

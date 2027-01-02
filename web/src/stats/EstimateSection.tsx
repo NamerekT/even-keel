@@ -112,32 +112,32 @@ function Breakdown({ title, groups, label, limit }: { title: string; groups: Acc
   const rows = (list: AccuracyGroup[]) => list.map((group) => (
     <tr key={group.key ?? ''}>
       <td>{label(group.key)}</td>
-      <td className="tasks__num">{group.tasks}</td>
-      <td className="tasks__num">{formatShare(group.within)}</td>
-      <td className="tasks__num">{formatShare(group.within2)}</td>
-      <td className="tasks__num">{formatShare(group.baseline.within)}</td>
-      <td className="tasks__num">{formatRatio(group.ratio)}</td>
+      <td className="data-table__num">{group.tasks}</td>
+      <td className="data-table__num">{formatShare(group.within)}</td>
+      <td className="data-table__num">{formatShare(group.within2)}</td>
+      <td className="data-table__num">{formatShare(group.baseline.within)}</td>
+      <td className="data-table__num">{formatRatio(group.ratio)}</td>
     </tr>
   ))
   return (
     <div className="estimates__scroll">
-      <table className="tasks estimates__table">
+      <table className="data-table estimates__table">
         <thead>
           <tr>
             <th scope="col">{title}</th>
-            <th scope="col" className="tasks__num" title={t.stats.estimate.comparedTitle}>
+            <th scope="col" className="data-table__num" title={t.stats.estimate.comparedTitle}>
               {t.stats.estimate.tasks}
             </th>
-            <th scope="col" className="tasks__num" title={t.stats.estimate.withinTitle}>
+            <th scope="col" className="data-table__num" title={t.stats.estimate.withinTitle}>
               ×1.5
             </th>
-            <th scope="col" className="tasks__num" title={t.stats.estimate.within2Title}>
+            <th scope="col" className="data-table__num" title={t.stats.estimate.within2Title}>
               ×2
             </th>
-            <th scope="col" className="tasks__num" title={t.stats.estimate.baselineTitle}>
+            <th scope="col" className="data-table__num" title={t.stats.estimate.baselineTitle}>
               {t.stats.estimate.baselineColumn}
             </th>
-            <th scope="col" className="tasks__num" title={t.stats.estimate.medianTitle}>
+            <th scope="col" className="data-table__num" title={t.stats.estimate.medianTitle}>
               {t.stats.estimate.medianColumn}
             </th>
           </tr>
@@ -147,7 +147,7 @@ function Breakdown({ title, groups, label, limit }: { title: string; groups: Acc
         </tbody>
       </table>
       {limit !== undefined && ordered.length > limit && <Fold summary={t.stats.tasks.all(ordered.length)}>
-        <table className="tasks estimates__table"><tbody>{rows(ordered.slice(limit))}</tbody></table>
+        <table className="data-table estimates__table"><tbody>{rows(ordered.slice(limit))}</tbody></table>
       </Fold>}
     </div>
   )

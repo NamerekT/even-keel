@@ -424,6 +424,24 @@ export function PrevIcon() {
   )
 }
 
+/** The first one: two chevrons to the left. */
+export function FirstIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8.5 3.5 4 8l4.5 4.5M12.5 3.5 8 8l4.5 4.5" />
+    </svg>
+  )
+}
+
+/** The last one: two chevrons to the right. */
+export function LastIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3.5 3.5 8 8l-4.5 4.5M7.5 3.5 12 8l-4.5 4.5" />
+    </svg>
+  )
+}
+
 /** The next one: a chevron to the right. */
 export function NextIcon() {
   return (

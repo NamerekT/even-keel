@@ -1,5 +1,4 @@
 import type { StatsTaskRow } from '../../../src/stats/model.js'
-import { language } from '../i18n/index.js'
 
 export type Column = 'task' | 'project' | 'status' | 'cost' | 'limit' | 'estimate' | 'active' | 'wait' | 'sessions' | 'handoffs' | 'compacts' | 'spans'
 
@@ -26,22 +25,16 @@ export const COLUMNS: TaskColumn[] = [
 export const handoffs = (row: StatsTaskRow) => row.relays + row.checkpoints + row.restarts
 export const compacts = (row: StatsTaskRow) => row.compactsAuto + row.compactsManual
 
-function value(row: StatsTaskRow, column: Column): string | number {
+/** What a column sorts by; `null` — its cell is empty. */
+export function sortValue(row: StatsTaskRow, column: Column): string | number | null {
+  if (!filled(row, column)) return null
   switch (column) {
-    case 'task':
-      return row.task
-    case 'project':
-      return row.project
-    case 'status':
-      return row.status ?? ''
-    case 'limit':
-      return row.limit ?? -1
     case 'estimate':
-      return row.estimateH ?? -1
+      return row.estimateH
     case 'active':
-      return row.activeS ?? -1
+      return row.activeS
     case 'wait':
-      return row.waitS ?? -1
+      return row.waitS
     case 'handoffs':
       return handoffs(row)
     case 'compacts':
@@ -49,13 +42,6 @@ function value(row: StatsTaskRow, column: Column): string | number {
     default:
       return row[column]
   }
-}
-
-export function compare(a: StatsTaskRow, b: StatsTaskRow, column: Column): number {
-  const left = value(a, column)
-  const right = value(b, column)
-  if (typeof left === 'number' && typeof right === 'number') return left - right
-  return String(left).localeCompare(String(right), language, { numeric: true })
 }
 
 function filled(row: StatsTaskRow, column: Column): boolean {

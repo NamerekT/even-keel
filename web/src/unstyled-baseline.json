@@ -60,7 +60,6 @@
   "signin/SignInDialog.tsx": 1,
   "stats/Calendar.tsx": 2,
   "stats/RulesSection.tsx": 2,
-  "stats/common.tsx": 1,
   "tools/LastSessions.tsx": 1,
   "tools/PackageCatalog.tsx": 1,
   "ui/MoreMenu.tsx": 1,

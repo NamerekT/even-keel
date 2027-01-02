@@ -280,9 +280,9 @@
   overflow-x: auto;
 }
 
-.tasks.estimates__table th:first-child,
-.tasks.estimates__table td:first-child,
-.tasks.steps th:first-child {
+.data-table.estimates__table th:first-child,
+.data-table.estimates__table td:first-child,
+.data-table.steps th:first-child {
   min-width: 0;
 }
 
@@ -301,13 +301,13 @@
   font-size: 0.85em;
 }
 
-.tasks.steps th,
-.tasks.steps td {
+.data-table.steps th,
+.data-table.steps td {
   padding-left: 8px;
   padding-right: 8px;
 }
 
-.tasks.steps tbody th[scope='row'] {
+.data-table.steps tbody th[scope='row'] {
   padding-top: 7px;
   padding-bottom: 7px;
   border-bottom: 1px solid var(--rule);
@@ -374,121 +374,20 @@
 
 /* Tasks */
 
-/* `overflow-y` is named, or it computes to `auto` and an opened row takes this box, not the page, for its scroller. */
-.tasks__scroll {
-  container-type: inline-size;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
-.tasks {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-14);
-}
-
-.tasks {
-  --rule: color-mix(in srgb, var(--border) 55%, transparent);
-  --stripe: color-mix(in srgb, var(--surface-muted) 45%, transparent);
-}
-
-.tasks th {
-  padding: 7px 10px;
-  background: var(--surface-muted);
-  color: var(--fg-muted);
-  font-size: var(--text-12);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.tasks thead th:first-child {
-  border-radius: var(--radius-control) 0 0 var(--radius-control);
-}
-
-.tasks thead th:last-child {
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
-}
-
-.tasks td {
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--rule);
-  vertical-align: top;
-}
-
-.tasks tbody tr:last-child > td,
-.tasks.steps tbody tr:last-child > th[scope='row'] {
+.data-table.steps tbody tr:last-child > th[scope='row'] {
   border-bottom: 0;
 }
 
-.tasks tbody tr:nth-child(even of :not(.tasks__detail)) {
-  background: var(--stripe);
+/* A table's search stands at the end of its section's head, after the count and the joke. */
+.stats-section__head > .data-table-find {
+  order: 1;
 }
 
-.tasks tbody tr:not(.tasks__detail):hover {
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-}
-
-.tasks th:first-child,
-.tasks td:first-child {
-  min-width: 220px;
-}
-
-.tasks__sort {
-  font: inherit;
-  letter-spacing: inherit;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--fg-muted);
-  cursor: pointer;
-}
-
-.tasks th[aria-sort='ascending'] .tasks__sort,
-.tasks th[aria-sort='descending'] .tasks__sort {
-  color: var(--fg);
-}
-
-.tasks__num {
-  width: 1%;
-  text-align: right !important;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Positioned, so that a row gliding to its new place draws over the ones it passes (OrderGlide). */
-.tasks__row {
-  position: relative;
-  cursor: pointer;
-}
-
-.tasks tbody tr.tasks__row--open {
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
-}
-
-.tasks--list td {
-  vertical-align: middle;
-}
-
-/* The title takes what is left of the row and is cut after two lines; an opened row shows it whole. */
-.tasks__wide {
-  width: 100%;
-  max-width: 0;
-}
-
-.tasks__title {
-  display: -webkit-box;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.tasks__row--open .tasks__title {
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
+/* On a phone the field has a line of its own, from the card's edge. */
+@media (min-width: 761px) {
+  .stats-section__head:has(> .stats-remark) > .data-table-find {
+    margin-left: var(--space-8);
+  }
 }
 
 .tasks__status {
@@ -506,21 +405,13 @@
   background: linear-gradient(to left, color-mix(in srgb, var(--accent) 20%, transparent) calc(var(--share) * 100%), transparent 0) no-repeat right center / calc(100% - 12px) 62%;
 }
 
+/* The measure stands inside the head's padding: 96 px of column, which an empty search keeps too. */
+.data-table__room > .tasks__cost {
+  min-width: 76px;
+}
+
 .tasks__num--warn {
   color: var(--lamp-error);
-}
-
-.tasks__detail > td {
-  padding: 0;
-  border: 0;
-  background: var(--bg);
-}
-
-/* On a narrow screen the row scrolls sideways under it, and the detail stays as wide as the screen. */
-.tasks__fold {
-  position: sticky;
-  left: 0;
-  width: 100cqi;
 }
 
 .task-detail {
@@ -530,11 +421,6 @@
 
 .task-detail[data-gliding] {
   overflow: clip;
-}
-
-.tasks__row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 .tasks__task {
@@ -548,10 +434,6 @@
   font-family: var(--mono);
   font-size: var(--text-13);
   white-space: nowrap;
-}
-
-.tasks__more {
-  margin-top: 8px;
 }
 
 /* Project chats under the tasks (BTN-1233): a quiet box, one entry per project. */
