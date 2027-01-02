@@ -124,8 +124,11 @@ export interface TranscriptWindowProps {
   oneTalk?: boolean
   /** Whose tabs the side panel holds (BTN-2219); absent — the task's, or the session's without one. */
   panelKey?: string
-  /** The project whose packages a project chat's session gets; a task's is its own. */
-  packagesOf?: string
+  /**
+   * A project chat's project: its session's packages, tabs, sites, checks and usual times go by it. A task's window has
+   * it on `task` or `chat`, and a project chat's `task` must not: with it the window takes the chat for a task (BTN-2845).
+   */
+  chatProject?: string
   /** A project chat's own choice of packages over its project's. */
   packages?: Record<string, boolean>
   /** A `foot` that takes no message: an archived project chat, where the person opens no tabs of their own (BTN-2382). */

@@ -63,11 +63,12 @@ import './chatPanel.css'
 import './chatMini.css'
 
 /** The whole transcript of a session: prompts, texts uncut, tool calls with their shell commands; with `chat`, a reply box under it. */
-export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, launching, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, packagesOf, packages, readOnly = false, machine, openAt }: TranscriptWindowProps) {
+export function TranscriptWindow({ sessionId: session, account, live, chat, task, onCard, onClose, onBack, foot, known, blank, lead, feedTop, headMenu, initialPrompt, mail: ownMail, session: ownSession, launching, rename, accountQuiet, onOtherAccount, oneTalk, panelKey, chatProject, packages, readOnly = false, machine, openAt }: TranscriptWindowProps) {
   const actions = useLive()
   const { transcript, onTranscript, state } = actions
   const mail = chat?.mail ?? ownMail ?? (task?.project && session ? state?.mailbox[session] : undefined)
   const sessionId = session ?? ''
+  const project = task?.project ?? chat?.project ?? chatProject
   const [openedEmpty] = useState(session === null)
   const [openingTitle] = useState(task?.title)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -84,7 +85,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   const pinning = useFeedPin(listRef, '.transcript__lines')
   const { pinned, pin, hush, keepPlace, handlers: pinHandlers, raised, under, away, toEnd, release, reveal } = pinning
 
-  const feed = useTranscriptFeed({ session, sessionId, initialPrompt, mail, handover: chat?.handover ?? null, project: task?.project ?? chat?.project, transcript, list: listRef, away, keepPlace })
+  const feed = useTranscriptFeed({ session, sessionId, initialPrompt, mail, handover: chat?.handover ?? null, project, transcript, list: listRef, away, keepPlace })
   const { older, past, filled, missing, turn, commands, error, starting, awaitingFirstPrompt, lines, news, handing, usual, all, marks } = feed
   const chatFeed = useMemo(() => ({ list: listRef, reveal, reach: (at: string) => older.load({ at }) }), [])
   const { answered, asks, limited, onPage, entries, prepended, lastText, said } = useFeedEntries(feed, sessionId, task)
@@ -132,7 +133,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   /** The person writes here, so they open tabs of their own too (BTN-2382). */
   const starts = canCheck && !readOnly && task?.closed !== true
   const working = (chat?.session ?? ownSession) === undefined ? turn?.tool != null : turnSession(chat?.session, ownSession, false) !== null
-  const checks = useSessionChecks({ canCheck, project: task?.project ?? chat?.project, lines, live, working, call: turn?.tool ?? null, commands })
+  const checks = useSessionChecks({ canCheck, project, lines, live, working, call: turn?.tool ?? null, commands })
   const holdEnd = () => {
     pinned.current = true
     pin()
@@ -143,7 +144,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
     jump(tool)
   }, [])
   useChatViewport(dialogRef, narrow)
-  const beside = useChatSide({ sessionId, narrow, canCheck, starts, state, lines, all, commands, media, files, closeViewer, checks, composer: composerRef, dialog: dialogRef, chat, task, onCard, panelKey, packagesOf, packages, machine })
+  const beside = useChatSide({ sessionId, narrow, canCheck, starts, state, lines, all, commands, media, files, closeViewer, checks, composer: composerRef, dialog: dialogRef, chat, task, onCard, panelKey, chatProject, packages, machine })
   const { side, panelStart, places, tabHost, siteHint, chatFiles, paneled, hasPanel, panel } = beside
   const { chip, sheet } = lastCheck(checks.last, beside.openChecks)
   // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948).

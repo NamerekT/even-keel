@@ -22,6 +22,7 @@ Object.defineProperties(HTMLElement.prototype, {
 const command = vi.fn()
 const transcript = vi.fn()
 const query = vi.fn()
+const read = vi.fn(async (_name: string, _params?: unknown): Promise<unknown> => [])
 const saved = new Map<string, Draft>()
 vi.mock('./chatDraft.js', async (original) => ({
   ...await original<typeof import('./chatDraft.js')>(),
@@ -33,7 +34,7 @@ let live: unknown = null
 vi.mock('../live/context.js', () => ({
   useLive: () => ({
     state: live, command, deliver: command, transcript, query, session: async () => null, sentFileUrl: () => '/file.png', imageUrl: () => '/image.png',
-    read: async () => [],
+    read,
     onTranscript: (_id: string, listener: () => void) => { changed = listener; return () => {} },
   }),
 }))
@@ -648,6 +649,18 @@ it("gives the window its width transition with the checks panel, so the window a
   await render({ ...card, state: 'answered', sessionId: 'first-session' })
   expect(host.querySelector('.chat__task-toggle')).not.toBeNull()
   expect(host.querySelector('dialog')!.classList.contains('transcript--sided')).toBe(true)
+})
+
+it("asks the session's checks and usual times with the chat's project and shows the last check under the field (BTN-2845)", async () => {
+  live = { config: { projects: {} }, branchDrift: {}, sessions: [], account: { accounts: [] }, mailbox: {} }
+  transcript.mockResolvedValue({ lines: [{ kind: 'tool', at: card.lastAt, text: 'Bash npm test', tool: 'call-1', name: 'Bash', detail: 'npm test', took: 5_000, ended: { failed: false } }], turn: null })
+  read.mockImplementation(async (name) => (name === 'project/checks' ? { 'npm test': { kinds: ['test'], parts: [{ kind: 'test', runs: 1, exit: 'command' }] } } : []))
+  const host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+  await render({ ...card, state: 'answered', sessionId: 'first-session' })
+  await vi.waitFor(() => expect(host.querySelector('.chat-check-chip')).not.toBeNull())
+  expect(read).toHaveBeenCalledWith('project/checks', { project: 'project', commands: ['npm test'] })
+  expect(read).toHaveBeenCalledWith('project/usual', { project: 'project', session: 'first-session', commands: ['npm test'] })
 })
 
 async function permission(text?: string) {

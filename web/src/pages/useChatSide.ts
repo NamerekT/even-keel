@@ -20,7 +20,7 @@ import type { useFeedMedia } from './useFeedMedia.js'
 import { useSentTabs } from './useSentTabs.js'
 import type { useSessionChecks } from './useSessionChecks.js'
 
-type Given = Pick<TranscriptWindowProps, 'chat' | 'task' | 'onCard' | 'panelKey' | 'packagesOf' | 'packages' | 'machine'>
+type Given = Pick<TranscriptWindowProps, 'chat' | 'task' | 'onCard' | 'panelKey' | 'chatProject' | 'packages' | 'machine'>
 
 interface Beside extends Given {
   sessionId: string
@@ -41,7 +41,7 @@ interface Beside extends Given {
   dialog: RefObject<HTMLDialogElement | null>
 }
 
-export function useChatSide({ sessionId, narrow, canCheck, starts, state, lines, all, commands, media, files, closeViewer, checks, composer, dialog, chat, task, onCard, panelKey, packagesOf, packages, machine }: Beside) {
+export function useChatSide({ sessionId, narrow, canCheck, starts, state, lines, all, commands, media, files, closeViewer, checks, composer, dialog, chat, task, onCard, panelKey, chatProject, packages, machine }: Beside) {
   const project = chat?.project ?? task?.project
   const side = useChatPanel(panelKey ?? (project === undefined ? `session:${sessionId}` : `${project}/${chat?.task ?? task?.key}`), narrow, starts)
   useSentTabs(side, { session: sessionId, lines: all, media, files })
@@ -59,9 +59,9 @@ export function useChatSide({ sessionId, narrow, canCheck, starts, state, lines,
   const [places] = useState(() => new ChatPlaces())
   places.uncover = () => narrow && side.show(false)
   places.onView = () => (side.shown ? side.active : null)
-  const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? packagesOf, task: chat?.task, machine, takes: canCheck })
+  const tabHost = useHostedTabs(state, { session: sessionId, chat: side.chat, project: project ?? chatProject, task: chat?.task, machine, takes: canCheck })
   useOpenChat(tabHost === null || side.folded ? null : appChat(tabHost))
-  const siteHint = useSiteHint(canCheck ? (project ?? packagesOf) : undefined, side.chat, lines, side.folded, commands)
+  const siteHint = useSiteHint(canCheck ? (project ?? chatProject) : undefined, side.chat, lines, side.folded, commands)
   const openFile = useOpenFile(side)
   const chatFiles = useMemo<ChatFilesState>(() => ({ ...files, open: openFile }), [files, openFile])
   // The task panel at the left of the feed; a fix of main has no card, so its panel holds only the checks. On a phone
