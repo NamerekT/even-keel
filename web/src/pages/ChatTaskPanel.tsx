@@ -111,7 +111,7 @@ interface Props {
   screen?: { title: ReactNode; onBack: () => void }
   /** Changes when the session's turn moves on: a session that wrote to its task is read anew. */
   beat: string
-  /** Closes the chat and opens the full card of `task`, or of a task the text links to. */
+  /** Opens over the chat the full card of `task`, or of a task the text links to. */
   onCard: (task: string) => void
   /** Slides in as it appears. */
   slide: boolean

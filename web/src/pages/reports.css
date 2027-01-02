@@ -146,6 +146,12 @@
   font-size: var(--text-13);
 }
 
+/* The row's own button, above its stretched key. */
+.report-table--waits .report-line > .button {
+  position: relative;
+  z-index: 1;
+}
+
 .report-table--limits .report-line {
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.8fr);
 }

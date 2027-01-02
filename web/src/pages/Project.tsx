@@ -92,7 +92,9 @@ import { chunkOf } from '../ui/chunk.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import { publishChats } from '../search/pageStore.js'
 import { describable } from '../search/remote.js'
-import { chatCall, OpenCard, useCardAddress } from './OpenCard.js'
+import { cardOnTop, OpenCard, useCardAddress } from './OpenCard.js'
+import { talkedTask, useTalkEnd } from './taskChat.js'
+import { useWindowOrder } from './useWindowOrder.js'
 import './project.css'
 
 const OutsideView = lazy(async () => ({ default: (await import('./OutsideView.js')).OutsideView }))
@@ -185,10 +187,10 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   useEffect(() => publishChats(key, chats.chats), [key, chats.chats])
   // The card's edits, counted for the "Outside the chain" view: it is read apart from the state (BTN-1673).
   const [edits, setEdits] = useState(0)
-  // Each card opened over a chat (BTN-2027) counts here: an open card under the chat is raised to the top.
-  const [lift, setLift] = useState(0)
   const { opened, open: openCard, close: closeCard, fields } = useCardAddress()
   const reports = useReportAddress()
+  const endTalk = useTalkEnd()
+  useWindowOrder(cardOnTop(location))
   if (!state.projects.includes(key)) return <NotFound what={t.notFound.project(key)} />
   const rules = settings?.chain ?? DEFAULT_RULES
   const adding: Adding | null = !builtin
@@ -246,11 +248,6 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
   const tracker = state.trackers.find((view) => view.projects.includes(key))
   const links = taskLinks(withParents(state.tasks, state.parents?.[key] ?? []), state.sessions, lanesOf(state.chain, key), state.chain.projects[key]?.blockers)
   const reportsOpen = reports.reports.length > 0 || reports.archive !== null || reports.settings !== null
-  // A key in a chat's feed: the card over the chat, which stays open under it.
-  const openCardOver = (task: string) => {
-    openCard(task)
-    setLift((count) => count + 1)
-  }
   // The project's packages over its page (BTN-802), the settings panel kept open under them.
   const search = new URLSearchParams(location.search)
   const packagesOpen = search.has(PACKAGES_PARAM)
@@ -360,8 +357,8 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
               onCard={openCard}
               onClose={close}
               onChatting={(open) => onChatting(selected.id, open)}
-              talk={chatCall(location) === selected.id}
-              onTalk={() => navigate({ search: location.search, hash: location.hash }, { replace: true })}
+              talk={talkedTask(location) === selected.id}
+              onTalkEnd={endTalk}
             />
           )}
           {backlogOpen && (
@@ -439,13 +436,14 @@ export function Project({ state, project: key }: { state: EvenKeelState; project
       )}
       {reportsOpen && (
         <LazyWindow chunk={reportWindowsChunk} size="wide" label={t.common.opening} onClose={reports.close}>
-          {(ReportWindows) => <ReportWindows state={state} address={reports} onTask={openCard} onShown={() => setLift((count) => count + 1)} />}
+          {(ReportWindows) => <ReportWindows state={state} address={reports} onTask={openCard} />}
         </LazyWindow>
       )}
-      {opened !== null && <OpenCard state={state} task={opened} lift={lift} onOpen={openCard} onClose={closeCard} fields={fields} onChanged={() => setEdits((count) => count + 1)} />}
+      {opened !== null && <OpenCard state={state} task={opened} onOpen={openCard} onClose={closeCard} fields={fields} onChanged={() => setEdits((count) => count + 1)} />}
     </section>
   )
-  return <CardOverContext.Provider value={openCardOver}>{page}</CardOverContext.Provider>
+  // A key in a chat's feed opens the card over the chat, which stays open under it.
+  return <CardOverContext.Provider value={openCard}>{page}</CardOverContext.Provider>
 }
 
 /**

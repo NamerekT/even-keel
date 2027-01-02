@@ -71,7 +71,7 @@ A package you turn on or off in the project reaches a running session by itself,
 
 ### The task beside the chat
 
-The sidebar button at the left of the head, the task key beside it, or Ctrl+B (Cmd+B on a Mac) opens the task beside the chat: its status, description, attachments and comments, read only, kept up to date as the task changes. **Open the card** at its bottom closes the chat and opens the full card, where you edit the task and comment.
+The sidebar button at the left of the head, the task key beside it, or Ctrl+B (Cmd+B on a Mac) opens the task beside the chat: its status, description, attachments and comments, read only, kept up to date as the task changes. **Open the card** at its bottom opens the full card over the chat, where you edit the task and comment; close it, and the chat is where you left it.
 
 The browser remembers whether the panel was open and which of its tabs, **Task** or **Checks**, you chose last, and every chat opens that way. On a narrow window the panel lies over the feed; on a phone the button opens the full card instead, and closing it brings the same chat back, your unsent reply still in the box.
 

@@ -149,10 +149,6 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
   // A phone has no status line: the ring in the head opens its facts in a sheet (BTN-1948).
   const status = narrow ? null : <ChatStatus facts={facts} scale={scale} edits={edits} session={listedSession} starting={starting} check={chip} {...(accountQuiet === undefined ? {} : { quiet: accountQuiet })} />
   const checksList = <ChecksList blocks={checks.blocks} usual={usual} onCall={jumpFromChecks} />
-  const leaveForCard = (key: string) => {
-    shut()
-    onCard?.(key)
-  }
   const onHotkey = useDialogHotkey('chatTask', beside.toggleTask)
   const onPanelHotkey = useDialogHotkey('chatPanel', () => togglePanel(side, dialogRef.current))
 
@@ -199,7 +195,7 @@ export function TranscriptWindow({ sessionId: session, account, live, chat, task
       <ChatMedia.Provider value={lines === undefined && error === null ? null : media.items}>
       <ChatPlacesLink.Provider value={places}>
       <ChatFrame panel={side} narrow={narrow} news={{ said, waits: waitsIn(side.chat, waiting != null && answered.has(waiting.id) ? null : waiting, state) }} onClose={shut}>
-        <TranscriptPanels beside={beside} checks={checks} list={checksList} narrow={narrow} canCheck={canCheck} task={task} beat={chat?.session.lamp ?? ''} onCard={leaveForCard} />
+        <TranscriptPanels beside={beside} checks={checks} list={checksList} narrow={narrow} canCheck={canCheck} task={task} beat={chat?.session.lamp ?? ''} onCard={(key) => onCard?.(key)} />
         <div className="session-window__body" data-feed-raised={raised || undefined} data-feed-under={under || undefined} {...drop.handlers}>
           {drop.over && (
             <div className="chat__drop" aria-hidden="true">
