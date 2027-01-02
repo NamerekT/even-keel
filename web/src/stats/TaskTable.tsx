@@ -14,6 +14,7 @@ import { SessionsDetail } from './SessionsDetail.js'
 import { WeekFact, compactsColumn, compactsTip, costColumn, costTip, limitColumn, limitOf } from './spendColumns.js'
 import { compacts, detailColumns, handoffs, limitMode, shownColumns, sortValue, type Column, type LimitMode, type TaskColumn } from './taskColumns.js'
 import './taskList.css'
+import './taskTable.css'
 
 function remarkText(remark: TasksRemark | null): string | null {
   if (remark === null) return null
@@ -142,7 +143,7 @@ export function TaskTable({ tasks, trackerUrls, fold }: { tasks: StatsTaskRow[];
         </>
       }
     >
-      {tasks.length === 0 ? <p className="placeholder">{t.stats.tasks.empty}</p> : table}
+      {tasks.length === 0 ? <p className="placeholder">{t.stats.tasks.empty}</p> : <div className="tasks-table">{table}</div>}
     </Section>
   )
 }
