@@ -40,6 +40,16 @@ describe('mergingTasks (BTN-1834)', () => {
     expect(mergingTasks(state, now(3_000))).toEqual(new Set())
   })
 
+  it('takes a turn a restart broke off as a question before any check (BTN-2829)', () => {
+    const state = source([lane()], [session({ cutOff: true })])
+    expect(mergingTasks(state, now(5_000))).toEqual(new Set())
+  })
+
+  it('keeps a broken-off turn found merged merging: the process may have died after the merge (BTN-2829)', () => {
+    const state = source([lane(fact('merged', '2026-11-28T16:05:21.000Z'))], [session({ cutOff: true })])
+    expect(mergingTasks(state, now(25_000))).toEqual(new Set(['ABC-1']))
+  })
+
   it('takes a check older than the last turn as no check: the new turn waits for its own', () => {
     const older = '2026-11-28T16:01:00.000Z'
     expect(mergingTasks(source([lane(fact('unmerged', older))], [session()]), now(3_000))).toEqual(new Set(['ABC-1']))
