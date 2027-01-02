@@ -1,6 +1,7 @@
 /** What a live tab of the browser is on the page beside its picture: its name, its address, its opening (BTN-2221, `docs/browser/live.md`). */
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import type { PageState } from '../../../src/browser/live.js'
+import { fileTabName } from '../../../src/browser/tab-name.js'
 import { noticeOf, type Notice } from '../../../src/notice/notice.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { answerFailure, reach } from '../live/answer.js'
@@ -48,14 +49,33 @@ export function isFileSite(url: string): boolean {
   }
 }
 
-/** The person's name, else the agent's own, else the page's title, else its host; `null` — an empty tab. */
-export function tabTitle(name: string, page: Pick<PageState, 'label' | 'title' | 'url'> | null): string | null {
+/** The file a `.localhost` address names, under the root of its folder's site; `null` — no address of a file. */
+function namedFile(url: string): string | null {
+  if (!isFileSite(url)) return null
+  try {
+    return decodeURIComponent(new URL(url).pathname.slice(1))
+  } catch {
+    return null
+  }
+}
+
+/** Whether the page is the file at `path` itself: a relative link leads to another file of its folder on the same host. */
+export function isFileAt(url: string, path: string): boolean {
+  // A file system blind to case may have given the address in another one.
+  return namedFile(url)?.toLowerCase() === path.split(/[\\/]/).pop()!.toLowerCase()
+}
+
+/** Whether the tab got its name from the file at `path` and nobody chose it. */
+export const namedAfter = (name: string, path: string): boolean => [name, name.replace(/-\d+$/, '')].includes(fileTabName(path))
+
+/** The person's name, else the agent's own, else the page's title, else its file or host; `null` — an empty tab. */
+export function tabTitle(name: string | null, page: Pick<PageState, 'label' | 'title' | 'url'> | null): string | null {
   if (page?.label != null && page.label !== '') return page.label
-  if (!PLAIN_NAME.test(name)) return name
+  if (name !== null && !PLAIN_NAME.test(name)) return name
   if (page === null) return null
   if (page.title.trim() !== '') return page.title
   const address = shownAddress(page.url)
-  return address === '' ? null : hostOf(address) ?? address
+  return address === '' ? null : namedFile(address) || (hostOf(address) ?? address)
 }
 
 function hostOf(url: string): string | null {

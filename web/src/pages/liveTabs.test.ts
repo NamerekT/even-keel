@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fail } from '../../../src/notice/notice.js'
-import { forgetRefusal, newTab, opensHere, shownAddress, tabTitle, tabWays, takeRefusal } from './liveTabs.js'
+import { forgetRefusal, namedAfter, newTab, opensHere, shownAddress, tabTitle, tabWays, takeRefusal } from './liveTabs.js'
 
 const HOST = { session: 's-1', chat: 'p-1/ABC-5', project: 'p-1' }
 
@@ -22,6 +22,15 @@ describe('tabTitle', () => {
     expect(tabTitle('main', { ...page, title: ' ' })).toBe('localhost:4761')
     expect(tabTitle('tab', { ...page, title: '', url: 'about:blank' })).toBeNull()
     expect(tabTitle('main', null)).toBeNull()
+  })
+
+  it('names a file of the session without a title by the file, not by its host (BTN-2813)', () => {
+    expect(tabTitle('main', { ...page, title: '', url: 'http://0f3a.localhost:4790/My%20notes.html' })).toBe('My notes.html')
+  })
+
+  it('knows the name a tab got from its file, a number and all (BTN-2813)', () => {
+    const path = '/srv/repo/Report 10.html'
+    expect(['Report-10', 'Report-10-2', 'stand'].map((name) => namedAfter(name, path))).toEqual([true, true, false])
   })
 })
 

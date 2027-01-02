@@ -37,7 +37,7 @@ import { LivePicture, type PictureHandle } from './LivePicture.js'
 import { NativePicture } from './NativePicture.js'
 import { PickButton } from './PickButton.js'
 import { usePickKeys } from './usePickKeys.js'
-import { againOf, answerAsk, forgetRefusal, useAsked, isFileSite, openTab as openForPerson, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
+import { againOf, answerAsk, forgetRefusal, useAsked, isFileAt, namedAfter, openTab as openForPerson, opensHere, shownAddress, tabTitle, tabWays, takeRefusal, useTabHost, type TabHostState } from './liveTabs.js'
 import { isOldAppTab } from './chatTabs.js'
 import { useOpenTab, type TabViewProps } from './useChatPanel.js'
 import { useFilePlaces } from './useFilePlaces.js'
@@ -264,15 +264,16 @@ function Live({ tab, onClose, onTell, onRename, strip, host, inApp }: TabViewPro
 
   const live = watching && at.at === 'live'
   /** Where the page is, before the browser has told: the file, when the tab was opened with one. */
-  const onFile = tab.file !== undefined && (page === null || isFileSite(page.url))
+  const onFile = tab.file !== undefined && (page === null || isFileAt(page.url, tab.file.path))
   const [look, setLook] = useState<FileLook>('preview')
   const source = onFile && look === 'source'
   const file = useTabFile(tab.file?.ref, source)
   const fileText = useFilePlaces({ tab, file: onFile && file.source !== null ? { ref: tab.file!.ref, name: file.source.name, kind: file.kind } : null, read: file.read, look, onLook: setLook })
   const openTab = useOpenTab()
   const showAll = useOpenedTabs(page, strip)
-  // The tab is named after the file, without its extension; the person's own name still wins.
-  const title = onFile && file.source !== null && !page?.label ? file.source.name : tabTitle(tab.ref, page)
+  // The tab is named after the file, without its extension: off the file that name says nothing. The person's own still wins.
+  const name = !onFile && tab.file !== undefined && namedAfter(tab.ref, tab.file.path) ? null : tab.ref
+  const title = onFile && file.source !== null && !page?.label ? file.source.name : tabTitle(name, page)
   const address = page === null ? tab.url ?? '' : shownAddress(page.url)
   useEffect(() => {
     if (page !== null) told.current?.({ title: title ?? words.untitled, ...(address !== '' && { url: address }) })

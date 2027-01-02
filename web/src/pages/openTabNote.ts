@@ -2,7 +2,7 @@ import { useContext } from 'react'
 import { withOpenTab } from '../../../src/sessions/quote-note.js'
 import { ChatPlacesLink } from './chatPlaces.js'
 import { tabId, type ChatTab } from './chatTabs.js'
-import { isFileSite } from './liveTabs.js'
+import { isFileAt } from './liveTabs.js'
 import { isAgents } from './openedFiles.js'
 
 /**
@@ -37,7 +37,7 @@ function toldOf(store: Kept | null): Told[] {
 }
 
 /** Whether the file of the tab is what is on view: a page of the browser may be moved off it. No address — just opened. */
-const showsFile = ({ file, url }: ChatTab): boolean => file !== undefined && (url === undefined || isFileSite(url))
+const showsFile = ({ file, url }: ChatTab): boolean => file !== undefined && (url === undefined || isFileAt(url, file.path))
 
 /** What tells one view from another: the tab, and a page's address too, but for the place within it (`#…`). */
 function viewOf(tab: ChatTab): string {

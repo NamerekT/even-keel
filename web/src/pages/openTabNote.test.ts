@@ -46,6 +46,19 @@ it('tells of the tab as a page once it is moved off its file, and of the file ag
   expect([goes(file), goes(away), goes(away), goes(onFile('https://example.com/other')), goes(file)]).toEqual([true, true, false, true, true])
 })
 
+it('takes another file of the folder, reached by a link, for a page (BTN-2813)', () => {
+  const file = onFile('http://a.localhost:4000/b.html')
+  const beside = onFile('http://a.localhost:4000/c.html')
+  expect([goes(file), goes(beside), goes(beside), goes(file)]).toEqual([true, true, false, true])
+  expect(openTabWords(beside)).toBe('the page "Cart", http://a.localhost:4000/c.html, tab main of your browser')
+  expect(openTabWords(onFile('http://a.localhost:4000/old/b.html'))).toContain('the page')
+})
+
+it('knows the file by an encoded address and a Windows path (BTN-2813)', () => {
+  const file = { ref: 'r', path: 'D:\\out\\My Report #1.html' }
+  expect(openTabWords({ ...at('http://a.localhost:4000/My%20Report%20%231.html#total'), file })).toBe(`the file ${file.path}`)
+})
+
 it('says nothing with the panel shut, and does not repeat the tab once it is open again', () => {
   expect([goes(null), goes(FILE), goes(null), goes(FILE)]).toEqual([false, true, false, false])
 })

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
-import { basename, extname } from 'node:path'
 import { BrowserRefused } from './engine.js'
 import type { TabOwner } from './gate.js'
 import { IDLE_MS, type Caller, type Cookies, type Running } from './host-types.js'
 import { OwnerTabs } from './owner-tabs.js'
+import { fileTabName } from './tab-name.js'
 import type { Tab } from './tab.js'
 
 export const PROJECT = /^[\w-]+$/
@@ -36,7 +36,7 @@ export function tabShowing(tabs: OwnerTabs, address: string): string | undefined
 
 /** A free name of a tab for a file: its own without the extension. */
 export function nameFor(path: string, taken: { has(name: string): boolean }): string {
-  return freeName(basename(path, extname(path)).replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 36) || 'page', taken)
+  return freeName(fileTabName(path), taken)
 }
 
 export function freeName(name: string, taken: { has(name: string): boolean }): string {

@@ -1111,6 +1111,15 @@ describe('a tab of an HTML file of the chat (BTN-2217)', () => {
     expect(link()).toBeNull()
   })
 
+  it('is a page by its own title once a link led it to another file of the folder (BTN-2813)', async () => {
+    await show(FILE_TAB)
+    await live({ url: SITE })
+    const beside = 'http://f-1.localhost:4900/details.html'
+    await live({ url: beside, title: 'Details' })
+    expect(link()).toBeNull()
+    expect(onTell).toHaveBeenLastCalledWith({ title: 'Details', url: beside })
+  })
+
   it("opens again by the file's path, in the tab the browser gives it", async () => {
     const opened = vi.fn()
     const closed = vi.fn()
