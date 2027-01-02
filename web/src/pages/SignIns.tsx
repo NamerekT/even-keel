@@ -17,7 +17,7 @@ import './signIns.css'
 
 /** A row's height before one is on the screen to measure. */
 const ROW = { wide: 44, narrow: 60 }
-/** The busy mark of "Sign out of all", which no site is named like. */
+/** The busy mark of "Clear all", which no site is named like. */
 const ALL = ''
 
 const words = () => t.session.chat.live.signIns
@@ -45,7 +45,7 @@ export function SignIns({ source, project, onClose }: Props) {
   const [refused, setRefused] = useState<Notice | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set())
-  /** Signed out in this opening: the rows stay where they are, so nothing jumps from under the pointer. */
+  /** Cleared in this opening: the rows stay where they are, so nothing jumps from under the pointer. */
   const [out, setOut] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)

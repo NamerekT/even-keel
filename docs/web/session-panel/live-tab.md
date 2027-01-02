@@ -46,7 +46,7 @@ The button stands in the row of controls of every tab (`ChatDownloads`, BTN-2479
 In the desktop app a tab of the session may stand in the app itself, in a view of its own and not as a picture: `+` opens it there (`openTab`, BTN-2473), the agent may, and **Open here** moves one ([`app.md`](../../browser/app.md)). How it stands there, and what goes over it, is in [`desktop/tabs.md`](../../desktop/tabs.md). The app tells the page which tabs it has (`useAgentTab`, `web/src/desktop/agentTabs.ts`), and `LiveTab` then shows the site in the place of the mirror. The driver in the foot, the consents and closing through the hub are those of any tab. It differs so:
 
 - `PageList`, `FieldCard` and `PageSuggestions` are not drawn: the site has the system's own.
-- **Site sign-ins…** shows and ends the sign-ins of the app's store, not of the machine's browser.
+- **Site data…** shows and clears the app's store, not the machine's browser.
 - An address that did not open is told over the site, not on it: the place of the site becomes lower.
 - A tab the person opened leaves the strip when its site closes its own window, and so does a window of a site.
 - **After the app's restart** a tab the person opened there (`ChatTab.app`) opens again by itself once it is shown (`Again`), at its last address. One that did not open the first time says why and waits for **Retry**. In a browser the same tab is one of the session, watched as any.
@@ -55,9 +55,9 @@ In the desktop app a tab of the session may stand in the app itself, in a view o
 
 ## The row of controls
 
-BTN-2701. Back, forward, reload, the address, then **Element** and **Area** as bare icons (their names and keys in the tips) and a line. Right of the line is what is done with the page: the downloads, the sound, the copy, **Open here**, **Show as video**, the phone's keyboard, a file's download. Last is a quiet `MoreMenu` ⋯ with the rare actions: **Open in your browser** (grey with the reason when this device cannot open the address; a tab of a file has its download instead), **Site sign-ins…** and, in the app, **Browser settings…**. Up to 760 px the buttons are 40 px, 36 with the sound button, the ⋯ too.
+BTN-2701. Back, forward, reload, the address, then **Element** and **Area** as bare icons (their names and keys in the tips) and a line. Right of the line is what is done with the page: the downloads, the sound, the copy, **Open here**, **Show as video**, the phone's keyboard, a file's download. Last is a quiet `MoreMenu` ⋯ with the rare actions: **Open in your browser** (grey with the reason when this device cannot open the address; a tab of a file has its download instead), **Site data…** and, in the app, **Browser settings…**. Up to 760 px the buttons are 40 px, 36 with the sound button, the ⋯ too.
 
-**Site sign-ins…** (BTN-2704, [sign-ins.md](../../browser/sign-ins.md)) opens the window `SignIns`, a `ListWindow` like the downloads': search, a row a site with when it was opened, the lock "keep when signing out of all" and **Sign out**; under them the count or the pager and **Sign out of all (but N)**, which asks first. **Sign out** of a row asks nothing, and the row stays, marked "Signed out", so that nothing moves from under the pointer. The marks go to the hub in turn, and a sign-out after them.
+**Site data…** (BTN-2704, [sign-ins.md](../../browser/sign-ins.md)) opens the window `SignIns`, a `ListWindow` like the downloads': search, a row a site with when it was opened, the lock "keep when clearing all" and **Clear**; under them the count or the pager and **Clear all (but N)**, which asks first. **Clear** of a row asks nothing, and the row stays, marked "Cleared", so that nothing moves from under the pointer. The marks go to the hub in turn, and a clear after them.
 
 ## The mirror and the picture
 

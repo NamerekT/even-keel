@@ -137,7 +137,7 @@ it('leaves the strip when the site closes its own window, and stays to say of a 
 it('offers the window of sign-ins in the menu of rare actions, saying an app without the list is to be updated (BTN-2704)', async () => {
   await page()
   await does(() => find('[aria-haspopup="menu"]')!.click())
-  const item = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === 'Site sign-ins…')!
+  const item = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === 'Site data…')!
   await does(() => item.click())
   expect(document.querySelector('.site-logins [role="alert"]')?.textContent).toContain('update the app')
 })

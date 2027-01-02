@@ -68,7 +68,7 @@ const show = (tab: ChatTab = PAGE_TAB) =>
 
 const openSignIns = async () => {
   await does(() => find('[aria-haspopup="menu"]')!.click())
-  const item = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === 'Site sign-ins…')!
+  const item = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => each.textContent === 'Site data…')!
   await does(() => item.click())
   for (let phase = 0; phase < 3; phase++) await does(() => vi.advanceTimersByTime(1_000))
   return document.querySelector('.site-logins')?.textContent

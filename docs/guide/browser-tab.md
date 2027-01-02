@@ -41,7 +41,7 @@ A session can have 8 tabs open. When a page wants one more, a note over it says 
 
 The page runs in the browser on the session's machine, not in yours. So `localhost` there is that machine, and the page has the sign-ins kept for the project, not your own.
 
-Over the page are its address, back, forward and reload, and at the end of the row a **⋯** menu with **Open in your browser** and [**Site sign-ins…**](#signing-out-of-sites). **Open in your browser** is grey for a `localhost` address your own browser cannot reach, and says why. Use it for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
+Over the page are its address, back, forward and reload, and at the end of the row a **⋯** menu with **Open in your browser** and [**Site data…**](#site-data). **Open in your browser** is grey for a `localhost` address your own browser cannot reach, and says why. Use it for a site that checks whether you are a human and does not let this browser in, as the sign-in page of claude.ai may do.
 
 The page is drawn by your own browser, so its text is sharp, and you scroll it and select in it as on any page. If it looks broken, or a captcha does not show on it, press **Show as video** over it: you then see exactly what the browser on the session's machine shows. The same button brings the page back. Even Keel remembers the choice for that site, in the browser you made it in.
 
@@ -94,14 +94,14 @@ While the tab is yours, the session does nothing in it, it does not close for be
 
 A tab you opened yourself in the app, with **+**, is yours in the same way until the session first works in it, and a window its site opens too: sign in there right away. One thing differs: you can watch it from a phone or a browser, and that joins Even Keel to the page as the session's first step would.
 
-## Signing out of sites
+## Site data
 
-**Site sign-ins…** in the **⋯** menu opens the list of the sites this browser keeps something of. The line over the list says whose browser it is: each project has its own on each machine, and the [desktop app](desktop.md#the-sessions-tabs-in-the-app) has its own too. In the app, a closed tab lists the app's sites, since **Open again** opens it there; a file from the chat still lists the machine's. You and the sessions of the project share it, so signing out signs the sessions out as well.
+**Site data…** in the **⋯** menu opens the list of the sites this browser keeps something of. The line over the list says whose browser it is: each project has its own on each machine, and the [desktop app](desktop.md#the-sessions-tabs-in-the-app) has its own too. In the app, a closed tab lists the app's sites, since **Open again** opens it there; a file from the chat still lists the machine's. Clearing a site erases what it saved, so you are signed out of it. You and the sessions of the project share the browser, so the sessions are signed out as well.
 
 - **A row is a whole site**: `mail.example.com` and `docs.example.com` are one row, `example.com`, and all of `localhost` is one. Point at a name to see the addresses inside it. Even Keel cannot tell whether you signed in there, only that the site saved something.
-- **Sign out** acts at once. The row stays, marked "Signed out", and the site's open tabs load again. Two accounts on one site are both signed out.
-- **The lock** keeps a site when you sign out of all. It holds for this project on every machine and in the app.
-- **Sign out of all** (or **of all but** the locked ones) at the bottom asks first. It clears what the unlisted sites of those pages saved too, such as their ads'.
+- **Clear** acts at once. The row stays, marked "Cleared", and the site's open tabs load again. Two accounts on one site are both signed out. A site with an open tab may save something again as the tab loads, and then the list has it again the next time you open it.
+- **The lock** keeps a site when you clear all. It holds for this project on every machine and in the app.
+- **Clear all** (or **Clear all but** the locked ones) at the bottom asks first. It clears what the unlisted sites of those pages saved too, such as their ads'.
 
 The list starts empty after an update to this version: a site shows once a tab has been there again. A site that asked for a name and password in the browser's own window (HTTP sign-in) may stay signed in until the session's browser closes.
 

@@ -73,7 +73,7 @@ Playwright has no public way to its pipe, so `guardPipe` reaches it through the 
 
 - `state/browser/profiles/<project id>/`, a folder only its owner reads, one a project on each machine: a sign-in one session makes is there for the next. Chromium drops the cookies of a session when it closes, so they are kept in `session-cookies.json` beside it.
 - **Tabs are not shared, sign-ins are**: two sessions of a project see one another's cookies, never a tab.
-- **Signing out**: the person ends the sign-in of one site or of all but the kept ones in **Site sign-ins…** ([sign-ins.md](browser/sign-ins.md)). The profile is deleted whole only for all sites with none kept and no tab open.
+- **Signing out**: the person clears what one site or all but the kept ones saved in **Site data…**, which ends the sign-in there ([sign-ins.md](browser/sign-ins.md)). The profile is deleted whole only for all sites with none kept and no tab open.
 - A removed project's profile stays on the disk until it is deleted by hand.
 
 ## The tools

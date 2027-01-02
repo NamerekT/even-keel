@@ -79,6 +79,8 @@ describe('the sign-ins window', () => {
     expect(['one.example', 'two.example', 'three.example'].map(whenOf)).toEqual(['open now', 'today', '6 days ago'])
     expect(row('three.example').querySelector('.site-logins__site')!.getAttribute('title')).toBe('three.example: mail.three.example, docs.three.example')
     expect(host.querySelector('.list-window__about')!.textContent).toContain('on bench')
+    // "Clear" alone does not say it: the line over the list does.
+    expect(host.querySelector('.list-window__about')!.textContent).toContain('signs you both out')
   })
 
   it('signs out of a site at once and leaves its row in place', async () => {
@@ -87,7 +89,7 @@ describe('the sign-ins window', () => {
     expect(asked).toEqual([['out', ['two.example']]])
     expect(confirm()).toBeNull()
     expect(names()).toEqual(['one.example', 'two.example', 'three.example'])
-    expect(whenOf('two.example')).toBe('Signed out')
+    expect(whenOf('two.example')).toBe('Cleared')
     expect(outOf('two.example').disabled).toBe(true)
     expect(keepOf('two.example').disabled).toBe(true)
   })
@@ -108,21 +110,22 @@ describe('the sign-ins window', () => {
   it('asks before signing out of all but the kept, with their count', async () => {
     kept = ['one.example']
     await show()
-    expect(all().textContent).toBe('Sign out of all but 1')
+    expect(all().textContent).toBe('Clear all but 1')
     await press(all())
-    expect(confirm()!.querySelector('h2')!.textContent).toBe('Sign out of sites: 2?')
+    expect(confirm()!.querySelector('h2')!.textContent).toBe('Clear data of sites: 2?')
+    expect(confirm()!.textContent).toContain('signed out')
     expect(asked).toEqual([])
     await press(confirm()!.querySelector('.button--danger')!)
     expect(asked).toEqual([['out', undefined]])
     expect(confirm()).toBeNull()
-    expect(['one.example', 'two.example', 'three.example'].map(whenOf)).toEqual(['open now', 'Signed out', 'Signed out'])
+    expect(['one.example', 'two.example', 'three.example'].map(whenOf)).toEqual(['open now', 'Cleared', 'Cleared'])
     expect(all().disabled).toBe(true)
   })
 
-  it('says that no site remembers the browser and offers no way out of all', async () => {
+  it('says that no site has saved anything and offers nothing to clear', async () => {
     sites = []
     await show()
-    expect(host.querySelector('.list-window__none')!.textContent).toBe('No site remembers you here yet')
+    expect(host.querySelector('.list-window__none')!.textContent).toBe('No site has saved anything here yet')
     expect(all().disabled).toBe(true)
   })
 

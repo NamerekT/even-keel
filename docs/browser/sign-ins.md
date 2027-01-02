@@ -1,6 +1,6 @@
-# The sites a browser is signed in to (BTN-2704)
+# Site data and the sign-ins in it (BTN-2704)
 
-**Site sign-ins…** in a tab's ⋯ menu opens a window of the sites the browser keeps something of: sign out of one, or of all but the kept ones. One window for two browsers: a machine's ([the profile](../browser.md#the-profile)) and the desktop app's own ([its stores](../desktop/tabs.md#what-a-site-may-do)). A tab watched in a browser asks for the machine's, a tab in the app for the app's. So does a closed tab seen in the app that **Open again** would bring into it (BTN-2866); a closed file of the chat opens on the machine and asks for the machine's.
+**Site data…** in a tab's ⋯ menu opens a window of the sites the browser keeps something of: **Clear** one, or **Clear all** but the kept ones, which signs the browser out of them. The window is named by what it lists, not by sign-ins (BTN-2865): whether a person signed in cannot be told, and a site visited again saves something and is back in the list. The code keeps the names `signIns` and `sign-out`. One window for two browsers: a machine's ([the profile](../browser.md#the-profile)) and the desktop app's own ([its stores](../desktop/tabs.md#what-a-site-may-do)). A tab watched in a browser asks for the machine's, a tab in the app for the app's. So does a closed tab seen in the app that **Open again** would bring into it (BTN-2866); a closed file of the chat opens on the machine and asks for the machine's.
 
 ## What is listed
 
@@ -19,7 +19,7 @@ Nothing can tell whether a person signed in to a site, only that the site saved 
 
 ## The kept sites
 
-The lock of a row is "keep when signing out of all". It is a mark in the state database (`browser_kept_sites`, a row a project and site), so it holds for every machine and the app. The hub tells a browser what to keep; a machine never asks. A row's own **Sign out** works on a kept site too.
+The lock of a row is "keep when clearing all". It is a mark in the state database (`browser_kept_sites`, a row a project and site), so it holds for every machine and the app. The hub tells a browser what to keep; a machine never asks. A row's own **Clear** works on a kept site too.
 
 ## Signing out
 
@@ -27,7 +27,7 @@ The tabs that show a site go to an empty page first, or the page would write its
 
 - **Cookies** of every domain of the site, and its entry in `session-cookies.json`, which is written again at once.
 - **Storage** of every origin the book knows of the site, and of `https://` and `http://` on its name and its cookies' domains: a machine's browser by `Storage.clearDataForOrigin`, the app by `clearStorageData`, both without cookies by origin, which would take a kept site's of the same domain.
-- **Sign out of all** asks first, with the number of rows. It signs out of everything but the kept sites, the unlisted domains' cookies too. With no lock set:
+- **Clear all** asks first, with the number of rows. It signs out of everything but the kept sites, the unlisted domains' cookies too. With no lock set:
   - a machine's browser with no tab open deletes the profile whole, which also takes what was saved by a site the book does not know;
   - the app clears the project's whole store, and forgets [what the person let the sites use](../desktop/tabs.md#what-a-site-may-do).
 

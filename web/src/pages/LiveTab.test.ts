@@ -758,7 +758,7 @@ describe('the row over the page (BTN-2701)', () => {
     await live()
     expect(find('a[target="_blank"]')).toBeNull()
     const [open, ...more] = await menu()
-    expect(more.map((each) => each.textContent)).toEqual(['Site sign-ins…', 'Browser settings…'])
+    expect(more.map((each) => each.textContent)).toEqual(['Site data…', 'Browser settings…'])
     expect([open!.textContent, open!.getAttribute('href')]).toEqual(['Open in your browser', PAGE.url])
   })
 
