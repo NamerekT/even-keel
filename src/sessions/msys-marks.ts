@@ -6,10 +6,19 @@ import type { ProcessEnv } from './orphans.js'
  * copy's own `/proc` knows both. Each copy sees only its own processes, so each one running is asked.
  */
 
-/** What a copy's `bash` prints: only the variables `names` of each environment, since it holds secrets. No `"`, `\` or `$`: the line goes through PowerShell and the copy's own parser. */
+const IDS_STAGE = 'msys-stage ids'
+const MARKS_STAGE = 'msys-stage marks'
+const NO_ANSWER = 'no answer in'
+
+/**
+ * What a copy's `bash` prints: only the variables `names` of each environment, since it holds secrets. Line by line,
+ * the pids before the marks and each part named, so a reading that stops midway shows where (BTN-2802). No `"`, `\` or
+ * `$`: the line goes through PowerShell and the copy's own parser.
+ */
 export function msysArguments(names: readonly string[]): string {
-  const read = `/usr/bin/grep -sazHE '^(${names.join('|')})=' /proc/[0-9]*/environ; /usr/bin/grep -sH . /proc/[0-9]*/winpid /proc/[0-9]*/ppid`
-  return `--noprofile --norc -c "${read}"`
+  const ids = '/usr/bin/grep -sH --line-buffered . /proc/[0-9]*/winpid /proc/[0-9]*/ppid'
+  const marks = `/usr/bin/grep -sazHE --line-buffered '^(${names.join('|')})=' /proc/[0-9]*/environ`
+  return `--noprofile --norc -c "echo ${IDS_STAGE}; ${ids}; echo ${MARKS_STAGE}; ${marks}"`
 }
 
 /** Starts every copy's reading beside the PEBs' (`$list` is the process list, `$msysArguments` the arguments). */
@@ -24,23 +33,29 @@ $readings = @(foreach ($copy in $copies) {
     $start.CreateNoWindow = $true
     $start.RedirectStandardOutput = $true
     $bash = [System.Diagnostics.Process]::Start($start)
-    New-Object PSObject -Property @{ Copy = $copy; Bash = $bash; Output = $bash.StandardOutput.ReadToEndAsync() }
+    $output = New-Object System.IO.MemoryStream
+    New-Object PSObject -Property @{ Copy = $copy; Bash = $bash; Output = $output; Done = $bash.StandardOutput.BaseStream.CopyToAsync($output) }
   } catch { "msys-failed\`t$copy\`t$($_.Exception.Message)" }
 })
 `
 
-/** `msys <copy> <line of /proc>` lines, or `msys-failed <copy> <reason>`. */
-export const MSYS_PRINT = `
+/**
+ * `msys <copy> <line of /proc or of a stage>` lines, and `msys-failed <copy> <reason>`. A copy still silent after
+ * `waitMs` gives the whole lines it had printed by then.
+ */
+export function msysPrint(waitMs = 5000): string {
+  return `
 foreach ($reading in $readings) {
   if ($reading -is [string]) { $reading; continue }
-  if (-not $reading.Output.Wait(5000)) {
-    try { $reading.Bash.Kill() } catch {}
-    "msys-failed\`t$($reading.Copy)\`tno answer in 5 s"
-    continue
-  }
-  foreach ($line in ($reading.Output.Result -split '[\\0\\r\\n]')) { if ($line -ne '') { "msys\`t$($reading.Copy)\`t$line" } }
+  $answered = $reading.Done.Wait(${waitMs})
+  if (-not $answered) { try { $reading.Bash.Kill(); [void]$reading.Done.Wait(100) } catch {} }
+  $said = [Text.Encoding]::UTF8.GetString($reading.Output.ToArray())
+  if (-not $answered) { $said = $said -replace '[^\\0\\r\\n]+\\z', '' }
+  foreach ($line in ($said -split '[\\0\\r\\n]')) { if ($line -ne '') { "msys\`t$($reading.Copy)\`t$line" } }
+  if (-not $answered) { "msys-failed\`t$($reading.Copy)\`t${NO_ANSWER} ${waitMs / 1000} s" }
 }
 `
+}
 
 interface MsysProcess {
   winpid?: number
@@ -67,8 +82,23 @@ function parseMsys(text: string): Map<string, MsysProcess> {
   return found
 }
 
+/** How far a copy that stopped answering got, by what it printed. The values stay out of the log. */
+function stoppedAt(text: string, copy: string): string {
+  const said = text.split(/\r?\n/).flatMap((line) => {
+    const [kind, from, record] = line.split('\t')
+    return kind === 'msys' && from === copy && record !== undefined ? [record] : []
+  })
+  if (said.length === 0) return 'nothing read, bash did not reach its first command'
+  const marks = said.indexOf(MARKS_STAGE)
+  const files = said.slice(marks + 1).flatMap((record) => /^(\/proc\/\d+\/(?:environ|winpid|ppid)):/.exec(record)?.[1] ?? [])
+  const read = files.length === 0 ? 'none read' : `${files.length} ${files.length === 1 ? 'line' : 'lines'} read, the last from ${files.at(-1)}`
+  return `stopped at the ${marks === -1 ? 'parents and pids' : 'marks'}, ${read}`
+}
+
 export function msysFailures(text: string): string[] {
-  return [...text.matchAll(/^msys-failed\t([^\t\r\n]*)\t([^\r\n]*)/gm)].map(([, copy, reason]) => `${copy}: ${reason}`)
+  return [...text.matchAll(/^msys-failed\t([^\t\r\n]*)\t([^\r\n]*)/gm)].map(([, copy, reason]) => {
+    return reason!.startsWith(NO_ANSWER) ? `${copy}: ${reason}; ${stoppedAt(text, copy!)}` : `${copy}: ${reason}`
+  })
 }
 
 /** The Windows table with the marks and the parents the copies know. */

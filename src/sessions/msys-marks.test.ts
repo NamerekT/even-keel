@@ -1,5 +1,7 @@
+import { execFileSync } from 'node:child_process'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { msysArguments, msysFailures, withMsys } from './msys-marks.js'
+import { msysArguments, msysFailures, msysPrint, MSYS_START, withMsys } from './msys-marks.js'
 import { orphansIn, type ProcessEnv } from './orphans.js'
 
 const COPY = 'C:\\Program Files\\Git\\usr\\bin'
@@ -35,12 +37,53 @@ describe('withMsys', () => {
   })
 })
 
-it('names a copy that did not answer', () => {
-  expect(msysFailures(`4\t0\t\tSystem\r\nmsys-failed\t${COPY}\tno answer in 5 s\r\n${says(21, 900, 1)}`)).toEqual([`${COPY}: no answer in 5 s`])
+describe('msysFailures', () => {
+  const failed = (said: string, copy = COPY) => `4\t0\t\tSystem\r\n${said}msys-failed\t${copy}\tno answer in 5 s\r\n`
+  const line = (text: string, copy = COPY) => `msys\t${copy}\t${text}\r\n`
+
+  it('says that a copy whose bash printed nothing did not reach its first command', () => {
+    expect(msysFailures(failed(''))).toEqual([`${COPY}: no answer in 5 s; nothing read, bash did not reach its first command`])
+  })
+
+  it('names the last file read of the parents and pids, of the failed copy only', () => {
+    const other = line('/proc/7/winpid:1', 'D:\\msys64\\usr\\bin')
+    const said = line('msys-stage ids') + line('/proc/21/winpid:900') + line('/proc/21/ppid:1') + other
+    expect(msysFailures(failed(said))).toEqual([`${COPY}: no answer in 5 s; stopped at the parents and pids, 2 lines read, the last from /proc/21/ppid`])
+  })
+
+  it('names the last mark read and never its value', () => {
+    const said = line('msys-stage ids') + line('/proc/21/winpid:900') + line('msys-stage marks') + line(`/proc/55/environ:${MARK}`)
+    expect(msysFailures(failed(said))).toEqual([`${COPY}: no answer in 5 s; stopped at the marks, 1 line read, the last from /proc/55/environ`])
+    expect(msysFailures(failed(line('msys-stage marks')))).toEqual([`${COPY}: no answer in 5 s; stopped at the marks, none read`])
+  })
+
+  it('leaves a copy that did not start with its own reason', () => {
+    expect(msysFailures(`msys-failed\t${COPY}\tAccess is denied\r\n`)).toEqual([`${COPY}: Access is denied`])
+  })
 })
 
-it('asks only for the marks, in a line that needs no escaping', () => {
+it('asks for the parents and pids before the marks, each line at once, in a line that needs no escaping', () => {
   const line = msysArguments(['CLAUDE_CODE_SESSION_ID', 'EVEN_KEEL_TASK'])
   expect(line).toContain("'^(CLAUDE_CODE_SESSION_ID|EVEN_KEEL_TASK)='")
+  expect(line.indexOf('winpid')).toBeLessThan(line.indexOf('environ'))
+  expect(line.match(/--line-buffered/g)).toHaveLength(2)
   expect(line).not.toMatch(/[\\$]/)
+})
+
+describe.runIf(process.platform === 'win32')('msysPrint', { timeout: 60_000 }, () => {
+  it('keeps the whole lines a copy printed before it stopped answering (BTN-2802)', () => {
+    const bash = join(execFileSync('git', ['--exec-path'], { encoding: 'utf8', windowsHide: true }).trim(), '../../../usr/bin/bash.exe')
+    const script = `$list = @(New-Object PSObject -Property @{ ExecutablePath = $env:TEST_BASH })
+$msysArguments = $env:TEST_ARGUMENTS
+${MSYS_START}
+${msysPrint(2000)}`
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      encoding: 'utf8',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      env: { ...process.env, TEST_BASH: bash, TEST_ARGUMENTS: '--noprofile --norc -c "echo /proc/1/winpid:900; printf half; /usr/bin/sleep 4"' },
+    })
+    const copy = dirname(bash)
+    expect(out.split(/\r?\n/).filter((text) => text !== '')).toEqual([`msys\t${copy}\t/proc/1/winpid:900`, `msys-failed\t${copy}\tno answer in 2 s`])
+  })
 })
