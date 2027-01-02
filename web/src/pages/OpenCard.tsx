@@ -3,11 +3,11 @@ import { useLocation, useMatch, useNavigate, type Location, type NavigateFunctio
 import type { EvenKeelState } from '../../../src/state.js'
 import { shownWork } from '../../../src/shown-work.js'
 import { t } from '../i18n/index.js'
-import { projectPath } from '../projectLookup.js'
 import { asksInChat, hasLiveSession, issueLink, taskProject } from '../state.js'
 import { LazyWindow } from '../ui/LazyWindow.js'
 import type { FieldsStep } from './CardFieldsPanel.js'
 import { taskCardChunk } from './chunks.js'
+import { chatNamed, talkedTask, useTalk } from './taskChat.js'
 
 /** The address parameter of the open card: `?task=<key>` over whatever page is under it. */
 export const CARD_PARAM = 'task'
@@ -20,12 +20,12 @@ interface CardStep {
 
 const stepOf = (location: Location) => (location.state as CardStep | null) ?? {}
 
-/** The task whose chat this step of the history was made to open, from its card (BTN-2431). */
-export const chatCall = (location: Location): string | null => (location.state as { chat?: string } | null)?.chat ?? null
+/** Whether the step of the history opened the card, which then lies over the chat the address names (BTN-2792). */
+export const cardOnTop = (location: Location): boolean => stepOf(location).card === true
 
 export interface CardAddress {
   opened: string | null
-  /** Opens a task's card as a step of the browser's history, or in place of the open one. */
+  /** Opens a task's card as a step of the browser's history, or in place of the open one where that one is on top. */
   open: (task: string) => void
   close: () => void
 }
@@ -39,7 +39,9 @@ export function cardAddress(location: Location, navigate: NavigateFunction): Car
     open: (task) => {
       const search = new URLSearchParams(location.search)
       search.set(CARD_PARAM, task)
-      navigate({ search: search.toString(), hash: location.hash }, { state: opened === null ? { card: true } : step, replace: opened !== null })
+      // A card open under a chat stays there: this one is a new step over the chat, whose ✕ and "back" return to it.
+      const fresh = opened === null || (step.card !== true && chatNamed(location))
+      navigate({ search: search.toString(), hash: location.hash }, { state: fresh ? { card: true } : step, replace: !fresh })
     },
     close: () => {
       if (step.card === true) return void navigate(step.fields === true ? -2 : -1)
@@ -83,8 +85,6 @@ export function useCardAddress(): CardAddress & { fields: FieldsStep } {
 interface Props {
   state: EvenKeelState
   task: string
-  /** Counts the cards opened over a chat (BTN-2027): a change raises this card over the chat. */
-  lift?: number
   onOpen: (task: string) => void
   onClose: () => void
   fields: FieldsStep
@@ -92,10 +92,12 @@ interface Props {
 }
 
 /** A task's card of any project, over the page. */
-export function OpenCard({ state, task, lift = 0, onOpen, onClose, fields, onChanged = () => {} }: Props) {
+export function OpenCard({ state, task, onOpen, onClose, fields, onChanged = () => {} }: Props) {
   const project = taskProject(state, task)
-  const navigate = useNavigate()
-  const toChat = () => navigate({ pathname: projectPath(project), hash: task }, { state: { chat: task } })
+  const location = useLocation()
+  const talk = useTalk()
+  // Over that very chat, the card goes back to it.
+  const toChat = () => (talkedTask(location) === task && location.hash === `#${task}` ? onClose() : talk(project, task))
   return (
     <LazyWindow chunk={taskCardChunk} size="card" label={t.card.loading} onClose={onClose}>
       {(TaskCard) => (
@@ -108,7 +110,6 @@ export function OpenCard({ state, task, lift = 0, onOpen, onClose, fields, onCha
           work={shownWork(state, project, task)}
           live={hasLiveSession(state, task)}
           onChat={asksInChat(state, project, task) ? toChat : null}
-          lift={lift}
           onOpen={onOpen}
           onClose={onClose}
           fields={fields}

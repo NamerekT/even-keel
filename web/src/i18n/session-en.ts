@@ -412,7 +412,7 @@ export const sessionEn = {
       card: 'Open the task card',
       panel: (key: string) => `Task ${key}`,
       openCard: 'Open the card',
-      openCardTip: 'Closes the chat; the task is edited and commented on in its card. The reply draft is kept.',
+      openCardTip: 'The card opens over the chat: the task is edited and commented on in it.',
     },
     beside: {
       panel: 'Beside the chat',

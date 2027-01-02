@@ -27,7 +27,7 @@ function Page() {
   const { opened, open, close, fields } = useCardAddress()
   const shown = reports.reports.length > 0 || reports.archive !== null || reports.settings !== null
   return [
-    shown && createElement(ReportWindows, { key: 'reports', state, address: reports, onTask: open, onShown: () => {} }),
+    shown && createElement(ReportWindows, { key: 'reports', state, address: reports, onTask: open }),
     opened !== null && createElement(OpenCard, { key: 'card', state, task: opened, onOpen: open, onClose: close, fields }),
   ]
 }

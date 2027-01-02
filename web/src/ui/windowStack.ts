@@ -1,3 +1,5 @@
+import { closeUnheard } from './windowExit.js'
+
 /**
  * Endless animations stand under a modal window (EKR-254). One blinking lamp under the task card's blur makes every
  * frame of its scroll recalculate styles, paint and draw the whole page anew. `data-endless` on `<html>` and on every
@@ -30,9 +32,46 @@ export function watchWindows(): () => void {
     observer.observe(document, { subtree: true, attributeFilter: ['open'], childList: windows.length > 0 })
   }
   follow()
+  const release = oneWindowPerRequest()
   return () => {
+    release()
     observer.disconnect()
     mark(windows.splice(0))
+  }
+}
+
+/**
+ * Chrome groups windows shown without a press (a link, a reload): one Escape or "Back" goes on from the top one to those
+ * under it (BTN-2792). A `cancel` below the top is stopped before the window hears it, and a window the browser closes
+ * all the same is shown again.
+ */
+function oneWindowPerRequest(): () => void {
+  const closing = new Set<EventTarget>()
+  // The window this request is for: the browser asks it first, and the whole group within one task.
+  let asked: EventTarget | null = null
+  const cancel = (event: Event) => {
+    const { target } = event
+    if (!(target instanceof HTMLDialogElement)) return
+    if (asked === null) {
+      asked = target
+      setTimeout(() => (asked = null))
+    }
+    if (asked === target) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (!event.cancelable) closing.add(target)
+  }
+  const close = (event: Event) => {
+    const { target } = event
+    if (!(target instanceof HTMLDialogElement) || !closing.delete(target)) return
+    event.stopImmediatePropagation()
+    if (target.isConnected && !target.open) target.showModal()
+  }
+  document.addEventListener('cancel', cancel, true)
+  document.addEventListener('close', close, true)
+  return () => {
+    document.removeEventListener('cancel', cancel, true)
+    document.removeEventListener('close', close, true)
   }
 }
 
@@ -50,6 +89,41 @@ export function windowOver(dialog: HTMLDialogElement): HTMLDialogElement | null 
 /** The modal window on top of the page; `null` — none is open. */
 export function topWindow(): HTMLDialogElement | null {
   return windows.at(-1) ?? null
+}
+
+/**
+ * Shows again the open windows that lie out of the order of `bottomUp`, so a window of a later selector is over one of an
+ * earlier (BTN-2792). Windows of one selector keep their order, and those named by none are left where they are. A window
+ * shown again stands at once, as one uncovered; `arriving` names the one that was asked for, which comes in as it opens.
+ */
+export function stackWindows(bottomUp: readonly string[], arriving?: string): void {
+  const lying = windows.filter((each) => each.open)
+  const wanted = bottomUp.flatMap((selector) => lying.filter((each) => each.matches(selector)))
+  let under = -1
+  for (const dialog of wanted) {
+    const at = lying.indexOf(dialog)
+    if (at > under) {
+      under = at
+      continue
+    }
+    showAgain(dialog)
+    if (arriving === undefined || !dialog.matches(arriving)) finishEntrance(dialog)
+    under = lying.push(dialog) - 1
+  }
+}
+
+/** The top layer takes a window by the order it was shown in: closed unheard and shown again, it is the last one. */
+function showAgain(dialog: HTMLDialogElement): void {
+  const focused = dialog.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null
+  closeUnheard(dialog)
+  dialog.showModal()
+  focused?.focus({ preventScroll: true })
+}
+
+function finishEntrance(dialog: HTMLDialogElement): void {
+  for (const animation of dialog.getAnimations?.({ subtree: true }) ?? []) {
+    if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish()
+  }
 }
 
 /** Calls back when a modal window opens or closes, `underWindow` already telling the new order. */

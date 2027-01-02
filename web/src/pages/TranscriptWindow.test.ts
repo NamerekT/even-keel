@@ -493,12 +493,12 @@ describe('what the window does with a press, a timer and a title (BTN-2296)', ()
     })
   })
 
-  it("the panel's button closes the chat and opens the task's card", async () => {
+  it("the panel's button opens the task's card and leaves the chat", async () => {
     await drawChat()
     await act(async () => host.querySelector<HTMLButtonElement>('.chat__task-toggle')!.click())
     await act(async () => host.querySelector<HTMLButtonElement>('.chat-task__foot button')!.click())
     expect(onCard.mock.calls).toEqual([['BTN-1']])
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it.each([['a live session is read again every 5 seconds', true, 3], ['a finished session is read once', false, 1]])('%s', async (_name, runs, reads) => {

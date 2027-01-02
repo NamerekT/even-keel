@@ -65,12 +65,13 @@ interface Props {
   onClose: () => void
   /** The task's chat window opened or closed: the page keeps the panel on a task that closes under an open chat. */
   onChatting?: (open: boolean) => void
-  /** The page was opened to answer the session (BTN-2431): its chat opens by itself, then `onTalk` takes the call back. */
+  /** The address names this task's chat (BTN-2431): it opens by itself, and goes when "back" takes the name off. */
   talk?: boolean
-  onTalk?: () => void
+  /** The chat the address named was closed (BTN-2792). */
+  onTalkEnd?: () => void
 }
 
-export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatting, talk = false, onTalk }: Props) {
+export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatting, talk = false, onTalkEnd }: Props) {
   const { state } = useLive()
   const block = useTaskHistory(given)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -95,10 +96,17 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
   }
   const called = talk && chat
   useEffect(() => {
-    if (!called) return
-    setChatting(true)
-    onTalk?.()
+    if (called) setChatting(true)
   }, [called])
+  const named = useRef(talk)
+  useEffect(() => {
+    if (named.current && !talk) setChatting(false)
+    named.current = talk
+  }, [talk])
+  const closeChat = () => {
+    setChatting(false)
+    if (talk) onTalkEnd?.()
+  }
   const chatClosed = useRef(onChatting)
   chatClosed.current = onChatting
   useEffect(() => () => chatClosed.current?.(false), [])
@@ -168,7 +176,7 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
           {block.work !== undefined && <WorkChip work={block.work} leftovers={block.leftovers} />}
         </p>
       )}
-      <Actions block={block} task={windowTask} scale={scale} ci={ci} chatting={chatting} onChat={setChatting} onCard={onCard} onFailure={onFailure} />
+      <Actions block={block} task={windowTask} scale={scale} ci={ci} chatting={chatting} onChat={(open) => (open ? setChatting(true) : closeChat())} onCard={onCard} onFailure={onFailure} />
       {block.start !== null ? (
         <>
           <StartCard start={block.start} />
@@ -193,7 +201,11 @@ export function SessionPanel({ block: given, scale, ci, onCard, onClose, onChatt
           live={block.session?.sessionId === opened.sessionId && block.session.lamp !== 'finished'}
           scale={scale}
           task={windowTask}
-          onClose={() => setOpened(null)}
+          onClose={() => {
+            setOpened(null)
+            // It took the named chat's place: closing it goes back to the window under that chat.
+            if (talk) onTalkEnd?.()
+          }}
         />
       )}
     </aside>

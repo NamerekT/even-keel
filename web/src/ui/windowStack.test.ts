@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { onWindowsChange, underWindow, watchWindows, windowOver } from './windowStack.js'
+import { onWindowsChange, stackWindows, underWindow, watchWindows, windowOver } from './windowStack.js'
 
 let stop: () => void
 beforeEach(() => {
@@ -88,6 +88,75 @@ describe('endless animations under a modal window', () => {
     card.close()
     await settled()
     expect(heard).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('windows laid in another order', () => {
+  /** A dialog with an entrance still playing; happy-dom has no animations of its own. */
+  const entering = async (className: string) => {
+    const dialog = add()
+    dialog.className = className
+    const finish = vi.fn()
+    dialog.getAnimations = () => [{ finish, effect: { getComputedTiming: () => ({ endTime: 150 }) } } as unknown as Animation]
+    dialog.showModal()
+    await settled()
+    return { dialog, finish }
+  }
+
+  it('show an uncovered window again at once, the one asked for with its entrance', async () => {
+    const chat = await entering('chat')
+    const card = await entering('card')
+    stackWindows(['.card', '.chat'], '.card')
+    await settled()
+    expect(windowOver(card.dialog)).toBe(chat.dialog)
+    expect(chat.finish).toHaveBeenCalled()
+
+    chat.finish.mockClear()
+    stackWindows(['.chat', '.card'], '.card')
+    await settled()
+    expect(windowOver(chat.dialog)).toBe(card.dialog)
+    expect(card.finish).not.toHaveBeenCalled()
+  })
+})
+
+// Chrome groups windows shown without a press: one Escape asks each of them to close, from the top one down.
+describe('a close request that goes on past the window on top', () => {
+  const heard = (dialog: HTMLDialogElement) => {
+    const listener = vi.fn()
+    for (const type of ['cancel', 'close']) dialog.addEventListener(type, listener)
+    return listener
+  }
+  const request = (dialog: HTMLDialogElement, cancelable: boolean) => {
+    const cancel = new Event('cancel', { cancelable })
+    dialog.dispatchEvent(cancel)
+    if (!cancel.defaultPrevented) dialog.close()
+    return cancel
+  }
+
+  it('stops at a window below, which does not hear of it', async () => {
+    const report = await open()
+    const chat = await open()
+    const below = heard(report)
+    request(chat, true)
+    expect(request(report, true).defaultPrevented).toBe(true)
+    expect([chat.open, report.open]).toEqual([false, true])
+    expect(below).not.toHaveBeenCalled()
+  })
+
+  it('shows again a window below the browser closes all the same', async () => {
+    const report = await open()
+    const chat = await open()
+    const below = heard(report)
+    const top = heard(chat)
+    request(chat, false)
+    request(report, false)
+    expect([chat.open, report.open]).toEqual([false, true])
+    expect(below).not.toHaveBeenCalled()
+    expect(top).toHaveBeenCalledTimes(2)
+    // The next request is its own: the window is the top one now.
+    await settled()
+    request(report, true)
+    expect(report.open).toBe(false)
   })
 })
 

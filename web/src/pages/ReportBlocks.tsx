@@ -1,16 +1,17 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import type { ReportAccount, ReportCost, ReportRed, ReportTask, ReportWait } from '../../../src/reports/model.js'
 import type { EvenKeelState } from '../../../src/state.js'
 import { formatTokens } from '../format.js'
 import { t } from '../i18n/index.js'
 import { reportTexts } from '../i18n/report-texts.js'
-import { asksInChat, projectPath } from '../state.js'
+import { asksInChat } from '../state.js'
 import { formatDuration, formatUsd } from '../stats/format.js'
 import { Band, Card, SectionLabel } from '../ui/blocks.js'
 import { pressBlock, pressKey } from '../ui/press.js'
 import { codeOf } from './reportLook.js'
 import { openTab, SHARED_SCOPE } from './settingsStore.js'
+import { useTalk } from './taskChat.js'
 
 /** How many more rows a press on "Show more" brings. */
 const STEP = 30
@@ -45,7 +46,7 @@ function TaskKey({ task, onTask }: { task: string; onTask: (task: string) => voi
 
 export function WaitsBlock({ state, project, waits, onTask }: { state: EvenKeelState; project: string; waits: readonly ReportWait[]; onTask: (task: string) => void }) {
   const text = reportTexts()
-  const navigate = useNavigate()
+  const talk = useTalk()
   return (
     <Card title={text.waitsTitle} beside={<span className="count-badge">{text.count(waits.length)}</span>}>
       <div className="report-table report-table--waits">
@@ -59,7 +60,7 @@ export function WaitsBlock({ state, project, waits, onTask }: { state: EvenKeelS
               </span>
               {/* A question answered since the report came has no chat to answer in. */}
               {chat && asksInChat(state, project, task) && (
-                <button type="button" className="button button--small" onClick={() => navigate({ pathname: projectPath(project), hash: task }, { state: { chat: task } })}>
+                <button type="button" className="button button--small" onClick={() => talk(project, task)}>
                   {text.chat}
                 </button>
               )}
