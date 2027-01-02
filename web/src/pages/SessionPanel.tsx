@@ -5,6 +5,8 @@ import type { TaskSession } from '../../../src/chain/launches.js'
 import type { LimitHold } from '../../../src/chain/relay.js'
 import type { FeedLine } from '../../../src/sessions/transcript.js'
 import { unaskedDialog } from '../../../src/sessions/needs-reply.js'
+import { reachedByRemote } from '../../../src/sessions/remote.js'
+import { remoteMissingLine } from './composerLock.js'
 import { TURN_HANG_MS, TURN_RESTART_MS, shownSilence, type SilentRestart } from '../../../src/sessions/silence.js'
 import { launchErrorOf } from '../../../src/sessions/launch-error.js'
 import type { ContextScale, SessionRecord, SessionView } from '../../../src/state.js'
@@ -270,7 +272,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
   const [remoteTurnedOn, setRemoteTurnedOn] = useState<string | null>(null)
   const remoteAccount = session?.account == null ? undefined : accountOf(state?.account, session.account, session.agent)
   const remoteOnNow = remoteAccount !== undefined && remoteTurnedOn === remoteAccount.key
-  const remoteOff = session === null || session.remoteUrl !== null ? null : remoteOnNow ? t.session.remoteOn.done : t.session.remote[session.remoteOff ?? 'no-bridge']
+  const remoteOff = session === null || session.remoteUrl !== null ? null : remoteOnNow ? t.session.remoteOn.done : remoteMissingLine(session)
   const offersRemote = !remoteOnNow && session?.remoteOff === 'disabled' && remoteAccount?.remoteOff === true
   const replacing = useHold(`${block.current}|${session?.sessionId ?? ''}`, REPLACE_WAIT_MS)
   const starting = replacing.on || (block.current && block.start !== null)
@@ -312,7 +314,7 @@ function Actions({ block, task, scale, ci, chatting, onChat: setChatting, onCard
           <button
             type="button"
             className={`button button--primary${waiting ? ' panel__chat--waiting' : ''}`}
-            title={aside ? t.session.chat.aside : kept !== null ? t.session.chat.kept : waiting ? t.session.chat.waiting : t.session.chat.idle}
+            title={aside ? t.session.chat.aside(session !== null && reachedByRemote(session)) : kept !== null ? t.session.chat.kept : waiting ? t.session.chat.waiting : t.session.chat.idle}
             onClick={() => setChatting(true)}
           >
             {t.session.chat.open}

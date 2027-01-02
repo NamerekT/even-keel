@@ -61,6 +61,36 @@ describe('ResumeHolds.turning', () => {
     expect(holds.turning('s1', null)).toBe(false)
   })
 
+  it('asks about the turn of the resume by the moment it began', async () => {
+    now = 1_000
+    const holds = new ResumeHolds(clock)
+    await holds.during('s1', async () => {
+      now = 2_000
+      return 's1'
+    })
+    const seen = vi.fn(() => true)
+    holds.sweep(() => true, seen)
+    expect(seen).toHaveBeenCalledWith('s1', 1_000)
+    expect(holds.turning('s1', null)).toBe(false)
+  })
+
+  // The list was read while the session still stood as before the resume: its old turn says nothing about the new one.
+  it('keeps both holds against a list whose read began before the resume returned', async () => {
+    now = 0
+    const holds = new ResumeHolds(clock)
+    let finish: (id: string) => void = () => {}
+    const resumed = holds.during('s1', () => new Promise<string>((resolve) => (finish = resolve)))
+    const listed = holds.mark()
+    finish('s1')
+    await resumed
+    holds.sweep(() => true, () => true, listed)
+    expect(holds.held('s1')).toBe(true)
+    expect(holds.turning('s1', null)).toBe(true)
+    holds.sweep(() => true, () => true, holds.mark())
+    expect(holds.held('s1')).toBe(false)
+    expect(holds.turning('s1', null)).toBe(false)
+  })
+
   it('lets go once the window passes without the turn ever seen', async () => {
     now = 0
     const holds = new ResumeHolds(clock)

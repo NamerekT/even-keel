@@ -265,10 +265,17 @@ export class SessionMonitor {
     try {
       const homes = this.options.homes()
       const homeOf = new Map(homes.map((home) => [home.key, home]))
+      const listed = this.holds.mark()
       const agents = steadyJobs((await Promise.all(homes.map((home) => this.agentsOf(home)))).flat(), this.jobIds)
+      const liveOf = (sessionId: string) => agents.find((agent) => agent.sessionId === sessionId && isLive(agent))
       this.holds.sweep(
-        (sessionId) => agents.some((agent) => agent.sessionId === sessionId && isLive(agent)),
-        (sessionId) => agents.some((agent) => agent.sessionId === sessionId && isLive(agent) && agent.status === 'busy'),
+        (sessionId) => liveOf(sessionId) !== undefined,
+        // A turn over between two polls is never listed busy: its agent rests, or, under a daemon, its transcript says.
+        (sessionId, since) => {
+          const agent = liveOf(sessionId)
+          return agent !== undefined && (agent.status === 'busy' || agent.resting === true || this.turnOver(sessionId, since))
+        },
+        listed,
       )
       for (const agent of agents) {
         const tail = this.tails.get(agent.sessionId)
@@ -328,6 +335,12 @@ export class SessionMonitor {
     } catch (error) {
       this.options.onError(error)
     }
+  }
+
+  /** Whether the transcript, as last read, has a turn begun at `since` or later and already closed. */
+  private turnOver(sessionId: string, since: number): boolean {
+    const turn = this.tails.get(sessionId)?.summary().turn
+    return turn?.ended === true && Date.parse(turn.startedAt) >= since
   }
 
   private tellViews(views: SessionView[]): void {

@@ -60,9 +60,10 @@ export const sessionRu = {
     disabled: 'Remote Control у этого аккаунта выключен.',
     'no-bridge': 'Сессия не подняла Remote Control — отсюда её не открыть.',
     lost: 'Remote Control отвалился — с телефона не открыть. Не довела задачу — «Новая сессия».',
-    'api-key': 'На API-ключе и в облаке Remote Control нет: он требует входа в claude.ai. Ответить сессии — из чата здесь или в трекере.',
-    'long-token': 'На долгом токене Remote Control нет: ему нужен полный вход. Ответить сессии — из чата здесь или в трекере.',
+    'api-key': 'На API-ключе и в облаке Remote Control нет: он требует входа в claude.ai.',
+    'long-token': 'На долгом токене Remote Control нет: ему нужен полный вход.',
   },
+  remoteAnswer: 'Ответить сессии — из чата здесь или в трекере.',
   remoteOn: {
     action: 'Включить Remote Control',
     tip: 'Включает Remote Control у аккаунта: он заработает со следующей сессии, эта останется без него.',
