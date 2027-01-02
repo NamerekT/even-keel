@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ALL_FREE, launchEngine, site, testEngine, type Site } from './engine.fixture.js'
 import { Browsers, IDLE_MS, type Caller } from './host.js'
 import { pagePoint, type TabFrame, type TabInput, type TabSink } from './live.js'
+import { shoot } from './shots.js'
 import { HAND_MS, watchPage } from './watch.js'
 
 const engine = testEngine()
@@ -251,7 +252,7 @@ describe.skipIf(engine === undefined)('a watched tab', { timeout: 20_000 }, () =
 
 describe('the stream of a watched tab', () => {
   /** A page whose CDP session is the test's own. */
-  const pageOf = (cdp: object) => ({ context: () => ({ newCDPSession: async () => cdp }), on: () => {}, off: () => {}, viewportSize: () => ({ width: 1280, height: 800 }) }) as unknown as Page
+  const pageOf = (cdp: object) => ({ context: () => ({ newCDPSession: async () => cdp }), on: () => {}, off: () => {}, evaluate: async () => {}, viewportSize: () => ({ width: 1280, height: 800 }) }) as unknown as Page
 
   it('is asked for again while a navigation leaves no page to attach to (BTN-2690)', async () => {
     let asked = 0
@@ -275,6 +276,32 @@ describe('the stream of a watched tab', () => {
     frame('new', Date.now() + 1)
     await vi.waitFor(() => expect(taken).toContain('new'))
     expect(taken).toEqual(['new'])
+    channel.close()
+  })
+
+  it('drops a frame of a pictured part that comes between the stop of its stream and the next start (BTN-2807)', async () => {
+    let cast: (event: unknown) => void = () => {}
+    let late = () => {}
+    let started = 0
+    const send = async (method: string) => {
+      // The page is given its size between the two.
+      if (method === 'Emulation.setVisibleSize') late()
+      if (method === 'Page.startScreencast') started++
+      return {}
+    }
+    const page = pageOf({ on: (_event: string, listener: typeof cast) => void (cast = listener), send, detach: async () => {} })
+    const taken: string[] = []
+    const channel = await watchPage(page, 'main', { frame: async ({ jpeg }) => void taken.push(jpeg.toString()), ended: () => {} }, () => {})
+    const frame = (text: string, at: number) => cast({ data: Buffer.from(text).toString('base64'), sessionId: 1, metadata: { deviceWidth: 1280, deviceHeight: 800, pageScaleFactor: 1, timestamp: at / 1000 } })
+    await shoot(page, async () => {
+      const at = Date.now()
+      late = () => frame('part', at)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    })
+    await vi.waitFor(() => expect(started).toBe(2))
+    frame('page', Date.now() + 1)
+    await vi.waitFor(() => expect(taken).toContain('page'))
+    expect(taken).toEqual(['page'])
     channel.close()
   })
 
