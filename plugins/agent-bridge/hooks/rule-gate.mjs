@@ -85,6 +85,20 @@ const given = (rule, file) =>
 /** The reason to refuse the edit `tool` is about to make, or null; the rules it gives are marked as had. */
 export const rulesAt = (tool, input, root, rules, marks, userDir) => rulesRefusal(callOf(tool, input), root, rules, marks, userDir);
 
+/** A copy of a user's rule that Even Keel made (`src/copilot/rules.ts`): its path inside `rules/`. */
+const COPY = /\/even-keel-rules\/[0-9a-f]+\/\.claude\/rules\/(.+)$/;
+const OWN = ".claude/rules/";
+
+/** Marks as had the rules files a read was of: a project's file, or the copy of a user's rule. */
+export function rulesViewed(call, root, marks, userDir = userRules()) {
+  for (const path of call.paths) {
+    const copy = COPY.exec(path.replace(/\\/g, "/"))?.[1];
+    const place = copy === undefined ? placeOf(root, path) : null;
+    if (copy !== undefined) marks.add(join(userDir, copy));
+    else if (place?.file.startsWith(OWN)) marks.add(join(place.root, place.file));
+  }
+}
+
 /** `rulesAt` of a call already read: an edit made by a shell command is one too. */
 export function rulesRefusal(call, root, rules, marks, userDir) {
   if (call?.kind !== "edit") return null;

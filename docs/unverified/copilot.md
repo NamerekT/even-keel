@@ -68,3 +68,9 @@ To check: a project on a Copilot account whose organization disables the CLI. Th
 The "answered without readable limits" line now ends with the answer's field names and types. Unit tests only: a provider cannot be made to send an unreadable answer. Assumed: a real answer fits in the 4,000 characters. **If it is wrong:** the line is cut before the part that changed.
 
 To check, at the next such line in `logs/even-keel.log`: its `its fields:` part has no values and does not end with `…`.
+
+## Copies of the user's rules opened to the session (BTN-2855)
+
+Seen on Linux with a stand-in model ([verified](../verified/copilot.md)), not on Windows or macOS and not with a real model. Assumed there too: `--add-dir` opens the copies' folder and the `write(…)` rule, with Windows' backslashes in it, refuses the edit tools. **If it is wrong:** a chain session is refused the `view` of a shared rule and may stop with a question, or rewrites a copy other sessions read until the next turn.
+
+To check: a task on Copilot with a shared rule that has `paths`. The `view` of the copy answers with its text, and an `edit` of the copy is refused by the rule.

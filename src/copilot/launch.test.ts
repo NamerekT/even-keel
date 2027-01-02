@@ -78,6 +78,9 @@ describe('Copilot launch without a transcript', () => {
     const start = { name: 'DEMO-1', cwd: dir, model: null, prompt: 'DEMO-1', ruleFiles: { user: dir, switches: {} }, env: { EVEN_KEEL_RULES_DIR: dir } }
     await expect(cli.launch({ key: 'copilot', dir: join(dir, 'home'), global: false, agent: 'copilot' }, start)).rejects.toBeDefined()
     expect(cliOutput.env.EVEN_KEEL_RULES_DIR).toBe(dir)
-    expect(readFileSync(join(cliOutput.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS!, '.claude', 'rules', 'a.md'), 'utf8')).toBe('Text.\n')
+    const copies = cliOutput.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS!
+    expect(readFileSync(join(copies, '.claude', 'rules', 'a.md'), 'utf8')).toBe('Text.\n')
+    // The CLI tells the model to `view` the copies, which it refuses outside the session's folders (BTN-2855).
+    expect(cliOutput.args.join('\n')).toContain(`--add-dir\n${copies}\n`)
   })
 })

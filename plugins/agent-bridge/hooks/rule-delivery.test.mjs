@@ -157,6 +157,28 @@ describe("the rules Even Keel brings", () => {
       expect(await edit(session)).toBeNull();
     }, 30_000);
 
+    const viewOf = (session, path, extra = {}) => hook("standard-gate.mjs", "copilot", session, "PostToolUse", { tool_name: "view", tool_input: { path, ...extra } });
+
+    it("has had the rule it viewed, the user's copy or the project's file, and is not given it again (BTN-2855)", async () => {
+      const copy = join(dir, "account", "even-keel-rules", "0123456789abcdef", ".claude", "rules", "ts", "shared.md");
+      put(dir, "account/even-keel-rules/0123456789abcdef/.claude/rules/ts/shared.md", "Shared text.\n");
+      const session = sessionOf([style({ strict: true }), shared({ strict: true })]);
+      expect(await viewOf(session, copy)).toBeNull();
+      expect(await viewOf(session, join(root, ".claude/rules/style.md"))).toBeNull();
+      expect(await edit(session)).toBeNull();
+      await hook("standard-gate.mjs", "copilot", session, "PreCompact", { trigger: "auto" });
+      expect(await viewOf(session, copy)).toBeNull();
+      const refused = (await edit(session)).hookSpecificOutput.permissionDecisionReason;
+      expect(refused).toContain("No default exports.");
+      expect(refused).not.toContain("Shared text.");
+    }, 30_000);
+
+    it("has not had a rule it viewed only some lines of", async () => {
+      const session = sessionOf([style({ strict: true })]);
+      await viewOf(session, join(root, ".claude/rules/style.md"), { view_range: [1, 2] });
+      expect((await edit(session)).hookSpecificOutput.permissionDecisionReason).toContain("No default exports.");
+    }, 30_000);
+
     it("gets the rule with an edit without a view, refused only under a strict one", async () => {
       expect((await edit(sessionOf([]))).additionalContext).toContain("No default exports.");
       expect((await edit(sessionOf([style({ strict: true })]))).hookSpecificOutput.permissionDecision).toBe("deny");

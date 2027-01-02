@@ -32,6 +32,13 @@ describe('turnArgs', () => {
     expect(resumed).not.toContain('--model')
   })
 
+  it('opens the folder of the rule copies and refuses the tools that write into it (BTN-2855)', () => {
+    // The CLI does not start on a rule with a parenthesis, and `[]` or `{}` make one that denies nothing (1.0.129).
+    const rules = 'C:\\Users\\John (x) [1] {a}\\even-keel-rules\\abc'
+    const args = turnArgs({ name: 'DEMO-1', model: null }, { ...place, rules }, { id: 'abc', resume: false })
+    expect(args.slice(args.indexOf(rules) - 1, args.indexOf(rules) + 3)).toEqual(['--add-dir', rules, '--deny-tool', 'write(C:\\Users\\John ?x? ?1? ?a?\\even-keel-rules\\abc/**)'])
+  })
+
   it("passes the run's effort on a new session and a resume, and none without one", () => {
     const fresh = turnArgs({ name: 'DEMO-1', model: 'auto', effort: 'xhigh' }, place, { id: 'abc', resume: false })
     expect(fresh.slice(fresh.indexOf('--model'), fresh.indexOf('--model') + 4)).toEqual(['--model', 'auto', '--reasoning-effort', 'xhigh'])

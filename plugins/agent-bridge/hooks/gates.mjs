@@ -4,7 +4,7 @@
 // Keel's folder the same way (src/copilot/rules.ts), but once a session: after a compaction the text comes from here.
 // Codex loads none, and its reads are shell calls.
 import { contextOutput, gatesOf, STATE_DIR } from "./evenkeel.mjs";
-import { rulesHad, rulesOn, rulesRefusal } from "./rule-gate.mjs";
+import { rulesHad, rulesOn, rulesRefusal, rulesViewed } from "./rule-gate.mjs";
 import { writtenFiles } from "./shell-writes.mjs";
 import { callOf, due, givenStore, shellCall, standardsOn } from "./standards.mjs";
 
@@ -19,6 +19,8 @@ async function answer(input, root, moment, call) {
   const standard = standardsOn(moment, call, root, gates.standards, givenStore(STATE_DIR, input.session_id, input.agent_id));
   const marks = rulesHad(STATE_DIR, input.session_id, input.agent_id);
   const agent = agentOf();
+  // Copilot is told to `view` a rule's file; one it viewed whole is not to come again (BTN-2855).
+  if (agent === "copilot" && call.kind === "read" && input.tool_input?.view_range === undefined) rulesViewed(call, root, marks);
   const deny = agent === undefined ? rulesRefusal(call, root, gates.rules, marks) : null;
   const rule = agent === undefined ? null : rulesOn(call, root, gates.rules, marks, { loads: agent === "copilot" && call.kind === "read" });
   const texts = [standard?.deny, standard?.give, deny, rule?.deny, rule?.give].filter((text) => typeof text === "string").join("\n\n");

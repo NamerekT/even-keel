@@ -18,7 +18,7 @@ import type { AgentEntry } from '../sessions/agents.js'
 import { eventsFile, LOGIN_ARGS, loginCommand, parseAuth, tokenFile, tokenOf, trustFolder } from './home.js'
 import { machineSignedIn } from './machine.js'
 import { COPILOT } from './name.js'
-import { rulesEnv } from './rules.js'
+import { rulesCopies } from './rules.js'
 import { pathFolders } from '../paths.js'
 import { turnEnv } from '../sessions/orphans.js'
 import { protectionRules } from '../sessions/protection.js'
@@ -93,7 +93,15 @@ export interface TurnPlace {
   disabled: string[]
   /** The folder's git remotes, for the Protection rules of `git push <remote> <flag>`. */
   remotes: string[]
+  /** The folder of the copies of the user's rules (`rules.ts`): read, never written by the CLI's tools. */
+  rules?: string
 }
+
+/**
+ * A folder's path as the glob of a permission rule: the CLI (1.0.129) does not start on a rule with a parenthesis in any
+ * spelling, and one with `{}` or a bare `[]` denies nothing. `?`, any one character, stands for each of them.
+ */
+const ruleGlob = (path: string) => path.replace(/[*?()[\]{}]/g, '?')
 
 /**
  * A new session gets its id from Even Keel (`--session-id`) and its task as its name; a resume names the session. The
@@ -115,6 +123,7 @@ export function turnArgs(start: Pick<SessionStart, 'name' | 'model' | 'effort' |
     ...(model === null ? [] : ['--model', model]),
     ...(effort === undefined ? [] : ['--reasoning-effort', effort]),
     ...place.dirs.flatMap((dir) => ['--add-dir', dir]),
+    ...(place.rules === undefined ? [] : ['--add-dir', place.rules, '--deny-tool', `write(${ruleGlob(place.rules)}/**)`]),
     // Without the gateway the account's servers stay, and a plugin's own would start as its `.mcp.json` names them.
     ...(mcp === undefined
       ? plugins.flatMap((plugin) => plugin.servers).flatMap((server) => ['--disable-mcp-server', server])
@@ -286,13 +295,16 @@ export class CopilotCli {
     // Only the main checkout a merge goes into: a built-in task's attachments are copies in `cwd` (BTN-1538).
     const dirs = main === null ? [] : [main]
     const env = turnEnv(this.envOf(home), start)
+    let rules: string | undefined
     try {
       trustFolder(home.dir, main ?? cwd)
-      Object.assign(env, rulesEnv(env, home.dir, start.ruleFiles))
+      const copies = rulesCopies(env, home.dir, start.ruleFiles)
+      Object.assign(env, copies.env)
+      rules = copies.dir
     } catch (error) {
       throw new NoticeError({ ...failure, detail: (error as Error).message }, { cause: error })
     }
-    const place: TurnPlace = { cwd, dirs, disabled: ownServers(cwd, home.dir, start.plugins), remotes: await remotesOf(cwd) }
+    const place: TurnPlace = { cwd, dirs, disabled: ownServers(cwd, home.dir, start.plugins), remotes: await remotesOf(cwd), rules }
     const at = Date.now()
     const out = this.registry.turnFile(start.name, at)
     const transcript = eventsFile(home.dir, session.id)
