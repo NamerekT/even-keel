@@ -128,6 +128,7 @@ A project that moved from the built-in tracker to Huly, GitHub, Linear, Forgejo,
 - the tasks that left return to their old numbers with everything written there meanwhile, and the project gets its old key;
 - the tasks created there get the next free numbers; point at **New** in the plan to see which;
 - the tasks that stayed here closed are not touched;
+- the copy gives the tracker's milestones no date, description or status, so where a milestone there has no date or description, or is simply planned or open, yours stays; what is filled in there replaces it;
 - a task deleted there, or moved elsewhere, becomes Canceled here with a note in its journal.
 
 The numbers of that tracker keep working: a link in a description or a commit, the search and a session asking for a task by its number there all lead to the task here. If another project has the old key by now, give that project another key or press **Keep the key**.
