@@ -317,7 +317,7 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
       expect((await chats.rename(next.id, '')).title).toBe('Go on')
       expect(store.get(next.id)?.name).toBeNull()
       expect((await chats.rename(id, 'Old build talk')).title).toBe('Old build talk')
-      expect((await chats.archived(ABC, 'old build', 0)).chats.map((each) => each.id)).toEqual([id])
+      expect((await chats.archived(ABC, 'old build', 0, 16)).chats.map((each) => each.id)).toEqual([id])
       await expect(chats.rename('chat-ffffffffffff', 'Nothing')).rejects.toMatchObject({ notice: { code: 'chats.unknown' } })
     } finally {
       await close()
@@ -337,8 +337,8 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
       await chats.sweep()
       expect(chats.list(ABC)).toEqual([])
       expect(calls.filter(([name]) => name === 'stop')).toEqual([['stop', id], ['stop', id]])
-      const page = await chats.archived(ABC, 'slow', 0)
-      expect(page).toEqual({ chats: [expect.objectContaining({ id, state: 'archived', last: expect.objectContaining({ from: 'user' }) })], more: false })
+      const page = await chats.archived(ABC, 'slow', 0, 16)
+      expect(page).toEqual({ chats: [expect.objectContaining({ id, state: 'archived', last: expect.objectContaining({ from: 'user' }) })], total: 1, page: 0 })
     } finally {
       await close()
     }
@@ -351,7 +351,7 @@ describe('ProjectChats', { timeout: 120_000 }, () => {
       await chats.remove(id)
       expect(chats.list(ABC)).toEqual([])
       expect(await store.find(id)).toBeUndefined()
-      expect((await chats.archived(ABC, '', 0)).chats).toEqual([])
+      expect((await chats.archived(ABC, '', 0, 16)).chats).toEqual([])
       expect(calls).toEqual([])
       const used = await chats.create(ABC, { account: 'global', model: null, effort: null })
       await chats.send(used.id, { text: 'Hello', files: [] })

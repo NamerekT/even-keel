@@ -32,5 +32,9 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function usePageSize(): number {
-  return useSyncExternalStore(subscribe, () => (size ??= read()))
+  return useSyncExternalStore(
+    subscribe,
+    () => (size ??= read()),
+    () => PAGE_SIZES[0],
+  )
 }
