@@ -178,6 +178,11 @@ export class Landings {
     return this.settle(chain, current, flight.settled!, commit)
   }
 
+  /** Whether a landing of the project is under way, its machine on the link: its chain may have stopped meanwhile. */
+  underway(project: string): boolean {
+    return this.turnOf(project) !== undefined
+  }
+
   /**
    * The task was moved by hand off its machine (`Dispatcher.moved`): a landing still under way there no longer holds the
    * task's steps on its new machine, which lands the merge of its own session. The old call ends when that machine is back.

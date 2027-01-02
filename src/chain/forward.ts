@@ -1,3 +1,5 @@
+import { checkoutTaken, inCheckoutTurn } from '../git/in-turn.js'
+import { mergeUnderWay } from '../git/sync.js'
 import type { Git, GitResult } from '../git/types.js'
 import { englishOf, fail, notice, type Notice, type NoticeError } from '../notice/notice.js'
 import type { ConflictFile, ForwardView } from '../state.js'
@@ -190,12 +192,21 @@ export class ForwardMerger {
     }
     if (this.deps.carrying(from) !== null) return
     if (view.held && !now && (!this.deps.auto(from) || (await this.commitOf(into, from)) === this.failedAt.get(from))) return
-    if (!now && !this.deps.quiet(into)) return wait(view, notice('forward.busy', { into }))
+    // A landing or a sync has the checkout also after its chain stopped (EKR-277): "Carry now" waits in line for it.
+    if (!now && (!this.deps.quiet(into) || checkoutTaken(repo))) return wait(view, notice('forward.busy', { into }))
+    await inCheckoutTurn(repo, () => this.mergeRelease(view, from, repo, branch, behind))
+  }
 
+  /** The merge of the fetched release commit into the checkout's branch and the push of it, in the checkout's turn. */
+  private async mergeRelease(view: ForwardView, from: string, repo: string, branch: string, behind: number): Promise<void> {
+    const { git } = this.deps
+    const into = view.into
+    const ref = refOf(from)
     const current = (await git(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).out.trim()
     if (current !== branch) return wait(view, notice('forward.notOnBranch', { repo, branch, current }))
     const status = await git(repo, ['status', '--porcelain', '--untracked-files=no'])
     if (status.code !== 0 || status.out.trim() !== '') return wait(view, notice('forward.dirty', { repo }, { detail: status.out }))
+    if (await mergeUnderWay(git, repo)) return wait(view, notice('sync.merging', { repo }))
 
     const merged = await git(repo, ['merge', '--no-edit', '-m', `Merge branch '${this.deps.branch(from)}' of ${this.deps.label(from)} into ${branch}`, ref])
     if (merged.code !== 0) {

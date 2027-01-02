@@ -513,6 +513,11 @@ export class Dispatcher {
     return this.landings.facts()
   }
 
+  /** A landing of a task of the project is under way on a machine, whether or not its chain still runs (EKR-277). */
+  landingUnderway(project: string): boolean {
+    return this.landings.underway(project)
+  }
+
   view(project: string): ChainView {
     return this.lists.view(project)
   }

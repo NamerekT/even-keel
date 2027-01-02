@@ -85,7 +85,7 @@ The unit suite's pool, workers and speed are in [tests.md](../tests.md), "The un
 - `review`: PR mode — merged, closed unmerged, nothing to open (BTN-222), `review.noRemote`, `review.denied`, a push refused by a hook (BTN-715), a branch moved on the forge (BTN-716).
 - `feedback`: a review and an owner's comment brought by a resume, a red run of the head, remarks by access, a conflict with `main`, a Forgejo recheck right after a push not taken for one (BTN-717); a token that may not read access (BTN-703); on GitHub bots, outsiders and collaborators (BTN-688).
 - `feedback-chain`: a remark past `WARM_CACHE_MS` handed over; an ended chain started again by a remark; a stopped one kept stopped.
-- `carry`: a fast-forward and a merge commit pushed; `forward.failed` without an identity; `forward.conflict` held until a merge by hand; a refused push kept as `last.push`.
+- `carry`: a fast-forward and a merge commit pushed; `forward.failed` without an identity; `forward.conflict` held until a merge by hand; a refused push kept as `last.push`; the checkout left to a stopped chain's landing, "Carry now" too (EKR-277).
 - `carry-agent`: the `REL-CARRY` session through a restart to its merge; `carryAgent`; unattended mode letting it go and a new release fix asking again (BTN-692).
 - `limits`: an early reset; the first poll after a restart and the kept snapshot's age; windows reported mid-turn (`source: 'sdk'`); limits no poll can read not waited for (BTN-738); an exhausted window's stop not called paid usage (BTN-937).
 - `accounts`: credit held through two credit checks then `relay` on `account/switch`; a limit with no reset; no windows told; a switch; no e-mail.

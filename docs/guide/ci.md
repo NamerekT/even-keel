@@ -104,7 +104,9 @@ The two split the tracker's tasks by milestone: the release project takes only t
 
 ### Carrying fixes forward
 
-A release project whose **Merges into** names the main project is *carried* forward: Even Keel merges its branch into the main project's branch, in the main project's checkout, and pushes it. It does so in batches whenever the main chain stands — stopped, empty or paused — so a fix never lands in the middle of a task's merge. **Carry now** on the release project's page does it at once.
+A release project whose **Merges into** names the main project is *carried* forward: Even Keel merges its branch into the main project's branch, in the main project's checkout, and pushes it. It does so in batches whenever the main chain stands — stopped, empty or paused — so a fix never lands in the middle of a task's merge; a task of a stopped chain still being merged or cleaned up after is waited for too. **Carry now** on the release project's page does not wait for the chain, only for such a merge to end.
+
+A merge you left unfinished in that checkout is never aborted: nothing else is merged there until you finish or abort it.
 
 A carry merges only into the main project's branch: the branch your releases are published from (`main`, when the next version is built on another one) moves only by your release.
 
