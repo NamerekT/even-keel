@@ -44,7 +44,7 @@ export function RuleCompare({ compare, beside = false }: { compare: StatsCompare
     <div className="rule-compare">
       {compare.thin && <p className="notice notice--warn">{t.stats.compare.few(compare.minTasks, compare.minSessions)}</p>}
       {compare.modelShift && <p className="notice notice--warn">{t.stats.compare.models}</p>}
-      <div className="tasks__scroll"><table className="tasks rule-compare__table">
+      <div className="data-table__scroll"><table className="data-table rule-compare__table">
         <thead>
           <tr>
             <th>{t.stats.compare.metric}</th>

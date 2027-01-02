@@ -467,7 +467,25 @@ export const ru = {
   dictation: dictationRu,
   signIn: signInRu,
   /** The arrows of `Pager` and the place in a list whose length is known. */
-  pager: { newer: 'Новее', older: 'Старше', range: (from: number, to: number, total: number) => `${from}–${to} из ${total}` },
+  pager: {
+    newer: 'Новее',
+    older: 'Старше',
+    range: (from: number, to: number, total: number) => `${from}–${to} из ${total}`,
+    first: 'Первая страница',
+    previous: 'Предыдущая страница',
+    next: 'Следующая страница',
+    last: 'Последняя страница',
+  },
+  /** The shared table (`ui/DataTable.tsx`). */
+  table: {
+    find: 'Поиск',
+    none: 'Ничего не нашлось',
+    pages: 'Страницы таблицы',
+    size: 'Строк на странице',
+    sortBy: 'Сортировать по',
+    descending: 'По убыванию',
+    ascending: 'По возрастанию',
+  },
   secrets: {
     variable: (name: string) => `В .env: ${name}.`,
     outerHint: 'Задано в окружении самой службы, а не в .env, и перекрывает файл: меняйте там.',

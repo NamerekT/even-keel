@@ -49,30 +49,30 @@ export function StepsSection({ loaded, busy, fold }: { loaded: Loaded<StatsSteps
       )}
       {steps.steps.length > 0 && (
         <div className="estimates__scroll">
-          <table className="tasks steps">
+          <table className="data-table steps">
             <thead>
               <tr>
                 <th scope="col">{t.stats.steps.step}</th>
-                <th scope="col" className="tasks__num">{t.stats.steps.runs}</th>
-                <th scope="col" className="tasks__num">p50</th>
-                <th scope="col" className="tasks__num">p90</th>
-                <th scope="col" className="tasks__num">{t.common.max}</th>
-                <th scope="col" className="tasks__num" title={t.stats.steps.slow(formatSeconds(steps.settings.slowSeconds))}>
+                <th scope="col" className="data-table__num">{t.stats.steps.runs}</th>
+                <th scope="col" className="data-table__num">p50</th>
+                <th scope="col" className="data-table__num">p90</th>
+                <th scope="col" className="data-table__num">{t.common.max}</th>
+                <th scope="col" className="data-table__num" title={t.stats.steps.slow(formatSeconds(steps.settings.slowSeconds))}>
                   &gt; {formatSeconds(steps.settings.slowSeconds)}
                 </th>
                 <th scope="col" title={buckets().join('\n')}>
                   {t.stats.steps.spread}
                 </th>
-                <th scope="col" className="tasks__num" title={t.stats.steps.coldTitle}>
+                <th scope="col" className="data-table__num" title={t.stats.steps.coldTitle}>
                   {t.stats.steps.cold}
                 </th>
-                <th scope="col" className="tasks__num" title={t.stats.steps.warmTitle}>
+                <th scope="col" className="data-table__num" title={t.stats.steps.warmTitle}>
                   {t.stats.steps.warm}
                 </th>
-                <th scope="col" className="tasks__num" title={t.stats.steps.failedTitle}>
+                <th scope="col" className="data-table__num" title={t.stats.steps.failedTitle}>
                   {t.stats.steps.failed}
                 </th>
-                <th scope="col" className="tasks__num" title={t.stats.steps.shareTitle}>
+                <th scope="col" className="data-table__num" title={t.stats.steps.shareTitle}>
                   {t.stats.steps.share}
                 </th>
                 <th scope="col" title={t.stats.steps.weeklyTitle}>
@@ -101,24 +101,24 @@ function StepRow({ step }: { step: StatsStep }) {
       <th scope="row">
         <code>{step.step}</code>
       </th>
-      <td className="tasks__num">{step.n}</td>
-      <td className="tasks__num">{formatSeconds(step.p50)}</td>
-      <td className="tasks__num">{formatSeconds(step.p90)}</td>
-      <td className="tasks__num">{formatSeconds(step.max)}</td>
-      <td className="tasks__num">{formatShare(step.slow * 100)}</td>
+      <td className="data-table__num">{step.n}</td>
+      <td className="data-table__num">{formatSeconds(step.p50)}</td>
+      <td className="data-table__num">{formatSeconds(step.p90)}</td>
+      <td className="data-table__num">{formatSeconds(step.max)}</td>
+      <td className="data-table__num">{formatShare(step.slow * 100)}</td>
       <td>
         <Buckets counts={step.buckets} />
       </td>
-      <td className="tasks__num" title={`${t.stats.steps.launches(step.cold.n)}, p90 ${formatSeconds(step.cold.p90)}`}>
+      <td className="data-table__num" title={`${t.stats.steps.launches(step.cold.n)}, p90 ${formatSeconds(step.cold.p90)}`}>
         {formatSeconds(step.cold.p50)} <span className="steps__count">{step.cold.n}</span>
       </td>
-      <td className="tasks__num" title={`${t.stats.steps.launches(step.warm.n)}, p90 ${formatSeconds(step.warm.p90)}`}>
+      <td className="data-table__num" title={`${t.stats.steps.launches(step.warm.n)}, p90 ${formatSeconds(step.warm.p90)}`}>
         {formatSeconds(step.warm.p50)} <span className="steps__count">{step.warm.n}</span>
       </td>
-      <td className="tasks__num" title={t.stats.steps.outcomes(fail, timeout, killed, unknown)}>
+      <td className="data-table__num" title={t.stats.steps.outcomes(fail, timeout, killed, unknown)}>
         {percent(failed, step.n)}
       </td>
-      <td className="tasks__num">{step.share === null ? '—' : formatShare(step.share * 100)}</td>
+      <td className="data-table__num">{step.share === null ? '—' : formatShare(step.share * 100)}</td>
       <td>
         <Weeks weeks={step.weeks} />
       </td>
@@ -164,13 +164,13 @@ function UnknownSteps({ unknown }: { unknown: StatsUnknownStep[] }) {
       {() => (
         <>
           <div className="estimates__scroll">
-            <table className="tasks">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th scope="col">{t.stats.steps.command}</th>
-                  <th scope="col" className="tasks__num">{t.stats.steps.runs}</th>
-                  <th scope="col" className="tasks__num">{t.common.total}</th>
-                  <th scope="col" className="tasks__num">{t.common.max}</th>
+                  <th scope="col" className="data-table__num">{t.stats.steps.runs}</th>
+                  <th scope="col" className="data-table__num">{t.common.total}</th>
+                  <th scope="col" className="data-table__num">{t.common.max}</th>
                 </tr>
               </thead>
               <tbody>
@@ -179,9 +179,9 @@ function UnknownSteps({ unknown }: { unknown: StatsUnknownStep[] }) {
                     <td title={each.command}>
                       <code>{each.signature}</code>
                     </td>
-                    <td className="tasks__num">{each.n}</td>
-                    <td className="tasks__num">{formatSeconds(each.seconds)}</td>
-                    <td className="tasks__num">{formatSeconds(each.max)}</td>
+                    <td className="data-table__num">{each.n}</td>
+                    <td className="data-table__num">{formatSeconds(each.seconds)}</td>
+                    <td className="data-table__num">{formatSeconds(each.max)}</td>
                   </tr>
                 ))}
               </tbody>

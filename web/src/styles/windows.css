@@ -616,7 +616,7 @@ dialog.card-fields[data-leaving]::backdrop {
   .session-window[open],
   .skeleton__block,
   .stats-section__body,
-  .tasks__detail > td > * {
+  .data-table__detail > td > * {
     animation: none;
   }
 

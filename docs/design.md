@@ -12,6 +12,7 @@ This file holds what every screen needs: the bar, the layout, the content and th
 | --- | --- |
 | [`tokens.md`](design/tokens.md) | Colour, type, space, radius and motion tokens, a component's own variables; the guards of `design.test.ts` and their baselines |
 | [`blocks.md`](design/blocks.md) | Cards, facts, nested groups, dividers; plaques, count badges, centring by letter height, a plaque or an icon beside text, the run label; bands, toasts, downloads; folds, the loader, modals, the wizard, pagers and turning strips; buttons, row actions, the ⋯ menu, close, targets |
+| [`table.md`](design/table.md) | The table of figures: sort, columns that keep their widths, search, pages, a narrow screen |
 | [`code.md`](design/code.md) | Command and code blocks |
 | [`fields.md`](design/fields.md) | Setting, switch, segmented choice, provider choice, text area, secret and suggest fields, the tag list; the "?" instead of a line under a field, the field strip, the error of a whole form |
 | [`tips.md`](design/tips.md) | When a tip opens and closes, the "?" of a setting, an action button with help |
@@ -49,6 +50,7 @@ Turned down, not to be copied:
 - **Words, not internals.** A person reads labels; a variable name, a config path, a CLI flag, `/usage` or a raw id go into a tip or nowhere. A project is named by its label (`ProjectLabel`), never by its id.
 - **A table** only when its columns differ from row to row. A column that says the same thing in every row becomes one line above the table ("all read within a minute"), and only the rows that differ are marked.
 - **A table that sorts keeps its columns' widths** under every sort. The arrow stands in the head's own padding (`position: absolute`), never in the line of the label, and a column is as wide as its widest value among all the rows, not the shown ones: a sort brings others up. A column with one value for every row, such as the project when one is picked, is not drawn. The row of heads selects nothing, as a turning strip does ([`blocks.md`](design/blocks.md)): two quick presses read as a double click and would select the label. The cells stay selectable.
+- **A new table of figures** (money, time, limits, counts) is the shared block of [`table.md`](design/table.md), not a `<table>` of its own: it sorts, holds its columns' widths, and past 16 rows is cut into pages and searched.
 - **Facts are never glued** (BTN-1370, BTN-1373): no two facts share a line joined by ` · ` (nor `•`, `|` or `—` as a separator); each value stands in its own column, fact cell or plaque. The model's label "Claude | opus" is the one accepted `|`. A guard counts every `·` the page can show ([`tokens.md`](design/tokens.md#guards)); a task that clears an area's glues lowers its counts. In place of a glue:
   - a word and a number — the word and a grey `.count-badge` ("Comments (2)");
   - two facts of one level — columns with a heading or captioned fact cells (branch and folder, not "branch · folder");

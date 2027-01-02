@@ -1,49 +1,7 @@
-/* The tasks of `/stats` on a narrow screen (BTN-2272): two lines a task instead of a table that scrolls sideways. */
-
-.task-sort {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-bottom: var(--space-8);
-}
-
-.task-list {
-  --rule: color-mix(in srgb, var(--border) 55%, transparent);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-14);
-}
-
-/* Positioned, so that a row gliding to its new place draws over the ones it passes (OrderGlide). */
-.task-list__item {
-  position: relative;
-}
-
-.task-list__item + .task-list__item {
-  border-top: 1px solid var(--rule);
-}
-
-.task-list__row {
-  --press-offset: -2px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-8);
-}
-
-.task-list__item--open > .task-list__row {
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
-}
-
-@media (hover: hover) {
-  .task-list__item:not(.task-list__item--open) > .task-list__row:hover {
-    background: color-mix(in srgb, var(--accent) 9%, transparent);
-  }
-}
+/* The tasks of `/stats` on a narrow screen (BTN-2272): the two lines of a task in the list of `ui/DataTable`. */
 
 /* The key of the row is stretched over it; the link to the tracker stands above. */
-.task-list__row .stats__key {
+.data-table-list__row .stats__key {
   position: relative;
   z-index: 1;
 }
@@ -57,11 +15,6 @@
   font: inherit;
   text-align: left;
   cursor: inherit;
-}
-
-.task-list__item--open .tasks__title {
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
 }
 
 .task-list__line {
@@ -84,7 +37,7 @@
 }
 
 /* Over `.tasks__cost` of `stats.css`, which loads later. */
-.task-list .task-list__cost {
+.data-table-list .task-list__cost {
   flex: none;
   margin-left: auto;
   padding: var(--space-2) var(--space-6);
@@ -93,11 +46,11 @@
   text-align: right;
 }
 
-.task-list .task-detail {
+.data-table-list .task-detail {
   background: var(--bg);
 }
 
-.task-list .ui-facts {
+.data-table-list .ui-facts {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 

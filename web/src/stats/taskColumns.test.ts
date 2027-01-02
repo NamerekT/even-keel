@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StatsTaskRow } from '../../../src/stats/model.js'
-import { detailColumns, shownColumns } from './taskColumns.js'
+import { detailColumns, shownColumns, sortValue } from './taskColumns.js'
 
 function task(id: string, fields: Partial<StatsTaskRow> = {}): StatsTaskRow {
   return {
@@ -59,6 +59,19 @@ describe('shownColumns', () => {
 
   it('does not count a zero wait or an empty status as a value', () => {
     expect(keys([task('ABC-1', { waitS: 0, status: null })])).toEqual(['task', 'cost', 'sessions'])
+  })
+})
+
+describe('sortValue (BTN-2790)', () => {
+  it('has no value where the cell is empty, so that the row stands last either way', () => {
+    const row = task('ABC-1', { status: '', waitS: 0 })
+    const empty = ['status', 'limit', 'estimate', 'active', 'wait', 'handoffs', 'compacts', 'spans'] as const
+    expect(empty.map((column) => sortValue(row, column))).toEqual(empty.map(() => null))
+  })
+
+  it('sorts a filled cell by its figure, the parts of a count together', () => {
+    const row = task('ABC-1', { cost: 0, relays: 1, checkpoints: 2, compactsManual: 1 })
+    expect([sortValue(row, 'cost'), sortValue(row, 'handoffs'), sortValue(row, 'compacts'), sortValue(row, 'task')]).toEqual([0, 3, 1, 'ABC-1'])
   })
 })
 

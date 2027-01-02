@@ -642,3 +642,9 @@ The places of the backlog's tasks are kept between state builds and worked out o
 A chat or a card opened from a window lies over it, and each close request closes one window, also where Chromium groups windows shown without a press: after a link or a reload (`oneWindowPerRequest`, `web/src/ui/windowStack.ts`). Seen on `dev:fake` with Escape in Chromium and WebKit, and with the history's "back" ([verified](../verified/page.md)). Not seen: the system "Back" of Android Chrome and of the installed app, which is a close request and not a step of the history, and Safari on an iPhone.
 
 **What to check:** on an Android phone open a report, **Open chat** and the card from the chat, and press the system "Back" three times; then the same after a reload of the page. Each press closes the top window alone, the one under it stands as it was left, the reply draft kept. **If it is wrong:** two windows close at once or the address keeps a window that is gone; reload the page.
+
+## A table's pages and search on a real iPhone (BTN-2790)
+
+A table is exactly as high as its rows, and what was pressed or typed into stays put: the page scrolls by the difference before the paint (`useSteady`, [table.md](../design/table.md)). Seen on `dev:fake` with an emulated phone in Chromium, WebKit and Firefox: the arrows, the number of rows and the search field stay. Not seen: Safari on an iPhone, with its moving address bar, its keyboard over the search field and a press while the page still glides by momentum.
+
+**What to check:** on an iPhone open `/stats`, unfold "Tasks" over more than 16 tasks, press the forth arrow several times down to the last, short page, pick 32 and 16 rows, then type in the search with the keyboard up. The pressed control stays under the finger, and the field stays above the keyboard as the rows get fewer. **If it is wrong:** the page jumps at a press or the field leaves the screen; scroll back to it.

@@ -1,0 +1,345 @@
+/* The shared table of figures (docs/design/table.md, BTN-2790): heads that sort, rows that open, and the search and pages
+   of a long one. The looks of `.data-table` also dress the tables that do not sort. */
+
+.data-table-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+/* `overflow-y` is named, or it computes to `auto` and an opened row takes this box, not the page, for its scroller. */
+.data-table__scroll {
+  container-type: inline-size;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.data-table {
+  --rule: color-mix(in srgb, var(--border) 55%, transparent);
+  --stripe: color-mix(in srgb, var(--surface-muted) 45%, transparent);
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-14);
+}
+
+.data-table th {
+  padding: 7px 10px;
+  background: var(--surface-muted);
+  color: var(--fg-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.data-table thead th:first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+
+.data-table thead th:last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.data-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+.data-table--rows td {
+  vertical-align: middle;
+}
+
+.data-table tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+.data-table tbody tr:nth-child(even of :not(.data-table__detail)) {
+  background: var(--stripe);
+}
+
+.data-table tbody tr:not(.data-table__detail):hover {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.data-table th:first-child,
+.data-table td:first-child {
+  min-width: 220px;
+}
+
+.data-table__num {
+  width: 1%;
+  text-align: right !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The name takes what the other columns leave. */
+.data-table td.data-table__name {
+  width: 100%;
+  max-width: 0;
+}
+
+.data-table__clamp {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.data-table__row--open .data-table__clamp,
+.data-table-list__item--open .data-table__clamp {
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+/* Two quick presses on a head read as a double click and would select its label. */
+.data-table thead tr {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.data-table__sort {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.data-table th[aria-sort='ascending'] .data-table__sort,
+.data-table th[aria-sort='descending'] .data-table__sort {
+  color: var(--fg);
+}
+
+/* In the head's own padding, so that a sort changes no width. */
+.data-table__arrow {
+  position: absolute;
+  left: 100%;
+  margin-left: var(--space-2);
+}
+
+/* Every row's cell of the column, unseen and of no height: the column is as wide as the widest of them. */
+.data-table__room {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-size: var(--text-14);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Positioned, so that a row gliding to its new place draws over the ones it passes (OrderGlide). */
+.data-table__row {
+  position: relative;
+  cursor: pointer;
+}
+
+.data-table tbody tr.data-table__row--open {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+.data-table__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.data-table__detail > td {
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+}
+
+/* A table wider than its room scrolls sideways under the opened part, which stays as wide as the room. */
+.data-table__fold {
+  position: sticky;
+  left: 0;
+  width: 100cqi;
+}
+
+/* A narrow screen, four columns at most: the name on a line of its own, the figures under it in equal columns. */
+.data-table--cards,
+.data-table--cards :is(thead, tbody) {
+  display: block;
+}
+
+.data-table--cards tr {
+  display: grid;
+  grid-template-columns: repeat(var(--figures), minmax(0, 1fr));
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-8) var(--space-6);
+  border-bottom: 1px solid var(--rule);
+}
+
+.data-table--cards tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.data-table--cards thead tr {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+
+.data-table.data-table--cards :is(th, td) {
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: normal;
+  text-align: left !important;
+}
+
+.data-table.data-table--cards :is(th, td).data-table__name {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
+.data-table--cards tr.data-table__detail {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+
+.data-table--cards tr.data-table__detail > td {
+  display: block;
+}
+
+.data-table--cards .data-table__room {
+  display: none;
+}
+
+.data-table--cards .data-table__fold {
+  position: static;
+  width: auto;
+}
+
+/* A narrow screen, more columns: the caller's lines a row, and a pick of the sort in place of the heads (BTN-2272). */
+.data-table-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.data-table-sort__by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--fg-muted);
+  font-size: var(--text-13);
+}
+
+.data-table-sort__by .select {
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+
+.data-table-list {
+  --rule: color-mix(in srgb, var(--border) 55%, transparent);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-14);
+}
+
+/* Positioned, so that a row gliding to its new place draws over the ones it passes (OrderGlide). */
+.data-table-list__item {
+  position: relative;
+}
+
+.data-table-list__item + .data-table-list__item {
+  border-top: 1px solid var(--rule);
+}
+
+.data-table-list__row {
+  --press-offset: -2px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-8);
+}
+
+.data-table-list__item--open > .data-table-list__row {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+@media (hover: hover) {
+  .data-table-list__item:not(.data-table-list__item--open) > .data-table-list__row:hover {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+}
+
+/* The search beside a table's title. 24 px of height for a 32 px field: a block's head is as high with it as folded. */
+.data-table-find {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin-left: auto;
+  cursor: auto;
+}
+
+.data-table-find__field.settings__text {
+  width: 240px;
+  max-width: 100%;
+  height: 32px;
+  min-height: 0;
+  margin: 0;
+  padding-block: 0;
+}
+
+.data-table__none {
+  padding: var(--space-16) 0;
+  text-align: center;
+}
+
+.data-table__size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* As high as the arrows beside it. */
+.data-table__size .select.settings__text {
+  width: 72px;
+  min-width: 0;
+  height: calc(1.5em + 6px);
+  min-height: 0;
+  margin: 0;
+  padding-block: 0;
+  font-size: inherit;
+}
+
+@media (max-width: 760px) {
+  /* Under the title, the whole width. */
+  .data-table-find {
+    flex-basis: 100%;
+    height: auto;
+    margin: 0;
+  }
+
+  .data-table-find__field.settings__text {
+    width: 100%;
+    height: 44px;
+  }
+
+  .data-table__size-label {
+    display: none;
+  }
+
+  .data-table__size .select.settings__text {
+    height: 44px;
+  }
+}
