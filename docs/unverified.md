@@ -574,7 +574,7 @@ The rows below it wait for a natural occurrence (no run to make) or are not chec
 | # | Entry | Who it hits | If the assumption is wrong | Task |
 | ---: | --- | --- | --- | --- |
 | 1 | [Temporary model errors](unverified/sessions.md#temporary-model-errors-btn-498) | chains on an overloaded model | an unknown refusal can still hold an unattended chain; a false match could resume unnecessarily | — |
-| 2 | [Staying signed in after a reboot](unverified/accounts.md#staying-signed-in-after-a-reboot-ekr-15) | everyone on a subscription | accounts ask to sign in again after a reboot | — |
+| 2 | [Staying signed in after a reboot](unverified/accounts.md#staying-signed-in-after-a-reboot-ekr-15) | everyone on a Claude subscription | accounts ask to sign in again after a reboot | EKR-245 |
 | 11b | [The chat's `/handoff` in a real session](unverified/sessions.md#the-chats-handoff-in-a-real-session-btn-557) | Claude chat users handing a task over by hand to a working SDK session (Codex, an idle Claude `--bg` session and an answer to its question checked) | the session keeps the task instead of handing it over | — |
 | 11d | [A handoff past a failed session](unverified/sessions.md#a-handoff-past-a-failed-session-btn-650) | chains where a new session fails before its first answer on an empty balance (a failed launch and an agent switch checked) | the next session starts without the plan of the one that worked | — |
 | 17c | [A session left mid-turn by the cleanup](unverified/sessions.md#a-session-left-mid-turn-by-the-cleanup-btn-616) | chain sessions busy in a done task's folder when its cleanup runs, rarely | the session keeps resting as "waiting" on the page after its task closed | — |
